@@ -1,4 +1,4 @@
-import type { ElementKind } from './types.js';
+import { type ElementKind, type EquipmentKind, type StructureKind, isEquipmentKind } from './types.js';
 import { type FindingStatus, type Severity, isDeviation } from './findings.js';
 
 /**
@@ -12,7 +12,7 @@ interface Rule {
   why: Partial<Record<FindingStatus, string>> & { default: string };
 }
 
-const RULES: Record<ElementKind, Rule> = {
+const RULES: Record<StructureKind, Rule> = {
   column: {
     severity: 'high',
     reference: 'IS 456:2000 (plain and reinforced concrete); IS 13920:2016 (ductile detailing)',
@@ -112,7 +112,9 @@ export interface Assessment {
 }
 
 /** Severity, the reason it matters and the governing standard, for one finding. */
-export function assess(kind: ElementKind, status: FindingStatus): Assessment {
+export function assess(kind: ElementKind | EquipmentKind, status: FindingStatus): Assessment {
+  // Equipment gets no severity, reason or standard: none is written for it.
+  if (isEquipmentKind(kind)) return { severity: 'none', why: '', reference: '' };
   const rule = RULES[kind];
   if (status === 'as_designed') return { severity: 'none', why: '', reference: '' };
   if (status === 'not_assessed') {
@@ -128,7 +130,7 @@ export function assess(kind: ElementKind, status: FindingStatus): Assessment {
 }
 
 /** Kinds that are checked first when there are more visible elements than marks. */
-export const PRIORITY: Record<ElementKind, number> = {
+export const PRIORITY: Record<ElementKind | EquipmentKind, number> = {
   guardrail: 0,
   column: 1,
   beam: 2,
@@ -139,9 +141,11 @@ export const PRIORITY: Record<ElementKind, number> = {
   plinth_beam: 7,
   chajja: 8,
   wall: 9,
+  pad: 10,
+  unit: 11,
 };
 
-export const KIND_LABEL: Record<ElementKind, string> = {
+export const KIND_LABEL: Record<ElementKind | EquipmentKind, string> = {
   column: 'Column',
   beam: 'Beam',
   plinth_beam: 'Plinth beam',
@@ -152,4 +156,6 @@ export const KIND_LABEL: Record<ElementKind, string> = {
   guardrail: 'Edge guardrail',
   scaffold: 'Scaffold',
   props: 'Props and shuttering',
+  pad: 'Equipment pad',
+  unit: 'Unit',
 };
