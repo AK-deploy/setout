@@ -2,10 +2,13 @@
  * Make the sample inputs in `examples/`: the demo block's column layout drawing, and the
  * virtual site seen from each of its four spots, each view with its QR sheet in it.
  *
- *   npx tsx eval/examples.ts [--url http://localhost:8080]
+ *   npx tsx eval/examples.ts --url http://localhost:8080
  *
  * Needs a running server with the web app built. The views are drawn by the app in a browser,
  * so they are exactly what "Save this view as a photo" gives.
+ *
+ * The pictures in examples/photos are the public pictures of set S1. They are not to be made
+ * again once the cases are sealed: a view drawn again is another picture.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +18,11 @@ import { DEMO_SPEC } from '../shared/demo.js';
 import { drawingSvg } from '../shared/drawing.js';
 
 const at = process.argv.indexOf('--url');
-const url = at >= 0 ? (process.argv[at + 1] ?? '') : 'http://localhost:8080';
+const url = at >= 0 ? (process.argv[at + 1] ?? '') : '';
+if (!url) {
+  console.error('Usage: npx tsx eval/examples.ts --url <address of the running server>');
+  process.exit(2);
+}
 const out = path.resolve('examples');
 await mkdir(path.join(out, 'photos'), { recursive: true });
 
@@ -26,9 +33,10 @@ console.log('examples/column-layout-shanti-a.png');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 await page.goto(`${url}/site`);
-await page.locator('.viewport-canvas canvas').waitFor();
+await page.getByRole('application', { name: /^Simulated site/ }).locator('canvas').waitFor();
 for (const spot of ['P1', 'P2', 'P3', 'P4']) {
-  await page.getByRole('button', { name: new RegExp(`^${spot} `) }).click();
+  // The stands are the options of one list; each option's value is its sheet id.
+  await page.getByRole('combobox', { name: 'Where to stand' }).selectOption(spot);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save this view as a photo' }).click();
   const file = path.join(out, 'photos', `shanti-a-${spot}.jpg`);
