@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Anchor, Project } from '../../../shared/types';
 import type { Intrinsics, Pose } from '../../../shared/pose/pose';
+import { flatSheetMatrix } from '../../../shared/place/flat';
 
 /**
  * Between the pose solver and the renderer. The scene is drawn in the printed code's own frame:
@@ -19,17 +20,8 @@ export function anchorMatrix(anchor: Anchor, project: Project): THREE.Matrix4 {
     codeToModel.setPosition(px, py, pz);
     return codeToModel.invert();
   }
-  // Desk sheet: the code lies flat. Model X runs along the code's x, model up is out of the
-  // paper, and the front of the building (high Z) faces the reader at the foot of the page.
-  const k = 1 / anchor.scaleDown;
-  const depth = (project.gridZ[project.gridZ.length - 1] ?? 0) * k;
-  const lift = anchor.codeSize / 2 + 0.02 + depth / 2;
-  const turn = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0));
-  return new THREE.Matrix4()
-    .makeTranslation(0, lift, 0)
-    .multiply(turn)
-    .multiply(new THREE.Matrix4().makeScale(k, k, k))
-    .multiply(new THREE.Matrix4().makeTranslation(-px, -py, -pz));
+  // A flat sheet: the layout is place's, the same one the still-photo path solves with.
+  return new THREE.Matrix4().set(...(flatSheetMatrix(anchor, project) as Parameters<THREE.Matrix4['set']>));
 }
 
 /** Which way is up in the code's frame: along the sheet for an upright one, out of it for a desk one. */

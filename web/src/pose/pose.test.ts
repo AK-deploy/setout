@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { demoProject } from '../../../shared/demo';
+import { jobProject } from '../../../shared/place/job';
+import { SAMPLE_JOB } from '../../../shared/place/sample';
+import { spotOnSheetMm } from '../../../shared/place/sheet';
 import { anchorMatrix, cameraFromPose, sensorQuaternion } from './arCamera';
 import { FUSION, Fusion } from './fusion';
 import { type Mat3, type V3, det3, mul3, nearestRotation, rodrigues, rotationAngle, solve, transpose3 } from '../../../shared/pose/linalg';
@@ -220,6 +223,25 @@ describe('camera in the code’s frame', () => {
     const front = new THREE.Vector3(d1.position[0], 0, 8.5).applyMatrix4(m);
     expect(front.y).toBeLessThan(base.y);
     expect(front.y).toBeGreaterThan(d1.codeSize / 2);
+  });
+
+  it('a floor sheet is laid out as it is printed', () => {
+    const p = jobProject(SAMPLE_JOB);
+    const f3 = p.anchors.find((a) => a.id === 'F3');
+    if (!f3) throw new Error('no F3');
+    const m = anchorMatrix(f3, p);
+    const floor = f3.position[1];
+    // The centre of pad P-1 at floor level lands in the code's plane, where the printed page puts it.
+    const [xmm, ymm] = spotOnSheetMm(f3, 3.45, 5.85);
+    const onPaper = new THREE.Vector3(3.45, floor, 5.85).applyMatrix4(m);
+    expect(onPaper.z).toBeCloseTo(0, 9);
+    expect(onPaper.x).toBeCloseTo(xmm / 1000 - f3.codeSize / 2, 9);
+    expect(onPaper.y).toBeCloseTo(-(ymm / 1000 - f3.codeSize / 2), 9);
+    expect(onPaper.x).toBeCloseTo(-0.131, 9);
+    expect(onPaper.y).toBeCloseTo(0.018, 9);
+    // A point 2 m above the floor stands 0.04 m out of the paper.
+    const up = new THREE.Vector3(3.45, floor + 2, 5.85).applyMatrix4(m);
+    expect(up.z).toBeCloseTo(0.04, 9);
   });
 });
 
