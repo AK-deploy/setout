@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CheckMetaSchema, MarkSchema, RunViewSchema } from './api.js';
+import { CheckMetaSchema, MarkSchema, ProjectCreateSchema, RunViewSchema } from './api.js';
+import { DEMO_SPEC } from './demo.js';
 
 const mark = {
   n: 1,
@@ -50,5 +51,45 @@ describe('CheckMetaSchema view', () => {
   });
   it('keeps the view when present', () => {
     expect(CheckMetaSchema.parse({ ...meta, view }).view).toEqual(view);
+  });
+});
+
+describe('ProjectCreateSchema equipment and floor sheets', () => {
+  const body = {
+    name: 'Sample job',
+    spec: DEMO_SPEC,
+    anchors: [{ node: 'B2', face: 'north', height: 1.2 }],
+  };
+  const equipment = {
+    rooms: [{ name: 'Plant room', level: 1, bays: ['A1-B2'] }],
+    pads: [
+      { id: 'P-1', level: 1, x: 4, z: 4, sizeX: 5.1, sizeZ: 2.1, height: 0.15 },
+      { id: 'P-2', level: 1, x: 12, z: 4, sizeX: 2.1, sizeZ: 5.1, height: 0.15 },
+    ],
+    units: [{ tag: 'CH-01', model: 'M-100', length: 4.5, width: 1.5, height: 2, pad: 'P-1' }],
+  };
+  const sheet = { level: 1, codeX: 3, codeZ: 2 };
+
+  it('parses a body without the new fields, and leaves them out of the result', () => {
+    const r = ProjectCreateSchema.safeParse(body);
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect('equipment' in r.data).toBe(false);
+      expect('floorSheets' in r.data).toBe(false);
+    }
+  });
+  it('parses a body with two pads, one unit and one floor sheet', () => {
+    const r = ProjectCreateSchema.safeParse({ ...body, equipment, floorSheets: [sheet] });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.equipment?.pads).toHaveLength(2);
+      expect(r.data.equipment?.units).toHaveLength(1);
+      expect(r.data.floorSheets).toEqual([sheet]);
+    }
+  });
+  it('rejects nine floor sheets and accepts eight', () => {
+    const many = (n: number) => Array.from({ length: n }, () => sheet);
+    expect(ProjectCreateSchema.safeParse({ ...body, floorSheets: many(9) }).success).toBe(false);
+    expect(ProjectCreateSchema.safeParse({ ...body, floorSheets: many(8) }).success).toBe(true);
   });
 });

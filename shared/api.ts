@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ELEMENT_KINDS } from './types.js';
 import { LANGUAGE_CODES } from './languages.js';
+import { EquipmentSchema, FloorSheetPlacementSchema } from './equipment.js';
 import type { Finding } from './findings.js';
 
 /** Most elements one check will judge. Each is judged on its own close-up, so this bounds cost, not legibility. */
@@ -238,6 +239,8 @@ export const ProjectCreateSchema = z.object({
   place: z.string().max(80).default(''),
   spec: FrameSpecSchema,
   anchors: z.array(AnchorPlacementSchema).min(1).max(8),
+  equipment: EquipmentSchema.optional(),
+  floorSheets: z.array(FloorSheetPlacementSchema).max(8).optional(),
 });
 export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 
