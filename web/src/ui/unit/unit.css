@@ -34,17 +34,21 @@
 .un-fold .capband li { display: inline; }
 .un-fold .capband li + li::before { content: " "; }
 
-/* live camera: the picture, then the ink band that takes the rest of the screen */
-.un-live { height: 100vh; min-height: 0; overflow: hidden; }
-.un-live > main { flex: none; }
+/* live camera: the picture takes the height the band leaves; the band holds what it needs: the state word and Stop camera,
+   the line under it, the action. The video, the overlay canvas, the tags and the centre mark all stand in the picture. */
+.un-live { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.un-live > main { flex: 1; min-height: 0; overflow: hidden; background: var(--ink); display: flex; flex-direction: column; }
 .un-live .hdr { padding-bottom: 4px; }
-.un-live .pic { height: var(--pic-h); }
-.un-band { position: static; flex: 1; display: flex; flex-direction: column; padding: 0 0 16px; }
-.un-band .capband { padding-bottom: 0; }
-.un-band .gut { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.un-live .pic { flex: 1; min-height: 0; height: auto; max-height: none; position: relative; overflow: hidden; }
+.un-live .pic video, .un-live .pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.un-live .pic canvas { pointer-events: none; }
+.un-live .pic .un-fail { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); }
+.un-band { position: static; flex: none; display: block; padding: 8px var(--side) calc(16px + env(safe-area-inset-bottom, 0px)); }
+.un-band .capband { padding-left: 0; padding-right: 0; }
+.un-band .cap-top { align-items: flex-start; }
 .un-word { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); margin: 10px 0 2px; }
-.un-sub { font-size: var(--fs-body); line-height: var(--lh-label); }
-.un-band .btn { margin-top: 14px; }
+.un-sub { font-size: var(--fs-body); line-height: var(--lh-label); min-height: calc(var(--fs-body) * var(--lh-label)); }
+.un-band .btn { margin-top: 12px; }
 
 /* a planned pad's tag over the camera: a button of at least 48 px, paper with an ink edge, centred on its point */
 .un-tag { position: absolute; min-width: 48px; min-height: 48px; padding: 0 10px; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius); font: inherit; font-size: var(--fs-q); font-weight: 700; line-height: 1; cursor: pointer; }

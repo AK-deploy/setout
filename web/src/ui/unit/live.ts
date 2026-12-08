@@ -86,3 +86,33 @@ export function livePlace(project: Project, anchor: Anchor, frame: LivePlaceFram
     { pose: frame.pose, k: frame.k, corners: frame.corners, cornersRefined: false, focalSource: frame.calibrated ? 'caller' : 'default' },
   );
 }
+
+/** A tag's point on the camera picture, in the picture's own pixels, and whether it lies behind the camera. */
+export interface ProjectedPoint {
+  x: number;
+  y: number;
+  behind: boolean;
+}
+
+const unit = (v: number): number => Math.min(1, Math.max(0, v));
+
+/**
+ * A tag's point as fractions of the picture (0..1 across, 0..1 down), the aim that is sent for the pad.
+ * A point beyond the picture's edge is pulled onto it; a point behind the camera has no aim.
+ */
+export function tagAim(projected: ProjectedPoint, width: number, height: number): [number, number] | undefined {
+  if (projected.behind || !(width > 0) || !(height > 0)) return undefined;
+  if (!Number.isFinite(projected.x) || !Number.isFinite(projected.y)) return undefined;
+  return [unit(projected.x / width), unit(projected.y / height)];
+}
+
+/**
+ * Where a point of the camera picture (fractions of the frame) stands on the stage that shows the picture with
+ * `object-fit: cover`, in the stage's CSS pixels; `inside` is false when the point falls on the part that is cropped.
+ */
+export function coverPoint(fx: number, fy: number, frame: { width: number; height: number }, stage: { width: number; height: number }): { x: number; y: number; inside: boolean } {
+  const scale = Math.max(stage.width / frame.width, stage.height / frame.height);
+  const x = (stage.width - frame.width * scale) / 2 + fx * frame.width * scale;
+  const y = (stage.height - frame.height * scale) / 2 + fy * frame.height * scale;
+  return { x, y, inside: x >= 0 && x <= stage.width && y >= 0 && y <= stage.height };
+}

@@ -6,7 +6,7 @@ import type { Placed } from '../../../../shared/place/place';
 import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import { type Corners, type Intrinsics, type Pose, codeCorners, project as projectPoint } from '../../../../shared/pose/pose';
 import type { Anchor, Project } from '../../../../shared/types';
-import { floorElements, livePlace, tagsOf } from './live';
+import { coverPoint, floorElements, livePlace, tagAim, tagsOf } from './live';
 
 const project: Project = jobProject(SAMPLE_JOB);
 const f3 = project.anchors.find((a) => a.id === 'F3') as Anchor;
@@ -112,5 +112,40 @@ describe('the live place is the server’s rule', () => {
       expect(p.reason).toBe('between_two_pads');
       expect(p.pads).toEqual(['P-1', 'P-3']);
     }
+  });
+});
+
+describe('a tag’s point as fractions', () => {
+  it('is the point over the picture’s size', () => {
+    expect(tagAim({ x: 400, y: 300, behind: false }, 1600, 1200)).toEqual([0.25, 0.25]);
+  });
+
+  it('is pulled onto the picture when the point falls beyond its edge', () => {
+    expect(tagAim({ x: -50, y: 1500, behind: false }, 1600, 1200)).toEqual([0, 1]);
+    expect(tagAim({ x: 2000, y: -1, behind: false }, 1600, 1200)).toEqual([1, 0]);
+  });
+
+  it('is undefined for a point behind the camera, or one that is not a number', () => {
+    expect(tagAim({ x: 400, y: 300, behind: true }, 1600, 1200)).toBeUndefined();
+    expect(tagAim({ x: Number.NaN, y: 300, behind: false }, 1600, 1200)).toBeUndefined();
+  });
+});
+
+describe('the picture on its stage, object-fit cover', () => {
+  it('puts the centre of the frame at the centre of the stage', () => {
+    const p = coverPoint(0.5, 0.5, { width: 1600, height: 1200 }, { width: 360, height: 300 });
+    expect(p.x).toBeCloseTo(180, 9);
+    expect(p.y).toBeCloseTo(150, 9);
+    expect(p.inside).toBe(true);
+  });
+
+  it('crops the sides of a frame that is wider than the stage, and says so for a point on the cropped part', () => {
+    // 4:3 frame on a 1:1 stage: the scale follows the height, the left and right quarters are cropped.
+    const stage = { width: 300, height: 300 };
+    const frame = { width: 1600, height: 1200 };
+    expect(coverPoint(0.1, 0.5, frame, stage).inside).toBe(false);
+    const left = coverPoint(0.125, 0.5, frame, stage);
+    expect(left.x).toBeCloseTo(0, 9);
+    expect(left.inside).toBe(true);
   });
 });
