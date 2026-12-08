@@ -1,0 +1,76 @@
+/* Project group of the setup area: the reader's two parts. The phone rules come first; the reference draws only the wide frame, so its rules are written under .wide. */
+
+/* the way in */
+.rd-upload { cursor: pointer; }
+.rd-upload[aria-disabled="true"] { border-style: dashed; cursor: default; }
+.rd-start { padding: 12px var(--side) 0; }
+.rd-start-act { display: grid; gap: 10px; margin-top: 16px; }
+.rd-sheet { display: block; width: 100%; height: auto; }
+.rd-sheet--pdf { height: 100%; border: 0; }
+
+/* one value, one row */
+.rd-row { display: grid; grid-template-columns: 1fr; row-gap: 4px; padding: 10px var(--side); }
+.rd-label { font-size: var(--fs-q); color: var(--ink2); }
+.loud .rd-label { font-weight: 600; color: var(--ink); }
+.rd-val { display: flex; align-items: center; gap: 8px; }
+.rd-val input { flex: 1; min-width: 0; min-height: 52px; padding: 8px 12px; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius); font-size: var(--fs-body); font-weight: 600; }
+.rd-unit { font-size: var(--fs-q); color: var(--ink2); }
+.rd-chars { font-size: var(--fs-q); }
+.rd-confirm { min-height: 48px; }
+
+/* what code found, in words, under the row it belongs to */
+.rd-open { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 0 var(--side) 2px; font-size: var(--fs-body); line-height: 1.35; }
+.rd-open .chain { flex: none; }
+
+/* the frame: sheet and values side by side */
+.wide.rd { grid-template-columns: 640fr 640fr; font-size: var(--fs-body); }
+.rd .wide-pic { padding: 10px 0 0; }
+.rd .hdr { padding: 0 var(--side) 10px; }
+.rd .hdr-proj { grid-column: 1; }
+.wide .rd-sheet { width: 608px; margin-left: 16px; }
+.rd .wide-side { overflow: hidden; padding: 10px 0 12px; }
+.rd-list { flex: 1; min-height: 0; overflow: auto; }
+
+.rd-head { font-size: var(--fs-answer); font-weight: 700; line-height: 1.2; padding: 0 var(--side) 2px; }
+.rd-group { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; padding: 4px var(--side) 0; }
+
+.wide .rd-row { grid-template-columns: 176px 254px 1fr; column-gap: 10px; align-items: center; min-height: 27px; padding: 0 var(--side); font-size: var(--fs-q); line-height: 1.3; }
+.wide .rd-row.loud { grid-template-columns: 176px 150px 1fr auto; min-height: 40px; font-size: var(--fs-body); }
+.wide .rd-row.form { grid-template-columns: 250px 250px; min-height: 40px; }
+.wide .rd-label { font-weight: 400; color: var(--ink); }
+.wide .loud .rd-label { font-weight: 600; }
+.wide .rd-val { gap: 6px; }
+.wide .rd-val input { width: 100%; min-height: 0; height: 24px; padding: 0 6px; font-size: var(--fs-q); line-height: 1; }
+.wide .loud .rd-val input { height: 38px; border-width: 3px; padding: 0 5px; font-size: var(--fs-body); }
+.wide .form .rd-val input { height: 34px; }
+.wide .rd-val input::placeholder { color: var(--ink2); font-weight: 400; opacity: 1; }
+.wide .rd-unit { flex: none; min-width: 24px; font-size: inherit; }
+.wide .loud .rd-unit { min-width: 26px; }
+.rd-q { color: var(--ink2); }
+.rd-chars { quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
+.rd-q .rd-chars + .rd-chars { margin-left: 6px; }
+.rd-chars b { color: var(--pen); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rd-done { color: var(--ink2); display: block; }
+.rd-note { color: var(--ink); }
+.rd-act1 { display: flex; justify-content: flex-end; }
+.wide .rd-row .btn2 { min-height: 38px; height: 38px; padding: 0 16px; font-size: var(--fs-body); }
+
+.rd-say { padding: 0 var(--side) 4px; font-size: var(--fs-body); line-height: 1.35; }
+.rd-chains { display: flex; gap: 28px; padding: 8px var(--side) 0; }
+:lang(hi) .wide .rd-row { line-height: 1.25; }
+
+/* foot of the right column */
+.rd-foot { padding: 4px var(--side) 0; font-size: var(--fs-q); line-height: 1.4; }
+.rd-act { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+.rd-act p { line-height: 1.35; }
+.wide .rd-act .btn, .wide .rd-act .btn2 { width: auto; flex: none; padding: 6px 22px; min-height: 52px; font-size: var(--fs-btn); font-weight: 600; line-height: 1.25; }
+.wide .rd-act .btn2 { flex-direction: column; }
+.wide .rd-act .btn small, .wide .rd-act .btn2 small { display: block; font-size: 16px; font-weight: 400; line-height: 1.3; }
+
+/* start: the sentence and the two ways in, where the sheet will stand */
+.wide .rd-start { padding: 16px 48px 0 var(--side); }
+.wide .rd-start p { font-size: var(--fs-name); font-weight: 600; line-height: 1.35; }
+.wide .rd-start-act { display: flex; gap: 12px; margin-top: 22px; }
+.wide .rd-start-act .btn2 { order: 1; }
+.wide .rd-start-act .btn { order: 2; width: auto; padding: 6px 22px; }
+.wide .rd-start .notice { font-size: var(--fs-name); }
