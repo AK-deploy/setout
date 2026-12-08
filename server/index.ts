@@ -1,5 +1,6 @@
 import type { CallLog } from './ai/provider.js';
 import { createProvider } from './ai/select.js';
+import { BRAND } from '../shared/brand.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { FileStore } from './store.js';
@@ -33,4 +34,4 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 await app.listen({ port: config.port, host: config.host });
-app.log.info({ mode: provider.mode, model: provider.model, provider: config.provider, store: store.kind, ...(provider.spend ? { spend: provider.spend() } : {}) }, 'Pramaan is up');
+app.log.info({ mode: provider.mode, model: provider.model, provider: config.provider, store: store.kind, ...(provider.spend ? { spend: provider.spend() } : {}) }, `${BRAND.name} is up`);

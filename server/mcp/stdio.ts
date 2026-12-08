@@ -1,4 +1,5 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { BRAND } from '../../shared/brand.js';
 import { createProvider } from '../ai/select.js';
 import { loadConfig } from '../config.js';
 import { FileStore } from '../store.js';
@@ -34,8 +35,8 @@ try {
   process.stdin.on('close', stop);
 
   await server.connect(transport);
-  log('Pramaan MCP server is up on stdio', { mode: provider.mode, model: provider.model, store: store.kind, dataDir: config.dataDir });
+  log(`${BRAND.name} MCP server is up on stdio`, { mode: provider.mode, model: provider.model, store: store.kind, dataDir: config.dataDir });
 } catch (err) {
-  log('Pramaan MCP server could not start', failure(err));
+  log(`${BRAND.name} MCP server could not start`, failure(err));
   process.exit(1);
 }
