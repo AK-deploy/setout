@@ -5,10 +5,12 @@ import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { recall, remember } from '../lib/session';
 import { CountedField, DraftDialog, DraftNote, LanguageChips } from './DraftDialog';
-import { Notice, copyText, whatsappLink } from './bits';
+import { Notice } from './bits';
+import { copyText, whatsappLink } from './kit';
+import { BRAND } from '../../../shared/brand';
 
 export function issueText(issue: IssueFields & { assignee?: string | undefined }): string {
-  return [`*${issue.title}*`, `Location: ${issue.location}`, '', issue.description, '', `Action: ${issue.action}`, issue.assignee ? `Assigned to: ${issue.assignee}` : '', '', 'Sent from Pramaan. Visual check from a photo; confirm on site.']
+  return [`*${issue.title}*`, `Location: ${issue.location}`, '', issue.description, '', `Action: ${issue.action}`, issue.assignee ? `Assigned to: ${issue.assignee}` : '', '', `Sent from ${BRAND.name}. Visual check from a photo; confirm on site.`]
     .filter((line, i, all) => line !== '' || all[i - 1] !== '')
     .join('\n')
     .trim();

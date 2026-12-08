@@ -4,7 +4,9 @@ import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { recall, remember } from '../lib/session';
 import { DraftDialog, DraftNote, LanguageChips } from './DraftDialog';
-import { Notice, copyText, whatsappLink } from './bits';
+import { Notice } from './bits';
+import { copyText, whatsappLink } from './kit';
+import { BRAND } from '../../../shared/brand';
 
 function localDay(): string {
   const now = new Date();
@@ -12,10 +14,10 @@ function localDay(): string {
 }
 
 export function reportText(report: Report, about: { project: string; day: string; weather?: string; labour?: string }): string {
-  const section = (title: string, items: string[]) => (items.length ? [`*${title}*`, ...items.map((i) => `• ${i}`), ''] : []);
+  const section = (title: string, items: string[]) => (items.length ? [`*${title}*`, ...items.map((i) => `- ${i}`), ''] : []);
   return [
-    `*Daily Progress Report · site checks*`,
-    `${about.project} · ${about.day}`,
+    '*Daily Progress Report, site checks*',
+    `${about.project}, ${about.day}`,
     about.weather ? `Weather: ${about.weather}` : '',
     about.labour ? `Labour: ${about.labour}` : '',
     '',
@@ -23,9 +25,9 @@ export function reportText(report: Report, about: { project: string; day: string
     '',
     ...section('Safety', report.safety),
     ...section('Deviations from drawings', report.deviations),
-    ...section('Checked and matching', report.progress),
+    ...section('No difference seen', report.progress),
     ...section('Actions', report.actions),
-    'Sent from Pramaan. Visual checks from photos; confirm on site.',
+    `Sent from ${BRAND.name}. Visual checks from photos; confirm on site.`,
   ]
     .filter((line, i, all) => line !== '' || all[i - 1] !== '')
     .join('\n')
@@ -65,7 +67,7 @@ export function ReportDialog({ projectId, onClose }: { projectId: string; onClos
     ? [
         [t('Safety', 'सुरक्षा'), result.report.safety],
         [t('Deviations from drawings', 'ड्रॉइंग से अंतर'), result.report.deviations],
-        [t('Checked and matching', 'जाँचा और सही पाया'), result.report.progress],
+        [t('No difference seen', 'कोई अंतर नहीं दिखा'), result.report.progress],
         [t('Actions', 'कार्रवाई'), result.report.actions],
       ]
     : [];
