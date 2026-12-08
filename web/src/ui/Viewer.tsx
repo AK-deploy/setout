@@ -2,8 +2,8 @@ import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'rea
 import type { Answer, CheckRun } from '../../../shared/api';
 import { type Finding, isDeviation, reviewOrder } from '../../../shared/findings';
 import { KIND_LABEL } from '../../../shared/severity';
-import type { BuildingElement, ElementKind } from '../../../shared/types';
-import { KIND_COLOUR, LAYERS, type LayerId } from '../../../shared/scene/palette';
+import type { BuildingElement, ElementKind, EquipmentKind } from '../../../shared/types';
+import { KIND_COLOUR, LAYERS, type EquipmentLayerId, type LayerId } from '../../../shared/scene/palette';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
@@ -16,7 +16,7 @@ import { SeverityBox, Status } from './Status';
 import { Notice, STATUS_SCENE } from './bits';
 
 /** The Hindi word of each kind of element. The English words are KIND_LABEL in shared/severity.ts. */
-const KIND_HI: Record<ElementKind, string> = {
+const KIND_HI: Record<ElementKind | EquipmentKind, string> = {
   column: 'कॉलम',
   beam: 'बीम',
   plinth_beam: 'प्लिंथ बीम',
@@ -27,13 +27,16 @@ const KIND_HI: Record<ElementKind, string> = {
   guardrail: 'किनारे की रेलिंग',
   scaffold: 'मचान',
   props: 'प्रॉप और शटरिंग',
+  pad: 'इक्विपमेंट पैड',
+  unit: 'यूनिट',
 };
 
-const LAYER_HI: Record<LayerId, string> = {
+const LAYER_HI: Record<LayerId | EquipmentLayerId, string> = {
   structure: 'ढाँचा',
   steel: 'स्टार्टर बार',
   masonry: 'ईंट का काम',
   temporary: 'सुरक्षा और अस्थायी काम',
+  equipment: 'इक्विपमेंट',
 };
 
 /**
