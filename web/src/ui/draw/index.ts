@@ -21,3 +21,4 @@ export { keyPlan, ARROW_LENGTH, ARROW_WIDTH, BUBBLE_R, VIEW_BUBBLE_SIDE, VIEW_FR
 export type { GridLine, KeyPlanArrow, KeyPlanBubble, KeyPlanGeometry, KeyPlanLine, PlanMark, PlanViewpoint } from './keyplan';
 export { KeyPlan } from './KeyPlanView';
 export type { KeyPlanProps } from './KeyPlanView';
+export { ringItems, outlineMarks, hasDepth, scaleOfRun, viewpointOfRun, planGrid, planMarkOf } from './run';
