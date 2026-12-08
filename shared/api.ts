@@ -22,8 +22,26 @@ export const MarkSchema = z.object({
   hull: z.array(z.tuple([z.number().min(-1).max(2), z.number().min(-1).max(2)])).min(3).max(12),
   /** Share of the picture the element covers. */
   area: fraction,
+  /** Metres from the camera to the element's centre. */
+  depth: z.number().min(0).max(100000).optional(),
 });
 export type Mark = z.infer<typeof MarkSchema>;
+
+export const RunViewSchema = z.object({
+  /** Focal length in pixels of the check's pictures. */
+  focalPx: z.number().min(1).max(100000),
+  /** The median distance, in metres, to the elements judged. */
+  atM: z.number().min(0.01).max(100000),
+  /** The camera on plan in model metres (x, z). */
+  eye: z.tuple([z.number(), z.number()]),
+  /** Where the camera looks, on plan (x, z): normalised, or [0, 0] for a camera that looks straight down. */
+  towards: z.tuple([z.number(), z.number()]),
+  /** Only for an uploaded photograph. */
+  outlineErrorCm: z.number().min(0).max(100000).optional(),
+  /** The distance to the printed code. */
+  codeDistanceM: z.number().min(0).max(100000).optional(),
+});
+export type RunView = z.infer<typeof RunViewSchema>;
 
 export const CheckMetaSchema = z.object({
   projectId: z.string().min(1).max(64),
@@ -32,6 +50,7 @@ export const CheckMetaSchema = z.object({
   marks: z.array(MarkSchema).min(1).max(MAX_MARKS),
   width: z.number().int().min(160).max(4096),
   height: z.number().int().min(160).max(4096),
+  view: RunViewSchema.optional(),
 });
 export type CheckMeta = z.infer<typeof CheckMetaSchema>;
 
@@ -80,7 +99,7 @@ export interface CheckRun {
   projectName: string;
   anchorId: string;
   source: CheckMeta['source'];
-  /** `live` when a real model answered, `standin` when the offline stand-in did. */
+  /** `live` when a real model answered. `standin` is the stored word for no model connected: such a check holds no findings. */
   mode: 'live' | 'standin';
   model: string;
   appVersion: string;
@@ -100,6 +119,9 @@ export interface CheckRun {
   images: { photo: string; design: string };
   /** Model calls of this check that gave no answer, one entry per kind of failure. */
   modelFailures?: ModelFailureCount[];
+  view?: RunView;
+  /** How many first-look calls the check made and how many got no answer. Absent on a check with no model and on checks stored earlier. */
+  firstLooks?: { calls: number; failed: number };
 }
 
 export const DecisionSchema = z.object({
@@ -224,6 +246,7 @@ export const ELEMENT_KIND_ENUM = z.enum(ELEMENT_KINDS);
 export interface Health {
   ok: true;
   version: string;
+  /** `standin` is the stored word for no model connected: such a check holds no findings. */
   mode: 'live' | 'standin';
   model: string;
   store: string;
