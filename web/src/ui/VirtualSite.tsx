@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
+import { useMemo, useRef, useState } from 'react';
 import type { CheckRun } from '../../../shared/api';
-import { DEMO_DEFECTS, applyDefects } from '../../../shared/demo';
+import { BRAND } from '../../../shared/brand';
+import { DEMO_DEFECTS } from '../../../shared/demo';
 import type { Anchor } from '../../../shared/types';
-import { type Capture, DesignScenes, capture, renderToCanvas, toJpeg } from '../check/capture';
+import type { Capture } from '../check/capture';
 import { SCOPES, type Scope } from '../../../shared/check/marks';
 import { type Stage, sendCheck } from '../check/run';
 import { type Score, scoreCheck } from '../check/score';
-import { buildSite } from '../scene/site';
 import { ApiFailure } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { getDemo } from '../lib/project';
@@ -23,41 +22,15 @@ import { Disclosure, Section } from './Surface';
 import { SegmentedControl } from './SegmentedControl';
 import { MarkerDisc } from './Marker';
 import { Notice } from './bits';
+import { SiteView, type SiteViewHandle } from './capture/SiteView';
 import { SimulatedPlate, SimulatedRow, StampBox, StandInResultRow } from './Stamp';
-
-// The capture is larger than the screen view: each element is judged on a crop of it.
-const W = 1600;
-const H = 1200;
-// The lens of a typical phone's main camera: focal length 0.78 of the frame's long side. The
-// live view and the server's photo check assume the same when a camera says nothing of its own.
-const FOV = (2 * Math.atan(H / 2 / (0.78 * W)) * 180) / Math.PI;
-
-interface View {
-  renderer: THREE.WebGLRenderer;
-  camera: THREE.PerspectiveCamera;
-  site: ReturnType<typeof buildSite>;
-  designs: DesignScenes;
-  yaw: number;
-  pitch: number;
-  draw: () => void;
-}
-
-function lookFrom(anchor: Anchor): { yaw: number; pitch: number } {
-  const eye = anchor.stand?.eye ?? [0, 1.6, 10];
-  const target = anchor.stand?.target ?? [0, 3, 0];
-  const dx = target[0] - eye[0];
-  const dy = target[1] - eye[1];
-  const dz = target[2] - eye[2];
-  return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
-}
 
 /** The simulated as-built site: stand on a spot, look round, and run a real check against the drawings. */
 export function VirtualSite() {
   const { t } = useT();
   const project = getDemo();
   const spots = useMemo(() => project.anchors.filter((a) => a.kind === 'upright'), [project]);
-  const host = useRef<HTMLDivElement>(null);
-  const view = useRef<View>(undefined);
+  const site = useRef<SiteViewHandle>(null);
   const [spot, setSpot] = useState(spots[0]?.id ?? 'P1');
   const [scope, setScope] = useState<Scope>(SCOPES[0] as Scope);
   const [storey, setStorey] = useState<number | 'all'>('all');
@@ -74,122 +47,15 @@ export function VirtualSite() {
   const [dragged, setDragged] = useState(false);
   const captured = useRef<Capture>(undefined);
 
-  useEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-    } catch {
-      setUnsupported(true);
-      return;
-    }
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    el.appendChild(renderer.domElement);
-    const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.1, 400);
-    camera.rotation.order = 'YXZ';
-    const site = buildSite(project, applyDefects(project.elements, DEMO_DEFECTS), (anchorId) => `${location.origin}/a/${project.id}/${anchorId}`);
-    const designs = new DesignScenes(project);
-    let queued = 0;
-    const v: View = {
-      renderer,
-      camera,
-      site,
-      designs,
-      yaw: 0,
-      pitch: 0,
-      draw() {
-        if (queued) return;
-        queued = requestAnimationFrame(() => {
-          queued = 0;
-          camera.rotation.set(v.pitch, v.yaw, 0);
-          renderer.render(site.scene, camera);
-        });
-      },
-    };
-    view.current = v;
-    const resize = () => {
-      if (el.clientWidth === 0) return;
-      renderer.setSize(el.clientWidth, el.clientHeight, false);
-      v.draw();
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(el);
-    resize();
-
-    let drag: { x: number; y: number; yaw: number; pitch: number } | undefined;
-    const canvas = renderer.domElement;
-    const down = (e: PointerEvent) => {
-      drag = { x: e.clientX, y: e.clientY, yaw: v.yaw, pitch: v.pitch };
-      canvas.setPointerCapture(e.pointerId);
-    };
-    const move = (e: PointerEvent) => {
-      if (!drag) return;
-      setDragged(true);
-      const k = ((FOV * Math.PI) / 180 / el.clientHeight) * 1.1;
-      v.yaw = drag.yaw + (e.clientX - drag.x) * k;
-      v.pitch = Math.min(1.2, Math.max(-1.2, drag.pitch + (e.clientY - drag.y) * k));
-      v.draw();
-    };
-    const up = () => {
-      drag = undefined;
-    };
-    canvas.addEventListener('pointerdown', down);
-    canvas.addEventListener('pointermove', move);
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
-
-    return () => {
-      cancelAnimationFrame(queued);
-      observer.disconnect();
-      canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', up);
-      canvas.removeEventListener('pointercancel', up);
-      site.dispose();
-      designs.dispose();
-      renderer.dispose();
-      canvas.remove();
-      view.current = undefined;
-    };
-  }, [project]);
-
-  // Step to the chosen spot and face the building.
-  useEffect(() => {
-    const v = view.current;
-    const anchor = spots.find((a) => a.id === spot);
-    if (!v || !anchor?.stand) return;
-    v.camera.position.fromArray(anchor.stand.eye);
-    const look = lookFrom(anchor);
-    v.yaw = look.yaw;
-    v.pitch = look.pitch;
-    v.draw();
-  }, [spot, spots]);
-
-  const turn = (dyaw: number, dpitch: number) => {
-    const v = view.current;
-    if (!v) return;
-    setDragged(true);
-    v.yaw += dyaw;
-    v.pitch = Math.min(1.2, Math.max(-1.2, v.pitch + dpitch));
-    v.draw();
-  };
-
   const check = async () => {
-    const v = view.current;
-    if (!v || stage) return;
+    if (stage) return;
     setError(undefined);
     setRun(undefined);
     setScore(undefined);
     setActive(undefined);
     try {
-      v.camera.rotation.set(v.pitch, v.yaw, 0);
-      v.camera.updateMatrixWorld();
-      const photo = renderToCanvas(v.renderer, v.site.scene, v.camera, W, H);
-      const cap = capture({ renderer: v.renderer, designs: v.designs, camera: v.camera, photo, scope, storey });
-      v.draw();
+      const cap = site.current?.capture(scope, storey);
+      if (!cap) return;
       if (cap.marks.length === 0) {
         setError(t('Nothing in this scope is in view from here. Turn towards the building, or choose another scope or floor.', 'इस दायरे का कुछ भी यहाँ से नहीं दिख रहा। इमारत की ओर घूमें, या दूसरा दायरा या मंज़िल चुनें।'));
         return;
@@ -212,15 +78,11 @@ export function VirtualSite() {
 
   /** Save what the camera sees as a JPEG, for checking through the photo route or an agent. */
   const savePhoto = async () => {
-    const v = view.current;
-    if (!v) return;
-    v.camera.rotation.set(v.pitch, v.yaw, 0);
-    v.camera.updateMatrixWorld();
-    const blob = await toJpeg(renderToCanvas(v.renderer, v.site.scene, v.camera, W, H), 0.92);
-    v.draw();
+    if (!site.current) return;
+    const blob = await site.current.photo();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `pramaan-${project.id}-${spot}.jpg`;
+    link.download = `${BRAND.slug}-${project.id}-${spot}.jpg`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   };
@@ -299,21 +161,14 @@ export function VirtualSite() {
               caption={`${current ? spotParts(current)[1] : ''}. ${t('Simulated view of the block from this spot, drawn by code. Not a photo.', 'इस जगह से ब्लॉक का नक़ली दृश्य, कोड से बना। फ़ोटो नहीं।')}`}
             >
               <div className="vsite-canvas">
-                <div
-                  ref={host}
+                <SiteView
+                  ref={site}
+                  project={project}
+                  spot={spot}
                   className="vsite-view"
-                  tabIndex={0}
-                  role="application"
-                  aria-label={t('Simulated site. Drag, or use the arrow keys, to look around.', 'नक़ली साइट। देखने के लिए खींचें या तीर कुंजियाँ दबाएँ।')}
-                  onKeyDown={(e) => {
-                    const step = 0.08;
-                    if (e.key === 'ArrowLeft') turn(step, 0);
-                    else if (e.key === 'ArrowRight') turn(-step, 0);
-                    else if (e.key === 'ArrowUp') turn(0, step);
-                    else if (e.key === 'ArrowDown') turn(0, -step);
-                    else return;
-                    e.preventDefault();
-                  }}
+                  label={t('Simulated site. Drag, or use the arrow keys, to look around.', 'नक़ली साइट। देखने के लिए खींचें या तीर कुंजियाँ दबाएँ।')}
+                  onTurn={() => setDragged(true)}
+                  onUnsupported={() => setUnsupported(true)}
                 />
                 <SimulatedPlate />
                 {!dragged && <span className="vsite-hint">{t('Drag to look around', 'देखने के लिए खींचें')}</span>}
