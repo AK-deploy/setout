@@ -1,0 +1,24 @@
+/* The scoreboard page: one column on the wide frame, ruled table, the lines under it. */
+.wide.sb-page { display: block; height: auto; min-height: 100vh; overflow: visible; padding: 0 24px 20px; }
+.sb-page .wide-pic, .sb-page .wide-side { height: auto; display: block; padding: 0; overflow: visible; }
+.sb-hdr.hdr { height: 44px; display: flex; align-items: center; gap: 16px; padding: 0; }
+.sb-hdr .lang { margin: 0 -10px 0 auto; }
+.sb-page .gut { padding: 0; }
+.sb-page .answer { line-height: 1.25; margin: 2px 0 0; }
+.sb-page .rest { margin: 0 0 10px; }
+.sb-table.tbl th, .sb-table.tbl td { height: 42px; padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-body); white-space: normal; }
+.sb-table.tbl thead th { height: 36px; font-size: var(--fs-q); }
+.sb-table.tbl tbody th { font-weight: 400; }
+.sb-table.tbl td { font-weight: 600; }
+.sb-table.tbl td.sb-no { font-weight: 400; color: var(--ink2); }
+.sb-table.tbl td.sb-no b { color: var(--ink); font-weight: 600; margin-right: 10px; }
+.sb-table td span { display: block; }
+.sb-table .sb-m { width: 31%; }
+.sb-table { min-width: 960px; }
+.sb-under { margin-top: 12px; line-height: 1.5; }
+.sb-loose { font-weight: 600; }
+.sb-seal { display: flex; flex-wrap: wrap; column-gap: 28px; }
+.sb-seal span { overflow-wrap: anywhere; }
+@media (max-width: 1023px) {
+  .wide.sb-page { overflow-x: auto; }
+}
