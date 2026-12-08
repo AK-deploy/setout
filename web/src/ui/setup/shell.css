@@ -13,3 +13,22 @@
 .wide .sh-is { margin-top: 28px; }
 .sp-pic canvas { display: block; width: 100%; height: 100%; }
 .wide.sh-start .wide-pic .sp-pic { flex: 1 1 0; min-height: 0; height: auto; }   /* the picture takes what the caption band leaves of the column */
+
+/* The model part of the shell sheet: the viewer's canvas, the floor control, the element's data and the question. */
+.sh-canvas { position: relative; width: 100%; height: var(--sh-canvas-h, 210px); background: var(--paper); overflow: hidden; }
+.wide .sh-canvas { flex: 1; height: auto; }
+.sh-seg { display: flex; border: 2px solid var(--ink); border-radius: var(--radius); overflow-x: auto; }
+.sh-seg button { flex: 1 0 48px; min-height: 48px; background: var(--paper); border: 0; font-size: var(--fs-body); font-weight: 600; }
+.sh-seg button:first-child { flex-grow: 1.6; }
+.sh-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.sh-segwrap { padding: 10px var(--side) 0; }
+.wide .sh-seg { max-width: 420px; }
+.wide .sh-seg button { min-height: 44px; }
+.sh-el-head { padding-top: 12px; }
+.sh-dl { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; margin-top: 8px; line-height: var(--lh-label); }
+.sh-dl dt { color: var(--ink2); font-size: var(--fs-q); align-self: baseline; }
+.sh-dl dd { font-weight: 600; }
+.sh-last { margin-top: 4px; line-height: var(--lh-run); }
+.sh-ask { margin-top: 16px; }
+.sh-ans { margin-top: 10px; line-height: var(--lh-run); }
+.sh-ans .q { display: block; }
