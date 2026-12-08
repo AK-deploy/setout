@@ -17,8 +17,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { LanguageProvider } from './lib/i18n';
+import { BRAND } from '../../shared/brand';
 
 mountLooks({ old: oldCss, next: `${tokensCss}\n${systemCss}` });
+document.title = `${BRAND.name}: ${BRAND.line.en}`;
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
