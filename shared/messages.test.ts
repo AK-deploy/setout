@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BRAND } from './brand.js';
 import { STATUS_LABEL } from './findings.js';
 import {
   MESSAGE_WORDS,
@@ -7,9 +8,11 @@ import {
   endSentence,
   findingLine,
   findingTitle,
+  issueMessage,
   limitsLine,
   messageDate,
   passLine,
+  reportMessage,
   shortCheckId,
   simulatedLine,
   standards,
@@ -159,6 +162,176 @@ describe('message wording', () => {
       expect(s).not.toMatch(/[←-⇿⟰-⟿⤀-⥿]/);
       expect(s).not.toContain('Pramaan');
       expect(s).not.toContain('प्रमाण');
+    }
+  });
+});
+
+const F19 = {
+  severity: 'high',
+  reference: 'IS 456:2000 (plain and reinforced concrete); IS 13920:2016 (ductile detailing)',
+  decision: { verdict: 'confirmed', at: '2026-12-08T10:11:00.000Z' },
+} as const;
+
+const EN_ISSUE = {
+  language: 'en',
+  project: 'Shanti Residency · Block A',
+  day: '2026-12-08',
+  finding: F19,
+  title: 'Column B3, second floor: Not built',
+  seen: 'The drawing shows a column here. The picture shows none.',
+  action: 'Inspect on site today and report to the structural engineer or safety officer before work continues here.',
+  simulated: true,
+  checkId: 'k3f9a2c71d0e4b86a5c1',
+};
+
+const HI_ISSUE = {
+  ...EN_ISSUE,
+  language: 'hi',
+  title: 'कॉलम B3, दूसरी मंज़िल: नहीं बना',
+  seen: 'ड्रॉइंग में यहाँ कॉलम है। तस्वीर में नहीं दिखा।',
+  action: 'आज साइट पर देखें। यहाँ काम आगे बढ़ने से पहले स्ट्रक्चरल इंजीनियर या सेफ़्टी ऑफ़िसर को बताएँ।',
+};
+
+const EN_REPORT = {
+  language: 'en',
+  project: 'Shanti Residency · Block A',
+  day: '2026-12-08',
+  simulated: true,
+  report: {
+    headline: '75 elements checked. 5 of 75 need a person.',
+    safety: ['Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.'],
+    deviations: ['Slab bay B2-C3, second floor: Not built. Confirmed by a person.', 'Column B3, second floor: Not built. Not yet confirmed by a person.'],
+    progress: ['No difference seen: 70. That is not a sign‑off.'],
+    actions: ['Send the structural deviations to the structural engineer and hold the next pour in those bays.'],
+  },
+};
+
+describe('the issue as one text', () => {
+  it('the issue in English, line for line', () => {
+    expect(issueMessage(EN_ISSUE)).toBe(
+      [
+        'Setout site check. Shanti Residency Block A, 8 Dec 2026.',
+        'Column B3, second floor: Not built.',
+        'The drawing shows a column here. The picture shows none.',
+        'High severity. Standard: IS 456:2000, IS 13920:2016.',
+        'Confirmed by a person.',
+        'To do: Inspect on site today and report to the structural engineer or safety officer before work continues here.',
+        'Simulated site, drawn by code, not a photo.',
+        'Visual check, not a survey. Confirm on site.',
+        'Check k3f9a2c7',
+      ].join('\n'),
+    );
+  });
+
+  it('the issue in Hindi, line for line', () => {
+    expect(issueMessage(HI_ISSUE)).toBe(
+      [
+        'Setout साइट जाँच। Shanti Residency Block A, 8 दिसंबर 2026।',
+        'कॉलम B3, दूसरी मंज़िल: नहीं बना।',
+        'ड्रॉइंग में यहाँ कॉलम है। तस्वीर में नहीं दिखा।',
+        'गंभीर। स्टैंडर्ड: IS 456:2000, IS 13920:2016।',
+        'इंसान ने पुष्टि की।',
+        'करना है: आज साइट पर देखें। यहाँ काम आगे बढ़ने से पहले स्ट्रक्चरल इंजीनियर या सेफ़्टी ऑफ़िसर को बताएँ।',
+        'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।',
+        'यह देखकर की गई जाँच है, सर्वे नहीं। साइट पर पुष्टि करें।',
+        'जाँच k3f9a2c7',
+      ].join('\n'),
+    );
+  });
+
+  it('the name is the constant', () => {
+    const issue = [issueMessage(EN_ISSUE), issueMessage(HI_ISSUE)];
+    const day = [reportMessage(EN_REPORT), reportMessage({ ...EN_REPORT, language: 'hi' })];
+    for (const m of [...issue, ...day]) {
+      expect(m.split('\n')[0]?.startsWith(BRAND.name)).toBe(true);
+      for (const line of m.split('\n')) expect(line).not.toContain('Pramaan');
+    }
+  });
+
+  it('not confirmed, a real photograph, an assignee', () => {
+    const en = issueMessage({ ...EN_ISSUE, finding: { ...F19, decision: undefined }, simulated: false, assignee: ' Site supervisor ' }).split('\n');
+    expect(en[4]).toBe('Not yet confirmed by a person.');
+    expect(en.some((l) => l.startsWith('Simulated site'))).toBe(false);
+    expect(en[5]?.startsWith('To do: ')).toBe(true);
+    expect(en[6]).toBe('Assign to: Site supervisor');
+    const hi = issueMessage({ ...HI_ISSUE, simulated: false, assignee: ' Site supervisor ' }).split('\n');
+    expect(hi[6]).toBe('किसे सौंपें: Site supervisor');
+    expect(issueMessage({ ...EN_ISSUE, assignee: '   ' })).toBe(issueMessage(EN_ISSUE));
+  });
+
+  it('no severity, no standard', () => {
+    const none = issueMessage({ ...EN_ISSUE, finding: { ...F19, severity: 'none', reference: '' } }).split('\n');
+    expect(none).toHaveLength(8);
+    expect(none.some((l) => l.startsWith('Standard') || l.endsWith('severity.'))).toBe(false);
+    const medium = issueMessage({ ...EN_ISSUE, finding: { ...F19, severity: 'medium', reference: '' } }).split('\n');
+    expect(medium[3]).toBe('Medium severity.');
+  });
+
+  it("a language with no wording gets the fixed lines in English and keeps the model's lines", () => {
+    const lines = issueMessage({ ...EN_ISSUE, language: 'ta', title: 'தூண் B3: கட்டப்படவில்லை', seen: 'வரைபடத்தில் தூண் உள்ளது.', action: 'இன்று தளத்தில் பார்க்கவும்.' }).split('\n');
+    expect(lines[0]).toBe('Setout site check. Shanti Residency Block A, 8 Dec 2026.');
+    expect(lines[1]).toBe('தூண் B3: கட்டப்படவில்லை.');
+    expect(lines[2]).toBe('வரைபடத்தில் தூண் உள்ளது.');
+    expect(lines[3]).toBe('High severity. Standard: IS 456:2000, IS 13920:2016.');
+    expect(lines[5]).toBe('To do: இன்று தளத்தில் பார்க்கவும்.');
+  });
+
+  it('a brace typed by a person stays', () => {
+    expect(issueMessage({ ...EN_ISSUE, action: 'Fix {this}' }).split('\n')).toContain('To do: Fix {this}');
+  });
+});
+
+describe('the day report as one text', () => {
+  it('the day report in English', () => {
+    expect(reportMessage(EN_REPORT)).toBe(
+      [
+        'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
+        '75 elements checked. 5 of 75 need a person.',
+        'Safety: 1',
+        'Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.',
+        'Differences: 2',
+        'Slab bay B2-C3, second floor: Not built. Confirmed by a person.',
+        'Column B3, second floor: Not built. Not yet confirmed by a person.',
+        'No difference seen: 70. That is not a sign‑off.',
+        'To do: Send the structural deviations to the structural engineer and hold the next pour in those bays.',
+        'Simulated site, drawn by code, not a photo.',
+        'Visual check, not a survey. Confirm on site.',
+      ].join('\n'),
+    );
+  });
+
+  it('the day report in Hindi', () => {
+    const line = 'स्लैब बे B2-C3, दूसरी मंज़िल: नहीं बना। इंसान ने पुष्टि की।';
+    const lines = reportMessage({
+      language: 'hi',
+      project: 'Shanti Residency · Block A',
+      day: '2026-12-08',
+      simulated: false,
+      report: { headline: '75 एलिमेंट जाँचे गए। 75 में से 5 को इंसान देखे।', safety: [], deviations: [line], progress: ['कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।'], actions: ['आज साइट पर देखें।'] },
+    }).split('\n');
+    expect(lines).toEqual([
+      'Setout साइट जाँच, दिन की रिपोर्ट। Shanti Residency Block A, 8 दिसंबर 2026।',
+      '75 एलिमेंट जाँचे गए। 75 में से 5 को इंसान देखे।',
+      'सेफ़्टी: 0',
+      'अंतर: 1',
+      line,
+      'कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।',
+      'करना है: आज साइट पर देखें।',
+      'यह देखकर की गई जाँच है, सर्वे नहीं। साइट पर पुष्टि करें।',
+    ]);
+  });
+
+  it('a day with no check', () => {
+    const lines = reportMessage({ language: 'en', project: 'Shanti Residency · Block A', day: '2026-12-08', simulated: false, report: { headline: '0 elements checked.', safety: [], deviations: [], progress: [], actions: [] } }).split('\n');
+    expect(lines).toEqual(['Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.', '0 elements checked.', 'Visual check, not a survey. Confirm on site.']);
+  });
+
+  it('no check id in a day report', () => {
+    for (const lang of ['en', 'hi']) {
+      for (const line of reportMessage({ ...EN_REPORT, language: lang }).split('\n')) {
+        expect(line.startsWith('Check ')).toBe(false);
+        expect(line.startsWith('जाँच ')).toBe(false);
+      }
     }
   });
 });

@@ -4,9 +4,11 @@
  * The server and the browser import this one module. Hindi has not been read by a native reviewer.
  */
 
+import type { Report } from './api.js';
+import { BRAND } from './brand.js';
 import { type Finding, type FindingStatus, STATUS_LABEL } from './findings.js';
-import { type WordedLanguage } from './languages.js';
-import { WORDS, fill, kindPair, needLine, splitLabel, whereText } from './words.js';
+import { type WordedLanguage, wordedLanguage } from './languages.js';
+import { WORDS, fill, kindPair, needLine, plain, splitLabel, whereText } from './words.js';
 
 export interface MessageWords {
   /** The mark that ends a sentence. */
@@ -167,4 +169,75 @@ export function limitsLine(lang: WordedLanguage): string {
 
 export function simulatedLine(lang: WordedLanguage): string {
   return WORDS.limitSim[lang];
+}
+
+export interface IssueMessageInput {
+  /** The crew language code. */
+  language: string;
+  /** The project's name as stored; the middle dot is taken out here. */
+  project: string;
+  /** The local day of the check, YYYY-MM-DD. */
+  day: string;
+  finding: Pick<Finding, 'severity' | 'reference' | 'decision'>;
+  /** Line 2 without its final mark: the draft's `title`. */
+  title: string;
+  /** {what_was_seen}: the draft's `description`. */
+  seen: string;
+  /** {action}: the draft's `action`. */
+  action: string;
+  assignee?: string;
+  /** True when the check ran on the virtual site. */
+  simulated: boolean;
+  checkId: string;
+}
+
+/** The issue as one text, line by line as messages.md lays it out. Free text is joined, never passed through fill(), so a brace typed by a person stays. */
+export function issueMessage(input: IssueMessageInput): string {
+  const lang = wordedLanguage(input.language);
+  const w = MESSAGE_WORDS[lang];
+  const std = standards(input.finding.reference);
+  const severity = [input.finding.severity === 'none' ? '' : `${w.severity[input.finding.severity]}${w.stop}`, std ? `${w.standard}${std}${w.stop}` : ''].filter(Boolean).join(' ');
+  const assignee = (input.assignee ?? '').trim();
+  const lines = [
+    fill(w.siteCheck, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }),
+    endSentence(input.title, lang),
+    input.seen.trim(),
+    severity,
+    confirmedState(input.finding, lang),
+    w.todo + input.action.trim(),
+    assignee ? w.assign + assignee : '',
+    input.simulated ? simulatedLine(lang) : '',
+    limitsLine(lang),
+    fill(w.check, { id: shortCheckId(input.checkId) }),
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+export interface ReportMessageInput {
+  language: string;
+  project: string;
+  /** YYYY-MM-DD. */
+  day: string;
+  /** The report as the server returned it. */
+  report: Report;
+  /** True when at least one of the day's checks ran on the virtual site. */
+  simulated: boolean;
+}
+
+/** The day report as one text. It carries no check id: a day can hold several checks. */
+export function reportMessage(input: ReportMessageInput): string {
+  const lang = wordedLanguage(input.language);
+  const w = MESSAGE_WORDS[lang];
+  const r = input.report;
+  const lines = [fill(w.dayReport, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }), r.headline];
+  const noCheck = r.safety.length === 0 && r.deviations.length === 0 && r.progress.length === 0 && r.actions.length === 0;
+  if (!noCheck) {
+    lines.push(fill(w.safety, { n: r.safety.length }), ...r.safety);
+    lines.push(fill(w.differences, { n: r.deviations.length }), ...r.deviations);
+    lines.push(...r.progress);
+    for (const a of r.actions) lines.push(w.todo + a);
+  }
+  if (input.simulated) lines.push(simulatedLine(lang));
+  lines.push(limitsLine(lang));
+  return lines.filter(Boolean).join('\n');
 }
