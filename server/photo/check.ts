@@ -127,6 +127,7 @@ const POSE_ADVICE: Record<PoseRefusal, string> = {
   tilted: 'Hold the phone upright, check the sheet is fixed plumb, and take the photo again.',
   no_solution: 'Take the photo again with the whole sheet in view.',
   too_uncertain: 'Stand closer to the sheet, about 1 m from it and a step to one side rather than square in front, or send the photo at its full resolution.',
+  too_low: 'Stand over the unit and aim down at it. Take the photo again.',
 };
 
 interface Decoded {

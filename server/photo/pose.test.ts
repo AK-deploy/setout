@@ -1,12 +1,15 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { demoProject } from '../../shared/demo.js';
-import { type Mat3, type V3, mul3, rodrigues, rotationAngle } from '../../shared/pose/linalg.js';
-import { type Corners, type Intrinsics, type Pose, codeCorners, project } from '../../shared/pose/pose.js';
+import { type Mat3, type V3, cross, mul3, mulVec, norm, rodrigues, rotationAngle, transpose3 } from '../../shared/pose/linalg.js';
+import { cameraElevationDeg } from '../../shared/place/flat.js';
+import { SAMPLE_JOB } from '../../shared/place/sample.js';
+import { jobProject } from '../../shared/place/job.js';
+import { type Corners, type Intrinsics, type Pose, type Pt, codeCorners, project } from '../../shared/pose/pose.js';
 import { cameraPosition, lookAt, projectPoint } from '../render/raster.js';
 import { sheetAxes } from '../render/synthetic.js';
 import { FILM_DIAGONAL_MM, focalLength35, focalPixelsFrom35 } from './exif.js';
-import { ASSUMED_CORNER_NOISE, DEFAULT_FOCAL, MAX_OUTLINE_SPREAD_M, MIN_CODE_PX, chooseFocal, codeSidePx, modelCamera, outlineSpread, rollDeg, solveCode, toCodeFrame, trustedPose } from './pose.js';
+import { ASSUMED_CORNER_NOISE, DEFAULT_FOCAL, MAX_OUTLINE_SPREAD_M, MIN_CODE_PX, MIN_FLAT_ELEVATION_DEG, MIN_MIRROR_ERROR_PX, chooseFocal, codeSidePx, modelCamera, outlineSpread, rollDeg, sheetLie, solveCode, toCodeFrame, trustedPose } from './pose.js';
 
 const SIZE = 0.16;
 
@@ -280,5 +283,160 @@ describe('refusals', () => {
     const level = lookAt([0.5, 0.2, 1.2], BUILDING, k.f, 1600, 1200, 10);
     const levelCorners = codeCorners(SIZE).map((p) => project({ r: level.r, t: level.t }, k, p)) as Corners;
     expect('refused' in trustedPose(levelCorners, k, SIZE)).toBe(false);
+  });
+});
+
+describe('a sheet that lies flat', () => {
+  const job = jobProject(SAMPLE_JOB);
+  const f3 = job.anchors.find((a) => a.id === 'F3');
+  if (!f3) throw new Error('the sample job has no F3');
+
+  /** A camera at `c` looking at `l` in the code's frame (z out of the paper), world up being the code's z. */
+  function lookPose(c: V3, l: V3): Pose {
+    const unit = (v: V3): V3 => {
+      const n = norm(v);
+      return [v[0] / n, v[1] / n, v[2] / n];
+    };
+    const z = unit([l[0] - c[0], l[1] - c[1], l[2] - c[2]]);
+    const x = unit(cross(z, [0, 0, 1]));
+    const y = cross(z, x);
+    const r: Mat3 = [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]];
+    const rc = mulVec(r, c);
+    return { r, t: [-rc[0], -rc[1], -rc[2]] };
+  }
+
+  /** The point where the pixel's ray meets the plane at height h above the paper, in the code's frame. */
+  function backProject(pose: Pose, k: Intrinsics, px: Pt, h: number): V3 {
+    const rt = transpose3(pose.r);
+    const c = mulVec(rt, [-pose.t[0], -pose.t[1], -pose.t[2]]);
+    const d = mulVec(rt, [(px[0] - k.cx) / k.f, (px[1] - k.cy) / k.f, 1]);
+    const s = (h - c[2]) / d[2];
+    return [c[0] + s * d[0], c[1] + s * d[1], h];
+  }
+
+  const CODE = 0.06;
+  const HEIGHT = 0.04;
+  const POINT_FROM_CODE = 0.21;
+
+  interface View {
+    pose: Pose;
+    k: Intrinsics;
+    corners: Corners;
+    exact: Corners;
+    point: V3;
+    pointPx: Pt;
+    inFrame: boolean;
+  }
+
+  /** `count` seeded views: the camera `dist` m from the middle between the code and a point 40 mm above the table. */
+  function views(count: number, seed: number, o: { w: number; h: number; dist: number; elev: [number, number]; noise: number }): View[] {
+    const gauss = noiseSource(seed);
+    let s = seed >>> 0;
+    const rnd = () => {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+    const k: Intrinsics = { f: DEFAULT_FOCAL * o.w, cx: o.w / 2, cy: o.h / 2 };
+    const out: View[] = [];
+    for (let i = 0; i < count; i++) {
+      const az = rnd() * 2 * Math.PI;
+      const el = ((o.elev[0] + rnd() * (o.elev[1] - o.elev[0])) * Math.PI) / 180;
+      const ta = rnd() * 2 * Math.PI;
+      const point: V3 = [POINT_FROM_CODE * Math.cos(ta), POINT_FROM_CODE * Math.sin(ta), HEIGHT];
+      const mid: V3 = [point[0] / 2, point[1] / 2, 0];
+      const eye: V3 = [mid[0] + o.dist * Math.cos(el) * Math.cos(az), mid[1] + o.dist * Math.cos(el) * Math.sin(az), o.dist * Math.sin(el)];
+      const pose = lookPose(eye, mid);
+      const exact = codeCorners(CODE).map((p) => project(pose, k, p)) as Corners;
+      const pointPx = project(pose, k, point);
+      const ok = (p: Pt) => p[0] > 0 && p[0] < o.w && p[1] > 0 && p[1] < o.h;
+      const corners = exact.map(([u, v]) => [u + gauss() * o.noise, v + gauss() * o.noise]) as Corners;
+      out.push({ pose, k, corners, exact, point, pointPx, inFrame: exact.every(ok) && ok(pointPx) });
+    }
+    return out;
+  }
+
+  const NEAR = { w: 1600, h: 1200, dist: 0.6, elev: [35, 65] as [number, number], noise: ASSUMED_CORNER_NOISE };
+
+  it('knows which sheets lie flat', () => {
+    expect(sheetLie(f3)).toBe('flat');
+    expect(sheetLie(demoProject().anchors.find((a) => a.kind === 'upright') as typeof f3)).toBe('upright');
+    expect(() => modelCamera(f3, { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 1] }, { f: 1000, cx: 800, cy: 600 }, 1600, 1200)).toThrow('A flat sheet needs its project to be laid out.');
+  });
+
+  it('recovers a known camera in model metres from the exact corners of the floor sheet', () => {
+    const [px, py, pz] = f3.position;
+    const mid: V3 = [6, py, 4.5];
+    const el = (50 * Math.PI) / 180;
+    const eye: V3 = [mid[0] + 30 * Math.cos(el) * Math.cos(0.7), mid[1] + 30 * Math.sin(el), mid[2] + 30 * Math.cos(el) * Math.sin(0.7)];
+    const truth = lookAt(eye, mid, DEFAULT_FOCAL * 1600, 1600, 1200);
+    // Top-left, top-right, bottom-right, bottom-left as printed: low z is the top of the page.
+    const corners = ([[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]] as const).map(([dx, dz]) => projectPoint(truth, [px + dx, py, pz + dz])) as Corners;
+    const k: Intrinsics = { f: truth.f, cx: truth.cx, cy: truth.cy };
+    const trusted = trustedPose(corners, k, CODE, 'flat');
+    if ('refused' in trusted) throw new Error(trusted.detail);
+    const camera = modelCamera(f3, trusted.pose, k, 1600, 1200, job);
+    expect((rotationAngle(truth.r, camera.r) * 180) / Math.PI).toBeLessThan(0.01);
+    cameraPosition(camera).forEach((v, i) => expect(Math.abs(v - (eye[i] as number))).toBeLessThan(0.001));
+    // The anchor's own centre is the origin of its code frame.
+    expect(toCodeFrame(f3, f3.position, job).every((v) => Math.abs(v) < 1e-9)).toBe(true);
+  });
+
+  it('does not refuse a flat sheet for being turned', () => {
+    const all = views(500, 8122026, NEAR).filter((v) => v.inFrame);
+    expect(all.length).toBeGreaterThan(400);
+    const refused = all.map((v) => trustedPose(v.corners, v.k, CODE, 'flat')).filter((r) => 'refused' in r);
+    expect(refused).toEqual([]);
+    const tilted = all.filter((v) => {
+      const r = trustedPose(v.corners, v.k, CODE);
+      return 'refused' in r && r.refused === 'tilted';
+    });
+    expect(tilted.length).toBeGreaterThan(all.length / 2);
+  });
+
+  it('places a point on the table to about a millimetre (the experiment behind the flat rule)', () => {
+    const all = views(500, 8122026, NEAR).filter((v) => v.inFrame);
+    const off = (focalError: number) => {
+      const errs: number[] = [];
+      for (const v of all) {
+        const k = { ...v.k, f: v.k.f * (1 + focalError) };
+        const trusted = trustedPose(v.corners, k, CODE, 'flat');
+        if ('refused' in trusted) continue;
+        const est = backProject(trusted.pose, k, v.pointPx, HEIGHT);
+        errs.push(Math.hypot(est[0] - v.point[0], est[1] - v.point[1]) * 1000);
+      }
+      return errs;
+    };
+    const right = off(0);
+    expect(right.length).toBeGreaterThan(400);
+    expect(percentile(right, 0.5)).toBeLessThan(1);
+    expect(percentile(right, 0.95)).toBeLessThan(2);
+    expect(percentile(off(0.08), 0.5)).toBeGreaterThan(1.5);
+  });
+
+  it('asks for a view from above', () => {
+    const at = (elevation: number) => {
+      const v = views(1, 99, { ...NEAR, elev: [elevation, elevation], noise: 0 })[0] as View;
+      return trustedPose(v.exact, v.k, CODE, 'flat');
+    };
+    expect(MIN_FLAT_ELEVATION_DEG).toBe(20);
+    // The views aim between the code and a point beside it, so the camera is a degree higher over the code than the nominal 12.
+    const low = at(12);
+    expect(low).toEqual({ refused: 'too_low', detail: `the phone is only ${Math.round(cameraElevationDeg(views(1, 99, { ...NEAR, elev: [12, 12], noise: 0 })[0]!.pose))}° above the sheet` });
+    expect('refused' in at(25)).toBe(false);
+  });
+
+  it('refuses two tilts that both fit, and never picks one', () => {
+    const all = views(300, 4242, { w: 4000, h: 3000, dist: 2.5, elev: [75, 88], noise: ASSUMED_CORNER_NOISE }).filter((v) => v.inFrame);
+    const results = all.map((v) => ({ v, r: trustedPose(v.corners, v.k, CODE, 'flat') }));
+    const two = results.filter(({ r }) => 'refused' in r && r.refused === 'two_poses');
+    expect(two.length).toBeGreaterThan(all.length / 2);
+    expect(results.filter(({ r }) => 'refused' in r && r.refused === 'tilted')).toEqual([]);
+    // Whatever was answered had no second tilt that fits as well: no refusal was turned into an answer.
+    for (const { v, r } of results) {
+      if ('refused' in r) continue;
+      const solved = solveCode(v.corners, v.k, CODE);
+      const other = solved?.other;
+      if (other) expect(other.error >= MIN_MIRROR_ERROR_PX && other.error >= 2 * solved.error).toBe(true);
+    }
   });
 });

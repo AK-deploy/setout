@@ -1,6 +1,7 @@
 import { type Mat3, type V3, mul3, mulVec, rodrigues, rotationAngle } from '../../shared/pose/linalg.js';
 import { type Corners, type Intrinsics, type Pose, type Pt, project, refinePose, reprojectionError, solvePose } from '../../shared/pose/pose.js';
-import type { Anchor } from '../../shared/types.js';
+import { cameraElevationDeg, flatCamera, flatFrame, modelToSheet } from '../../shared/place/flat.js';
+import type { Anchor, Project } from '../../shared/types.js';
 import type { Camera } from '../render/raster.js';
 import { focalPixelsFrom35 } from './exif.js';
 
@@ -70,7 +71,18 @@ export function solveCode(corners: Corners, k: Intrinsics, size: number): CodePo
   return a.error <= b.error ? { ...a, other: b } : { ...b, other: a };
 }
 
-/** Model coordinates to the code's own frame for an upright sheet: x to the reader's right, y up, z out of the paper. */
+/** What a sheet's lie decides here: the frame it is laid out in and the rule that stands behind its pose. */
+export type SheetLie = 'upright' | 'flat';
+
+export function sheetLie(anchor: Anchor): SheetLie {
+  return anchor.kind === 'upright' ? 'upright' : 'flat';
+}
+
+/**
+ * Model coordinates to the code's own frame for an UPRIGHT sheet only: x to the reader's
+ * right, y up, z out of the paper. A sheet that lies flat is laid out by `flatFrame`
+ * (shared/place/flat.ts), which needs the project; this function does not know it.
+ */
 export function anchorFrame(anchor: Anchor): { r: Mat3; origin: V3 } {
   const c = Math.cos(anchor.yaw);
   const s = Math.sin(anchor.yaw);
@@ -83,15 +95,23 @@ export function anchorFrame(anchor: Anchor): { r: Mat3; origin: V3 } {
  * B·(X − p) in the code's frame (B's rows are the code's axes, p its centre), and the pose
  * takes that to R·B·(X − p) + t: so the camera's rotation is R·B and its offset t − R·B·p.
  */
-export function modelCamera(anchor: Anchor, pose: Pose, k: Intrinsics, width: number, height: number): Camera {
+export function modelCamera(anchor: Anchor, pose: Pose, k: Intrinsics, width: number, height: number, project?: Project): Camera {
+  if (sheetLie(anchor) === 'flat') {
+    if (!project) throw new Error('A flat sheet needs its project to be laid out.');
+    return { ...flatCamera(flatFrame(anchor, project), pose, k), width, height };
+  }
   const frame = anchorFrame(anchor);
   const r = mul3(pose.r, frame.r);
   const rp = mulVec(r, frame.origin);
   return { r, t: [pose.t[0] - rp[0], pose.t[1] - rp[1], pose.t[2] - rp[2]], f: k.f, cx: k.cx, cy: k.cy, width, height };
 }
 
-/** A model point in the code's frame of an upright sheet. */
-export function toCodeFrame(anchor: Anchor, p: V3): V3 {
+/** A model point in the code's frame: metres of the sheet's own size for an upright sheet (life size), metres on the paper for a flat one (which needs its project). */
+export function toCodeFrame(anchor: Anchor, p: V3, project?: Project): V3 {
+  if (sheetLie(anchor) === 'flat') {
+    if (!project) throw new Error('A flat sheet needs its project to be laid out.');
+    return modelToSheet(flatFrame(anchor, project), p);
+  }
   const frame = anchorFrame(anchor);
   return mulVec(frame.r, [p[0] - frame.origin[0], p[1] - frame.origin[1], p[2] - frame.origin[2]]);
 }
@@ -185,6 +205,26 @@ export function outlineSpread(pose: Pose, k: Intrinsics, corners: Corners, size:
  * noise, while a point 15 m behind the sheet is drawn 180 px from its place. That is why the
  * result says where the focal length came from.
  *
+ * A sheet that lies flat.
+ *
+ * Simulated with this solver on 8 Dec 2026: a 60 mm code flat on a table, 1,500 views a row,
+ * the camera aimed midway between the code and a point 40 mm above the table. A pinhole camera
+ * and flat paper: a best case, not a measurement. How far that point is put from its true place
+ * on the table, median / 95th / 99th percentile: 4000 px still, 0.6 m away, 35° to 65° above
+ * the table, point 210 mm from the code, 0.15 px corner noise: 0.2 / 0.3 / 0.5 mm. The same at
+ * 1600 px: 0.4 / 0.9 / 1.3 mm. 1600 px with unrefined corners (0.7 px): 1.8 / 4.3 / 5.5 mm, and
+ * 43 of 1,500 refused (33 poor fit, 10 two poses). A view 12° to 25° above the table: 0.2 / 0.7 /
+ * 0.9 mm, so a low view does not spoil the pose; it spoils the height at which the aim ray is
+ * met, which the place margin carries. A focal length 8% wrong: 2.4 / 5.1 / 6.0 mm, not seen by
+ * the fit. The error divided by the spread predicted from the photo in hand is 1.9 at the 95th
+ * percentile and 2.5 at the 99th. Choosing between two tilts by which one has the table's up
+ * pointing up in the picture was tried and dropped: with 0.7 px noise it turned 10 refusals
+ * into 12 more gross errors.
+ *
+ * So the flat rule has no roll limit and never chooses between two tilts: when both fit the
+ * pose is refused, and the camera must look down on the sheet, at least MIN_FLAT_ELEVATION_DEG
+ * above its plane.
+ *
  * MIN_CODE_PX is a floor under all of this: at about 2 pixels a module the decoder's corners
  * and our refinement are both unreliable, whatever the arithmetic says.
  */
@@ -202,8 +242,10 @@ export const MAX_REPROJECTION_SHARE = 0.004;
 export const MIN_CODE_PX = 56;
 /** A hand-held photo of a plumb sheet shows it upright to within this, degrees, once EXIF rotation is applied. */
 export const MAX_ROLL_DEG = 30;
+/** A sheet that lies flat is only trusted when the camera looks down on it from at least this far above its plane, degrees. */
+export const MIN_FLAT_ELEVATION_DEG = 20;
 
-export type PoseRefusal = 'code_too_small' | 'poor_fit' | 'two_poses' | 'tilted' | 'no_solution' | 'too_uncertain';
+export type PoseRefusal = 'code_too_small' | 'poor_fit' | 'two_poses' | 'tilted' | 'no_solution' | 'too_uncertain' | 'too_low';
 
 export interface TrustedPose {
   pose: Pose;
@@ -217,12 +259,24 @@ export interface TrustedPose {
  * reading, so the sheet being plumb is used only to turn away an answer that cannot be right
  * (a camera rolled far over) and to choose between two tilts that fit equally.
  */
-export function trustedPose(corners: Corners, k: Intrinsics, size: number): TrustedPose | { refused: PoseRefusal; detail: string } {
+export function trustedPose(corners: Corners, k: Intrinsics, size: number, lie: SheetLie = 'upright'): TrustedPose | { refused: PoseRefusal; detail: string } {
   const sidePx = codeSidePx(corners);
   if (sidePx < MIN_CODE_PX) return { refused: 'code_too_small', detail: `the code is only ${Math.round(sidePx)} px across` };
   const solved = solveCode(corners, k, size);
   if (!solved) return { refused: 'no_solution', detail: 'no camera position explains the code’s corners' };
   let { pose, error } = solved;
+  if (lie === 'flat') {
+    // A sheet on a table can be seen from any side: there is no roll to choose between two tilts by, so two that fit is a refusal.
+    if (solved.other && (solved.other.error < MIN_MIRROR_ERROR_PX || solved.other.error < 2 * error)) {
+      return { refused: 'two_poses', detail: 'two camera positions explain the code equally well' };
+    }
+    if (error > MAX_REPROJECTION_PX + MAX_REPROJECTION_SHARE * sidePx) {
+      return { refused: 'poor_fit', detail: `the code’s corners miss a flat square by ${error.toFixed(1)} px` };
+    }
+    const elevation = cameraElevationDeg(pose);
+    if (elevation < MIN_FLAT_ELEVATION_DEG) return { refused: 'too_low', detail: `the phone is only ${Math.round(elevation)}° above the sheet` };
+    return { pose, error, sidePx };
+  }
   if (solved.other && (solved.other.error < MIN_MIRROR_ERROR_PX || solved.other.error < 2 * error)) {
     // Two tilts fit. If only one has the camera upright, that is the one; otherwise it is a coin toss.
     const mine = Math.abs(rollDeg(pose));
