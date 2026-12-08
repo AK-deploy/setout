@@ -1,0 +1,192 @@
+import { padById } from '../../../../shared/equipment';
+import { dayMonth, orderLineId, orderLineIdHi, recordWords, recordsOfUnit, type LinkReport } from '../../../../shared/records';
+import type { Project } from '../../../../shared/types';
+import { UNIT_WORDS } from '../../../../shared/unit/words';
+import { say, type Lang, type Pair } from '../../../../shared/words';
+import type { ProjectRecordsResponse } from './unitApi';
+
+/**
+ * The words of the buyer's records page, in both languages. The buyer's own labels and texts (an order line's id, an
+ * item, an activity's name) are never in this table: they are shown as the records have them. Hindi marked "new" has
+ * not been read by a native reviewer.
+ */
+export const REC = {
+  link: { en: '{o} order lines, {l} linked to a delivery, {n} with no delivery', hi: '{o} ऑर्डर लाइन, {l} डिलीवरी से जुड़ी, {n} बिना डिलीवरी' },
+  pads: { en: '{n} units with no planned pad', hi: '{n} यूनिट का पैड तय नहीं' },
+  file: { en: 'From {file}', hi: '{file} से' },
+  noDelivery: { en: 'No delivery', hi: 'डिलीवरी नहीं' },
+  noPad: { en: 'No planned pad', hi: 'पैड तय नहीं' },
+  noSubmittal: { en: 'No submittal', hi: 'सबमिटल नहीं' }, // new, needs the owner's yes
+  noActivity: { en: 'No schedule activity', hi: 'शेड्यूल एक्टिविटी नहीं' }, // new, needs the owner's yes
+  orders: { en: 'Order lines', hi: 'ऑर्डर लाइन' },
+  deliveries: { en: 'Deliveries', hi: 'डिलीवरी' },
+  activities: { en: 'Schedule activities', hi: 'शेड्यूल एक्टिविटी' },
+  units: { en: 'Equipment with planned pad', hi: 'इक्विपमेंट और तय पैड' },
+  all: { en: 'Show all {n}', hi: 'सभी {n} दिखाएँ' },
+  loadSample: { en: 'Load the sample job', hi: 'सैंपल जॉब खोलें' },
+  yourId: { en: 'Your id', hi: 'आपकी id' },
+  item: { en: 'Item', hi: 'आइटम' },
+  activity: { en: 'Activity', hi: 'एक्टिविटी' },
+  delivery: { en: 'Delivery', hi: 'डिलीवरी' },
+  orderLine: { en: 'Order line', hi: 'ऑर्डर लाइन' },
+  bookedFor: { en: 'Booked for', hi: 'बुकिंग की तारीख़' },
+  name: { en: 'Name', hi: 'नाम' },
+  starts: { en: 'Starts', hi: 'शुरू' },
+  unit: { en: 'Unit', hi: 'यूनिट' },
+  plannedPad: { en: 'Planned pad', hi: 'तय पैड' },
+} as const satisfies Record<string, Pair>;
+
+export type TableKey = 'orders' | 'deliveries' | 'activities' | 'units';
+
+/** A cell is the record's own text, or the words for a link that is missing. */
+export type Cell = string | { none: Pair };
+
+export interface Row {
+  /** Unique within its table. */
+  id: string;
+  /** In the order of the table's column heads; the first is the row's name. */
+  cells: Cell[];
+  /** The link report lists this row as having no delivery or no planned pad. */
+  unlinked: boolean;
+}
+
+export interface RecordTable {
+  key: TableKey;
+  heads: Pair[];
+  rows: Row[];
+  count: number;
+}
+
+/** The unlinked rows first, the rest in the order of the records. */
+function unlinkedFirst(rows: Row[]): Row[] {
+  return [...rows.filter((r) => r.unlinked), ...rows.filter((r) => !r.unlinked)];
+}
+
+/**
+ * The four tables as the server linked them. The orders and the units come with their unlinked rows first. The units
+ * table is left out when the project carries no equipment list, because there is nothing to show in it.
+ */
+export function recordTables(response: ProjectRecordsResponse, project: Project, lang: Lang): RecordTable[] {
+  const { records, report } = response;
+  const noDelivery = new Set(report.noDelivery);
+  const noPad = new Set(report.unitsWithoutPad);
+
+  const orderRows: Row[] = [];
+  for (const po of records.purchase_orders) {
+    for (const row of po.lines) {
+      const id = orderLineId(po.number, row.line);
+      const activity = row.equipment_tag === undefined ? undefined : recordsOfUnit(records, row.equipment_tag).activity;
+      const delivery = records.deliveries.find((d) => d.purchase_order === po.number && d.line === row.line);
+      orderRows.push({
+        id,
+        cells: [
+          lang === 'hi' ? orderLineIdHi(po.number, row.line) : id,
+          row.item ?? '',
+          activity ? recordWords.activity(activity)[lang] : '',
+          delivery ? delivery.id : { none: REC.noDelivery },
+        ],
+        unlinked: noDelivery.has(id),
+      });
+    }
+  }
+
+  const deliveryRows: Row[] = records.deliveries.map((d) => ({
+    id: d.id,
+    cells: [d.id, lang === 'hi' ? orderLineIdHi(d.purchase_order, d.line) : orderLineId(d.purchase_order, d.line), dayMonth(d.date, lang)],
+    unlinked: false,
+  }));
+
+  const hasActivityIds = records.p6_activities.some((a) => a.id !== undefined);
+  const activityRows: Row[] = records.p6_activities.map((a, i) => ({
+    id: a.id ?? String(i),
+    cells: [...(hasActivityIds ? [a.id ?? ''] : []), a.name, dayMonth(a.date, lang)],
+    unlinked: false,
+  }));
+
+  const tables: RecordTable[] = [
+    { key: 'orders', heads: [REC.yourId, REC.item, REC.activity, REC.delivery], rows: unlinkedFirst(orderRows), count: orderRows.length },
+    { key: 'deliveries', heads: [REC.delivery, REC.orderLine, REC.bookedFor], rows: deliveryRows, count: deliveryRows.length },
+    { key: 'activities', heads: [...(hasActivityIds ? [REC.yourId] : []), REC.name, REC.starts], rows: activityRows, count: activityRows.length },
+  ];
+
+  const equipment = project.equipment;
+  if (equipment) {
+    const unitRows: Row[] = equipment.units.map((u) => {
+      const unlinked = noPad.has(u.tag);
+      const pad = u.pad === undefined ? undefined : padById(equipment, u.pad);
+      return {
+        id: u.tag,
+        cells: [
+          u.tag,
+          (lang === 'hi' ? (u.whatHi ?? u.what) : u.what) ?? '',
+          unlinked || !pad ? { none: REC.noPad } : say(UNIT_WORDS.padHead, lang, { pad: pad.id, n: pad.level }),
+        ],
+        unlinked,
+      };
+    });
+    tables.push({ key: 'units', heads: [REC.unit, REC.item, REC.plannedPad], rows: unlinkedFirst(unitRows), count: unitRows.length });
+  }
+  return tables;
+}
+
+/** The two sentences at the head of the page, from the link report only. */
+export function headline(report: LinkReport): { answer: Pair; rest: Pair } {
+  const both = (pair: Pair, vars: Record<string, number>): Pair => ({ en: say(pair, 'en', vars), hi: say(pair, 'hi', vars) });
+  return {
+    answer: both(REC.link, { o: report.orderLines, l: report.linkedToDelivery, n: report.noDelivery.length }),
+    rest: both(REC.pads, { n: report.unitsWithoutPad.length }),
+  };
+}
+
+/** The lists of the link report, in the order the page shows them. The four with words come first. */
+type ListKey = {
+  [K in keyof LinkReport]: LinkReport[K] extends string[] ? K : never;
+}[keyof LinkReport];
+
+const HEADINGS: Partial<Record<ListKey, Pair>> = {
+  noDelivery: REC.noDelivery,
+  unitsWithoutPad: REC.noPad,
+  unitsWithoutSubmittal: REC.noSubmittal,
+  unitsWithoutActivity: REC.noActivity,
+};
+
+const LIST_ORDER: ListKey[] = [
+  'noDelivery',
+  'unitsWithoutPad',
+  'unitsWithoutSubmittal',
+  'unitsWithoutActivity',
+  'deliveriesWithoutOrderLine',
+  'orderLinesWithoutUnit',
+  'deliveriesWithoutPad',
+  'submittalsNotApproved',
+  'unitsWithoutOrderLine',
+];
+
+/** The lists that hold order line ids, which read in Hindi as the records' own Hindi form. */
+const ORDER_LINE_LISTS = new Set<ListKey>(['noDelivery', 'orderLinesWithoutUnit']);
+
+export interface ReportList {
+  /** The report's own key. */
+  key: ListKey;
+  /** The heading in both languages; none for a list that has no words yet, which the page shows under its key in English. */
+  heading: Pair | undefined;
+  ids: string[];
+}
+
+/** 'PO 1045 line 3' as 'PO 1045 लाइन 3'. An id that is not an order line's is returned as it is. */
+function orderLineIn(id: string, lang: Lang): string {
+  if (lang !== 'hi') return id;
+  const at = id.match(/^(.*) line (\d+)$/);
+  return at ? orderLineIdHi(at[1] as string, Number(at[2])) : id;
+}
+
+/** The lists of the link report that are not empty, each with its heading and its ids. */
+export function reportLists(report: LinkReport, lang: Lang = 'en'): ReportList[] {
+  const out: ReportList[] = [];
+  for (const key of LIST_ORDER) {
+    const ids = report[key];
+    if (ids.length === 0) continue;
+    out.push({ key, heading: HEADINGS[key], ids: ORDER_LINE_LISTS.has(key) ? ids.map((id) => orderLineIn(id, lang)) : [...ids] });
+  }
+  return out;
+}
