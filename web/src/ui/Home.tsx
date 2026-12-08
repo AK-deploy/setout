@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import type { Health } from '../../../shared/api';
 import { BRAND } from '../../../shared/brand';
-import { WORDS, plain } from '../../../shared/words';
+import { DEMO_DEFECTS, applyDefects } from '../../../shared/demo';
+import { LIMITS, WORDS, plain } from '../../../shared/words';
 import { api } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { type OwnProject, ownProjects } from '../lib/project';
+import { type OwnProject, getDemo, ownProjects } from '../lib/project';
 import { Link, paths } from '../lib/router';
-import { Button, FootBand, Header, More, Notice, PhonePage, TextButton } from './kit';
+import { Button, CaptionBand, FootBand, Header, More, Notice, PhonePage, TextButton, WidePage, useFrame } from './kit';
 import { type StartActions, type StartLink, startActions } from './setup/start';
 import './setup/shell.css';
+
+// Loaded only when the wide frame needs it, so the phone page and the first paint never wait for three.js.
+const SitePicture = lazy(() => import('./setup/SitePicture').then((m) => ({ default: m.SitePicture })));
 
 /** The words under the job: four short lines, each opening to what was measured. */
 const IS_LINES: readonly { line: readonly [string, string]; body: readonly [string, string] }[] = [
@@ -93,9 +97,10 @@ export function StartBody(props: { actions: StartActions; mine: readonly OwnProj
   );
 }
 
-/** The start page on a phone: the name with its line, the job, and two buttons on the foot band. */
+/** The start page: on a phone the name with its line, the job, and two buttons on the foot band; from 1024 px the P1 view with the design drawn on it, and the same text beside it. */
 export function Home() {
   const { t, w, lang } = useT();
+  const frame = useFrame();
   const mine = ownProjects();
   const actions = startActions(mine);
   const [health, setHealth] = useState<Health>();
@@ -117,19 +122,54 @@ export function Home() {
     ) : (
       site
     );
-  const other =
+  const otherButton = (kind: 'alt' | 'paper') =>
     actions.other.kind === 'drawing' ? (
-      <Button kind="alt" to={paths.newProject}>
+      <Button kind={kind} to={paths.newProject}>
         {t('Start from a drawing', 'ड्रॉइंग से शुरू करें')}
       </Button>
     ) : (
-      <Button kind="alt" to={paths.site}>
+      <Button kind={kind} to={paths.site}>
         {w(WORDS.tryVirtualSite)}
       </Button>
     );
 
+  if (frame === 'wide') {
+    const demo = getDemo();
+    return (
+      <WidePage
+        className="sh-start"
+        pic={
+          <>
+            <Suspense fallback={<div className="pic" aria-busy="true" />}>
+              <SitePicture
+                project={demo}
+                built={applyDefects(demo.elements, DEMO_DEFECTS)}
+                anchorId="P1"
+                design
+                alt={t('The sample block with the design drawn over it.', 'सैंपल ब्लॉक, उस पर डिज़ाइन बना है।')}
+                unsupported={t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D ग्राफ़िक्स नहीं दिखा सकता।')}
+              />
+            </Suspense>
+            <CaptionBand lines={[t(...LIMITS.sim)]} />
+          </>
+        }
+        act={
+          <>
+            {main}
+            {otherButton('paper')}
+          </>
+        }
+      >
+        <Header project={`${BRAND.name}: ${BRAND.line[lang]}`} />
+        <div className="sh-main">
+          <StartBody actions={actions} mine={mine} health={health} />
+        </div>
+      </WidePage>
+    );
+  }
+
   return (
-    <PhonePage className="sh-start" mainClassName="sh-main" header={<Header project={`${BRAND.name}: ${BRAND.line[lang]}`} />} foot={<FootBand layout="stack" main={main} other={other} />}>
+    <PhonePage className="sh-start" mainClassName="sh-main" header={<Header project={`${BRAND.name}: ${BRAND.line[lang]}`} />} foot={<FootBand layout="stack" main={main} other={otherButton('alt')} />}>
       <StartBody actions={actions} mine={mine} health={health} />
     </PhonePage>
   );

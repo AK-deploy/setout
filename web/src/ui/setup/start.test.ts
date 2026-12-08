@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -56,5 +57,15 @@ describe('the start page', () => {
     expect(markup).toContain('href="/checks"');
     expect(markup).toContain('href="/model/shanti-a"');
     expect(markup).toContain('href="/privacy"');
+  });
+});
+
+describe('the start page code', () => {
+  it("three.js is not in the start page's own code", () => {
+    const source = readFileSync(new URL('../Home.tsx', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from ['"]three['"]/);
+    const imports = source.match(/['"]\.\/setup\/SitePicture['"]/g) ?? [];
+    expect(imports).toHaveLength(1);
+    expect(source).toMatch(/lazy\(\(\) => import\('\.\/setup\/SitePicture'\)/);
   });
 });
