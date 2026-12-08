@@ -1,14 +1,20 @@
 // The command of measurement.md, section 3: asks one build one set, writes the result file, prints the counts.
 //   npx tsx eval/run.ts --build round1|r2-start|final|working --set S1|S2|S3 [--part place|plates]
 //     [--half open|sealed] --url <address> [--case <id>]... [--limit <n>] [--label <word>]
+//   npx tsx eval/run.ts --gate     writes the Friday gate line (measurement.md, section 7) to eval/GATE.md
 // Exit 0 when the set was asked to its end, 2 when the run was refused (nothing written), 3 when it stopped and
 // can be resumed by giving the same command again.
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { asker } from './ask/index.js';
 import { BUILD_IDS, type BuildId } from './core/builds.js';
 import { SET_IDS, type Half, type SetId } from './core/case.js';
+import { resultFileName } from './core/result.js';
 import { notRun } from './core/tally.js';
+import { gateLine } from './gate.js';
+import { RESULTS_DIR, ResultError, loadResult } from './io/results.js';
 import { runSet } from './loop.js';
 import { tallyLines } from './print.js';
 import { EXIT, RunRefused, type RunOptions } from './runner.js';
@@ -25,6 +31,7 @@ const USAGE = [
   '  --case <id>       Ask only this case. May be given more than once.',
   '  --limit <n>       Ask at most n cases in this run.',
   '  --label <word>    Open half only: a second model or setting on the same build. Such a file never reaches the table.',
+  '  --gate            Alone: write the Friday gate line from eval/results/r2-start.S3.open.json to eval/GATE.md.',
   '  --help            Print this and exit.',
   '',
   'Exit codes: 0 done, 2 refused (nothing written), 3 stopped; give the same command again to go on.',
@@ -43,7 +50,7 @@ function unusable(problem: string): never {
   refuse([problem, '', USAGE]);
 }
 
-function readOptions(argv: string[]): RunOptions {
+function readOptions(argv: string[]): RunOptions | 'gate' {
   let parsed;
   try {
     parsed = parseArgs({
@@ -59,6 +66,7 @@ function readOptions(argv: string[]): RunOptions {
         case: { type: 'string', multiple: true },
         limit: { type: 'string' },
         label: { type: 'string' },
+        gate: { type: 'boolean' },
         help: { type: 'boolean' },
       },
     });
@@ -71,6 +79,10 @@ function readOptions(argv: string[]): RunOptions {
     process.exit(EXIT.done);
   }
   if (parsed.positionals.length > 0) unusable(`${parsed.positionals[0]} is not an option.`);
+  if (v.gate) {
+    if (Object.keys(v).some((name) => name !== 'gate')) unusable('--gate is given alone.');
+    return 'gate';
+  }
 
   if (v.build === undefined) unusable('--build is required.');
   if (!([...BUILD_IDS, 'working'] as string[]).includes(v.build)) unusable(`--build is round1, r2-start, final or working, not ${v.build}.`);
@@ -108,8 +120,56 @@ function readOptions(argv: string[]): RunOptions {
   };
 }
 
+const GATE_FILE = 'eval/GATE.md';
+const GATE_HEADING = '# Friday gate';
+
+function today(now: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** Prints the gate line and appends it to eval/GATE.md. The decision is typed by the coder after the owner has spoken. */
+async function gate(root: string): Promise<number> {
+  const name = resultFileName('r2-start', 'S3', 'open');
+  let file;
+  try {
+    file = await loadResult(join(root, RESULTS_DIR, name));
+  } catch (error) {
+    if (error instanceof ResultError) return refuse([error.message]);
+    throw error;
+  }
+  if (file === undefined) return refuse(['r2-start has not been run on the open table stills.']);
+  if (file.origin !== 'runner') return refuse([`${name} was not written by the runner.`]);
+  if (!file.canAsk) {
+    return refuse([`r2-start could not be asked on the open table stills: ${file.cannotAskWhy ?? 'no reason was recorded'}`]);
+  }
+  const left = notRun(file);
+  if (left.length > 0) {
+    return refuse([`r2-start has not finished the open table stills: ${left.length} of ${file.planned.length} cases not run. Run the same command again to go on, then the gate.`]);
+  }
+
+  const result = gateLine(file, today(new Date()));
+  say(result.line);
+  const path = join(root, GATE_FILE);
+  let text: string | undefined;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (typeof error !== 'object' || error === null || (error as { code?: string }).code !== 'ENOENT') throw error;
+  }
+  if (text === undefined) await writeFile(path, `${GATE_HEADING}\n\n${result.line}\n`, 'utf8');
+  else await appendFile(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${result.line}\n`, 'utf8');
+  say(`Appended to ${GATE_FILE}. Finish the line with the owner's words after "Decision: ".`);
+  if (result.ask !== undefined) {
+    say();
+    say(result.ask);
+  }
+  return EXIT.done;
+}
+
 async function main(): Promise<number> {
   const options = readOptions(process.argv.slice(2));
+  if (options === 'gate') return gate(fileURLToPath(new URL('..', import.meta.url)));
   const server = asker(options.url);
   try {
     const { file, path, stopped } = await runSet(options, { asker: server, now: () => new Date(), log: say });
