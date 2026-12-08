@@ -89,7 +89,7 @@ describe('API', () => {
   it('reports health and sets security headers', async () => {
     const res = await app.inject({ url: '/api/health' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ ok: true, mode: 'live', model: 'scripted', store: 'memory', retentionDays: 30 });
+    expect(res.json()).toMatchObject({ ok: true, mode: 'live', model: 'scripted', store: 'memory', retentionDays: 30, provider: 'none' });
     expect(res.headers['content-security-policy']).toMatch(/default-src 'self'/);
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
@@ -171,6 +171,19 @@ describe('API', () => {
     const res = await postCheck(app);
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ error: 'model_busy', retryAfterSeconds: 60 });
+    expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+  });
+
+  it.each([
+    ['budget_reached', 'The spending limit for the AI model is reached.', 503, 'budget_reached'],
+    ['timeout', 'The model did not answer in time.', 504, 'model_timeout'],
+    ['refused', 'The model declined to answer.', 422, 'model_refused'],
+  ] as const)('answers a %s model failure with its code, its outcome and its sentence, and stores nothing', async (outcome, message, status, error) => {
+    const { ModelCallError } = await import('./ai/provider.js');
+    await build(new ScriptedProvider({ look: () => new ModelCallError(outcome, message) }));
+    const res = await postCheck(app);
+    expect(res.statusCode).toBe(status);
+    expect(res.json()).toEqual({ error, message, outcome });
     expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
   });
 

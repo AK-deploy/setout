@@ -22,7 +22,9 @@ import {
 } from '../shared/api.js';
 import { NO_MODEL, isDeviation, shownRun } from '../shared/findings.js';
 import { SpecError } from '../shared/frame.js';
-import { type Provider, ProviderBusyError } from './ai/provider.js';
+import { ModelCallError, type Provider } from './ai/provider.js';
+import { toInr } from './ai/prices.js';
+import type { ModelOutcome } from '../shared/api.js';
 import { CheckError, type Pictures, costUsd, matchMarks, runCheck } from './check.js';
 import { MAX_DRAWING_BYTES, prepareDrawing, readDrawingFile } from './drawing.js';
 import type { Config } from './config.js';
@@ -41,6 +43,18 @@ export interface AppDeps {
   provider: Provider;
   now?: () => Date;
 }
+
+/** The status and the code a program branches on for each typed failure of a model call. */
+const OUTCOME_ANSWERS: Record<ModelOutcome, { status: number; error: string }> = {
+  busy: { status: 503, error: 'model_busy' },
+  timeout: { status: 504, error: 'model_timeout' },
+  budget_reached: { status: 503, error: 'budget_reached' },
+  refused: { status: 422, error: 'model_refused' },
+  billing: { status: 503, error: 'model_billing' },
+  auth: { status: 503, error: 'model_auth' },
+  invalid: { status: 500, error: 'model_invalid' },
+  incomplete: { status: 502, error: 'model_incomplete' },
+};
 
 class HttpError extends Error {
   constructor(
@@ -101,7 +115,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const first = err.issues[0];
       return send(400, { error: 'bad_request', message: first ? `${first.path.join('.') || 'request'}: ${first.message}` : 'The request was not valid.' });
     }
-    if (err instanceof ProviderBusyError) return send(503, { error: 'model_busy', message: 'The AI model is busy. Try again in a minute.', retryAfterSeconds: 60 });
+    if (err instanceof ModelCallError) {
+      const { status, error } = OUTCOME_ANSWERS[err.outcome];
+      if (err.outcome === 'busy') return send(status, { error, message: 'The AI model is busy. Try again in a minute.', outcome: err.outcome, retryAfterSeconds: err.detail.retryAfterSeconds ?? 60 });
+      return send(status, { error, message: err.message, outcome: err.outcome, retryAfterSeconds: err.detail.retryAfterSeconds });
+    }
     const fe = err as { statusCode?: number; code?: string; message?: string };
     if (fe.code === 'FST_REQ_FILE_TOO_LARGE') return send(413, { error: 'too_large', message: 'The file is too large: 4 MB for a check picture, 10 MB for a drawing.' });
     if (fe.statusCode && fe.statusCode >= 400 && fe.statusCode < 500) return send(fe.statusCode, { error: 'bad_request', message: fe.message ?? 'The request was not valid.' });
@@ -137,6 +155,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     store: store.kind,
     region: config.region,
     retentionDays: config.retentionDays,
+    provider: config.provider,
   }));
 
   app.get('/api/limits', async (): Promise<Limits> => {
@@ -175,8 +194,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     await spendText(req);
     const result = await readDrawingFile(provider, bytes, AbortSignal.timeout(100000));
-    const usd = costUsd(result.usage, config);
-    return { reading: result.reading, model: result.model, seconds: Math.round(result.seconds * 10) / 10, costInr: Math.round(usd * config.usdInr * 100) / 100 };
+    const usd = result.usage.costUsd ?? costUsd(result.usage, config);
+    return { reading: result.reading, model: result.model, seconds: Math.round(result.seconds * 10) / 10, costInr: toInr(usd, config.usdInr) };
   });
 
   app.post('/api/checks', async (req, reply) => {
