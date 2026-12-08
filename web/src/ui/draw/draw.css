@@ -28,3 +28,13 @@
 /* the check's small picture: the photograph with the rings of what needs a person, no plates */
 .draw-thumb { position: relative; display: block; flex: none; overflow: hidden; background: var(--ink); }
 .draw-thumb img, .draw-thumb svg { position: absolute; left: 0; top: 0; display: block; }
+
+/* the evidence picture: the phone's takes the height the page gives it (--pic-h); both pictures stand at one place, the hidden one is not drawn */
+.pic.draw-evidence { height: var(--pic-h, 264px); }
+.pic.draw-evidence > img[hidden] { display: none; }
+
+/* one square crop of the wide layout */
+.draw-crop { position: relative; flex: none; overflow: hidden; background: var(--ink); }
+.draw-crop img { display: block; position: absolute; }
+.draw-crop svg { position: absolute; inset: 0; display: block; }
+.draw-crop-tab { position: absolute; left: 0; top: 0; padding: 0 8px; background: var(--paper); font-size: 17px; font-weight: 600; line-height: 1.4; }

@@ -30,3 +30,6 @@ export { RunPicture } from './RunPicture';
 export type { RunPictureProps } from './RunPicture';
 export { RingThumb } from './RingThumb';
 export type { RingThumbProps } from './RingThumb';
+export { EVIDENCE_REACH, evidenceWindow } from './evidence';
+export { EvidencePicture, SiteDrawingSwitch } from './EvidencePicture';
+export type { EvidencePictureProps, EvidenceState, SiteDrawingSwitchProps } from './EvidencePicture';
