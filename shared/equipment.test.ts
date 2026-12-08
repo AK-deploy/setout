@@ -10,6 +10,8 @@ import {
   type Equipment,
 } from './equipment.js';
 import { DEMO_SPEC } from './demo.js';
+import { KIND_COLOUR, LAYERS, layerOf } from './scene/palette.js';
+import { partsOf } from './scene/parts.js';
 import { SpecError, bayOf, floorLevel, frameLevels, type FrameSpec } from './frame.js';
 import { ELEMENT_KINDS, EQUIPMENT_KINDS, STRUCTURE_KINDS, isEquipmentKind } from './types.js';
 
@@ -41,13 +43,22 @@ const fails = (e: Equipment, sentence: string) => {
 };
 
 describe('kinds', () => {
-  it('keeps the ten structural kinds as they were', () => {
-    expect(ELEMENT_KINDS).toEqual(STRUCTURE_KINDS);
-    expect(ELEMENT_KINDS).toHaveLength(10);
+  it('has twelve kinds, the ten structural ones first', () => {
+    expect([...ELEMENT_KINDS]).toEqual([...STRUCTURE_KINDS, 'pad', 'unit']);
+    expect(ELEMENT_KINDS).toHaveLength(12);
     expect([...EQUIPMENT_KINDS]).toEqual(['pad', 'unit']);
     expect(isEquipmentKind('pad')).toBe(true);
     expect(isEquipmentKind('unit')).toBe(true);
     expect(isEquipmentKind('column')).toBe(false);
+  });
+
+  it('every kind has a colour and sits in exactly one layer', () => {
+    for (const kind of ELEMENT_KINDS) {
+      expect(KIND_COLOUR[kind]).toMatch(/^#[0-9a-fA-F]{6}$/);
+      expect(LAYERS.filter((l) => (l.kinds as readonly string[]).includes(kind))).toHaveLength(1);
+    }
+    expect(layerOf('pad')).toBe('equipment');
+    expect(layerOf('unit')).toBe('equipment');
   });
 
   it('no scope of the structure check lists a pad or a unit', () => {
@@ -107,6 +118,16 @@ describe('equipment boxes', () => {
     expect(u1.props.Size).toBe('4.5 × 1.5 × 2.0 m');
     expect(u1.props['Order line']).toBe('OL-12');
     expect(u2.props['Order line']).toBeUndefined();
+  });
+
+  it('draws a pad and a unit as one box each', () => {
+    const e = list();
+    validateEquipment(SPEC, e);
+    for (const el of equipmentElements(SPEC, e)) {
+      const parts = partsOf(el);
+      expect(parts).toHaveLength(1);
+      expect(parts[0]!.shape).toBe('box');
+    }
   });
 
   it('makes no element for a unit with no pad', () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { FrameSpec } from './frame.js';
 import { SpecError, bayOf, floorLevel, frameGrids, node } from './frame.js';
-import type { BuildingElement, EquipmentKind } from './types.js';
+import type { BuildingElement } from './types.js';
 import { levelName } from './types.js';
 
 /** A room of the equipment list: the bays of one level that it covers. */
@@ -276,11 +276,9 @@ export function validateEquipment(spec: FrameSpec, equipment: Equipment): void {
   }
 }
 
-export type EquipmentElement = Omit<BuildingElement, 'kind'> & { kind: EquipmentKind };
-
 /** One box per pad, then one per unit that has a pad, both in list order. */
-export function equipmentElements(spec: FrameSpec, equipment: Equipment): EquipmentElement[] {
-  const out: EquipmentElement[] = [];
+export function equipmentElements(spec: FrameSpec, equipment: Equipment): BuildingElement[] {
+  const out: BuildingElement[] = [];
   const r3 = (v: [number, number, number]): [number, number, number] => [round3(v[0]), round3(v[1]), round3(v[2])];
 
   for (const pad of equipment.pads) {

@@ -17,7 +17,7 @@ export const STRUCTURE_KINDS = [
 
 export const EQUIPMENT_KINDS = ['pad', 'unit'] as const;
 
-export const ELEMENT_KINDS = STRUCTURE_KINDS;
+export const ELEMENT_KINDS = [...STRUCTURE_KINDS, ...EQUIPMENT_KINDS] as const;
 
 export type StructureKind = (typeof STRUCTURE_KINDS)[number];
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];

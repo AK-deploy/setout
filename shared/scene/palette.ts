@@ -12,6 +12,8 @@ export const KIND_COLOUR: Record<ElementKind, string> = {
   guardrail: '#eab308',
   scaffold: '#65a30d',
   props: '#9333ea',
+  pad: '#94a3b8',
+  unit: '#111111',
 };
 
 export const LAYERS = [
@@ -19,6 +21,7 @@ export const LAYERS = [
   { id: 'steel', label: 'Starter bars', kinds: ['starter_bars'] },
   { id: 'masonry', label: 'Brickwork', kinds: ['wall'] },
   { id: 'temporary', label: 'Safety and temporary works', kinds: ['guardrail', 'scaffold', 'props'] },
+  { id: 'equipment', label: 'Equipment', kinds: ['pad', 'unit'] },
 ] as const satisfies readonly { id: string; label: string; kinds: readonly ElementKind[] }[];
 
 export type LayerId = (typeof LAYERS)[number]['id'];
