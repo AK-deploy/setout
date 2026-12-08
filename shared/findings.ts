@@ -91,7 +91,7 @@ export const STATUS_LABEL: Record<FindingStatus, string> = {
   missing: 'Not built',
   shifted: 'Out of position',
   different: 'Differs from the drawing',
-  cannot_judge: 'Can’t judge from this photo',
+  cannot_judge: 'Cannot judge',
   not_assessed: 'Not assessed',
 };
 

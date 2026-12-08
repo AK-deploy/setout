@@ -696,7 +696,7 @@ describe('draft_issue', () => {
     const run = await postCheck(app);
     const { data } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 2 });
     expect(data.written_by).toBe('template');
-    expect(data.fields.title).toBe('Edge guardrail C1-C2 · second floor slab: can’t judge from this photo');
+    expect(data.fields.title).toBe('Edge guardrail C1-C2 · second floor slab: cannot judge');
     expect(data.fields.description).toMatch(/^A photo check could not tell whether this element matches the drawing\./);
     expect(data.fields.description).not.toMatch(/differs from the drawing/);
     expect(data.confidence_band).toBe('low');
