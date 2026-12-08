@@ -1,0 +1,60 @@
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { Home } from '../Home';
+import { startActions } from './start';
+
+function render(lang: UiLanguage = 'en'): string {
+  return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(Home) }));
+}
+
+describe('startActions', () => {
+  it('a first visit', () => {
+    expect(startActions([])).toEqual({ main: { kind: 'site' }, other: { kind: 'drawing' }, links: ['checks', 'model', 'settings'], modelProject: 'shanti-a' });
+  });
+
+  it('a returning person', () => {
+    const actions = startActions([
+      { id: 'p1', name: 'Sai Heights' },
+      { id: 'p0', name: 'Old' },
+    ]);
+    expect(actions.main).toEqual({ kind: 'continue', project: { id: 'p1', name: 'Sai Heights' } });
+    expect(actions.other).toEqual({ kind: 'site' });
+    expect(actions.links).toEqual(['drawing', 'checks', 'model', 'settings']);
+    expect(actions.modelProject).toBe('p1');
+  });
+});
+
+describe('the start page', () => {
+  it('says the job and nothing it cannot keep', () => {
+    const markup = render();
+    expect(markup).toMatch(/<p class="hdr-proj"><a [^>]*>Setout: is it built where the drawing says\?<\/a><\/p>/);
+    expect(markup).toContain('Check what is built against the drawing, on site.');
+    expect(markup.match(/<summary>/g)).toHaveLength(4);
+    expect(markup).toContain('Measured so far only on pictures drawn by code.');
+    expect(markup).toContain('<footer class="foot">');
+    const stack = markup.slice(markup.indexOf('foot-stack'));
+    const site = stack.indexOf('Try the virtual site');
+    const drawing = stack.indexOf('Start from a drawing');
+    expect(site).toBeGreaterThan(-1);
+    expect(drawing).toBeGreaterThan(site);
+    expect(stack).toContain('href="/site"');
+    expect(stack).toContain('href="/new"');
+    for (const banned of ['placeholder', 'catches', 'exactly', 'looks twice', '12 languages', 'Can’t']) expect(markup).not.toContain(banned);
+    expect(markup).toContain('A pass is not a sign‑off.');
+  });
+
+  it('says it in Hindi', () => {
+    const markup = render('hi');
+    expect(markup).toContain('जो बना है उसे ड्रॉइंग से मिलाएँ, साइट पर ही।');
+    expect(markup).toContain('वर्चुअल साइट आज़माएँ');
+  });
+
+  it('carries the links the old chrome held', () => {
+    const markup = render();
+    expect(markup).toContain('href="/checks"');
+    expect(markup).toContain('href="/model/shanti-a"');
+    expect(markup).toContain('href="/privacy"');
+  });
+});
