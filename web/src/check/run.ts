@@ -4,18 +4,13 @@ import { remember } from '../lib/session';
 import { type Capture, toJpeg } from './capture';
 import { CheckStopped } from './problem';
 
-export type Stage = 'pictures' | 'upload' | 'done';
-
 /** Send a captured check to the server and remember it as this browser's latest. */
 export async function sendCheck(
   capture: Capture,
   about: { projectId: string; anchorId: string; source: CheckMeta['source'] },
   signal?: AbortSignal,
-  onStage?: (stage: Stage) => void,
 ): Promise<CheckRun> {
-  onStage?.('pictures');
   const [photo, design] = await Promise.all([toJpeg(capture.photo), toJpeg(capture.design)]);
-  onStage?.('upload');
   const meta: CheckMeta = {
     ...about,
     width: capture.width,
@@ -32,6 +27,5 @@ export async function sendCheck(
     throw e;
   }
   remember('lastRun', { id: run.id, projectId: run.projectId });
-  onStage?.('done');
   return run;
 }
