@@ -2,7 +2,7 @@ import { ApiError, GoogleGenAI } from '@google/genai';
 import type { Usage } from '../../shared/api.js';
 import { LOOK_SYSTEM, lookLine } from '../prompts.js';
 import { Gate } from './gate.js';
-import { ATTEMPT_MS, type CallLog, type DocumentTask, type LookItem, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
+import { ATTEMPT_MS, type CallLog, type CallPurpose, type DocumentTask, type LookItem, ModelCallError, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
 import { FINDINGS_SCHEMA, type Schema, toGemini } from './schemas.js';
 
 export type { CallLog };
@@ -86,6 +86,7 @@ export class GeminiProvider implements Provider {
         inputTokens: meta?.promptTokenCount ?? 0,
         // Thinking tokens are billed as output.
         outputTokens: (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0),
+        thinkingTokens: meta?.thoughtsTokenCount ?? 0,
       };
       return { raw: parseJson(response.text), usage, model };
     } catch (err) {
@@ -100,6 +101,7 @@ export class GeminiProvider implements Provider {
 
   private generate(kind: CallLog['kind'], system: string, parts: Part[], schema: Schema, budget: AbortSignal): Promise<ModelReply> {
     return this.gate.run(async () => {
+      const began = Date.now();
       let last: unknown;
       for (const model of this.models) {
         if (budget.aborted) break;
@@ -130,11 +132,11 @@ export class GeminiProvider implements Provider {
         }
       }
       if (last instanceof ApiError) throw new ProviderBusyError(`The model is busy (${last.status}).`);
-      throw new ProviderBusyError('The model did not answer in time.');
+      throw new ModelCallError('timeout', 'The model did not answer in time.', { seconds: Math.round((Date.now() - began) / 100) / 10 });
     });
   }
 
-  look(items: LookItem[], signal: AbortSignal) {
+  look(items: LookItem[], signal: AbortSignal, _purpose?: CallPurpose) {
     const parts: Part[] = [{ text: `Elements to judge: ${items.length}.` }];
     for (const item of items) parts.push({ text: lookLine(item.target) }, imagePart(item.strip));
     return this.generate('look', LOOK_SYSTEM, parts, FINDINGS_SCHEMA, signal);

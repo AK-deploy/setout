@@ -1,7 +1,7 @@
 import { ApiError } from '@google/genai';
 import { describe, expect, it } from 'vitest';
 import { type CallLog, GeminiProvider, parseJson } from './gemini.js';
-import { ProviderBusyError } from './provider.js';
+import { ModelCallError, ProviderBusyError } from './provider.js';
 
 type Request = { model: string; config: { abortSignal: AbortSignal; thinkingConfig?: unknown } };
 type Handler = (request: Request) => Promise<unknown>;
@@ -38,7 +38,7 @@ describe('GeminiProvider', () => {
   it('returns the parsed answer and counts thinking tokens as output', async () => {
     const { p, calls } = provider(['a'], async () => ok('{"findings":[]}'));
     const reply = await p.text(task, AbortSignal.timeout(1000));
-    expect(reply).toEqual({ raw: { findings: [] }, usage: { calls: 1, inputTokens: 100, outputTokens: 50 }, model: 'a' });
+    expect(reply).toEqual({ raw: { findings: [] }, usage: { calls: 1, inputTokens: 100, outputTokens: 50, thinkingTokens: 30 }, model: 'a' });
     expect(calls[0]?.config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
   });
 
@@ -63,7 +63,11 @@ describe('GeminiProvider', () => {
     });
     await expect(busy.p.text(task, AbortSignal.timeout(1000))).rejects.toBeInstanceOf(ProviderBusyError);
     const slow = provider(['a', 'b'], (r) => never(r.config.abortSignal));
-    await expect(slow.p.text(task, AbortSignal.timeout(30))).rejects.toBeInstanceOf(ProviderBusyError);
+    const late = await slow.p.text(task, AbortSignal.timeout(30)).catch((err: unknown) => err);
+    expect(late).toBeInstanceOf(ModelCallError);
+    expect(late).not.toBeInstanceOf(ProviderBusyError);
+    expect(late).toMatchObject({ outcome: 'timeout', message: 'The model did not answer in time.' });
+    expect((late as ModelCallError).detail.seconds).toBeTypeOf('number');
     expect(slow.calls).toHaveLength(1);
   });
 
