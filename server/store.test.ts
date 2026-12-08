@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { CheckRun, Issue } from '../shared/api.js';
 import type { Finding } from '../shared/findings.js';
+import type { UnitCheck } from '../shared/unit/types.js';
 import { FileStore, MemoryStore, type Store } from './store.js';
 
 function finding(n: number): Finding {
@@ -45,6 +46,10 @@ function run(id = 'run1'): CheckRun {
     hashes: { photo: 'p', design: 'd' },
     images: { photo: 'photo', design: 'design' },
   } as unknown as CheckRun;
+}
+
+function unit(id: string, createdAt = '2026-12-09T00:00:00.000Z'): UnitCheck {
+  return { id, createdAt, projectId: 'demo', projectName: 'Demo', outcome: null, images: { photo: 'photo' } } as unknown as UnitCheck;
 }
 
 const images = { photo: Buffer.from('p'), design: Buffer.from('d') };
@@ -147,5 +152,97 @@ describe.each(stores)('eraseSession, $name', ({ make }) => {
     expect(await store.eraseSession('s1')).toEqual({ erased: 1, checks: 1, issues: 0 });
     expect(await store.listRuns('s2')).toHaveLength(1);
     expect(await store.listIssues('s2')).toHaveLength(1);
+  });
+});
+
+describe.each(stores)('unit checks, $name', ({ make }) => {
+  const pics = { photo: Buffer.from('up'), plate: Buffer.from('pl') };
+
+  it('saves, reads, lists newest first, and gives pictures by name', async () => {
+    const { store } = await make();
+    await store.saveUnitCheck('s1', unit('u1', '2026-12-08T00:00:00.000Z'), pics);
+    await store.saveUnitCheck('s1', unit('u2', '2026-12-09T00:00:00.000Z'), { photo: Buffer.from('up2') });
+    expect(await store.getUnitCheck('s1', 'u1')).toEqual(unit('u1', '2026-12-08T00:00:00.000Z'));
+    expect((await store.listUnitChecks('s1')).map((c) => c.id)).toEqual(['u2', 'u1']);
+    expect(await store.getUnitImage('s1', 'u1', 'photo')).toEqual(Buffer.from('up'));
+    expect(await store.getUnitImage('s1', 'u1', 'plate')).toEqual(Buffer.from('pl'));
+    expect(await store.getUnitImage('s1', 'u2', 'photo')).toEqual(Buffer.from('up2'));
+    expect(await store.getUnitImage('s1', 'u2', 'plate')).toBeUndefined();
+    expect(await store.getUnitCheck('s1', 'nope')).toBeUndefined();
+  });
+
+  it('keeps a unit check under its own session only', async () => {
+    const { store } = await make();
+    await store.saveUnitCheck('s1', unit('u1'), pics);
+    expect(await store.getUnitCheck('s2', 'u1')).toBeUndefined();
+    expect(await store.listUnitChecks('s2')).toEqual([]);
+    expect(await store.getUnitImage('s2', 'u1', 'photo')).toBeUndefined();
+    expect(await store.updateUnitCheck('s2', 'u1', (c) => c)).toBeUndefined();
+  });
+
+  it('applies a change and stores a plate picture given with it', async () => {
+    const { store } = await make();
+    await store.saveUnitCheck('s1', unit('u1'), { photo: Buffer.from('up') });
+    const next = await store.updateUnitCheck('s1', 'u1', (c) => ({ ...c, projectName: 'Changed' }), { plate: Buffer.from('crop') });
+    expect(next?.projectName).toBe('Changed');
+    expect((await store.getUnitCheck('s1', 'u1'))?.projectName).toBe('Changed');
+    expect(await store.getUnitImage('s1', 'u1', 'plate')).toEqual(Buffer.from('crop'));
+    expect(await store.updateUnitCheck('s1', 'nope', (c) => c)).toBeUndefined();
+  });
+
+  it('lands two updates started together, the second seeing the first', async () => {
+    const { store } = await make();
+    await store.saveUnitCheck('s1', unit('u1'), pics);
+    await Promise.all([
+      store.updateUnitCheck('s1', 'u1', (c) => ({ ...c, projectName: `${c.projectName}+a` })),
+      store.updateUnitCheck('s1', 'u1', (c) => ({ ...c, projectName: `${c.projectName}+b` })),
+    ]);
+    expect((await store.getUnitCheck('s1', 'u1'))?.projectName).toBe('Demo+a+b');
+  });
+
+  it('erases with the session, counting a unit check as a check', async () => {
+    const { store } = await make();
+    const issue = { id: 'i1', createdAt: '2026-12-09T00:00:00.000Z', runId: 'run1', n: 1, title: 't' } as unknown as Issue;
+    await store.saveRun('s1', run('run1'), images);
+    await store.saveUnitCheck('s1', unit('u1'), pics);
+    await store.saveIssue('s1', issue);
+    await store.saveUnitCheck('s2', unit('u1'), pics);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 3, checks: 2, issues: 1 });
+    expect(await store.listUnitChecks('s1')).toEqual([]);
+    expect(await store.getUnitImage('s1', 'u1', 'photo')).toBeUndefined();
+    expect(await store.listUnitChecks('s2')).toHaveLength(1);
+  });
+
+  it('purges an old unit check with its pictures and keeps a new one', async () => {
+    const { store } = await make();
+    await store.saveUnitCheck('s1', unit('old', '2026-01-01T00:00:00.000Z'), pics);
+    await store.saveUnitCheck('s1', unit('new', '2026-12-09T00:00:00.000Z'), pics);
+    expect(await store.purge(new Date('2026-06-01T00:00:00.000Z'))).toBe(1);
+    expect((await store.listUnitChecks('s1')).map((c) => c.id)).toEqual(['new']);
+    expect(await store.getUnitImage('s1', 'old', 'photo')).toBeUndefined();
+    expect(await store.getUnitImage('s1', 'old', 'plate')).toBeUndefined();
+    expect(await store.getUnitImage('s1', 'new', 'plate')).toEqual(Buffer.from('pl'));
+  });
+});
+
+describe('unit checks on disk', () => {
+  const pics = { photo: Buffer.from('up'), plate: Buffer.from('pl') };
+
+  it('writes the runs-style files, leaves nothing after erase or purge, and refuses unsafe names', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'store-'));
+    dirs.push(dir);
+    const store = new FileStore(dir);
+    await store.saveUnitCheck('s1', unit('u1'), pics);
+    expect((await readdir(path.join(dir, 'units', 's1'))).sort()).toEqual(['u1-photo.jpg', 'u1-plate.jpg', 'u1.json']);
+    await expect(store.saveUnitCheck('../x', unit('u1'), pics)).rejects.toThrow('Unsafe id');
+    await expect(store.saveUnitCheck('s1', unit('../u'), pics)).rejects.toThrow('Unsafe id');
+    expect(() => store.getUnitCheck('s1', '../u')).toThrow('Unsafe id');
+    await store.saveRun('s1', run('run1'), images);
+    await store.saveIssue('s1', { id: 'i1', createdAt: '2026-12-09T00:00:00.000Z', runId: 'run1', n: 1, title: 't' } as unknown as Issue);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 3, checks: 2, issues: 1 });
+    expect(await readdir(path.join(dir, 'units'))).toEqual([]);
+    await store.saveUnitCheck('s1', unit('old', '2026-01-01T00:00:00.000Z'), pics);
+    expect(await store.purge(new Date('2026-06-01T00:00:00.000Z'))).toBe(1);
+    expect(await readdir(path.join(dir, 'units', 's1'))).toEqual([]);
   });
 });

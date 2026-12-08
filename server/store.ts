@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import path from 'node:path';
 import type { CheckRun, Issue, ProjectCreate } from '../shared/api.js';
 import type { Decision } from '../shared/findings.js';
+import type { UnitCheck } from '../shared/unit/types.js';
 
 /** The two pictures of one check: the site photo, and the design drawn from the same position. */
 export interface RunImages {
@@ -11,6 +12,21 @@ export interface RunImages {
 
 /** The only names a stored picture can have. */
 export const IMAGE_NAME = /^(photo|design)$/;
+
+/** The pictures of one unit check: the site photo, and the crop of the plate when one was read. */
+export interface UnitImages {
+  photo: Buffer;
+  plate?: Buffer;
+}
+
+/** The only names a stored unit-check picture can have. */
+export const UNIT_IMAGE_NAME = /^(photo|plate)$/;
+
+function unitEntries(images: UnitImages): [string, Buffer][] {
+  const list: [string, Buffer][] = [['photo', images.photo]];
+  if (images.plate) list.push(['plate', images.plate]);
+  return list;
+}
 
 function entries(images: RunImages): [string, Buffer][] {
   return [['photo', images.photo], ['design', images.design]];
@@ -34,6 +50,14 @@ export interface Store {
   setDecision(session: string, id: string, n: number, decision: Decision): Promise<CheckRun | undefined>;
   /** Take a person's decision off a finding. The check as it now stands, or undefined when there is no such finding. A finding with no decision is left as it is. */
   clearDecision(session: string, id: string, n: number): Promise<CheckRun | undefined>;
+  /** A unit check with its photograph and, when one was read, the crop of its plate. Kept under the session that made it. */
+  saveUnitCheck(session: string, check: UnitCheck, images: UnitImages): Promise<void>;
+  getUnitCheck(session: string, id: string): Promise<UnitCheck | undefined>;
+  /** The session's unit checks, newest first. */
+  listUnitChecks(session: string): Promise<UnitCheck[]>;
+  getUnitImage(session: string, id: string, name: 'photo' | 'plate'): Promise<Buffer | undefined>;
+  /** Change one unit check, one writer at a time. The check as it now stands, or undefined when there is none. A plate picture given here is stored with it. */
+  updateUnitCheck(session: string, id: string, change: (check: UnitCheck) => UnitCheck, images?: { plate?: Buffer }): Promise<UnitCheck | undefined>;
   saveIssue(session: string, issue: Issue): Promise<void>;
   listIssues(session: string): Promise<Issue[]>;
   saveProject(project: StoredProject): Promise<void>;
@@ -43,9 +67,9 @@ export interface Store {
   /** Count one use against a daily cap. False when the cap is already reached. */
   take(counter: string, day: string, limit: number): Promise<boolean>;
   used(counter: string, day: string): Promise<number>;
-  /** Erase everything a session owns. `checks` and `issues` are how many of each went; `erased` is their sum. */
+  /** Erase everything a session owns. `checks` and `issues` are how many of each went (a unit check is a check); `erased` is their sum. */
   eraseSession(session: string): Promise<{ erased: number; checks: number; issues: number }>;
-  /** Delete runs, photos and issues older than the cut-off. */
+  /** Delete runs, unit checks, photos and issues older than the cut-off. */
   purge(olderThan: Date): Promise<number>;
 }
 
@@ -60,6 +84,8 @@ export class MemoryStore implements Store {
   readonly kind = 'memory';
   private runs = new Map<string, Map<string, CheckRun>>();
   private images = new Map<string, Map<string, Buffer>>();
+  private units = new Map<string, Map<string, UnitCheck>>();
+  private unitImages = new Map<string, Map<string, Buffer>>();
   private issues = new Map<string, Issue[]>();
   private projects = new Map<string, StoredProject>();
   private counters = new Map<string, number>();
@@ -93,6 +119,30 @@ export class MemoryStore implements Store {
     delete finding.decision;
     return structuredClone(run);
   }
+  async saveUnitCheck(session: string, check: UnitCheck, images: UnitImages) {
+    if (!this.units.has(session)) this.units.set(session, new Map());
+    this.units.get(session)?.set(check.id, structuredClone(check));
+    this.unitImages.set(`${session}/${check.id}`, new Map(unitEntries(images)));
+  }
+  async getUnitCheck(session: string, id: string) {
+    const check = this.units.get(session)?.get(id);
+    return check ? structuredClone(check) : undefined;
+  }
+  async listUnitChecks(session: string) {
+    return [...(this.units.get(session)?.values() ?? [])].map((c) => structuredClone(c)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async getUnitImage(session: string, id: string, name: 'photo' | 'plate') {
+    if (!UNIT_IMAGE_NAME.test(name)) return undefined;
+    return this.unitImages.get(`${session}/${id}`)?.get(name);
+  }
+  async updateUnitCheck(session: string, id: string, change: (check: UnitCheck) => UnitCheck, images?: { plate?: Buffer }) {
+    const current = this.units.get(session)?.get(id);
+    if (!current) return undefined;
+    const next = structuredClone(change(structuredClone(current)));
+    this.units.get(session)?.set(id, next);
+    if (images?.plate) this.unitImages.get(`${session}/${id}`)?.set('plate', images.plate);
+    return structuredClone(next);
+  }
   async saveIssue(session: string, issue: Issue) {
     this.issues.set(session, [issue, ...(this.issues.get(session) ?? [])]);
   }
@@ -120,10 +170,12 @@ export class MemoryStore implements Store {
     return this.counters.get(`${counter}/${day}`) ?? 0;
   }
   async eraseSession(session: string) {
-    const checks = this.runs.get(session)?.size ?? 0;
+    const checks = (this.runs.get(session)?.size ?? 0) + (this.units.get(session)?.size ?? 0);
     const issues = this.issues.get(session)?.length ?? 0;
     for (const id of this.runs.get(session)?.keys() ?? []) this.images.delete(`${session}/${id}`);
+    for (const id of this.units.get(session)?.keys() ?? []) this.unitImages.delete(`${session}/${id}`);
     this.runs.delete(session);
+    this.units.delete(session);
     this.issues.delete(session);
     return { erased: checks + issues, checks, issues };
   }
@@ -135,6 +187,15 @@ export class MemoryStore implements Store {
         if (run.createdAt < cut) {
           runs.delete(id);
           this.images.delete(`${session}/${id}`);
+          n++;
+        }
+      }
+    }
+    for (const [session, units] of this.units) {
+      for (const [id, check] of units) {
+        if (check.createdAt < cut) {
+          units.delete(id);
+          this.unitImages.delete(`${session}/${id}`);
           n++;
         }
       }
@@ -170,6 +231,13 @@ export class FileStore implements Store {
     await mkdir(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     await writeFile(tmp, JSON.stringify(value));
+    await rename(tmp, file);
+  }
+
+  private async writeBytes(file: string, bytes: Buffer) {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, bytes);
     await rename(tmp, file);
   }
 
@@ -251,6 +319,53 @@ export class FileStore implements Store {
     });
   }
 
+  saveUnitCheck(session: string, check: UnitCheck, images: UnitImages) {
+    return this.serial(async () => {
+      const dir = this.dir('units', session);
+      await mkdir(dir, { recursive: true });
+      for (const [name, bytes] of unitEntries(images)) await this.writeBytes(path.join(dir, `${safeId(check.id)}-${name}.jpg`), bytes);
+      await this.writeJson(path.join(dir, `${safeId(check.id)}.json`), check);
+    });
+  }
+
+  getUnitCheck(session: string, id: string) {
+    return this.readJson<UnitCheck>(path.join(this.dir('units', session), `${safeId(id)}.json`));
+  }
+
+  async listUnitChecks(session: string) {
+    const dir = this.dir('units', session);
+    const checks: UnitCheck[] = [];
+    for (const name of await this.list(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const check = await this.readJson<UnitCheck>(path.join(dir, name));
+      if (check) checks.push(check);
+    }
+    return checks.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getUnitImage(session: string, id: string, name: 'photo' | 'plate') {
+    if (!UNIT_IMAGE_NAME.test(name)) return undefined;
+    try {
+      return await readFile(path.join(this.dir('units', session), `${safeId(id)}-${name}.jpg`));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw err;
+    }
+  }
+
+  updateUnitCheck(session: string, id: string, change: (check: UnitCheck) => UnitCheck, images?: { plate?: Buffer }) {
+    return this.serial(async () => {
+      const dir = this.dir('units', session);
+      const file = path.join(dir, `${safeId(id)}.json`);
+      const current = await this.readJson<UnitCheck>(file);
+      if (!current) return undefined;
+      const next = change(current);
+      if (images?.plate) await this.writeBytes(path.join(dir, `${safeId(id)}-plate.jpg`), images.plate);
+      await this.writeJson(file, next);
+      return next;
+    });
+  }
+
   saveIssue(session: string, issue: Issue) {
     return this.serial(() => this.writeJson(path.join(this.dir('issues', session), `${safeId(issue.id)}.json`), issue));
   }
@@ -303,13 +418,14 @@ export class FileStore implements Store {
 
   eraseSession(session: string) {
     return this.serial(async () => {
-      const counts = { runs: 0, issues: 0 };
-      for (const kind of ['runs', 'issues'] as const) {
+      const counts = { runs: 0, units: 0, issues: 0 };
+      for (const kind of ['runs', 'units', 'issues'] as const) {
         const dir = this.dir(kind, session);
         counts[kind] = (await this.list(dir)).filter((f) => f.endsWith('.json')).length;
         await rm(dir, { recursive: true, force: true });
       }
-      return { erased: counts.runs + counts.issues, checks: counts.runs, issues: counts.issues };
+      const checks = counts.runs + counts.units;
+      return { erased: checks + counts.issues, checks, issues: counts.issues };
     });
   }
 
@@ -317,7 +433,7 @@ export class FileStore implements Store {
     return this.serial(async () => {
       let n = 0;
       const cut = olderThan.toISOString();
-      for (const kind of ['runs', 'issues']) {
+      for (const kind of ['runs', 'units', 'issues']) {
         const base = path.join(this.root, kind);
         for (const session of await this.list(base)) {
           const dir = path.join(base, session);
@@ -327,7 +443,9 @@ export class FileStore implements Store {
             const record = await this.readJson<{ id: string; createdAt: string }>(path.join(dir, name));
             if (!record || record.createdAt >= cut) continue;
             await rm(path.join(dir, name), { force: true });
-            if (kind === 'runs') {
+            if (kind === 'units') {
+              for (const picture of ['photo', 'plate']) await rm(path.join(dir, `${name.slice(0, -5)}-${picture}.jpg`), { force: true });
+            } else if (kind === 'runs') {
               const stem = `${name.slice(0, -5)}-`;
               for (const file of await this.list(dir)) {
                 if (file.startsWith(stem) && file.endsWith('.jpg')) await rm(path.join(dir, file), { force: true });
