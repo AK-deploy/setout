@@ -1,11 +1,11 @@
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { DATA_DIR, FOOTAGE, PORT } from './e2e/env';
 
 /**
- * End-to-end tests drive the built web app on the real server, with the offline stand-in in
- * place of a model and a throwaway data directory. Build first: `npm run build`.
+ * End-to-end tests drive the built web app on the real server, with no AI model connected and a
+ * throwaway data directory. Build first: `npm run build`. Tests that need findings complete the
+ * server's stored record from a fixture (e2e/seed.ts).
  */
-const PORT = 8799;
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 export default defineConfig({
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'laptop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testIgnore: /live\./ },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /(layout|a11y)\.e2e\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /(layout|a11y|shell|start)\.e2e\.ts/ },
     // The live view needs a camera. Its footage is saved from the app by the setup project.
     { name: 'footage', use: { ...devices['Desktop Chrome'] }, testMatch: /live\.setup\.ts/ },
     {
@@ -40,7 +40,7 @@ export default defineConfig({
             ...GL,
             '--use-fake-ui-for-media-stream',
             '--use-fake-device-for-media-stream',
-            `--use-file-for-fake-video-capture=${path.resolve('.e2e-data/camera-P1.mjpeg')}`,
+            `--use-file-for-fake-video-capture=${FOOTAGE}`,
           ],
         },
       },
@@ -51,6 +51,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 30_000,
-    env: { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: '.e2e-data', WEB_DIR: 'dist/web', GEMINI_API_KEY: '', CHECKS_PER_IP_PER_HOUR: '500', CHECKS_PER_DAY: '5000', TEXT_PER_DAY: '5000', NODE_ENV: 'production' },
+    env: { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR, WEB_DIR: 'dist/web', MODEL_PROVIDER: 'none', GEMINI_API_KEY: '', ANTHROPIC_API_KEY: '', CHECKS_PER_IP_PER_HOUR: '500', CHECKS_PER_DAY: '5000', TEXT_PER_DAY: '5000', NODE_ENV: 'production' },
   },
 });

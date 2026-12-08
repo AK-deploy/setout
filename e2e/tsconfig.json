@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["*.ts", "fixtures/*.ts", "../playwright.config.ts"],
+  "exclude": ["a11y.e2e.ts", "flow.e2e.ts", "focus.e2e.ts", "greyscale.e2e.ts", "honesty.e2e.ts", "layout.e2e.ts", "live.e2e.ts", "live.setup.ts", "photo.e2e.ts", "project.e2e.ts", "proof.e2e.ts", "reflow.e2e.ts", "helpers.ts", "probes.ts"]
+}
