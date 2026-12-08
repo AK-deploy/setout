@@ -8,7 +8,7 @@ import type { UnitCheck } from '../../shared/unit/types.js';
 import { ModelCallError, type DocumentTask, type ModelReply, type Provider } from '../ai/provider.js';
 import { testConfig, ScriptedProvider } from '../testing.js';
 import { MemoryStore } from '../store.js';
-import { PLATE_BUDGET_MS, STALE_READING_MS, type UnitDeps, type UnitInput, decideProposal, startUnitCheck } from './check.js';
+import { PLATE_BUDGET_MS, STALE_READING_MS, type UnitDeps, type UnitInput, decideProposal, settled, startUnitCheck } from './check.js';
 import { type TablePhoto, type TablePhotoName, noModel, plateProvider, tablePhoto } from './testing.js';
 
 const off = vi.hoisted(() => ({ records: false }));
@@ -158,6 +158,28 @@ describe('one unit check', () => {
     expect(finished.place).toMatchObject({ status: 'placed', pad: { id: 'P-1' } });
     expect(finished.planned?.unit?.tag).toBe('CH-01');
     expect(await store.getUnitCheck(SESSION, check.id)).toEqual(finished);
+  });
+
+  it('a read left hanging is settled', async () => {
+    const wait = held();
+    const { store, deps, input } = setup(wait.provider);
+    const { check } = await started(deps, input('ch02-on-p1'));
+    expect(check.plate.status).toBe('reading');
+    const at = (seconds: number) => ({ store, now: () => new Date(Date.parse(check.createdAt) + seconds * 1000) });
+
+    // Still within the time a read may take: handed out as it is, and stored as it was.
+    expect(await settled(at(30), SESSION, check)).toEqual(check);
+    expect((await store.getUnitCheck(SESSION, check.id))?.plate.status).toBe('reading');
+
+    const late = await settled(at(36), SESSION, check);
+    expect(late?.plate).toEqual({ status: 'not_assessed', reason: 'timeout', failure: { outcome: 'timeout', message: 'The model did not answer in time.', seconds: 25 } });
+    expect(late?.place).toEqual(check.place);
+    expect((await store.getUnitCheck(SESSION, check.id))?.plate).toEqual(late?.plate);
+
+    // A record that is not being read is returned as it is.
+    const again = await store.getUnitCheck(SESSION, check.id);
+    if (!again) throw new Error('the check was not stored');
+    expect(await settled(at(3600), SESSION, again)).toEqual(again);
   });
 
   it('a read that never answers is aborted by the signal at the budget', async () => {

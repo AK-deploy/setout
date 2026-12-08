@@ -241,6 +241,24 @@ export async function startUnitCheck(deps: UnitDeps, input: UnitInput): Promise<
   return { ok: true, check, done };
 }
 
+/**
+ * A record as it may be handed out. One whose plate part still says 'reading' more than
+ * STALE_READING_MS after it was made is no longer being read (the server was restarted in the
+ * middle): it is finished as not assessed, with the reason 'timeout', and stored so. Any other
+ * record is returned as it is. Undefined when the check is gone.
+ */
+export async function settled(deps: Pick<UnitDeps, 'store' | 'now'>, session: string, check: UnitCheck): Promise<UnitCheck | undefined> {
+  if (check.plate.status !== 'reading') return check;
+  const age = (deps.now?.() ?? new Date()).getTime() - new Date(check.createdAt).getTime();
+  if (age <= STALE_READING_MS) return check;
+  // Changed under the store's own writer: a read that finished a moment ago is not overwritten.
+  return deps.store.updateUnitCheck(session, check.id, (c) =>
+    c.plate.status === 'reading'
+      ? { ...c, plate: { status: 'not_assessed', reason: 'timeout', failure: { outcome: 'timeout', message: 'The model did not answer in time.', seconds: PLATE_BUDGET_MS / 1000 } } }
+      : c,
+  );
+}
+
 /** The proposal a person means: 'answer' is the first that is not "drop-off not free". */
 function proposalAbout(check: UnitCheck, about: ProposalKind | 'answer'): Proposal | undefined {
   return check.proposals.find((p) => (about === 'answer' ? p.kind !== 'drop_off_not_free' : p.kind === about));
