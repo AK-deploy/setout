@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { type DrawingReading, FIELD_KEYS, FIELD_LABEL, type FieldKey, type ReadField, type Trust } from '../../../../shared/reading';
 import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { PlanPicker, SheetRows } from './PlanPicker';
 import { ReaderStart, type ReaderStartProps } from './ReaderStart';
 import { ReaderValues } from './ReaderValues';
+import { type StageChoice, StandsToday } from './StandsToday';
 import { fieldLabel } from './words';
 
 const f = (key: FieldKey, value: string, readAs: string, trust: Trust, extra: Partial<ReadField> = {}): ReadField => ({ key, label: FIELD_LABEL[key], value, readAs, trust, ...extra });
@@ -265,5 +267,75 @@ describe('in Hindi', () => {
     expect(s).toContain('ड्रॉइंग अपलोड करें');
     expect(s).toContain('सैंपल ड्रॉइंग लें');
     expect(start({ noModel: true }, 'hi')).toContain('कोई AI मॉडल नहीं जुड़ा है: वैल्यू टाइप करें।');
+  });
+});
+
+describe('what stands today starts unchosen', () => {
+  const unchosen: StageChoice = { cast: '', brick: '', columnsAbove: false, edge: '', scaffold: '' };
+  const stands = (value: StageChoice, lang: UiLanguage = 'en'): string =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(StandsToday, { storeys: 4, value, onChange: () => undefined }) }));
+
+  it('shows four selects on the empty option, the storey counts and an unchecked box', () => {
+    const m = stands(unchosen);
+    const selects = m.match(/<select[\s\S]*?<\/select>/g) ?? [];
+    expect(selects).toHaveLength(4);
+    for (const select of selects) expect(select).toMatch(/<option value="" selected=""><\/option>/);
+    expect(count(m, /selected=""/g)).toBe(4);
+    for (const n of [0, 1, 2, 3, 4]) expect(m).toContain(`>${n} of 4</option>`);
+    expect(m).toContain('>Up</option>');
+    expect(m).toContain('>Front face</option>');
+    expect(m).toMatch(/<input[^>]*type="checkbox"/);
+    expect(m).not.toContain('checked');
+  });
+
+  it('keeps what the person chose and says it in Hindi', () => {
+    const m = stands({ cast: '2', brick: '', columnsAbove: true, edge: 'no', scaffold: 'none' }, 'hi');
+    expect(m).toContain('<option value="2" selected="">4 में से 2</option>');
+    expect(m).toContain('<option value="no" selected="">नहीं है</option>');
+    expect(m).toContain('<option value="none" selected="">नहीं है</option>');
+    expect(m).toContain('checked');
+    expect(m).toContain('अगली मंज़िल के कॉलम ढल चुके हैं');
+  });
+});
+
+describe('the plan to press', () => {
+  const gridX = [0, 3.6, 7.8, 11.4];
+  const gridZ = [0, 4, 8.5];
+  const plan = (anchors: { node: string; face: 'north' | 'south' | 'east' | 'west'; height: number }[], lang: UiLanguage = 'en'): string =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(PlanPicker, { gridX, gridZ, anchors, onToggle: () => undefined }) }));
+
+  it('has a button for each of the twelve columns, two of them pressed, and writes no colour', () => {
+    const m = plan([
+      { node: 'C1', face: 'south', height: 1.3 },
+      { node: 'C4', face: 'south', height: 1.3 },
+    ]);
+    expect(count(m, /<g class="pj-col" role="button"/g)).toBe(12);
+    expect(count(m, /aria-pressed="true"/g)).toBe(2);
+    expect(count(m, /aria-pressed="false"/g)).toBe(10);
+    expect(m).toContain('aria-label="Column A1"');
+    expect(m).toContain('aria-label="Plan of the bays. Press a column to put a QR sheet on it."');
+    expect(m).not.toContain('#');
+  });
+});
+
+describe('the sheet rows', () => {
+  const rows = (anchors: { node: string; face: 'north' | 'south' | 'east' | 'west'; height: number }[], lang: UiLanguage = 'en'): string =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(SheetRows, { anchors, onChange: () => undefined }) }));
+
+  it('asks to press a column when there is no sheet', () => {
+    expect(rows([])).toContain('<p class="pj-none">Press a column to put a QR sheet on it.</p>');
+  });
+
+  it('offers the four faces and three heights, and shows a height of its own as it is', () => {
+    const m = rows([{ node: 'C1', face: 'west', height: 1.2 }]);
+    expect(m).toContain('Column C1');
+    expect(m).toMatch(/<option value="west" selected="">Left face<\/option>/);
+    expect(m).toMatch(/<option value="1.2" selected="">1.2 m<\/option><option value="1">1.0 m<\/option><option value="1.3">1.3 m<\/option><option value="1.6">1.6 m<\/option>/);
+    expect(m).not.toContain('Eight sheets');
+  });
+
+  it('says so at eight sheets', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => ({ node: `A${i + 1}`, face: 'south' as const, height: 1.3 }));
+    expect(rows(eight)).toContain('<p class="q">Eight sheets is the most a project can have.</p>');
   });
 });

@@ -1,4 +1,5 @@
 import type { FieldKey } from '../../../../shared/reading';
+import type { FaceWord } from './plan';
 import type { Two } from './two';
 
 /** The label of each value of the reader, as the form and the reader say it before the grid is known. */
@@ -30,3 +31,31 @@ export function fieldLabel(key: FieldKey, ends: { lastNumber?: number; lastLette
   if (key === 'columnZ' && lastLetter !== undefined) return [`Column size, A to ${lastLetter}`, `कॉलम का नाप, A से ${lastLetter}`];
   return FIELD_LONG[key];
 }
+
+/** The four faces of a column, as the sheet rows and the scaffold choice say them. */
+export const FACE_WORDS: Record<FaceWord, Two> = {
+  front: ['Front face', 'सामने का फ़ेस'],
+  left: ['Left face', 'बायाँ फ़ेस'],
+  right: ['Right face', 'दायाँ फ़ेस'],
+  rear: ['Rear face', 'पीछे का फ़ेस'],
+};
+
+/** The plan to press, the sheet rows and what stands today. {grid}, {n} and {total} are filled by the screen. */
+export const PLAN_WORDS = {
+  where: ['Where the QR sheets go', 'QR शीट कहाँ लगेंगी'],
+  planAria: ['Plan of the bays. Press a column to put a QR sheet on it.', 'बे का प्लान। QR शीट लगाने के लिए कॉलम दबाएँ।'],
+  press: ['Press a column to put a QR sheet on it.', 'QR शीट लगाने के लिए कॉलम दबाएँ।'],
+  column: ['Column {grid}', 'कॉलम {grid}'],
+  face: ['Face', 'फ़ेस'],
+  height: ['Height', 'ऊँचाई'],
+  eight: ['Eight sheets is the most a project can have.', 'एक प्रोजेक्ट में आठ से ज़्यादा शीट नहीं हो सकतीं।'],
+  today: ['What stands today', 'आज क्या खड़ा है'],
+  cast: ['Storeys cast', 'ढली हुई मंज़िलें'],
+  brick: ['Storeys with brickwork', 'ईंट के काम वाली मंज़िलें'],
+  edge: ['Edge protection', 'किनारे की रेलिंग'],
+  scaffold: ['Scaffold', 'मचान'],
+  up: ['Up', 'लगी है'],
+  none: ['None', 'नहीं है'],
+  of: ['{n} of {total}', '{total} में से {n}'],
+  columnsAbove: ['Columns of the next storey are cast', 'अगली मंज़िल के कॉलम ढल चुके हैं'],
+} as const satisfies Record<string, Two>;
