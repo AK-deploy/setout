@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEMO_SPEC } from '../../shared/demo.js';
 import { FileStore, MemoryStore, type Store, type StoredProject } from '../store.js';
+import { type Rig, call, rig } from './testing.js';
 
 const project = (id: string, createdAt: string, name = `Block ${id}`): StoredProject => ({
   id,
@@ -92,5 +93,52 @@ describe('FileStore.listProjects', () => {
       drafted: true,
     });
     expect(await store.listProjects()).toEqual([]);
+  });
+});
+
+describe('list_projects and get_project: the built-in projects', () => {
+  let open: Rig | undefined;
+  afterEach(async () => {
+    await open?.close();
+    open = undefined;
+  });
+
+  it('lists the demo block and the sample plant building first, then the stored projects', async () => {
+    const store = new MemoryStore();
+    await store.saveProject(project('mine', '2026-01-01T00:00:00.000Z'));
+    open = await rig({ store });
+    const { data } = await call(open.client, 'list_projects');
+    expect(data).toMatchObject({ total: 3, returned: 3, capped: false, notice: null });
+    expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample', 'mine']);
+    expect(data.projects.map((p: { origin: string }) => p.origin)).toEqual(['built_in', 'built_in', 'stored']);
+    expect(data.projects[1].created_at).toBeNull();
+    expect(data.projects[1].anchors).toBeGreaterThanOrEqual(1);
+    expect(data.sources.map((s: { project_id: string; origin: string }) => [s.project_id, s.origin])).toEqual([
+      ['shanti-a', 'built_in'],
+      ['plant-sample', 'built_in'],
+      ['mine', 'stored'],
+    ]);
+  });
+
+  it('counts both built-in projects when more projects exist than are returned', async () => {
+    const store = new MemoryStore();
+    for (let i = 0; i < 70; i++) await store.saveProject(project(`p${i}`, new Date(2026, 0, 1, 0, i).toISOString()));
+    open = await rig({ store });
+    const { data } = await call(open.client, 'list_projects');
+    expect(data).toMatchObject({ total: 72, returned: 60, capped: true });
+    expect(data.projects.slice(0, 3).map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample', 'p69']);
+  });
+
+  it('marks the floor sheet of the plant building, and no sheet of the demo block', async () => {
+    open = await rig();
+    const plant = (await call(open.client, 'get_project', { project_id: 'plant-sample' })).data;
+    expect(plant.origin).toBe('built_in');
+    const floors = plant.anchors.filter((a: { floor: unknown }) => a.floor !== null);
+    expect(floors).toHaveLength(1);
+    expect(floors[0]).toMatchObject({ kind: 'desk', floor: { level: 3, room: 'Level 3 plant room' } });
+    expect(plant.element_counts).toHaveProperty('pad');
+    expect(plant.element_counts).toHaveProperty('unit');
+    const demo = (await call(open.client, 'get_project', { project_id: 'shanti-a' })).data;
+    for (const anchor of demo.anchors) expect(anchor.floor).toBeNull();
   });
 });

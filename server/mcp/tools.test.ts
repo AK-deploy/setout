@@ -145,17 +145,19 @@ describe('list_projects and get_project', () => {
     const id = made.json().id as string;
     const { data, summary, isError } = await call(client, 'list_projects');
     expect(isError).toBe(false);
-    expect(data).toMatchObject({ total: 2, returned: 2, capped: false, notice: null });
+    expect(data).toMatchObject({ total: 3, returned: 3, capped: false, notice: null });
     expect(data.projects[0]).toEqual({ project_id: 'shanti-a', name: demo.name, place: demo.place, summary: demo.summary, origin: 'built_in', created_at: null, storeys: 4, elements: demo.elements.length, anchors: 5 });
-    expect(data.projects[1]).toMatchObject({ project_id: id, name: 'Test block', place: 'Indore', origin: 'stored', elements: demo.elements.length, anchors: 2 });
-    expect(Date.parse(data.projects[1].created_at)).toBeGreaterThan(Date.now() - 5000);
+    expect(data.projects[1]).toMatchObject({ project_id: 'plant-sample', origin: 'built_in' });
+    expect(data.projects[2]).toMatchObject({ project_id: id, name: 'Test block', place: 'Indore', origin: 'stored', elements: demo.elements.length, anchors: 2 });
+    expect(Date.parse(data.projects[2].created_at)).toBeGreaterThan(Date.now() - 5000);
     expect(data.sources).toEqual([
       { type: 'project_record', project_id: 'shanti-a', origin: 'built_in', record: '/api/projects/shanti-a' },
+      { type: 'project_record', project_id: 'plant-sample', origin: 'built_in', record: '/api/projects/plant-sample' },
       { type: 'project_record', project_id: id, origin: 'stored', record: `/api/projects/${id}` },
     ]);
     // The source is a real address: the record can be fetched from it.
-    expect((await app.inject({ url: data.sources[1].record })).json().name).toBe('Test block');
-    expect(summary).toMatch(/2 projects: shanti-a/);
+    expect((await app.inject({ url: data.sources[2].record })).json().name).toBe('Test block');
+    expect(summary).toMatch(/3 projects: shanti-a/);
   });
 
   it('says so when there are more projects than it returns', async () => {
@@ -163,10 +165,10 @@ describe('list_projects and get_project', () => {
     for (let i = 0; i < 70; i++) await store.saveProject({ id: `p${i}`, createdAt: new Date(2026, 0, 1, 0, i).toISOString(), name: `Block ${i}`, place: '', spec: DEMO_SPEC, anchors: [{ node: 'A1', face: 'south', height: 1 }] });
     const { client } = await start({ store });
     const { data } = await call(client, 'list_projects');
-    expect(data).toMatchObject({ total: 71, returned: 60, capped: true });
+    expect(data).toMatchObject({ total: 72, returned: 60, capped: true });
     expect(data.projects[0].project_id).toBe('shanti-a');
-    expect(data.projects[1].project_id).toBe('p69');
-    expect(data.projects[1].place).toBeNull();
+    expect(data.projects[2].project_id).toBe('p69');
+    expect(data.projects[2].place).toBeNull();
   });
 
   it('leaves out a stored project that cannot be built, and says how many', async () => {
@@ -174,7 +176,7 @@ describe('list_projects and get_project', () => {
     await store.saveProject({ id: 'broken', createdAt: '2026-01-01T00:00:00.000Z', name: 'Broken', place: '', spec: { ...DEMO_SPEC, baysX: [50] }, anchors: [{ node: 'A1', face: 'south', height: 1 }] });
     const { client } = await start({ store });
     const { data } = await call(client, 'list_projects');
-    expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a']);
+    expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample']);
     expect(data.notice).toMatch(/1 stored project could not be read/);
   });
 
@@ -192,7 +194,7 @@ describe('list_projects and get_project', () => {
       { index: 4, name: 'fourth floor level', level_m: 12.45 },
     ]);
     expect(data.anchors.map((a: { anchor_id: string }) => a.anchor_id)).toEqual(['P1', 'P2', 'P3', 'P4', 'D1']);
-    expect(data.anchors[0]).toEqual({ anchor_id: 'P1', label: 'P1 · front, left corner', kind: 'upright', where: 'On a stand at the site gate, 1.3 m above the ground', scale: '1:1', link: null });
+    expect(data.anchors[0]).toEqual({ anchor_id: 'P1', label: 'P1 · front, left corner', kind: 'upright', where: 'On a stand at the site gate, 1.3 m above the ground', scale: '1:1', link: null, floor: null });
     expect(data.anchors[4]).toMatchObject({ kind: 'desk', scale: '1:100' });
     const counted = Object.values(data.element_counts as Record<string, number>).reduce((a, b) => a + b, 0);
     expect(counted).toBe(demo.elements.length);

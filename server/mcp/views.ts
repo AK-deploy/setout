@@ -1,6 +1,7 @@
 import type { CheckRun } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { type Finding, STATUS_LABEL, confidenceBand, countFindings, isDeviation, needsPerson, reviewOrder, shownRun } from '../../shared/findings.js';
+import { PLANT_PROJECT_ID } from '../../shared/place/sample.js';
 import { type BuildingElement, ELEMENT_KINDS, type ElementKind, type Project, gridLetter, storeyName } from '../../shared/types.js';
 import { dayFacts } from '../text.js';
 import type { CheckView, FindingView, HandoffView, Result, Source, StatusItem } from './schemas.js';
@@ -30,7 +31,7 @@ export function anchorLink(publicUrl: string, projectId: string, anchorId: strin
 }
 
 export function originOf(projectId: string): 'built_in' | 'stored' {
-  return projectId === DEMO_PROJECT_ID ? 'built_in' : 'stored';
+  return projectId === DEMO_PROJECT_ID || projectId === PLANT_PROJECT_ID ? 'built_in' : 'stored';
 }
 
 export function projectSource(projectId: string, links: Links): Source {
@@ -174,6 +175,7 @@ export function projectView(project: Project, links: Links): Omit<Result<'get_pr
       kind: a.kind,
       where: a.where,
       scale: `1:${a.scaleDown}`,
+      floor: a.floor ? { level: a.floor.level, room: a.floor.room ?? null } : null,
       link: links.publicUrl ? anchorLink(links.publicUrl, project.id, a.id) : null,
     })),
     element_counts: counts,

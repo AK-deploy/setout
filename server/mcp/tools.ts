@@ -22,7 +22,7 @@ import { ELEMENT_KINDS, type Project } from '../../shared/types.js';
 import { ModelCallError, type Provider } from '../ai/provider.js';
 import type { Config } from '../config.js';
 import { indiaDay } from '../limits.js';
-import { createProject, loadProject, toProject } from '../projects.js';
+import { PLANT_PROJECT_ID, createProject, loadProject, toProject } from '../projects.js';
 import { type Store, safeId } from '../store.js';
 import { ask, draftIssue, draftReport, elementFacts } from '../text.js';
 import { type ErrorCode, type HandoffView, OUTPUTS, type Result, type ToolName } from './schemas.js';
@@ -246,10 +246,12 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
 
   add('list_projects', { title: 'List projects', description: 'List the projects this server holds. Start here to get a project id.', input: {} }, async () => {
     const stored = await store.listProjects();
-    const total = stored.length + 1;
     const rows: Result<'list_projects'>['projects'] = [];
-    const demo = await loadProject(store, DEMO_PROJECT_ID);
-    if (demo) rows.push({ project_id: demo.id, name: demo.name, place: demo.place || null, summary: demo.summary, origin: 'built_in', created_at: null, storeys: demo.levels.length - 1, elements: demo.elements.length, anchors: demo.anchors.length });
+    for (const id of [DEMO_PROJECT_ID, PLANT_PROJECT_ID]) {
+      const builtIn = await loadProject(store, id);
+      if (builtIn) rows.push({ project_id: builtIn.id, name: builtIn.name, place: builtIn.place || null, summary: builtIn.summary, origin: 'built_in', created_at: null, storeys: builtIn.levels.length - 1, elements: builtIn.elements.length, anchors: builtIn.anchors.length });
+    }
+    const total = stored.length + rows.length;
     let unreadable = 0;
     for (const record of stored.slice(0, LIST_CAP - rows.length)) {
       try {

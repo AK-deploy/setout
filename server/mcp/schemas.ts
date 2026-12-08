@@ -35,7 +35,7 @@ const band = z.enum(['high', 'medium', 'low']).describe('high is 0.85 and above,
 const ProjectRecordSource = z.object({
   type: z.literal('project_record'),
   project_id: z.string(),
-  origin: z.enum(['built_in', 'stored']).describe('built_in is the demo project that ships with the server; stored was made from a column grid in the project builder.'),
+  origin: z.enum(['built_in', 'stored']).describe('built_in is a project that ships with the server (the demo block and the sample plant building); stored was made from a column grid in the project builder.'),
   record: z.string().describe('Where the full record can be fetched with a plain GET: a path on this server, or a full URL when the server knows its public address.'),
 });
 
@@ -199,7 +199,7 @@ const PROJECT_SHAPE = {
     name: z.string(),
     place: z.string().nullable(),
     summary: z.string(),
-    origin: z.enum(['built_in', 'stored']),
+    origin: z.enum(['built_in', 'stored']).describe('built_in is a project that ships with the server (the demo block and the sample plant building); stored was made from a column grid in the project builder.'),
     grid: z.object({
       numbered: z.array(z.object({ line: z.string(), offset_m: z.number() })).describe('Grid lines 1, 2, 3 … and how far each is from grid 1, metres.'),
       lettered: z.array(z.object({ line: z.string(), offset_m: z.number() })).describe('Grid lines A, B, C … and how far each is from grid A, metres.'),
@@ -213,6 +213,7 @@ const PROJECT_SHAPE = {
         where: z.string().describe('Where the sheet is fixed, in words.'),
         scale: z.string().describe('1:1 for life size.'),
         link: z.string().nullable().describe('What the QR code opens. null when the server does not know its public address.'),
+        floor: z.object({ level: z.number().int(), room: z.string().nullable() }).nullable().describe('Set on a floor sheet: a sheet that lays one floor flat on a table at the scale given. check_unit_here places from it; check_site_photo does not use it.'),
       }),
     ),
     element_counts: z.record(z.enum(ELEMENT_KINDS), count()).describe('How many elements of each kind the drawings show at this stage.'),
@@ -221,7 +222,7 @@ const PROJECT_SHAPE = {
 
 export const OUTPUTS = {
   list_projects: output({
-    total: count().describe('Projects that exist, the built-in demo included.'),
+    total: count().describe('Projects that exist, the two built-in ones included.'),
     returned: count(),
     capped: z.boolean().describe('True when there are more projects than were returned.'),
     notice: z.string().nullable(),
@@ -232,7 +233,7 @@ export const OUTPUTS = {
         place: z.string().nullable(),
         summary: z.string(),
         origin: z.enum(['built_in', 'stored']),
-        created_at: z.string().nullable().describe('null for the built-in demo.'),
+        created_at: z.string().nullable().describe('null for a built-in project.'),
         storeys: count(),
         elements: count(),
         anchors: count().describe('Printed QR sheets.'),
