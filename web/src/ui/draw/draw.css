@@ -15,3 +15,12 @@
 
 /* the scale bar without an error block: the bar and its label only */
 .scalebar--plain { grid-template-columns: auto; }
+
+/* the key plan: grid in ink, one element in red pen on a paper edge, the viewpoint arrow in ink */
+.kp-grid { stroke: var(--ink); stroke-width: 1.5px; }
+.keyplan--small .kp-grid { stroke-width: 1px; }
+.kp-bubble { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5px; }
+.kp-mark { fill: var(--pen); }
+.kp-mark-plain { fill: var(--ink); }
+.kp-mark-edge { fill: var(--paper); }
+.kp-arrow { fill: var(--ink); }

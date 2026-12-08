@@ -17,3 +17,7 @@ export { scaleBar, scaleWords } from './scalebar';
 export type { PictureScale, ScaleGeometry, ScaleWords } from './scalebar';
 export { ScaleBar } from './ScaleBarView';
 export type { ScaleBarProps } from './ScaleBarView';
+export { keyPlan, ARROW_LENGTH, ARROW_WIDTH, BUBBLE_R, VIEW_BUBBLE_SIDE, VIEW_FRAME } from './keyplan';
+export type { GridLine, KeyPlanArrow, KeyPlanBubble, KeyPlanGeometry, KeyPlanLine, PlanMark, PlanViewpoint } from './keyplan';
+export { KeyPlan } from './KeyPlanView';
+export type { KeyPlanProps } from './KeyPlanView';
