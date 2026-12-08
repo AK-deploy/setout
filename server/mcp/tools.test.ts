@@ -3,14 +3,13 @@ import type { CheckRun } from '../../shared/api.js';
 import { DEMO_SPEC, demoProject } from '../../shared/demo.js';
 import { CONFIDENCE } from '../../shared/findings.js';
 import { anchorLink as webAnchorLink } from '../../shared/qr/link.js';
-import { ProviderBusyError } from '../ai/provider.js';
-import { StandInProvider } from '../ai/standin.js';
+import { ProviderBusyError, type Provider } from '../ai/provider.js';
 import { indiaDay } from '../limits.js';
 import { MemoryStore } from '../store.js';
 import { OUTPUTS } from './schemas.js';
 import { type Answers, META, OTHER, type Rig, SESSION, call, firstAnswers, marksFor, postCheck, rig, scripted } from './testing.js';
 import { ANSWER_CONFIDENCE } from './tools.js';
-import { STANDIN_NOTICE, anchorLink } from './views.js';
+import { NO_MODEL_NOTICE, anchorLink } from './views.js';
 
 process.env.NODE_ENV = 'test';
 
@@ -21,6 +20,26 @@ const element = (id: string) => {
   return found;
 };
 const today = () => indiaDay(new Date());
+
+/** No model is connected: every call fails, so a test that reaches the model shows it. */
+const noModel: Provider = {
+  mode: 'standin',
+  model: 'none',
+  look: async () => {
+    throw new Error('no model');
+  },
+  text: async () => {
+    throw new Error('no model');
+  },
+  read: async () => {
+    throw new Error('no model');
+  },
+};
+
+/** A check as it is stored when no model was connected: no findings, no repairs, nothing spent. `findings` is for a check stored by an earlier build. */
+function withoutModel(live: CheckRun, id: string, findings = [] as CheckRun['findings']): CheckRun {
+  return { ...live, id, mode: 'standin', model: 'none', findings, warnings: [], usage: { calls: 0, inputTokens: 0, outputTokens: 0 }, costUsd: 0, costInr: 0 };
+}
 
 let open: Rig | undefined;
 async function start(options: Parameters<typeof rig>[0] = {}): Promise<Rig> {
@@ -353,7 +372,7 @@ describe('list_checks and get_check', () => {
       model_looked_at_photo: true,
       notice: null,
       findings_shown: 'all',
-      counts: { findings: 3, as_designed: 1, deviating: 1, cannot_judge: 1, not_assessed: 0, handed_to_person: 2, reviewed_by_person: 0 },
+      counts: { findings: 3, as_designed: 1, deviating: 1, cannot_judge: 1, not_assessed: 0, need_a_person: 2, no_difference: 1, handed_to_person: 2, reviewed_by_person: 0 },
     });
     expect(data.findings.map((f: { status: string }) => f.status)).toEqual(['shifted', 'cannot_judge', 'as_designed']);
 
@@ -403,7 +422,7 @@ describe('list_checks and get_check', () => {
     // The photo a source names is the photo the API serves to this session.
     const photo = await app.inject({ url: data.sources[1].image, headers: { 'x-session': SESSION } });
     expect(photo.statusCode).toBe(200);
-    expect(summary).toMatch(/3 elements in view\. 1 matches the drawing, 1 deviates, 1 could not be judged\. 2 handed to a person\./);
+    expect(summary).toMatch(/2 of 3 need a person\. 0 not assessed\. 1 show no difference\. That is not a sign-off\./);
   });
 
   it('passes model-written notes through as plain data and keeps them out of the summary', async () => {
@@ -558,6 +577,9 @@ describe('site_status', () => {
       elements_in_drawings: demo.elements.length,
       elements_checked: 6,
       matching: 1,
+      need_a_person: 5,
+      not_assessed: 0,
+      no_difference: 1,
       deviating: 4,
       unjudged: 1,
       dismissed_by_person: 0,
@@ -597,7 +619,7 @@ describe('site_status', () => {
     expect(data.notice).toBe(`${demo.elements.length - 6} of ${demo.elements.length} elements on the drawings are in no check. Their state is unknown.`);
     expect(data.sources[0]).toEqual({ type: 'project_record', project_id: 'shanti-a', origin: 'built_in', record: '/api/projects/shanti-a' });
     expect(data.sources.slice(1).map((s: { check_id: string }) => s.check_id)).toEqual([second.id, first.id]);
-    expect(summary).toMatch(/2 checks covered 6 of \d+ elements on the drawings\. 1 matches, 4 deviate, 1 could not be judged, 0 dismissed by a person, \d+ not checked\./);
+    expect(summary).toMatch(/2 checks covered 6 of \d+ elements on the drawings\. 5 need a person, 0 not assessed, 1 show no difference, 0 dismissed by a person, \d+ not checked\./);
     expect(summary).toMatch(/Open safety items: Slab bay/);
   });
 
@@ -639,7 +661,7 @@ describe('site_status', () => {
     const { data, summary, isError } = await status(client);
     expect(isError).toBe(false);
     expect(data.checks).toEqual({ count: 0, first_at: null, last_at: null, without_a_model: 0 });
-    expect(data.counts).toEqual({ elements_in_drawings: demo.elements.length, elements_checked: 0, matching: 0, deviating: 0, unjudged: 0, dismissed_by_person: 0, not_checked: demo.elements.length });
+    expect(data.counts).toEqual({ elements_in_drawings: demo.elements.length, elements_checked: 0, matching: 0, need_a_person: 0, not_assessed: 0, no_difference: 0, deviating: 0, unjudged: 0, dismissed_by_person: 0, not_checked: demo.elements.length });
     expect(data).toMatchObject({ safety: [], deviations: [], confidence: null, notice: 'This session has no check of this project.' });
     expect(data.handoff.reason).toMatch(/nothing is known about the site/);
     expect(data.sources).toEqual([{ type: 'project_record', project_id: 'shanti-a', origin: 'built_in', record: '/api/projects/shanti-a' }]);
@@ -832,104 +854,92 @@ describe('the shared daily cap', () => {
   });
 });
 
-describe('a check that ran without a model', () => {
-  it('says plainly that no model looked at the photo, and passes on no placeholder answer', async () => {
-    const { client, app, store } = await start({ provider: new StandInProvider() });
-    const posted = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
-    // The HTTP reply carries no finding when no model looked. The stand-in's statuses (from a hash of the element id) are in the stored check.
-    expect(posted.findings).toEqual([]);
-    const run = await store.getRun(SESSION, posted.id);
-    expect(new Set(run.findings.map((f) => f.status)).size).toBeGreaterThan(1);
-    expect(run.findings.some((f) => f.confidence > 0.6)).toBe(true);
-
-    const { data, summary } = await call(client, 'get_check', { session_id: SESSION, check_id: run.id });
-    expect(data).toMatchObject({ model_looked_at_photo: false, notice: STANDIN_NOTICE, repairs: [] });
-    expect(data.notice).toMatch(/^No model looked at this photo\./);
-    expect(summary).toContain('No model looked at this photo.');
-    expect(data.ledger).toMatchObject({ mode: 'standin', model: 'offline-stand-in', cost_usd: 0, cost_inr: 0, input_tokens: 0 });
-    expect(data.counts).toMatchObject({ findings: 40, as_designed: 0, deviating: 0, cannot_judge: 0, not_assessed: 40, handed_to_person: 40 });
-    for (const f of data.findings) {
-      expect(f).toMatchObject({ status: 'not_assessed', confidence: 0, confidence_band: 'low', severity: 'none', note: null, reference: null, offset_cm: null, second_look: 'none' });
-      expect(f.handoff.reason).toBe('No model looked at this photo: the check ran on the offline stand-in.');
-      expect(f.handoff.ask).toContain(f.label);
-      expectRealSources(f.sources, run);
-    }
-    expect(data.sources[0]).toMatchObject({ type: 'check', mode: 'standin', model: 'offline-stand-in' });
-
-    const listed = await call(client, 'list_checks', { session_id: SESSION });
-    expect(listed.data.checks[0]).toMatchObject({ model_looked_at_photo: false, notice: STANDIN_NOTICE });
-    expect(listed.summary).toContain('No model looked at this photo.');
-  });
-
-  it('counts those elements as unjudged in the site status, never as matching or deviating', async () => {
-    const { client, app } = await start({ provider: new StandInProvider() });
-    await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
-    const { data, summary } = await call(client, 'site_status', { session_id: SESSION, project_id: 'shanti-a' });
-    expect(data.checks.without_a_model).toBe(1);
-    expect(data.counts).toMatchObject({ elements_checked: 40, matching: 0, deviating: 0, unjudged: 40 });
-    expect(data).toMatchObject({ safety: [], deviations: [], confidence: null });
-    expect(data.unjudged).toMatchObject({ count: 40, capped: true });
-    expect(data.unjudged.items).toHaveLength(20);
-    expect(data.unreviewed).toMatchObject({ count: 40, capped: true });
-    expect(data.notice).toMatch(/1 check ran on the offline stand-in: no model looked at that photo, so it judges nothing\./);
-    expect(data.handoff.reason).toMatch(/^40 unjudged elements\./);
-    expect(summary).toMatch(/1 check ran without a model and judges nothing\./);
-  });
-
-  it('does not let a check without a model erase what a model saw earlier', async () => {
+describe('a check made with no model connected', () => {
+  /** A live check, then a copy of it stored with no model. The rig that serves the tools has no model. */
+  async function saved(findings = [] as CheckRun['findings'], offset = 60000) {
     const store = new MemoryStore();
     const live = await start({ store });
     const first = await postCheck(live.app);
     await live.close();
-    const { client, app } = await start({ store, provider: new StandInProvider() });
-    const second = await postCheck(app, SESSION, { ...META, marks: marksFor(['COL-S0-C2', 'WAL-S0-A2-A3', 'PB-A1-A2'], 11) });
+    const stored = { ...withoutModel(first, 'nomodelnomodelnomodel', findings), createdAt: new Date(Date.parse(first.createdAt) + offset).toISOString() };
+    await store.saveRun(SESSION, stored, { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const r = await start({ store, provider: noModel });
+    return { ...r, first, stored };
+  }
+
+  it('says that nothing looked at the picture and returns no finding', async () => {
+    const { client, stored } = await saved();
+    const { data, summary } = await call(client, 'get_check', { session_id: SESSION, check_id: stored.id });
+    expect(data).toMatchObject({ model_looked_at_photo: false, notice: NO_MODEL_NOTICE, repairs: [], findings: [] });
+    expect(data.counts).toEqual({ findings: 0, as_designed: 0, deviating: 0, cannot_judge: 0, not_assessed: 0, need_a_person: 0, no_difference: 0, handed_to_person: 0, reviewed_by_person: 0 });
+    expect(data.ledger).toMatchObject({ mode: 'standin', model: 'none', model_calls: 0, cost_usd: 0, cost_inr: 0, input_tokens: 0 });
+    expect(summary.endsWith(NO_MODEL_NOTICE)).toBe(true);
+    const listed = await call(client, 'list_checks', { session_id: SESSION });
+    const row = listed.data.checks.find((c: { check_id: string }) => c.check_id === stored.id);
+    expect(row).toMatchObject({ model_looked_at_photo: false, notice: NO_MODEL_NOTICE, findings: [] });
+    expect(listed.summary).toContain(NO_MODEL_NOTICE);
+  });
+
+  it('counts its elements as not checked in the site status', async () => {
+    const store = new MemoryStore();
+    const live = await start({ store });
+    const first = await postCheck(live.app);
+    await live.close();
+    // Only the no-model check is left in the session.
+    const other = 'session-cccccccccccccccc';
+    await store.saveRun(other, withoutModel(first, 'nomodelnomodelnomodel'), { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const { client } = await start({ store, provider: noModel });
+    const { data, summary } = await call(client, 'site_status', { session_id: other, project_id: 'shanti-a' });
+    expect(data.checks.without_a_model).toBe(1);
+    expect(data.counts).toMatchObject({ elements_checked: 0, not_checked: demo.elements.length, need_a_person: 0, not_assessed: 0, no_difference: 0 });
+    expect(data).toMatchObject({ safety: [], deviations: [], confidence: null });
+    expect(data.unjudged.count).toBe(0);
+    expect(data.notice).toContain('1 check had no AI model connected: nothing looked at that picture.');
+    expect(data.handoff).toEqual({ reason: 'No AI model looked at any picture, so nothing is known about the site from here.', ask: 'Connect a model and check again, or ask the site engineer.' });
+    expect(summary).toContain('1 check had no AI model connected and judges nothing.');
+  });
+
+  it('does not let a check with no model erase what a model saw earlier', async () => {
+    const { client, first, stored } = await saved();
     const { data } = await call(client, 'site_status', { session_id: SESSION, project_id: 'shanti-a' });
     expect(data.checks).toMatchObject({ count: 2, without_a_model: 1 });
-    expect(data.counts).toMatchObject({ elements_checked: 4, matching: 1, deviating: 1, unjudged: 2 });
+    expect(data.counts).toMatchObject({ elements_checked: 3, matching: 1, deviating: 1, unjudged: 1 });
     expect(data.deviations[0]).toMatchObject({ element_id: 'COL-S0-C2', status: 'shifted', check_id: first.id });
-    expect(data.unjudged.items.map((i: { element_id: string; check_id: string }) => [i.element_id, i.check_id]).sort()).toEqual([['GRD-S1-C1-C2', first.id], ['PB-A1-A2', second.id]]);
+    expect(data.deviations[0].check_id).not.toBe(stored.id);
   });
 
-  it('keeps a flag a person confirmed, resting on that person alone', async () => {
-    const { client, app, store } = await start({ provider: new StandInProvider() });
-    const posted = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
-    const run = await store.getRun(SESSION, posted.id);
-    const flagged = run.findings.find((f) => f.status === 'missing' || f.status === 'shifted');
-    if (!flagged) throw new Error('The stand-in flagged nothing among forty elements');
-    await store.setDecision(SESSION, run.id, flagged.n, { verdict: 'confirmed', at: new Date().toISOString(), note: 'Seen on site.' });
-    const { data } = await call(client, 'get_check', { session_id: SESSION, check_id: run.id, findings: 'attention' });
-    const kept = data.findings.find((f: { finding_n: number }) => f.finding_n === flagged.n);
-    expect(kept).toMatchObject({ status: flagged.status, confidence: 0, severity: flagged.severity, decision: { verdict: 'confirmed', note: 'Seen on site.' } });
-    expect(kept.handoff.reason).toMatch(/rests only on the person who confirmed it/);
-    expect(data.counts).toMatchObject({ deviating: 1, not_assessed: 39 });
-    const status = await call(client, 'site_status', { session_id: SESSION, project_id: 'shanti-a' });
-    expect(status.data.counts).toMatchObject({ deviating: 1, unjudged: 39 });
-    expect(status.data.confidence).toBeNull();
+  it('never passes on the placeholder findings of a check stored by an earlier build', async () => {
+    const store = new MemoryStore();
+    const live = await start({ store });
+    const first = await postCheck(live.app);
+    await live.close();
+    const confirmed = first.findings.map((f) => (f.n === 1 ? { ...f, decision: { verdict: 'confirmed' as const, at: new Date().toISOString() } } : f));
+    const other = 'session-dddddddddddddddd';
+    await store.saveRun(other, withoutModel(first, 'nomodelnomodelnomodel', confirmed), { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const { client } = await start({ store, provider: noModel });
+    const { data } = await call(client, 'get_check', { session_id: other, check_id: 'nomodelnomodelnomodel' });
+    expect(data.findings).toEqual([]);
+    expect(data.counts).toEqual({ findings: 0, as_designed: 0, deviating: 0, cannot_judge: 0, not_assessed: 0, need_a_person: 0, no_difference: 0, handed_to_person: 0, reviewed_by_person: 0 });
+    const status = await call(client, 'site_status', { session_id: other, project_id: 'shanti-a' });
+    expect(status.data.counts).toMatchObject({ deviating: 0, elements_checked: 0 });
   });
 
-  it('drafts no issue from a placeholder, and reports the day as unjudged', async () => {
-    const { client, app, store } = await start({ provider: new StandInProvider() });
-    const run = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
-    const flagged = run.findings.find((f) => f.status === 'missing');
-    const draft = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: flagged?.n ?? 1 });
+  it('drafts no issue from a check with no model', async () => {
+    const { client, store, stored } = await saved();
+    const draft = await call(client, 'draft_issue', { session_id: SESSION, check_id: stored.id, finding_n: 1 });
     expect(draft.isError).toBe(true);
-    expect(draft.data.error).toEqual({ code: 'nothing_to_report', message: 'No model assessed this element, so there is nothing to draft an issue from. Look at it on site, or run the check again.' });
+    expect(draft.data.error).toEqual({ code: 'not_found', message: 'This check has no finding with this number.' });
     expect(await store.used('text', today())).toBe(0);
-
-    const report = await call(client, 'daily_report', { session_id: SESSION, project_id: 'shanti-a', day: today() });
-    expect(report.data.facts).toEqual({ checks: 1, elements: 40, matched: 0, unsure: 40, flagged: 0, safety: 0, deviations: 0 });
-    expect(report.data.report).toMatchObject({ safety: [], deviations: [], progress: [] });
-    expect(report.data).toMatchObject({ written_by: 'template', confidence: null });
-    expect(report.data.notice).toMatch(/^1 check that day ran on the offline stand-in\. No model looked at this photo\./);
   });
+});
 
-  it('says the question was not read when no model is connected', async () => {
-    const { client } = await start({ provider: new StandInProvider() });
-    const { data, isError } = await call(client, 'ask_element', { project_id: 'shanti-a', element_id: 'COL-S0-C2', question: 'What concrete grade?' });
-    expect(isError).toBe(false);
-    expect(data).toMatchObject({ written_by: 'template', model: 'offline-stand-in', confidence: 0, confidence_band: 'low', notice: 'No model is connected, so the question was not read. The answer lists this element’s drawing data as it stands.' });
-    expect(data.answer).toMatch(/^Offline stand-in: no model is connected\./);
-    expect(data.handoff.reason).toBe('No model is connected, so the question was not read.');
-    expect(data.confidence_basis).toBe('No model read the question, so nothing was answered.');
+describe('the attention list', () => {
+  it('a pass at low confidence is in the attention list', async () => {
+    const { client, app } = await start({ provider: scripted({ 'COL-S0-C2': { status: 'as_designed', confidence: 0.55, note: 'Probably in place.' } }) });
+    const run = await postCheck(app);
+    const { data } = await call(client, 'get_check', { session_id: SESSION, check_id: run.id, findings: 'attention' });
+    expect(data.findings.map((f: { element_id: string }) => f.element_id)).toEqual(['COL-S0-C2']);
+    expect(data.findings[0]).toMatchObject({ status: 'as_designed', confidence_band: 'low' });
+    expect(data.counts).toMatchObject({ findings: 3, need_a_person: 1, no_difference: 2, not_assessed: 0 });
   });
 });

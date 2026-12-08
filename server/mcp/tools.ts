@@ -28,7 +28,7 @@ import { type ErrorCode, type HandoffView, OUTPUTS, type Result, type ToolName }
 import {
   LIST_CAP,
   type Links,
-  STANDIN_NOTICE,
+  NO_MODEL_NOTICE,
   assessed,
   checkSource,
   checkSummary,
@@ -752,7 +752,7 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
           confidence: lowest,
           confidence_basis: lowest === null ? 'The report lists no flag, so there is no confidence to give.' : `The lowest confidence among the ${plural(listed.length, 'flag')} the report lists.`,
           handoff,
-          notice: withoutModel > 0 ? `${plural(withoutModel, 'check')} that day ran on the offline stand-in. ${STANDIN_NOTICE}` : null,
+          notice: withoutModel > 0 ? `${plural(withoutModel, 'check')} that day ran on the offline stand-in. ${NO_MODEL_NOTICE}` : null,
           sources: [projectSource(p.id, links), ...runs.flatMap((run) => [checkSource(run), photoSource(run, links)])],
         },
       };

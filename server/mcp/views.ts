@@ -1,6 +1,6 @@
 import type { CheckRun } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
-import { type Finding, STATUS_LABEL, confidenceBand, isDeviation, reviewOrder } from '../../shared/findings.js';
+import { type Finding, STATUS_LABEL, confidenceBand, countFindings, isDeviation, needsPerson, reviewOrder, shownRun } from '../../shared/findings.js';
 import { type BuildingElement, ELEMENT_KINDS, type ElementKind, type Project, gridLetter, storeyName } from '../../shared/types.js';
 import { dayFacts } from '../text.js';
 import type { CheckView, FindingView, HandoffView, Result, Source, StatusItem } from './schemas.js';
@@ -58,46 +58,20 @@ function checkSources(run: CheckRun, links: Links): Source[] {
   ];
 }
 
-export const STANDIN_NOTICE =
-  'No model looked at this photo. The check ran on the offline stand-in, which answers without seeing anything, so every element is reported as not assessed and handed to a person.';
-
-const STANDIN_REASON = 'No model looked at this photo: the check ran on the offline stand-in.';
+/** What a tool says of a check made with no model. Past tense: a tool may read a stored check after a model has been connected. */
+export const NO_MODEL_NOTICE = 'No AI model was connected when this check was made. Nothing looked at this picture.';
 
 /**
- * The findings of a check as they may be passed on. A check that ran on the stand-in judged
- * nothing, so its placeholder answers are not passed on: each element is `not_assessed`. The one
- * thing kept is a flag a person confirmed on review, which then rests on that person alone.
+ * The findings of a check as they may be passed on. A check made with no model holds none, whatever the stored file holds:
+ * a check stored by an earlier build may carry placeholder answers, and `shownRun` strips them.
  */
 export function assessed(run: CheckRun): Finding[] {
-  if (run.mode !== 'standin') return run.findings;
-  return run.findings.map((f): Finding => {
-    const base = { n: f.n, elementId: f.elementId, kind: f.kind, label: f.label, confidence: 0, note: '', secondLook: 'none' as const, ...(f.box ? { box: f.box } : {}) };
-    if (f.decision?.verdict === 'confirmed' && isDeviation(f.status)) {
-      return {
-        ...base,
-        status: f.status,
-        severity: f.severity,
-        why: f.why,
-        reference: f.reference,
-        decision: f.decision,
-        handoff: { reason: `${STANDIN_REASON} This flag rests only on the person who confirmed it.`, ask: `Ask who confirmed ${f.label}, and what they saw.` },
-      };
-    }
-    return {
-      ...base,
-      status: 'not_assessed',
-      severity: 'none',
-      why: STANDIN_REASON,
-      reference: '',
-      handoff: { reason: STANDIN_REASON, ask: `Look at ${f.label} on site, or run the check again with a model connected.` },
-      ...(f.decision ? { decision: f.decision } : {}),
-    };
-  });
+  return shownRun(run).findings;
 }
 
 /** The same check with only what may be passed on. */
 export function honest(run: CheckRun): CheckRun {
-  return run.mode === 'standin' ? { ...run, findings: assessed(run) } : run;
+  return shownRun(run);
 }
 
 const orNull = (text: string | undefined): string | null => (text ? text : null);
@@ -129,8 +103,10 @@ export function findingView(run: CheckRun, finding: Finding, project: Project | 
 }
 
 export function checkView(run: CheckRun, project: Project | undefined, links: Links, show: Show = 'all'): CheckView {
-  const findings = assessed(run);
-  const shown = show === 'all' ? findings : show === 'attention' ? reviewOrder(findings.filter((f) => f.status !== 'as_designed')) : [];
+  const stripped = shownRun(run);
+  const findings = stripped.findings;
+  const c = countFindings(findings);
+  const shown = show === 'all' ? findings : show === 'attention' ? reviewOrder(findings.filter((f) => f.status !== 'as_designed' || needsPerson(f))) : [];
   const standin = run.mode === 'standin';
   const of = (test: (f: Finding) => boolean) => findings.filter(test).length;
   return {
@@ -141,13 +117,15 @@ export function checkView(run: CheckRun, project: Project | undefined, links: Li
     anchor_id: run.anchorId,
     capture: run.source,
     model_looked_at_photo: !standin,
-    notice: standin ? STANDIN_NOTICE : null,
+    notice: standin ? NO_MODEL_NOTICE : null,
     counts: {
-      findings: findings.length,
+      findings: c.total,
       as_designed: of((f) => f.status === 'as_designed'),
-      deviating: of((f) => isDeviation(f.status)),
-      cannot_judge: of((f) => f.status === 'cannot_judge'),
-      not_assessed: of((f) => f.status === 'not_assessed'),
+      deviating: c.differ,
+      cannot_judge: c.cannotJudge,
+      not_assessed: c.notAssessed,
+      need_a_person: c.needPerson,
+      no_difference: c.noDifference,
       handed_to_person: of((f) => f.handoff !== undefined),
       reviewed_by_person: of((f) => f.decision !== undefined),
     },
@@ -162,8 +140,7 @@ export function checkView(run: CheckRun, project: Project | undefined, links: Li
       seconds: run.durationMs / 1000,
       app_version: run.appVersion,
     },
-    // The stand-in's answers are not passed on, so neither are the repairs made to them.
-    repairs: standin ? [] : run.warnings,
+    repairs: stripped.warnings,
     findings_shown: show,
     findings: shown.map((f) => findingView(run, f, project, links)),
     sources: checkSources(run, links),
@@ -172,9 +149,9 @@ export function checkView(run: CheckRun, project: Project | undefined, links: Li
 
 export function checkSummary(check: CheckView): string {
   const c = check.counts;
-  const head = `Check ${check.check_id} of ${check.project_name}, ${check.created_at}: ${c.findings} element${c.findings === 1 ? '' : 's'} in view.`;
-  if (!check.model_looked_at_photo) return `${head} ${STANDIN_NOTICE}`;
-  return `${head} ${c.as_designed} ${c.as_designed === 1 ? 'matches' : 'match'} the drawing, ${c.deviating} ${c.deviating === 1 ? 'deviates' : 'deviate'}, ${c.cannot_judge + c.not_assessed} could not be judged. ${c.handed_to_person} handed to a person.`;
+  const head = `Check ${check.check_id} of ${check.project_name}, ${check.created_at}:`;
+  if (!check.model_looked_at_photo) return `${head} ${NO_MODEL_NOTICE}`;
+  return `${head} ${c.need_a_person} of ${c.findings} need a person. ${c.not_assessed} not assessed. ${c.no_difference} show no difference. That is not a sign-off.`;
 }
 
 export function projectView(project: Project, links: Links): Omit<Result<'get_project'>, 'sources'> {
@@ -271,19 +248,21 @@ export function siteStatus(project: Project, runs: CheckRun[], day: string | nul
   const deviating = open.filter((f) => isDeviation(f.status));
   const unjudged = reviewOrder(open.filter((f) => !settles(f)));
   const unreviewed = reviewOrder([...deviating, ...unjudged].filter((f) => !f.decision));
-  const judged = open.filter((f) => settles(f) && runOf(f).mode !== 'standin');
+  const judged = open.filter(settles);
   const times = runs.map((r) => r.createdAt).sort();
   const withoutModel = runs.filter((r) => r.mode === 'standin').length;
   const notChecked = Math.max(0, project.elements.length - seen.length);
 
   const notices: string[] = [];
   if (runs.length === 0) notices.push(day ? `This session has no check of this project on ${day}.` : 'This session has no check of this project.');
-  if (withoutModel > 0) notices.push(`${plural(withoutModel, 'check')} ran on the offline stand-in: no model looked at ${withoutModel === 1 ? 'that photo' : 'those photos'}, so ${withoutModel === 1 ? 'it judges' : 'they judge'} nothing.`);
+  if (withoutModel > 0) notices.push(`${plural(withoutModel, 'check')} had no AI model connected: nothing looked at ${withoutModel === 1 ? 'that picture' : 'those pictures'}.`);
   if (runs.length > 0 && notChecked > 0) notices.push(`${notChecked} of ${plural(project.elements.length, 'element')} on the drawings ${notChecked === 1 ? 'is' : 'are'} in no check. Their state is unknown.`);
 
   let handoff: HandoffView | null = null;
   if (runs.length === 0) {
     handoff = { reason: 'No photo check to go on, so nothing is known about the site from here.', ask: 'Ask the site engineer, or have a check run from the web app.' };
+  } else if (withoutModel === runs.length) {
+    handoff = { reason: 'No AI model looked at any picture, so nothing is known about the site from here.', ask: 'Connect a model and check again, or ask the site engineer.' };
   } else if (deviating.length > 0 || unjudged.length > 0) {
     const parts = [deviating.length > 0 ? plural(deviating.length, 'open deviation') : '', unjudged.length > 0 ? plural(unjudged.length, 'unjudged element') : ''].filter(Boolean);
     handoff = {
@@ -304,6 +283,9 @@ export function siteStatus(project: Project, runs: CheckRun[], day: string | nul
       elements_in_drawings: project.elements.length,
       elements_checked: seen.length,
       matching: facts.matched,
+      need_a_person: open.filter(needsPerson).length,
+      not_assessed: open.filter((f) => f.status === 'not_assessed').length,
+      no_difference: open.filter((f) => f.status === 'as_designed' && !needsPerson(f)).length,
       deviating: deviating.length,
       unjudged: unjudged.length,
       dismissed_by_person: seen.length - open.length,
@@ -330,11 +312,11 @@ export function statusSummary(s: Result<'site_status'>): string {
   if (s.checks.count === 0) return s.notice ?? 'No checks.';
   const lines = [
     `${s.project_name}${s.day ? ` on ${s.day}` : ''}: ${plural(s.checks.count, 'check')} covered ${c.elements_checked} of ${plural(c.elements_in_drawings, 'element')} on the drawings.`,
-    `${c.matching} ${c.matching === 1 ? 'matches' : 'match'}, ${c.deviating} ${c.deviating === 1 ? 'deviates' : 'deviate'}, ${c.unjudged} could not be judged, ${c.dismissed_by_person} dismissed by a person, ${c.not_checked} not checked.`,
+    `${c.need_a_person} need a person, ${c.not_assessed} not assessed, ${c.no_difference} show no difference, ${c.dismissed_by_person} dismissed by a person, ${c.not_checked} not checked.`,
   ];
   if (s.safety.length > 0) lines.push(`Open safety items: ${s.safety.map((f) => `${f.label} (${f.status_label.toLowerCase()})`).join('; ')}.`);
   if (s.deviations.length > 0) lines.push(`Open deviations: ${s.deviations.map((f) => `${f.label} (${f.status_label.toLowerCase()})`).join('; ')}.`);
   if (s.unreviewed.count > 0) lines.push(`${plural(s.unreviewed.count, 'item')} not yet reviewed by a person.`);
-  if (s.checks.without_a_model > 0) lines.push(`${plural(s.checks.without_a_model, 'check')} ran without a model and ${s.checks.without_a_model === 1 ? 'judges' : 'judge'} nothing.`);
+  if (s.checks.without_a_model > 0) lines.push(`${plural(s.checks.without_a_model, 'check')} had no AI model connected and ${s.checks.without_a_model === 1 ? 'judges' : 'judge'} nothing.`);
   return lines.join(' ');
 }
