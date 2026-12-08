@@ -36,7 +36,7 @@ const anchor = (id: string) => {
 describe('the words of the capture screens', () => {
   it('every pair has both languages and the same placeholders', () => {
     const all: [string, P][] = [...Object.entries(CAP), ...FIXED.map((p, i): [string, P] => ['FIXED ' + i, p]), ...Object.entries(STORY)];
-    expect(all.length).toBeGreaterThan(90);
+    expect(all.length).toBeGreaterThan(80);
     for (const [key, p] of all) {
       expect(p[0], key).not.toBe('');
       expect(p[1], key).not.toBe('');

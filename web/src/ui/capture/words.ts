@@ -1,6 +1,6 @@
 /**
- * The words of the capture screens (the live camera, the wait, a check that did not give a result, the photo page, the virtual site
- * and its scorecard), in English and Hindi, in one file. The fixed vocabulary stays in shared/words.ts and is imported, not restated.
+ * The words of the capture screens (the live camera, the wait, a check that did not give a result, the photo page and the virtual
+ * site), in English and Hindi, in one file. The fixed vocabulary stays in shared/words.ts and is imported, not restated.
  * Each pair is a two-string array, English then Hindi, so the copy lint reads it. A sentence that exists in English only (the
  * server's, the model provider's, the data's) is a `{ en }` line and the screen marks it lang="en" until the owner supplies the Hindi.
  * No React and no three here.
@@ -15,9 +15,9 @@ import type { CameraRefusal, CheckProblem } from '../../check/problem';
 export type P = readonly [string, string];
 
 /*
- * Where each pair comes from. The live, wait, refused and upload words are words-capture.js. The scorecard words are words-result.js
- * (scoreLine, nMissed, nCaught) and words-wide.js (scoreHead to passedAt). waitSecond is truth-fixes item 8, oneMeasured truth-fixes
- * item 5 and willNotLook truth-fixes item 12. Every other pair is said by Live.tsx, CheckControls.tsx or VirtualSite.tsx today, a long
+ * Where each pair comes from. The live, wait, refused and upload words are words-capture.js. The scorecard's own words are result's
+ * (web/src/ui/result/text.ts); only the sentence about a planted defect outside the check, notMarkedOne and notMarkedMany, stays
+ * here. waitSecond is truth-fixes item 8, oneMeasured truth-fixes item 5 and willNotLook truth-fixes item 12. Every other pair is said by Live.tsx, CheckControls.tsx or VirtualSite.tsx today, a long
  * one cut at its full stop into what happened and what to do. Three present Hindi sentences (demoHere, no3d, siteAria) and siteTitle
  * name the virtual site as the fixed vocabulary does (WORDS.tryVirtualSite, WORDS.limitSim), not "नक़ली साइट". Two Hindi sentences are
  * proposed and unreviewed: stopped and mayFinish (their English is implementation-map.md, "Stop a check").
@@ -102,16 +102,6 @@ export const CAP = {
   notMarkedOne: ['{n} more planted defect is in view but outside what this check covered. Choose “{all}”, or the scope and floor it is in.', '{n} और गलतियाँ दिख रही हैं पर इस जाँच के दायरे से बाहर हैं। “{all}” चुनें, या वह दायरा और मंज़िल जिसमें वे हैं।'],
   notMarkedMany: ['{n} more planted defects are in view but outside what this check covered. Choose “{all}”, or the scope and floor they are in.', '{n} और गलतियाँ दिख रही हैं पर इस जाँच के दायरे से बाहर हैं। “{all}” चुनें, या वह दायरा और मंज़िल जिसमें वे हैं।'],
   backToSite: ['Back to the site, to look around', 'साइट पर वापस, चारों ओर देखने के लिए'],
-  scoreLine: ['{planted} defects were planted in this view: {caught} caught, {missed} missed, {nj} not judged, {fa} false alarms.', 'इस दृश्य में {planted} कमियाँ जानबूझकर रखी गईं: {caught} पकड़ी गईं, {missed} छूटीं, {nj} तय नहीं हुईं, {fa} ग़लत चेतावनी।'],
-  nMissed: ['{n} missed', '{n} छूटीं'],
-  nCaught: ['{n} caught', '{n} पकड़ी गईं'],
-  scoreHead: ['Scorecard for this view', 'इस दृश्य का स्कोरकार्ड'],
-  scorePlanted: ['Defects planted in view', 'दृश्य में डाली गई कमियाँ'],
-  scoreCaught: ['Caught', 'पकड़ी गईं'],
-  scoreMissed: ['Missed', 'छूट गईं'],
-  scoreNotJudged: ['Not judged', 'तय नहीं हुईं'],
-  scoreFalse: ['False alarms', 'ग़लत चेतावनियाँ'],
-  passedAt: ['Passed at {v}.', '{v} पर पास हुई।'],
 } as const satisfies Record<string, P>;
 
 /** Where a sheet is fixed, keyed by the data's own English phrase (words-capture.js fixed.P1). */

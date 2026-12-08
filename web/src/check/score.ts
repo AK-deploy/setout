@@ -5,7 +5,7 @@ import { type Finding, isDeviation } from '../../../shared/findings';
 export interface Score {
   /** Planted defects the check flagged. */
   caught: { defect: Defect; finding: Finding }[];
-  /** Planted defects the check passed as matching the drawing. */
+  /** Planted defects the check passed: no difference seen. */
   missed: { defect: Defect; finding: Finding }[];
   /** Planted defects the check would not judge. */
   unsure: { defect: Defect; finding: Finding }[];
