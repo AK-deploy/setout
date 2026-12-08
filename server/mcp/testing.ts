@@ -62,7 +62,7 @@ export function scripted(
     task.schema === TEXT_SCHEMAS.report
       ? { headline: 'Scripted headline.', progress: [], deviations: [], safety: [], actions: [] }
       : task.schema === TEXT_SCHEMAS.answer
-        ? { answer: 'Scripted answer.', cited: [], unknown: false }
+        ? { answer: 'Scripted answer.', cited: ['Size'], unknown: false }
         : { title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' },
 ) {
   return new ScriptedProvider({

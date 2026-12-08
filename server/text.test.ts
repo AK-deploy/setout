@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckRun } from '../shared/api.js';
 import type { Finding } from '../shared/findings.js';
+import { demoProject } from '../shared/demo.js';
 import { findingLine } from '../shared/messages.js';
-import { dayFacts, issueTemplate, reportTemplate, seenSentence } from './text.js';
+import { ModelCallError, type Provider, type TextTask } from './ai/provider.js';
+import { TEXT_SCHEMAS } from './ai/schemas.js';
+import { ask, dayFacts, draftIssue, draftReport, issueTemplate, reportTemplate, seenSentence } from './text.js';
+import { readFileSync } from 'node:fs';
 
 let counter = 0;
 
@@ -191,5 +195,193 @@ describe('the report template', () => {
   it('for a language with no wording is the English template', () => {
     const { facts } = fiveMissing();
     expect(reportTemplate(facts, 'ta')).toEqual(reportTemplate(facts, 'en'));
+  });
+});
+
+const signal = new AbortController().signal;
+
+const noModel: Provider = {
+  mode: 'standin',
+  model: 'none',
+  look: () => {
+    throw new Error('called with no model');
+  },
+  text: () => {
+    throw new Error('called with no model');
+  },
+  read: () => {
+    throw new Error('called with no model');
+  },
+};
+
+function model(answer: (task: TextTask) => unknown) {
+  const tasks: TextTask[] = [];
+  const provider: Provider = {
+    mode: 'live',
+    model: 'test-model',
+    look: async () => {
+      throw new Error('not used');
+    },
+    read: async () => {
+      throw new Error('not used');
+    },
+    text: async (task) => {
+      tasks.push(task);
+      const raw = answer(task);
+      if (raw instanceof Error) throw raw;
+      return { raw, usage: { calls: 1, inputTokens: 400, outputTokens: 120 }, model: 'test-model' };
+    },
+  };
+  return { provider, tasks };
+}
+
+const UNUSABLE = { outcome: 'invalid', message: 'The model’s answer could not be used.' };
+const issueAnswer = { title: 'A column is missing', location: 'x', description: 'The drawing shows a column here. The picture shows none.', action: 'Tell the engineer.' };
+const options = { language: 'en', project: 'P', day: '2026-12-08' };
+
+describe('no model, no call', () => {
+  it('drafts the template without asking anything', async () => {
+    const f = finding({});
+    const issue = await draftIssue(noModel, f, 'hi', signal);
+    expect(issue).toEqual({ value: issueTemplate(f, 'hi'), by: 'template', usage: { calls: 0, inputTokens: 0, outputTokens: 0 }, model: 'none' });
+    expect(issue.failure).toBeUndefined();
+    const report = await draftReport(noModel, [run([finding({})])], options, signal);
+    expect(report.by).toBe('template');
+    expect(report.value).toEqual(reportTemplate(report.facts, 'en'));
+    expect(report.failure).toBeUndefined();
+  });
+
+  it('asks no model for a day with no check', async () => {
+    const { provider, tasks } = model(() => ({}));
+    const report = await draftReport(provider, [], options, signal);
+    expect(report.by).toBe('template');
+    expect(report.value).toEqual(reportTemplate(dayFacts([]), 'en'));
+    expect(tasks).toEqual([]);
+  });
+});
+
+describe('the issue draft', () => {
+  it('keeps the fixed title and location in English and Hindi', async () => {
+    const { provider } = model(() => issueAnswer);
+    const en = await draftIssue(provider, finding({}), 'en', signal);
+    expect(en.by).toBe('model');
+    expect(en.value).toEqual({ ...issueAnswer, title: 'Column B3, second floor: Not built', location: 'Column B3 · second floor' });
+    const hi = await draftIssue(provider, finding({}), 'hi', signal);
+    expect(hi.value.title).toBe('कॉलम B3, दूसरी मंज़िल: नहीं बना');
+    expect(hi.value.description).toBe(issueAnswer.description);
+    expect(hi.value.action).toBe(issueAnswer.action);
+  });
+
+  it('keeps the model’s four fields in another language', async () => {
+    const { provider } = model(() => issueAnswer);
+    const ta = await draftIssue(provider, finding({}), 'ta', signal);
+    expect(ta.by).toBe('model');
+    expect(ta.value).toEqual(issueAnswer);
+  });
+
+  it('says what the model is asked', async () => {
+    const { provider, tasks } = model((task) => (task.purpose === 'issue_draft' ? issueAnswer : task.purpose === 'day_report' ? { headline: 'h', safety: [], deviations: [], progress: [], actions: [] } : { answer: 'M25.', cited: ['Concrete'], unknown: false }));
+    await draftIssue(provider, finding({}), 'ta', signal);
+    expect(tasks[0]?.purpose).toBe('issue_draft');
+    expect(tasks[0]?.schema).toBe(TEXT_SCHEMAS.issue);
+    expect(tasks[0]?.user).toContain('"language": "Tamil"');
+    await draftReport(provider, [run([finding({})])], options, signal);
+    expect(tasks[1]?.purpose).toBe('day_report');
+    const el = demoProject().elements.find((e) => e.id === 'COL-S0-C2');
+    if (!el) throw new Error('demo element missing');
+    await ask(provider, el, 'What concrete grade?', 'en', signal);
+    expect(tasks[2]?.purpose).toBe('question');
+  });
+
+  it('is the template, with the reason, when the draft fails the schema', async () => {
+    const f = finding({});
+    const { provider } = model(() => ({ title: '' }));
+    const draft = await draftIssue(provider, f, 'en', signal);
+    expect(draft).toMatchObject({ value: issueTemplate(f, 'en'), by: 'template', failure: UNUSABLE });
+    expect(draft.usage.calls).toBe(1);
+  });
+
+  it('carries the reason of a failed call', async () => {
+    const f = finding({});
+    const failed = () => new ModelCallError('budget_reached', 'The spending limit for the AI model is reached.', { spentUsd: 150, capUsd: 150 });
+    const expected = { outcome: 'budget_reached', message: 'The spending limit for the AI model is reached.', spentUsd: 150, capUsd: 150 };
+    const issue = await draftIssue(model(failed).provider, f, 'en', signal);
+    expect(issue).toMatchObject({ value: issueTemplate(f, 'en'), by: 'template', failure: expected });
+    expect(issue.usage.calls).toBe(0);
+    const report = await draftReport(model(failed).provider, [run([f])], options, signal);
+    expect(report).toMatchObject({ by: 'template', failure: expected });
+    expect(report.usage.calls).toBe(0);
+  });
+
+  it('does not swallow a fault', async () => {
+    const { provider } = model(() => new Error('bug'));
+    await expect(draftIssue(provider, finding({}), 'en', signal)).rejects.toThrow('bug');
+    await expect(draftReport(provider, [run([finding({})])], options, signal)).rejects.toThrow('bug');
+  });
+});
+
+describe('the report draft', () => {
+  const answer = { headline: 'A fine day.', safety: [], deviations: ['x'], progress: ['all match'], actions: ['Tell the engineer today.'] };
+  const day = () => [run([own({ status: 'missing' })])];
+
+  it('in English only the actions are the model’s', async () => {
+    const { provider } = model(() => answer);
+    const draft = await draftReport(provider, day(), options, signal);
+    const template = reportTemplate(draft.facts, 'en');
+    expect(draft.by).toBe('model');
+    expect(draft.value).toEqual({ ...template, actions: ['Tell the engineer today.'] });
+    expect(draft.value.headline).toBe(template.headline);
+    expect(draft.value.progress).toEqual(template.progress);
+  });
+
+  it('in another language the model’s lines, the code’s counts', async () => {
+    const { provider } = model(() => answer);
+    const draft = await draftReport(provider, day(), { ...options, language: 'ta' }, signal);
+    const template = reportTemplate(draft.facts, 'ta');
+    expect(draft.by).toBe('model');
+    expect(draft.value.deviations).toEqual(['x']);
+    expect(draft.value.actions).toEqual(['Tell the engineer today.']);
+    expect(draft.value.safety).toEqual([]);
+    expect(draft.value.headline).toBe(template.headline);
+    expect(draft.value.progress).toEqual(template.progress);
+  });
+
+  it('may not drop a line', async () => {
+    const dropActions = model(() => ({ ...answer, actions: [] }));
+    const en = await draftReport(dropActions.provider, day(), options, signal);
+    expect(en).toMatchObject({ by: 'template', failure: UNUSABLE });
+    expect(en.value).toEqual(reportTemplate(en.facts, 'en'));
+    const dropDeviations = model(() => ({ ...answer, deviations: [] }));
+    const ta = await draftReport(dropDeviations.provider, day(), { ...options, language: 'ta' }, signal);
+    expect(ta).toMatchObject({ by: 'template', failure: UNUSABLE });
+    expect(ta.value).toEqual(reportTemplate(ta.facts, 'ta'));
+  });
+});
+
+describe('a question', () => {
+  const el = (() => {
+    const found = demoProject().elements.find((e) => e.id === 'COL-S0-C2');
+    if (!found) throw new Error('demo element missing');
+    return found;
+  })();
+
+  it('with an answer that cannot be used is a typed failure', async () => {
+    for (const reply of [undefined, { answer: '' }, { answer: 'Probably M40.', cited: ['Made up'], unknown: false }]) {
+      const { provider } = model(() => reply);
+      const error = await ask(provider, el, 'What concrete grade?', 'en', signal).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ModelCallError);
+      expect(error).toMatchObject({ outcome: 'invalid', message: 'The model’s answer could not be used.' });
+    }
+  });
+
+  it('keeps the model’s own unknown', async () => {
+    const { provider } = model(() => ({ answer: 'The data does not give it.', cited: [], unknown: true }));
+    const reply = await ask(provider, el, 'What is the footing size?', 'en', signal);
+    expect(reply.by).toBe('model');
+    expect(reply.value.unknown).toBe(true);
+  });
+
+  it('has no stand-in answer in the source', () => {
+    expect(readFileSync(new URL('./text.ts', import.meta.url), 'utf8')).not.toContain('Offline stand-in');
   });
 });

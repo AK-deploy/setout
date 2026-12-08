@@ -5,7 +5,8 @@ import { DEMO_SPEC, demoProject } from '../../shared/demo.js';
 import { CONFIDENCE, STATUS_LABEL } from '../../shared/findings.js';
 import { UNIT_BASIS } from '../../shared/unit/words.js';
 import { anchorLink as webAnchorLink } from '../../shared/qr/link.js';
-import { ProviderBusyError, type Provider } from '../ai/provider.js';
+import { ModelCallError, ProviderBusyError, type Provider } from '../ai/provider.js';
+import { TEXT_SCHEMAS } from '../ai/schemas.js';
 import { indiaDay } from '../limits.js';
 import { MemoryStore } from '../store.js';
 import { OUTPUTS } from './schemas.js';
@@ -324,14 +325,21 @@ describe('ask_element', () => {
   });
 
   it('says unknown, gives no confidence and hands off when the fields do not hold the answer', async () => {
-    const { client } = await start({ provider: scripted(firstAnswers(), () => ({ answer: 'Probably M40.', cited: ['Made up'], unknown: false })) });
+    const { client } = await start({ provider: scripted(firstAnswers(), () => ({ answer: 'The data does not give it.', cited: [], unknown: true })) });
     const { data, isError } = await ask(client);
     expect(isError).toBe(false);
-    expect(data).toMatchObject({ unknown: true, cited_fields: [], confidence: 0, confidence_band: 'low', answer: 'The drawing data for this element does not say.', written_by: 'template' });
-    expect(JSON.stringify(data)).not.toMatch(/M40/);
+    expect(data).toMatchObject({ unknown: true, cited_fields: [], confidence: 0, confidence_band: 'low', answer: 'The data does not give it.', written_by: 'model' });
     expect(data.handoff).toEqual({ reason: 'The drawing data for Column C2 · ground floor does not answer this.', ask: 'Ask the structural engineer, or read the drawing sheet itself.' });
     // The record that was searched is still named; no field is claimed.
     expect(data.sources).toEqual([{ type: 'drawing_schedule', project_id: 'shanti-a', element_id: 'COL-S0-C2', grid: 'C2', fields: [], values: {} }]);
+  });
+
+  it('an answer that cites no real field is refused', async () => {
+    const { client } = await start({ provider: scripted(firstAnswers(), () => ({ answer: 'Probably M40.', cited: ['Made up'], unknown: false })) });
+    const { data, isError } = await ask(client);
+    expect(isError).toBe(true);
+    expect(data.error.code).toBe('model_invalid');
+    expect(JSON.stringify(data)).not.toMatch(/M40/);
   });
 
   it('keeps the model’s own "unknown" as unknown', async () => {
@@ -734,7 +742,8 @@ describe('draft_issue', () => {
     const { data, summary, isError } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1, language: 'hi' });
     expect(isError).toBe(false);
     expect(data).toMatchObject({ check_id: run.id, finding_n: 1, element_id: 'COL-S0-C2', element_label: 'Column C2 · ground floor', language: 'hi', written_by: 'model', model: 'scripted', saved: false, confidence_band: 'high' });
-    expect(data.fields).toEqual({ title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' });
+    // In Hindi the title and the location are the fixed lines; the model wrote what was seen and the action.
+    expect(data.fields).toEqual({ title: 'कॉलम C2, भूतल: नहीं बना', location: 'Column C2 · ground floor', description: 'Scripted description.', action: 'Scripted action.' });
     expect(Object.keys(data.fields)).toEqual(['title', 'location', 'description', 'action']);
     expect(data.confidence).toBeNull();
     expect(data.finding.confidence).toBeNull();
@@ -742,7 +751,7 @@ describe('draft_issue', () => {
     expect(data.finding).toMatchObject({ status: 'missing', severity: 'high' });
     expect(data.sources.map((s: { type: string }) => s.type)).toEqual(['site_photo', 'drawing_schedule', 'check']);
     expectRealSources(data.sources, run);
-    expect(summary).toMatch(/^Draft issue, not saved: Scripted title\./);
+    expect(summary).toMatch(/^Draft issue, not saved: कॉलम C2, भूतल: नहीं बना/);
     // The model was told the language, and nothing was stored.
     expect((provider as ReturnType<typeof scripted>).texts[0]?.user).toContain('"language": "Hindi"');
     expect((await app.inject({ url: '/api/issues', headers: { 'x-session': SESSION } })).json().issues).toEqual([]);
@@ -757,7 +766,7 @@ describe('draft_issue', () => {
   });
 
   it('does not claim a deviation for an element nobody could judge', async () => {
-    const { client, app } = await start({ provider: scripted(firstAnswers(), () => new Error('model down')) });
+    const { client, app } = await start({ provider: scripted(firstAnswers(), () => new ModelCallError('busy', 'The model is busy (429).')) });
     const run = await postCheck(app);
     const { data } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 2 });
     expect(data.written_by).toBe('template');
@@ -792,14 +801,17 @@ describe('daily_report', () => {
   const report = (client: Rig['client'], extra: Record<string, unknown> = {}) => call(client, 'daily_report', { session_id: SESSION, project_id: 'shanti-a', day: today(), ...extra });
 
   it('drafts the day’s report from that day’s checks, with the counts made by code', async () => {
-    const { client, app } = await start({ provider: scripted(firstAnswers(), () => ({ headline: 'Scripted headline.', safety: [], deviations: ['Scripted deviation.'], progress: [], actions: [] })) });
+    const { client, app } = await start({ provider: scripted(firstAnswers(), () => ({ headline: 'Scripted headline.', safety: [], deviations: ['Scripted deviation.'], progress: [], actions: ['Scripted action one.', 'Scripted action two.'] })) });
     const run = await postCheck(app);
     const { data, summary, isError } = await report(client);
     expect(isError).toBe(false);
     expect(data).toMatchObject({ project_id: 'shanti-a', project_name: 'Shanti Residency · Block A', day: today(), tz_offset_minutes: -330, language: 'en', written_by: 'model', model: 'scripted', notice: null });
     expect(data.facts).toEqual({ checks: 1, elements: 3, matched: 1, unsure: 1, flagged: 1, safety: 0, deviations: 1 });
-    expect(data.report.headline).toBe('Scripted headline.');
-    expect(data.report.deviations).toEqual(['Scripted deviation.']);
+    // In English only the actions are the model's: the count sentence and the finding lines are the code's.
+    expect(data.report.headline).toBe('3 elements checked. 2 of 3 need a person.');
+    expect(data.report.deviations).toHaveLength(1);
+    expect(data.report.deviations[0]).not.toBe('Scripted deviation.');
+    expect(data.report.actions).toEqual(['Scripted action one.', 'Scripted action two.']);
     expect(Object.keys(data.report)).toEqual(['headline', 'safety', 'deviations', 'progress', 'actions']);
     expect(data.confidence).toBeNull();
     expect(data.handoff.ask).toMatch(/site engineer read it/);
@@ -808,7 +820,7 @@ describe('daily_report', () => {
       { type: 'check', check_id: run.id, project_id: 'shanti-a', anchor_id: 'P1', created_at: run.createdAt, mode: 'live', model: 'scripted' },
       { type: 'site_photo', check_id: run.id, image: `/api/checks/${run.id}/image/photo`, region: null, sha256: run.hashes.photo },
     ]);
-    expect(summary).toMatch(/^Draft daily report for Shanti Residency · Block A, .*, not sent: Scripted headline\./);
+    expect(summary).toMatch(/^Draft daily report for Shanti Residency · Block A, .*, not sent: 3 elements checked\./);
   });
 
   it('leaves a check with no model out of the day report and says so', async () => {
@@ -865,9 +877,19 @@ describe('daily_report', () => {
   });
 });
 
+/** A model that answers a question from a field the element has, so that a question is a counted, usable call. */
+const askable = () =>
+  scripted(firstAnswers(), (task) =>
+    task.schema === TEXT_SCHEMAS.answer
+      ? { answer: 'The size is 300 by 450.', cited: ['Size'], unknown: false }
+      : task.schema === TEXT_SCHEMAS.report
+        ? { headline: 'Scripted headline.', progress: [], deviations: [], safety: [], actions: [] }
+        : { title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' },
+  );
+
 describe('the shared daily cap', () => {
   it('counts questions, drafts and reports against the cap the HTTP API uses, and refuses past it', async () => {
-    const { client, app, store, provider } = await start({ env: { TEXT_PER_DAY: '3' } });
+    const { client, app, store, provider } = await start({ provider: askable(), env: { TEXT_PER_DAY: '3' } });
     const run = await postCheck(app);
     expect((await call(client, 'ask_element', { project_id: 'shanti-a', element_id: 'COL-S0-C2', question: 'What size?' })).isError).toBe(false);
     expect((await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1 })).isError).toBe(false);
@@ -894,7 +916,7 @@ describe('the shared daily cap', () => {
   });
 
   it('is spent by the HTTP API too', async () => {
-    const { client, app } = await start({ env: { TEXT_PER_DAY: '1' } });
+    const { client, app } = await start({ provider: askable(), env: { TEXT_PER_DAY: '1' } });
     const http = await app.inject({ method: 'POST', url: '/api/ask', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', elementId: 'COL-S0-C2', question: 'What size?' } });
     expect(http.statusCode).toBe(200);
     expect((await call(client, 'ask_element', { project_id: 'shanti-a', element_id: 'COL-S0-C2', question: 'What size?' })).data.error.code).toBe('daily_cap');
@@ -902,7 +924,7 @@ describe('the shared daily cap', () => {
 
   it('waits when the transport says this caller has asked too often', async () => {
     let wait = 0;
-    const { client, store } = await start({ deps: { throttle: () => wait } });
+    const { client, store } = await start({ provider: askable(), deps: { throttle: () => wait } });
     expect((await call(client, 'ask_element', { project_id: 'shanti-a', element_id: 'COL-S0-C2', question: 'What size?' })).isError).toBe(false);
     wait = 120;
     const refused = await call(client, 'ask_element', { project_id: 'shanti-a', element_id: 'COL-S0-C2', question: 'What size?' });

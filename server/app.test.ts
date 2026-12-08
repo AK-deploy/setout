@@ -289,7 +289,7 @@ describe('API', () => {
     const run = (await postCheck(app)).json() as CheckRun;
     const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'hi' } });
     expect(draft.statusCode).toBe(200);
-    expect(draft.json().draft.title).toMatch(/Column C2/);
+    expect(draft.json().draft.title).toBe('कॉलम C2, भूतल: नहीं बना');
     const none = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 3 } });
     expect(none.json().error).toBe('nothing_to_report');
     expect(none.json().message).toBe('No difference was seen on this element, so there is no issue to draft.');
@@ -316,8 +316,9 @@ describe('API', () => {
     const grounded = await ask(new ScriptedProvider({ look: () => ({}), text: () => ({ answer: 'M25.', cited: ['Concrete', 'Invented field'], unknown: false }) }));
     expect(grounded.json()).toMatchObject({ answer: 'M25.', cited: ['Concrete'], unknown: false });
     const ungrounded = await ask(new ScriptedProvider({ look: () => ({}), text: () => ({ answer: 'Probably M40.', cited: ['Made up'], unknown: false }) }));
-    expect(ungrounded.json()).toMatchObject({ unknown: true, cited: [] });
-    expect(ungrounded.json().answer).not.toMatch(/M40/);
+    expect(ungrounded.statusCode).toBe(500);
+    expect(ungrounded.json().error).toBe('model_invalid');
+    expect(JSON.stringify(ungrounded.json())).not.toMatch(/M40/);
     const missing = await app.inject({ method: 'POST', url: '/api/ask', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', elementId: 'nope', question: 'What?' } });
     expect(missing.statusCode).toBe(404);
   });
