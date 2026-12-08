@@ -32,6 +32,8 @@ export interface Store {
   listRuns(session: string): Promise<CheckRun[]>;
   getImage(session: string, id: string, name: string): Promise<Buffer | undefined>;
   setDecision(session: string, id: string, n: number, decision: Decision): Promise<CheckRun | undefined>;
+  /** Take a person's decision off a finding. The check as it now stands, or undefined when there is no such finding. A finding with no decision is left as it is. */
+  clearDecision(session: string, id: string, n: number): Promise<CheckRun | undefined>;
   saveIssue(session: string, issue: Issue): Promise<void>;
   listIssues(session: string): Promise<Issue[]>;
   saveProject(project: StoredProject): Promise<void>;
@@ -82,6 +84,13 @@ export class MemoryStore implements Store {
     const finding = run?.findings.find((f) => f.n === n);
     if (!run || !finding) return undefined;
     finding.decision = decision;
+    return structuredClone(run);
+  }
+  async clearDecision(session: string, id: string, n: number) {
+    const run = this.runs.get(session)?.get(id);
+    const finding = run?.findings.find((f) => f.n === n);
+    if (!run || !finding) return undefined;
+    delete finding.decision;
     return structuredClone(run);
   }
   async saveIssue(session: string, issue: Issue) {
@@ -224,6 +233,18 @@ export class FileStore implements Store {
       const finding = run?.findings.find((f) => f.n === n);
       if (!run || !finding) return undefined;
       finding.decision = decision;
+      await this.writeJson(file, run);
+      return run;
+    });
+  }
+
+  clearDecision(session: string, id: string, n: number) {
+    return this.serial(async () => {
+      const file = path.join(this.dir('runs', session), `${safeId(id)}.json`);
+      const run = await this.readJson<CheckRun>(file);
+      const finding = run?.findings.find((f) => f.n === n);
+      if (!run || !finding) return undefined;
+      delete finding.decision;
       await this.writeJson(file, run);
       return run;
     });
