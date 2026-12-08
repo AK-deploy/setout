@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { demoProject } from '../../shared/demo.js';
 import { jobProject } from '../../shared/place/job.js';
@@ -196,5 +197,17 @@ describe('place from one photograph', () => {
     expect(await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: Buffer.from('not a picture, only text') })).toMatchObject({ ok: false, reason: 'bad_photo' });
     expect(await placeFromPhoto({ store }, { projectId: 'plant-sample', photo, aim: [1.2, 0.5] })).toMatchObject({ ok: false, reason: 'bad_request' });
     expect(await placeFromPhoto({ store }, { projectId: 'plant-sample', photo, horizontalFovDeg: 5 })).toMatchObject({ ok: false, reason: 'bad_request' });
+  });
+
+  it('the checked-in stills answer as they were drawn', async () => {
+    const dir = new URL('../../examples/plant-building/', import.meta.url);
+    const readme = await readFile(new URL('README.md', dir), 'utf8');
+    const found = /Aim point: ([0-9.]+), ([0-9.]+)/.exec(readme);
+    if (!found) throw new Error('the README of the stills gives no aim point');
+    const aim: [number, number] = [Number(found[1]), Number(found[2])];
+    const placed = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: await readFile(new URL('table-CH-01-on-P-1.jpg', dir)), aim });
+    expect(placed).toMatchObject({ ok: true, answer: { modelCalls: 0, place: { status: 'placed', level: 3, pad: { id: 'P-1', level: 3 } } } });
+    const bare = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: await readFile(new URL('table-no-sheet.jpg', dir)), aim });
+    expect(bare).toMatchObject({ ok: true, answer: { place: { status: 'cannot_place', reason: 'no_sheet_in_view' } } });
   });
 });
