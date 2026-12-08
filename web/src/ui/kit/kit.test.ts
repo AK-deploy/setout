@@ -6,7 +6,9 @@ import { BRAND } from '../../../../shared/brand';
 import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { Button, ErrorBoundary, FailureState, FootBand, Header, INK, INK2, LangSwitch, LoadingState, MAGENTA, NotFoundState, OfflineState, PAPER, PEN, PhonePage, ServerState, StatePage, WidePage, cx } from './index';
+import {
+  Answer, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, INK, INK2, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, WidePage, cx, rupees, seconds, whatsappLink,
+} from './index';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -272,5 +274,155 @@ describe('error boundary', () => {
     const own = ErrorBoundary.getDerivedStateFromError(new Error('boom'));
     expect(own.fault).toBeUndefined();
     expect(own.error).toBeInstanceOf(Error);
+  });
+});
+
+describe('answer', () => {
+  it('has the h1 and the rest in one span per sentence', () => {
+    const markup = render(h(Answer, { rest: '70 show no difference. That is not a sign\u2011off.', children: '5 of 75 need a person' }));
+    expect(markup).toContain('<h1 class="answer">5 of 75 need a person</h1>');
+    expect(markup).toContain('<p class="rest"><span>70 show no difference.</span><span> That is not a sign\u2011off.</span></p>');
+    expect(markup.match(/<span>/g)).toHaveLength(2);
+  });
+
+  it('has no rest line without rest', () => {
+    expect(render(h(Answer, { children: 'x' }))).not.toContain('class="rest"');
+  });
+});
+
+describe('plate', () => {
+  it('is the red plate, with cannot and plain as classes', () => {
+    expect(render(h(Plate, { n: 51 }))).toBe('<span class="plate">51</span>');
+    expect(render(h(Plate, { n: 51, cannot: true }))).toBe('<span class="plate plate--cannot">51</span>');
+    expect(render(h(Plate, { n: 7, plain: true }))).toBe('<span class="plate plate--plain">7</span>');
+  });
+});
+
+describe('caption band', () => {
+  it('leaves out an empty line', () => {
+    const markup = render(h(CaptionBand, { lines: ['Outline of the drawing.', '', 'Visual check, not a survey.'] }));
+    expect(markup).toBe('<ul class="capband"><li>Outline of the drawing.</li><li>Visual check, not a survey.</li></ul>');
+  });
+});
+
+describe('quiet line', () => {
+  it('has one span per item and no middle dot', () => {
+    const markup = render(h(QuietLine, { items: ['gemini-3.5-flash', '96 s', '\u20b93.97'] }));
+    expect(markup).toBe('<p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span><span>\u20b93.97</span></p>');
+    expect(markup).not.toContain('\u00b7');
+  });
+});
+
+describe('list row', () => {
+  const parts = { plate: h(Plate, { n: 51 }), what: 'Column B3', where: 'second floor', outcome: 'Missing', conf: 'sure', plan: h('i', null, 'plan') };
+
+  it('has the plate, what, where, outcome, confidence and plan in order', () => {
+    const markup = render(h(ListRow, { to: '/a/p/51', ...parts }));
+    const order = ['class="plate"', 'row-what', 'row-where', 'row-out"><b>Missing</b>', 'row-conf', 'row-plan'].map((n) => markup.indexOf(n));
+    expect(order.every((i) => i > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(markup.startsWith('<li><a href="/a/p/51" class="row">')).toBe(true);
+    expect(markup).not.toContain('aria-current');
+  });
+
+  it('marks the current row, and is a button with only onClick', () => {
+    expect(render(h(ListRow, { to: '/x', current: true, ...parts }))).toContain('aria-current="true"');
+    const button = render(h(ListRow, { onClick: () => undefined, ...parts }));
+    expect(button.startsWith('<li><button type="button" class="row">')).toBe(true);
+  });
+
+  it('has no confidence span without conf, and the head has two spans', () => {
+    expect(render(h(ListRow, { to: '/x', plate: 'p', what: 'w', outcome: 'o' }))).not.toContain('row-conf');
+    expect(render(h(ListHead, { left: 'Findings', right: '75' }))).toBe('<div class="list-head"><span>Findings</span><span>75</span></div>');
+  });
+});
+
+describe('strip', () => {
+  const items = [{ n: 51 }, { n: 2, cannot: true }, { n: 56 }];
+
+  it('is three links, the current one marked, a cannot one flagged', () => {
+    const markup = render(h(Strip, { items, current: 2, to: (n: number) => `#f${n}` }));
+    expect(markup.match(/<a /g)).toHaveLength(3);
+    expect(tagWith(markup, 'href="#f2"')).toContain('aria-current="true"');
+    expect(tagWith(markup, 'href="#f2"')).toContain('data-cannot=""');
+    expect(tagWith(markup, 'href="#f51"')).not.toContain('aria-current');
+    expect(tagWith(markup, 'href="#f51"')).not.toContain('data-cannot');
+    expect(markup).toContain('<span>51</span>');
+  });
+
+  it('is labelled in both languages and links to # without `to`', () => {
+    expect(render(h(Strip, { items }))).toContain(`aria-label="${WORDS.stripAria.en}"`);
+    expect(render(h(Strip, { items }), 'hi')).toContain(`aria-label="${WORDS.stripAria.hi}"`);
+    expect(render(h(Strip, { items, onPick: () => undefined }))).toContain('href="#"');
+    expect(render(h(Strip, { items, label: 'Own' }))).toContain('aria-label="Own"');
+  });
+});
+
+describe('switch', () => {
+  it('has two buttons and the chosen one is pressed', () => {
+    const markup = render(h(Switch<'site' | 'drawing'>, { label: 'View', value: 'site', onChange: () => undefined, options: [{ value: 'site', label: 'Site' }, { value: 'drawing', label: 'Drawing' }] }));
+    expect(markup.startsWith('<div class="switch" role="group" aria-label="View">')).toBe(true);
+    expect(markup.match(/<button /g)).toHaveLength(2);
+    expect(markup).toContain('aria-pressed="true">Site</button>');
+    expect(markup).toContain('aria-pressed="false">Drawing</button>');
+  });
+});
+
+describe('the model is quoted and named', () => {
+  it('names the model before its words and puts the words inside <q>', () => {
+    const en = render(h(SaidByModel, { model: 'gemini-3.5-flash', children: 'A column stands here.' }));
+    expect(en).toContain('<span class="said-who">gemini-3.5-flash saw:</span>');
+    expect(en).toContain('<q>A column stands here.</q>');
+    const hi = render(h(SaidByModel, { model: 'gemini-3.5-flash', lang: 'hi', children: 'x' }), 'hi');
+    expect(hi).toContain('<span class="said-who">gemini-3.5-flash \u0928\u0947 \u0926\u0947\u0916\u093e:</span>');
+    expect(hi).toContain('<q lang="hi">x</q>');
+  });
+
+  it('does not render the model\'s words as HTML', () => {
+    expect(render(h(SaidByModel, { model: 'm', children: '<b>x</b>' }))).toContain('&lt;b&gt;x&lt;/b&gt;');
+  });
+
+  it('puts severity, reason and standard after the table\'s name', () => {
+    const markup = render(h(SaidByTable, { severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
+    expect(markup).toContain('From the code table:</span><span><b>High severity.</b> Load path. IS 456</span>');
+    expect(render(h(SaidByTable, { severity: 'x' }), 'hi')).toContain(WORDS.saidTable.hi);
+  });
+
+  it('Said without quote is a plain span', () => {
+    expect(render(h(Said, { who: 'Who:', children: 'Words' }))).toBe('<p class="said"><span class="said-who">Who:</span><span>Words</span></p>');
+  });
+});
+
+describe('notice, field, details, message', () => {
+  it('a notice is a paragraph, an alert only when asked', () => {
+    expect(render(h(Notice, { children: 'No model.' }))).toBe('<p class="notice">No model.</p>');
+    expect(render(h(Notice, { alert: true, children: 'x' }))).toBe('<p class="notice" role="alert">x</p>');
+  });
+
+  it('a field is a label over the screen\'s own control', () => {
+    expect(render(h(Field, { label: 'Name', children: h('input', { name: 'n' }) }))).toBe('<label class="field"><span>Name</span><input name="n"/></label>');
+  });
+
+  it('details are closed unless open, with dt and dd for each row', () => {
+    const markup = render(h(More, { summary: 'The record', rows: [['Model', 'm'], ['Time', '96 s']] }));
+    expect(markup).toBe('<details class="more"><summary>The record</summary><dl><dt>Model</dt><dd>m</dd><dt>Time</dt><dd>96 s</dd></dl></details>');
+    expect(render(h(More, { summary: 's', open: true }))).toContain('<details class="more" open="">');
+  });
+
+  it('a message read has no frame, an edited one has the field edge', () => {
+    const read = render(h(Message, { to: 'To the site team', lang: 'en', children: 'Text' }));
+    expect(read).toBe('<div class="msg"><p class="msg-to">To the site team</p><p class="msg-text" lang="en">Text</p></div>');
+    expect(read).not.toContain('msg--field');
+    const edit = render(h(Message, { to: 'Draft', field: true, children: h('textarea', { defaultValue: 'Text' }) }));
+    expect(edit).toBe('<div class="msg msg--field"><p class="msg-to">Draft</p><textarea>Text</textarea></div>');
+  });
+});
+
+describe('format', () => {
+  it('writes rupees, seconds and the WhatsApp link', () => {
+    expect(rupees(3.97)).toBe('\u20b93.97');
+    expect(rupees(1234)).toBe('\u20b91,234');
+    expect(seconds(96000)).toBe('96 s');
+    expect(whatsappLink('a b')).toBe('https://wa.me/?text=a%20b');
   });
 });

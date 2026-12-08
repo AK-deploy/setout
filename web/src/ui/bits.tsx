@@ -1,12 +1,15 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Finding, FindingStatus } from '../../../shared/findings';
-import { api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { ConfidenceMeter } from './ConfidenceMeter';
 import { LoadingSheet } from './States';
 import { SeverityBox, Status } from './Status';
 
 export { STATUS_HI, SEVERITY_TEXT, useStatusText } from './status-words';
+// Moved to the kit. The old screens keep importing them from here until F18.
+export { rupees } from './kit/format';
+export { copyText, whatsappLink } from './kit/share';
+export { useStoredImage } from './kit/useStoredImage';
 
 // Names the screens used before the Field Ledger components existed. They draw the new components and are deleted
 // once every screen imports Status, SeverityBox and ConfidenceMeter directly.
@@ -44,30 +47,6 @@ export function offsetText(f: Finding, t: (en: string, hi: string) => string): s
   };
   const d = f.direction ? dir[f.direction] : undefined;
   return t(`About ${f.offsetCm} cm ${d ? d[0] : 'off'}`, `लगभग ${f.offsetCm} सेमी ${d ? d[1] : 'हटा हुआ'}`);
-}
-
-/** A picture stored with a check. It is fetched with the session header, so a plain <img src> cannot load it. */
-export function useStoredImage(path: string | undefined): string | undefined {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    let made: string | undefined;
-    api
-      .image(path)
-      .then((u) => {
-        made = u;
-        if (alive) setUrl(u);
-        else URL.revokeObjectURL(u);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      if (made) URL.revokeObjectURL(made);
-      setUrl(undefined);
-    };
-  }, [path]);
-  return url;
 }
 
 /** A picture with the evidence boxes of findings drawn over it. */
@@ -167,22 +146,4 @@ export function Notice({ tone = 'info', children }: { tone?: NoticeTone; childre
       </div>
     </div>
   );
-}
-
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** A WhatsApp share link. Site teams in India run on WhatsApp groups, so this is the export that gets used. */
-export function whatsappLink(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
-}
-
-export function rupees(value: number): string {
-  return `₹${value < 10 ? value.toFixed(2) : Math.round(value).toLocaleString('en-IN')}`;
 }
