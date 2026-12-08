@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+.vercel
+.claude/
+.playwright-mcp/
+.e2e-data/
+test-results/
+playwright-report/

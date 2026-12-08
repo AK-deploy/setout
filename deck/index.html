@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pramaan · pitch deck</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource/ibm-plex-sans/latin-400.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/ibm-plex-sans/latin-600.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/ibm-plex-sans/latin-700.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/ibm-plex-mono/latin-500.css" />
+    <link rel="stylesheet" href="deck.css" />
+  </head>
+  <body>
+    <section class="slide title">
+      <p class="eyebrow">Kaya AI Grand Challenge · Track 02 · Contextual Intelligence</p>
+      <h1>Pramaan</h1>
+      <p class="tagline">Is it built where the drawing says?</p>
+      <p class="lead">Point a phone at a QR sheet on a column. The structural design appears over the real building, and one tap checks the build against it, element by element.</p>
+      <img class="hero" src="img/site.png" alt="" />
+      <p class="foot">प्रमाण · proof · <span class="mono">github.com/AK-deploy/pramaan</span></p>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">The moment</p>
+      <h2>Small checks, made from memory, against a drawing that is back in the site office.</h2>
+      <div class="three">
+        <article>
+          <h3>A column, 400 mm off its grid</h3>
+          <p>Nobody notices until the beam shuttering above it will not fit. By then the concrete is two weeks old.</p>
+        </article>
+        <article>
+          <h3>A guardrail that never went back</h3>
+          <p>It came down for a material hoist. The slab edge is open, two floors up, and work goes on beside it.</p>
+        </article>
+        <article>
+          <h3>A bay left out of the pour</h3>
+          <p>It is on the programme as cast. The next trade arrives to a hole in the floor.</p>
+        </article>
+      </div>
+      <p class="note">None of these is a big decision. Each is a check someone meant to make. The agent that knows every order and every delivery cannot see any of it.</p>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">Why it has to start somewhere else</p>
+      <h2>Tools that put the design in front of the site start from a BIM model. The ordinary Indian site has 2D drawings.</h2>
+      <div class="two">
+        <div>
+          <p class="big">A house, an apartment block, a small commercial building: built from a column layout plan, a schedule and general notes, on paper.</p>
+          <p>BIM here means metros, airports and large public works. A product that needs a model reaches those and stops.</p>
+          <p class="strong">Pramaan starts from the drawing. The numbers on the sheet are enough to build the 3D frame.</p>
+        </div>
+        <img src="img/drawing.png" alt="A column layout plan with grid bubbles, dimension chains, a column schedule and general notes" />
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">What it does</p>
+      <h2>Four steps, in the phone's browser. Nothing to install.</h2>
+      <ol class="steps">
+        <li><span>1</span><h3>Read the drawing</h3><p>Upload a photo or PDF of the column layout. The grid, sizes and grades are read off it, checked by arithmetic, and the 3D frame is built.</p></li>
+        <li><span>2</span><h3>Fix a QR sheet to a column</h3><p>An A4 sheet, printed at 100%. Cast columns are the first thing every site has; one sheet tells the phone where it stands.</p></li>
+        <li><span>3</span><h3>Scan, look, check</h3><p>The design sits over the camera picture. One tap judges every element in view on its own close-up, and looks twice at anything flagged.</p></li>
+        <li><span>4</span><h3>Decide and send</h3><p>You confirm or dismiss. The issue and the day's report go out on WhatsApp in any of twelve Indian languages.</p></li>
+      </ol>
+      <img class="wide" src="img/site.png" alt="The simulated site from its front left corner, with a QR sheet on a stand in the foreground" />
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">Reading the drawing</p>
+      <h2>The model reads. Code decides what to believe.</h2>
+      <div class="two">
+        <ul class="rules">
+          <li><strong>Every value comes with its quote.</strong> The characters it was read from on the sheet. No quote, no value: it is "not found on the drawing".</li>
+          <li><strong>The quote is parsed by code.</strong> Millimetres, metres, feet and inches, <span class="mono">+450</span>, <span class="mono">125 thk</span>. If the model's number and its own quote disagree, the quote wins and the field says <em>Check this</em>.</li>
+          <li><strong>The bays must add up.</strong> 3600 + 4200 + 3600 against the 11400 printed beside the chain. A match is marked <em>Checked by arithmetic</em>. A mismatch means a bay was misread or missed, and it says so.</li>
+          <li><strong>Nothing is saved until a person has looked.</strong></li>
+        </ul>
+        <img src="img/reader.png" alt="The reader's table: each field, its value, the text it was read from, and how far it is trusted" />
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">How a check works</p>
+      <h2>One strip per element: the site, the design with that element outlined, the site with the same outline.</h2>
+      <img class="strip" src="img/strip-GRD-S1-C1-C2.jpg" alt="Three views of one slab edge: no rail on site, a rail in the design, the rail's outline over the site" />
+      <p class="caption">Edge guardrail C1-C2. The design shows a rail inside the outline. The site shows an open slab edge.</p>
+      <div class="three tight">
+        <article><h3>First look</h3><p>Every element in view, a few strips to a call. The model writes down what the design shows and what the site shows inside the outline, then decides.</p></article>
+        <article><h3>Second look</h3><p>Every flag and every "can't judge" is judged again on a wider view of the same place.</p></article>
+        <article><h3>Fixed rules</h3><p>A flag stands only when both looks see it. A flag is never cleared quietly: if the looks disagree, a person decides.</p></article>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">Why trust a finding</p>
+      <h2>The model says what it sees. Everything else is code, and every answer names its source.</h2>
+      <div class="two">
+        <table>
+          <tr><th>What you see</th><th>Where it comes from</th></tr>
+          <tr><td>The element, its grid, its sizes</td><td>The project record, built from the drawing's numbers</td></tr>
+          <tr><td>Where to look</td><td>The element's design position in the stored photo</td></tr>
+          <tr><td>Status and confidence</td><td>The model, after repair. Below 0.5 is "can't judge"</td></tr>
+          <tr><td>Severity and the governing Indian Standard</td><td>A table in the code</td></tr>
+          <tr><td>"Two looks agree" / "The two looks disagree"</td><td>Fixed rules</td></tr>
+          <tr><td>What a person should do next</td><td>Written by code, on every finding that is not a clean pass</td></tr>
+        </table>
+        <img class="card" src="img/finding.png" alt="One finding: status, severity, confidence, what the model saw, why it matters, the standard, and the handoff" />
+      </div>
+      <p class="note">A visual check, not a survey: offsets in tens of centimetres, never millimetres. With no model connected, every result says that nothing looked at the photo.</p>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">An agent Amber can call</p>
+      <h2>Everything the phone does is a tool on an MCP server, with structured output.</h2>
+      <div class="two">
+        <ul class="tools" id="tools"></ul>
+        <pre id="example"></pre>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">What we measured</p>
+      <h2>Everything below was run. What has not been measured is on the slide too.</h2>
+      <table class="measured" id="measured"></table>
+      <p class="note" id="measured-note"></p>
+    </section>
+
+    <section class="slide">
+      <p class="eyebrow">On site tomorrow</p>
+      <h2>A site engineer needs a printer, a roll of tape and the phone already in their pocket.</h2>
+      <div class="three">
+        <article><h3>Built for how sites here run</h3><p>2D drawings in, A4 sheets on columns, millimetres, Indian Standards named on every rule, issues and the daily report in Hindi, Marathi, Tamil and nine more, sent on WhatsApp.</p></article>
+        <article><h3>What a check costs</h3><p id="cost"></p></article>
+        <article><h3>What it does not do yet</h3><p>Irregular grids, shear walls and services. Accuracy on real site photographs is not measured: every picture so far is drawn by code. That is the first thing a pilot site would give us.</p></article>
+      </div>
+      <p class="foot">Team: <span id="team"></span></p>
+    </section>
+
+    <script src="facts.js"></script>
+  </body>
+</html>

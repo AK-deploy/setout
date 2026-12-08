@@ -1,0 +1,209 @@
+import { z } from 'zod';
+import { ELEMENT_KINDS } from './types.js';
+import { LANGUAGE_CODES } from './languages.js';
+import type { Finding } from './findings.js';
+
+/** Most elements one check will judge. Each is judged on its own close-up, so this bounds cost, not legibility. */
+export const MAX_MARKS = 96;
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_IMAGE_PIXELS = 4_000_000;
+
+const fraction = z.number().min(0).max(1);
+
+export const MarkSchema = z.object({
+  n: z.number().int().min(1).max(MAX_MARKS),
+  elementId: z.string().min(1).max(64),
+  /** Where the visible part of the element sits in the design render: left, top, right, bottom as fractions. */
+  box: z.tuple([fraction, fraction, fraction, fraction]),
+  /**
+   * The element's design outline as seen by the camera: a convex polygon of [x, y] points in
+   * fractions of the frame. Points may lie a little outside the frame.
+   */
+  hull: z.array(z.tuple([z.number().min(-1).max(2), z.number().min(-1).max(2)])).min(3).max(12),
+  /** Share of the picture the element covers. */
+  area: fraction,
+});
+export type Mark = z.infer<typeof MarkSchema>;
+
+export const CheckMetaSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  anchorId: z.string().min(1).max(32),
+  source: z.enum(['virtual', 'live', 'upload']),
+  marks: z.array(MarkSchema).min(1).max(MAX_MARKS),
+  width: z.number().int().min(160).max(4096),
+  height: z.number().int().min(160).max(4096),
+});
+export type CheckMeta = z.infer<typeof CheckMetaSchema>;
+
+export interface Usage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface CheckRun {
+  id: string;
+  createdAt: string;
+  projectId: string;
+  projectName: string;
+  anchorId: string;
+  source: CheckMeta['source'];
+  /** `live` when a real model answered, `standin` when the offline stand-in did. */
+  mode: 'live' | 'standin';
+  model: string;
+  appVersion: string;
+  durationMs: number;
+  usage: Usage;
+  costUsd: number;
+  costInr: number;
+  width: number;
+  height: number;
+  marks: Mark[];
+  findings: Finding[];
+  /** Every repair our code made to the model's answer. */
+  warnings: string[];
+  /** SHA-256 of the two pictures the check was made from. */
+  hashes: { photo: string; design: string };
+  /** Paths of the stored pictures: the site photo and the design drawn from the same position. */
+  images: { photo: string; design: string };
+}
+
+export const DecisionSchema = z.object({
+  verdict: z.enum(['confirmed', 'dismissed']),
+  note: z.string().max(280).optional(),
+});
+
+export const IssueDraftRequestSchema = z.object({
+  runId: z.string().min(1).max(64),
+  n: z.number().int().min(1).max(MAX_MARKS),
+  language: z.enum(LANGUAGE_CODES).default('en'),
+});
+
+export const IssueFieldsSchema = z.object({
+  title: z.string().min(1).max(160),
+  location: z.string().min(1).max(200),
+  description: z.string().min(1).max(1200),
+  action: z.string().min(1).max(600),
+});
+export type IssueFields = z.infer<typeof IssueFieldsSchema>;
+
+export const IssueSaveSchema = IssueFieldsSchema.extend({
+  runId: z.string().min(1).max(64),
+  n: z.number().int().min(1).max(MAX_MARKS),
+  language: z.enum(LANGUAGE_CODES).default('en'),
+  assignee: z.string().max(80).optional(),
+});
+
+export interface Issue extends IssueFields {
+  id: string;
+  createdAt: string;
+  runId: string;
+  n: number;
+  elementId: string;
+  elementLabel: string;
+  severity: Finding['severity'];
+  language: string;
+  assignee?: string;
+  /** True when the text is the model's draft as edited and saved by a person. */
+  drafted: boolean;
+}
+
+export const ReportRequestSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  language: z.enum(LANGUAGE_CODES).default('en'),
+  /** Local calendar day, `YYYY-MM-DD`, and the browser's offset from UTC in minutes. */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  tzOffsetMinutes: z.number().int().min(-840).max(840).default(-330),
+  weather: z.string().max(80).optional(),
+  labour: z.string().max(200).optional(),
+});
+
+export const ReportSchema = z.object({
+  headline: z.string().min(1).max(200),
+  safety: z.array(z.string().max(400)).max(12),
+  deviations: z.array(z.string().max(400)).max(20),
+  progress: z.array(z.string().max(400)).max(12),
+  actions: z.array(z.string().max(400)).max(12),
+});
+export type Report = z.infer<typeof ReportSchema>;
+
+export const AskRequestSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  elementId: z.string().min(1).max(64),
+  question: z.string().min(2).max(300),
+  language: z.enum(LANGUAGE_CODES).default('en'),
+});
+
+export interface Answer {
+  answer: string;
+  /** Names of the element's own fields the answer rests on, checked against the real field names. */
+  cited: string[];
+  /** True when the element's data does not hold the answer. */
+  unknown: boolean;
+}
+
+export const FrameSpecSchema = z.object({
+  baysX: z.array(z.number()).min(1).max(12),
+  baysZ: z.array(z.number()).min(1).max(12),
+  plinth: z.number(),
+  storeyHeights: z.array(z.number()).min(1).max(8),
+  column: z.object({ x: z.number(), z: z.number() }),
+  beam: z.object({ width: z.number(), depth: z.number() }),
+  slabThickness: z.number(),
+  wallThickness: z.number(),
+  concreteGrade: z.string().min(1).max(20),
+  steelGrade: z.string().min(1).max(20),
+  columnBars: z.string().max(80),
+  columnTies: z.string().max(80),
+  beamBars: z.string().max(80),
+  slabBars: z.string().max(80),
+  stage: z.object({
+    castStoreys: z.number().int(),
+    columnsAbove: z.boolean(),
+    brickworkStoreys: z.number().int(),
+    edgeProtection: z.boolean(),
+    scaffold: z.enum(['none', 'front', 'rear', 'left', 'right']),
+    proppedBays: z.array(z.string().regex(/^\d{1,2}:\d{1,2}$/)).max(60),
+  }),
+});
+
+export const AnchorPlacementSchema = z.object({
+  /** Grid intersection of the column the sheet is fixed to, e.g. `B2`. */
+  node: z.string().regex(/^[A-Z]{1,2}\d{1,2}$/),
+  /** Which face of the column the sheet is on. */
+  face: z.enum(['north', 'south', 'east', 'west']),
+  /** Height of the code's centre above the plinth, metres. */
+  height: z.number().min(0.3).max(2.5),
+});
+export type AnchorPlacement = z.infer<typeof AnchorPlacementSchema>;
+
+export const ProjectCreateSchema = z.object({
+  name: z.string().min(2).max(80),
+  place: z.string().max(80).default(''),
+  spec: FrameSpecSchema,
+  anchors: z.array(AnchorPlacementSchema).min(1).max(8),
+});
+export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
+
+export const ELEMENT_KIND_ENUM = z.enum(ELEMENT_KINDS);
+
+export interface Health {
+  ok: true;
+  version: string;
+  mode: 'live' | 'standin';
+  model: string;
+  store: string;
+  region: string;
+  retentionDays: number;
+}
+
+export interface Limits {
+  checksLeftToday: number;
+  textLeftToday: number;
+}
+
+export interface ApiError {
+  error: string;
+  message: string;
+  retryAfterSeconds?: number;
+}

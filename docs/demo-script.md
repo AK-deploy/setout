@@ -1,0 +1,17 @@
+# Demo video: shot list (under 5 minutes)
+
+One realistic example from start to finish: a block in Pune, built from 2D drawings, checked from the gate. Record the screen at 1920 × 1080 with a model connected (`GEMINI_API_KEY` set), so every result on screen is a real one. Say what is on screen; do not narrate claims the screen does not show.
+
+| # | Time | On screen | Say |
+|---|---|---|---|
+| 1 | 0:00–0:25 | Start page, then the sample column layout drawing | The problem in one breath: small checks made from memory, and no BIM model on an ordinary Indian site. "So we start from the drawing." |
+| 2 | 0:25–1:10 | `/new` → *Upload a drawing* with `examples/column-layout-shanti-a.png` → the table fills in | "The model reads the sheet. Code decides what to believe." Point at one row's *Read from* text, and at *Checked by arithmetic*: 3600 + 4200 + 3600 against the 11400 printed on the sheet. The 3D frame appears beside it. |
+| 3 | 1:10–1:30 | *Save and get the QR sheets* → the A4 sheets | One sheet, taped to the column it names. That is how the phone knows where it stands. |
+| 4 | 1:30–2:30 | `/site`, spot P1, drag to look, *Check as-built* → progress → findings | "This is the block as it was put up, with defects planted on purpose." While it runs: every element gets its own close-up, anything flagged gets a second look. When it lands: read one finding aloud: status, confidence, why it matters, the standard, and the line *For a person*. Show the scorecard: caught, missed, not judged, false alarms. Say the missed ones out loud. |
+| 5 | 2:30–3:00 | Tap an outline on the photo; switch to *Drawing from the same spot*; *The record of this check* (a disclosure row under the result) | Where every answer came from: the element, the photo region, the hashes, the model, the cost in rupees, the repairs made to the model's answer. |
+| 6 | 3:00–3:30 | *Confirm finding* on one, *Dismiss as false alarm* on another; *Draft issue* in Hindi; *Send on WhatsApp* | A person decides. The draft is in the crew's language and goes where the crew already is. |
+| 7 | 3:30–4:15 | A terminal: an MCP client lists the tools, calls `check_site_photo` on `examples/photos/shanti-a-P4.jpg`, then `site_status` | "Amber cannot see the site. This is how it can." Show the JSON: findings, sources, confidence, handoff. Show the refusal for a photo with no code in it. |
+| 8 | 4:15–4:45 | The live view on a phone with the desk sheet (or the recorded fake-camera run) | The same design locked to a printed code, held on the motion sensors. |
+| 9 | 4:45–5:00 | README, *What we measured* and *Limits* | What was measured, and what was not: no real site photographs yet. |
+
+Before recording: `npm run build`, start the server with a key, run `npx tsx eval/examples.ts` so the sample files match the running build, and run one check first so the model is warm.

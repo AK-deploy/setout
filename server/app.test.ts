@@ -1,0 +1,340 @@
+import type { FastifyInstance } from 'fastify';
+import sharp from 'sharp';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { CheckRun, Issue } from '../shared/api.js';
+import { DEMO_SPEC } from '../shared/demo.js';
+import type { Provider } from './ai/provider.js';
+import { StandInProvider } from './ai/standin.js';
+import { buildApp } from './app.js';
+import { MemoryStore } from './store.js';
+import { ScriptedProvider, jpeg, testConfig } from './testing.js';
+
+process.env.NODE_ENV = 'test';
+
+const SESSION = 'session-aaaaaaaaaaaaaaaa';
+const OTHER = 'session-bbbbbbbbbbbbbbbb';
+
+const hull = (box: number[]) => [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]];
+const marks = [
+  { n: 1, elementId: 'COL-S0-C2', box: [0.3, 0.4, 0.36, 0.9], area: 0.03 },
+  { n: 2, elementId: 'GRD-S1-C1-C2', box: [0.1, 0.3, 0.4, 0.36], area: 0.004 },
+  { n: 3, elementId: 'WAL-S0-A2-A3', box: [0.5, 0.5, 0.8, 0.9], area: 0.12 },
+].map((m) => ({ ...m, hull: hull(m.box) }));
+const meta = { projectId: 'shanti-a', anchorId: 'P1', source: 'virtual', marks, width: 640, height: 480 };
+
+async function checkBody(overrides: { meta?: unknown; photo?: Buffer; design?: Buffer; skip?: string } = {}) {
+  const form = new FormData();
+  const picture = await jpeg();
+  form.set('meta', typeof overrides.meta === 'string' ? overrides.meta : JSON.stringify(overrides.meta ?? meta));
+  for (const name of ['photo', 'design'] as const) {
+    if (overrides.skip === name) continue;
+    form.set(name, new Blob([new Uint8Array(overrides[name] ?? picture)], { type: 'image/jpeg' }), `${name}.jpg`);
+  }
+  const request = new Request('http://x/', { method: 'POST', body: form });
+  return { payload: Buffer.from(await request.arrayBuffer()), headers: { 'content-type': request.headers.get('content-type') ?? '' } };
+}
+
+async function postCheck(app: FastifyInstance, session = SESSION, overrides: Parameters<typeof checkBody>[0] = {}) {
+  const { payload, headers } = await checkBody(overrides);
+  return app.inject({ method: 'POST', url: '/api/checks', payload, headers: { ...headers, 'x-session': session } });
+}
+
+/** First look: 1 shifted, 2 missing, 3 fine. Second look: agrees on 1, is unsure about 2. */
+function scripted() {
+  return new ScriptedProvider({
+    look: (targets, again) => ({
+      findings: [
+        ...targets.map((t) => {
+          const n = t.mark.n;
+          if (!again) {
+            if (n === 1) return { mark: 1, status: 'shifted', confidence: 0.8, offset_cm: 42, direction: 'right', note: 'Column right of outline.' };
+            if (n === 2) return { mark: 2, status: 'missing', confidence: 0.9, note: 'No rail.' };
+            return { mark: n, status: 'as_designed', confidence: 0.95, note: 'Present.' };
+          }
+          return n === 1 ? { mark: 1, status: 'shifted', confidence: 0.9, offset_cm: 40, direction: 'right', note: 'Wide view.' } : { mark: n, status: 'as_designed', confidence: 0.6, note: 'Wide view.' };
+        }),
+        { mark: 77, status: 'missing', confidence: 1, note: 'Not asked.' },
+      ],
+    }),
+    text: (task) => task.standin,
+  });
+}
+
+describe('API', () => {
+  let app: FastifyInstance;
+  let store: MemoryStore;
+  let provider: Provider;
+  const build = async (p: Provider = scripted(), env: Record<string, string> = {}) => {
+    provider = p;
+    store = new MemoryStore();
+    app = await buildApp({ config: testConfig(env), store, provider });
+  };
+  beforeEach(() => build());
+
+  it('reports health and sets security headers', async () => {
+    const res = await app.inject({ url: '/api/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ ok: true, mode: 'live', model: 'scripted', store: 'memory', retentionDays: 30 });
+    expect(res.headers['content-security-policy']).toMatch(/default-src 'self'/);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it('serves the demo project and 404s on others', async () => {
+    const res = await app.inject({ url: '/api/projects/shanti-a' });
+    expect(res.json().elements.length).toBeGreaterThan(100);
+    expect((await app.inject({ url: '/api/projects/nope' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/projects/..%2F..%2Fetc' })).statusCode).toBe(404);
+  });
+
+  it('runs a check: a close look at every element, a second look at each flag, severity from code', async () => {
+    const res = await postCheck(app);
+    expect(res.statusCode).toBe(201);
+    const run = res.json() as CheckRun;
+    expect(run.findings.map((f) => f.status)).toEqual(['shifted', 'cannot_judge', 'as_designed']);
+    // Mark 1: both looks see it shifted. Mark 2: the second look was not sure either way.
+    expect(run.findings[0]).toMatchObject({ secondLook: 'agreed', severity: 'high', offsetCm: 40, direction: 'right', box: [0.3, 0.4, 0.36, 0.9] });
+    expect(run.findings[0]?.confidence).toBeCloseTo(0.85);
+    expect(run.findings[1]).toMatchObject({ secondLook: 'unsure', severity: 'medium' });
+    expect(run.findings[2]).toMatchObject({ secondLook: 'none', severity: 'none' });
+    expect(run.warnings.join(' ')).toMatch(/mark 77/);
+    const p = provider as ScriptedProvider;
+    // One call for the three close looks, then one call for the two second looks.
+    expect(p.looks).toEqual([[1, 2, 3], [2, 1]]);
+    expect(run.usage).toEqual({ calls: 2, inputTokens: 5000, outputTokens: 500 });
+    expect(run.costUsd).toBeCloseTo((5000 * 0.3 + 500 * 2.5) / 1e6, 5);
+    expect(run.costInr).toBeGreaterThan(0);
+    expect(run.hashes.photo).toMatch(/^[0-9a-f]{64}$/);
+    expect(run.images).toEqual({ photo: `/api/checks/${run.id}/image/photo`, design: `/api/checks/${run.id}/image/design` });
+  });
+
+  it('sends the model one strip per element: three square views side by side', async () => {
+    await postCheck(app);
+    const strips = (provider as ScriptedProvider).strips;
+    expect(strips).toHaveLength(5);
+    for (const strip of strips) {
+      const meta = await sharp(strip).metadata();
+      expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 384 * 3 + 16, 384]);
+    }
+    // The outline is drawn on the middle and right views only: the left view is the bare site.
+    const { data, info } = await sharp(strips[0] as Buffer).raw().toBuffer({ resolveWithObject: true });
+    const pink = (x0: number, x1: number) => {
+      let n = 0;
+      for (let y = 0; y < info.height; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * info.width + x) * info.channels;
+          if ((data[i] ?? 0) > 180 && (data[i + 1] ?? 255) < 90 && (data[i + 2] ?? 0) > 90) n++;
+        }
+      }
+      return n;
+    };
+    expect(pink(0, 384)).toBe(0);
+    expect(pink(392, 776)).toBeGreaterThan(100);
+    expect(pink(784, 1168)).toBeGreaterThan(100);
+  });
+
+  it('judges a wide view in several calls and keeps what it got when one fails', async () => {
+    const elements = (await app.inject({ url: '/api/projects/shanti-a' })).json().elements as { id: string }[];
+    const many = elements.slice(0, 20).map((e, i) => ({ n: i + 1, elementId: e.id, box: [0.1, 0.1, 0.2, 0.3], area: 0.02, hull: hull([0.1, 0.1, 0.2, 0.3]) }));
+    let calls = 0;
+    await build(
+      new ScriptedProvider({
+        look: (targets) => (++calls === 2 ? new Error('upstream 503') : { findings: targets.map((t) => ({ mark: t.mark.n, status: 'as_designed', confidence: 0.9, note: '' })) }),
+      }),
+    );
+    const res = await postCheck(app, SESSION, { meta: { ...meta, marks: many } });
+    expect(res.statusCode).toBe(201);
+    const run = res.json() as CheckRun;
+    expect((provider as ScriptedProvider).looks.map((l) => l.length)).toEqual([8, 8, 4]);
+    expect(run.findings.filter((f) => f.status === 'as_designed')).toHaveLength(12);
+    expect(run.findings.filter((f) => f.status === 'not_assessed')).toHaveLength(8);
+    expect(run.warnings.join(' ')).toMatch(/did not answer 1 of 3 calls/);
+  });
+
+  it('fails the check, and says the model is busy, when no call is answered', async () => {
+    const { ProviderBusyError } = await import('./ai/provider.js');
+    await build(new ScriptedProvider({ look: () => new ProviderBusyError('busy') }));
+    const res = await postCheck(app);
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ error: 'model_busy', retryAfterSeconds: 60 });
+    expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+  });
+
+  it('keeps each session’s checks to itself', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const mine = await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } });
+    expect(mine.json().checks).toHaveLength(1);
+    const theirs = await app.inject({ url: '/api/checks', headers: { 'x-session': OTHER } });
+    expect(theirs.json().checks).toHaveLength(0);
+    expect((await app.inject({ url: `/api/checks/${run.id}`, headers: { 'x-session': OTHER } })).statusCode).toBe(404);
+    expect((await app.inject({ url: `/api/checks/${run.id}/image/photo`, headers: { 'x-session': OTHER } })).statusCode).toBe(404);
+    const image = await app.inject({ url: `/api/checks/${run.id}/image/photo`, headers: { 'x-session': SESSION } });
+    expect((await app.inject({ url: `/api/checks/${run.id}/image/design`, headers: { 'x-session': SESSION } })).statusCode).toBe(200);
+    expect((await app.inject({ url: `/api/checks/${run.id}/image/outline`, headers: { 'x-session': SESSION } })).statusCode).toBe(404);
+    expect(image.headers['content-type']).toBe('image/jpeg');
+    expect((await app.inject({ url: '/api/checks' })).statusCode).toBe(401);
+  });
+
+  it('refuses bad requests before spending any quota', async () => {
+    const cases: [Parameters<typeof checkBody>[0], number, RegExp][] = [
+      [{ meta: 'not json' }, 400, /JSON/],
+      [{ meta: { ...meta, marks: [] } }, 400, /marks/],
+      [{ meta: { ...meta, projectId: 'nope' } }, 404, /No project/],
+      [{ meta: { ...meta, anchorId: 'P9' } }, 400, /QR sheet/],
+      [{ skip: 'design' }, 400, /two pictures/],
+      [{ meta: { ...meta, marks: [{ ...marks[0], hull: [[0, 0]] }] } }, 400, /hull/],
+      [{ photo: Buffer.from('this is not a picture') }, 400, /not a picture/],
+      [{ design: await jpeg(320, 240) }, 400, /same size/],
+      [{ meta: { ...meta, marks: [{ ...marks[0], elementId: 'COL-S9-Z9' }] } }, 400, /not in this project/],
+      [{ meta: { ...meta, marks: [marks[0], { ...marks[1], n: 1 }] } }, 400, /once/],
+    ];
+    for (const [overrides, status, message] of cases) {
+      const res = await postCheck(app, SESSION, overrides);
+      expect(res.statusCode, JSON.stringify(overrides).slice(0, 60)).toBe(status);
+      expect(res.json().message).toMatch(message);
+    }
+    expect(await store.used('checks', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))).toBe(0);
+  });
+
+  it('enforces the hourly limit per network and the daily cap', async () => {
+    await build(scripted(), { CHECKS_PER_IP_PER_HOUR: '2' });
+    expect((await postCheck(app)).statusCode).toBe(201);
+    expect((await postCheck(app)).statusCode).toBe(201);
+    const third = await postCheck(app);
+    expect(third.statusCode).toBe(429);
+    expect(third.json().error).toBe('too_many');
+    expect(Number(third.headers['retry-after'])).toBeGreaterThan(0);
+
+    await build(scripted(), { CHECKS_PER_DAY: '1' });
+    expect((await postCheck(app)).statusCode).toBe(201);
+    expect((await postCheck(app)).json().error).toBe('daily_cap');
+    expect((await app.inject({ url: '/api/limits' })).json().checksLeftToday).toBe(0);
+  });
+
+  it('records a person’s decision with the server’s time', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const res = await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict: 'confirmed', note: 'Measured on site.' } });
+    expect(res.statusCode).toBe(200);
+    const decided = (res.json() as CheckRun).findings[0]?.decision;
+    expect(decided).toMatchObject({ verdict: 'confirmed', note: 'Measured on site.' });
+    expect(Date.parse(decided?.at ?? '')).toBeGreaterThan(Date.now() - 5000);
+    expect((await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': OTHER }, payload: { verdict: 'dismissed' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict: 'maybe' } })).statusCode).toBe(400);
+  });
+
+  it('drafts, saves and lists an issue', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'hi' } });
+    expect(draft.statusCode).toBe(200);
+    expect(draft.json().draft.title).toMatch(/Column C2/);
+    const none = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 3 } });
+    expect(none.json().error).toBe('nothing_to_report');
+    const saved = await app.inject({ method: 'POST', url: '/api/issues', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'hi', ...draft.json().draft, assignee: 'Ramesh' } });
+    expect(saved.statusCode).toBe(201);
+    expect(saved.json() as Issue).toMatchObject({ elementId: 'COL-S0-C2', severity: 'high', assignee: 'Ramesh' });
+    expect((await app.inject({ url: '/api/issues', headers: { 'x-session': SESSION } })).json().issues).toHaveLength(1);
+    expect((await app.inject({ url: '/api/issues', headers: { 'x-session': OTHER } })).json().issues).toHaveLength(0);
+  });
+
+  it('writes the day’s report from that day’s checks only', async () => {
+    await postCheck(app);
+    const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const res = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day, tzOffsetMinutes: -330 } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().facts).toMatchObject({ checks: 1, elements: 3, matched: 1, unsure: 1 });
+    expect(res.json().report.deviations.join(' ')).toMatch(/Column C2/);
+    const empty = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day: '2020-01-01' } });
+    expect(empty.json().report.headline).toMatch(/No as-built checks/);
+  });
+
+  it('answers questions only from the element’s own fields', async () => {
+    const ask = (p: Provider) => build(p).then(() => app.inject({ method: 'POST', url: '/api/ask', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', elementId: 'COL-S0-C2', question: 'What concrete grade?' } }));
+    const grounded = await ask(new ScriptedProvider({ look: () => ({}), text: () => ({ answer: 'M25.', cited: ['Concrete', 'Invented field'], unknown: false }) }));
+    expect(grounded.json()).toMatchObject({ answer: 'M25.', cited: ['Concrete'], unknown: false });
+    const ungrounded = await ask(new ScriptedProvider({ look: () => ({}), text: () => ({ answer: 'Probably M40.', cited: ['Made up'], unknown: false }) }));
+    expect(ungrounded.json()).toMatchObject({ unknown: true, cited: [] });
+    expect(ungrounded.json().answer).not.toMatch(/M40/);
+    const missing = await app.inject({ method: 'POST', url: '/api/ask', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', elementId: 'nope', question: 'What?' } });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('reads a drawing: the model reports, code decides, nothing is saved', async () => {
+    const v = (value: unknown, read_as: string) => ({ value, read_as, confidence: 0.9 });
+    const answer = {
+      title: 'Block A',
+      units: 'mm',
+      bays_along_numbers: [v(3600, '3600'), v(4200, '4200'), v(3600, '3600')],
+      bays_along_letters: [v(4000, '4000'), v(5500, '4500')],
+      overall_along_numbers: v(11400, '11400'),
+      overall_along_letters: v(8500, '8500'),
+      concrete_grade: v('M40', 'M25'),
+      could_not_read: ['slab thickness'],
+    };
+    const p = new ScriptedProvider({ look: () => ({}), read: () => answer });
+    await build(p);
+    const post = async (file: Buffer, name = 'drawing', type = 'image/png') => {
+      const form = new FormData();
+      form.set(name, new Blob([new Uint8Array(file)], { type }), 'sheet');
+      const request = new Request('http://x/', { method: 'POST', body: form });
+      return app.inject({ method: 'POST', url: '/api/drawings/read', payload: Buffer.from(await request.arrayBuffer()), headers: { 'content-type': request.headers.get('content-type') ?? '', 'x-session': SESSION } });
+    };
+    const res = await post(await sharp({ create: { width: 800, height: 600, channels: 3, background: '#ffffff' } }).png().toBuffer());
+    expect(res.statusCode).toBe(200);
+    const { reading } = res.json();
+    const field = (key: string) => reading.fields.find((f: { key: string }) => f.key === key);
+    expect(field('baysX')).toMatchObject({ value: '3600, 4200, 3600', trust: 'checked' });
+    // The model said 5500 where the sheet says 4500: the sheet's text is used, and flagged.
+    expect(field('baysZ')).toMatchObject({ value: '4000, 4500', trust: 'unsure' });
+    expect(field('concreteGrade')).toMatchObject({ value: 'M25', trust: 'unsure' });
+    expect(reading.missing).toContain('slab');
+    expect(reading.needsReview).toBe(true);
+    // The picture was re-encoded before it left the server.
+    expect(p.documents[0]?.file.mimeType).toBe('image/jpeg');
+    const pdf = await post(Buffer.from('%PDF-1.7 pretend'), 'drawing', 'application/pdf');
+    expect(pdf.statusCode).toBe(200);
+    expect(p.documents[1]?.file.mimeType).toBe('application/pdf');
+    expect((await post(Buffer.from('not a drawing'))).statusCode).toBe(400);
+    expect((await post(Buffer.from('%PDF-1.7'), 'other')).json().message).toMatch(/Attach the drawing/);
+    await build(new StandInProvider());
+    const none = await post(Buffer.from('%PDF-1.7 pretend'));
+    expect(none.statusCode).toBe(503);
+    expect(none.json().error).toBe('no_model');
+  });
+
+  it('creates a project from a grid and places its sheets on columns', async () => {
+    const payload = { name: 'Test block', place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] };
+    const res = await app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload });
+    expect(res.statusCode).toBe(201);
+    const project = res.json();
+    expect(project.id).toMatch(/^[a-z0-9]{8}$/);
+    expect(project.anchors.map((a: { id: string }) => a.id)).toEqual(['P1', 'D1']);
+    expect(project.anchors[0].position).toEqual([3.6, 1.65, 4 + 0.225 + 0.003]);
+    const again = await app.inject({ url: `/api/projects/${project.id}` });
+    expect(again.json().elements).toHaveLength(project.elements.length);
+    const bad = await app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: { ...payload, anchors: [{ node: 'Z9', face: 'south', height: 1.2 }] } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toMatch(/no column Z9/);
+    const impossible = await app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: { ...payload, spec: { ...DEMO_SPEC, baysX: [50] } } });
+    expect(impossible.json().message).toMatch(/Bay width/);
+  });
+
+  it('erases a session’s data on request', async () => {
+    await postCheck(app);
+    const res = await app.inject({ method: 'DELETE', url: '/api/session', headers: { 'x-session': SESSION } });
+    expect(res.json().erased).toBe(1);
+    expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+  });
+
+  it('runs end to end on the offline stand-in', async () => {
+    await build(new StandInProvider());
+    const res = await postCheck(app);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ mode: 'standin', costUsd: 0 });
+    expect((await app.inject({ url: '/api/health' })).json().mode).toBe('standin');
+  });
+
+  it('returns JSON 404s for unknown API routes', async () => {
+    const res = await app.inject({ url: '/api/nope' });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error).toBe('not_found');
+  });
+});
