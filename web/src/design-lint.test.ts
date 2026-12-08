@@ -1,51 +1,101 @@
 /// <reference types="node" />
-import { readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ROOT, readCss, rootTokens } from './design-md';
+import { ROOT, SYSTEM_CSS, TOKENS_CSS, cssFiles, readTokens } from './design-md';
 
 /**
- * The style lint of docs/DESIGN.md section 8, run by `npm test`. It reads web/src/styles.css and fails on the
- * things the "Do not" list forbids: a hex colour outside :root, text under 14 px, a control under 48 px, uppercase or
- * tracked text, a shadow, a radius outside 0 / 4 px / 50%, a gradient other than the two tokens, a dashed border,
- * a runtime CDN, total font bytes over 500 KB.
+ * The style lint, run by `npm test`. It reads every sheet under web/src except the frozen old one (tokens.css, system.css
+ * and each screen area's own sheet) and every component source, and fails on what the design forbids: a colour outside
+ * the five, a shadow, a gradient, a pill or a bar down one side, text under the floors, capital styling or tracking, a
+ * second family, a control under 48 px, an opacity tint, motion that lasts or never stops, and a screen area's CSS that
+ * reaches outside its own classes. The rules live in this file; docs/DESIGN.md is not read.
+ *
+ * Every rule is a function `(decls: Decl[]) => string[]` that returns the offending lines as
+ * `file: selector { prop: value }`, so the self-test at the end can run it on a small sample.
  */
 
 interface Decl {
+  file: string;
   selector: string;
+  selectors: string[];
   prop: string;
   value: string;
+  rule: number;
   inPrint: boolean;
   inRoot: boolean;
+  inReducedMotion: boolean;
+  inKeyframes: boolean;
 }
 
-function parseCss(css: string): Decl[] {
+/** Split on commas that are not inside parentheses, brackets or quotes (the rule's selector list). */
+function splitSelectors(selector: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i]!;
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      parts.push(selector.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(selector.slice(start));
+  return parts.map((p) => p.trim()).filter((p) => p.length > 0);
+}
+
+/** A flat list of declarations. A declaration's `selector` is the innermost header; at-rule headers are tracked as flags. */
+function parseCss(css: string, file: string): Decl[] {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out: Decl[] = [];
-  const headers: string[] = [];
+  const headers: { text: string; id: number }[] = [];
+  let nextId = 1;
   let buf = '';
   let depthParen = 0;
+  let quote = '';
   const flush = () => {
     const text = buf.trim();
     buf = '';
     if (!text) return;
     const at = text.indexOf(':');
     if (at < 0) return;
-    const rule = headers[headers.length - 1] ?? '';
-    const inPrint = headers.some((h) => /^@media[^{]*\bprint\b/.test(h));
+    const top = headers[headers.length - 1];
+    const rule = (top?.text ?? '').replace(/\s+/g, ' ');
     out.push({
-      selector: rule.replace(/\s+/g, ' '),
+      file,
+      selector: rule,
+      selectors: rule.startsWith('@') ? [rule] : splitSelectors(rule),
       prop: text.slice(0, at).trim(),
       value: text.slice(at + 1).trim().replace(/\s+/g, ' '),
-      inPrint,
+      rule: top?.id ?? 0,
+      inPrint: headers.some((h) => /^@media[^{]*\bprint\b/.test(h.text)),
       inRoot: rule === ':root',
+      inReducedMotion: headers.some((h) => /^@media[^{]*prefers-reduced-motion:\s*reduce/.test(h.text)),
+      inKeyframes: headers.some((h) => /^@(-webkit-)?keyframes\b/.test(h.text)),
     });
   };
   for (const ch of clean) {
+    if (quote) {
+      buf += ch;
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
     if (ch === '(') depthParen += 1;
     if (ch === ')') depthParen -= 1;
     if (ch === '{' && depthParen === 0) {
-      headers.push(buf.trim());
+      headers.push({ text: buf.trim(), id: nextId });
+      nextId += 1;
       buf = '';
     } else if (ch === '}' && depthParen === 0) {
       flush();
@@ -59,19 +109,29 @@ function parseCss(css: string): Decl[] {
   return out;
 }
 
-const css = readCss();
-const decls = parseCss(css);
-const tokens = rootTokens(css);
-const where = (d: Decl) => `${d.selector} { ${d.prop}: ${d.value} }`;
+const rel = (file: string) => relative(ROOT, file).split('\\').join('/');
+const tokens = readTokens();
+const where = (d: Decl) => `${d.file}: ${d.selector} { ${d.prop}: ${d.value} }`;
 
-/** Resolve `var(--x)` once against :root, so `min-height: var(--target)` reads as 48px. */
+const sheets = cssFiles().map((file) => ({ file: rel(file), css: readFileSync(file, 'utf8') }));
+const decls: Decl[] = sheets.flatMap((s) => parseCss(s.css, s.file));
+const TOKENS_FILE = rel(TOKENS_CSS);
+const SYSTEM_FILE = rel(SYSTEM_CSS);
+
+/** Resolve `var(--x)` against the :root of tokens.css, so `min-height: var(--touch)` reads as 48px. */
 function resolveVars(value: string): string {
-  return value.replace(/var\(--([a-z0-9-]+)\)/g, (m, name: string) => tokens[name] ?? m);
+  let out = value;
+  for (let i = 0; i < 4; i += 1) {
+    const next = out.replace(/var\(--([a-z0-9-]+)\)/g, (m, name: string) => tokens[name] ?? m);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
 
-/** A length in CSS px. Handles px, rem (16), pt (4/3) and mm; returns undefined for anything it cannot resolve. */
+/** A length in CSS px. Handles px, rem (16), pt (4/3) and mm (a size on paper); undefined for anything it cannot resolve. */
 function toPx(value: string): number | undefined {
-  const m = /^(-?\d*\.?\d+)(px|rem|pt|mm)?$/.exec(resolveVars(value).trim());
+  const m = /^(-?\d*\.?\d+)(px|rem|pt|mm)?$/.exec(resolveVars(value).replace(/\s*!important$/, '').trim());
   if (!m || m[1] === undefined) return undefined;
   const n = Number(m[1]);
   switch (m[2]) {
@@ -88,107 +148,334 @@ function toPx(value: string): number | undefined {
   }
 }
 
-describe('styles.css lint', () => {
-  it('parses a stylesheet with declarations', () => {
-    expect(decls.length).toBeGreaterThan(500);
-    expect(decls.some((d) => d.inRoot && d.prop === '--paper')).toBe(true);
-  });
+/** Quoted strings and url(...) hold text and addresses, not colours or lengths. */
+const bare = (value: string) => value.replace(/"[^"]*"|'[^']*'/g, '""').replace(/url\([^)]*\)/g, 'url()');
+const noImportant = (value: string) => value.replace(/\s*!important$/, '').trim();
 
-  it('has no hex colour outside :root', () => {
-    const bad = decls.filter((d) => !d.inRoot && /#[0-9a-f]{3,8}\b/i.test(d.value)).map(where);
-    expect(bad).toEqual([]);
-  });
+/** The selector without the groups that only narrow it, so `:not(.wide *)` is not read as being inside `.wide`. */
+const plainSelector = (sel: string) => sel.replace(/:not\([^)]*\)/g, '');
+const hasWide = (sel: string) => /\.wide(?![\w-])/.test(plainSelector(sel));
+const hasHindi = (sel: string) => /:lang\(hi\)|\[lang=["']?hi["']?\]/.test(plainSelector(sel));
+/** A rule whose selector carries the class `a4` is a sheet of paper. */
+const isPaper = (sel: string) => /\.a4(?![\w-])/.test(sel);
+const hasClass = (sel: string, names: string) => new RegExp(`\\.(${names})(?![\\w-])`).test(sel);
 
-  it('has no rgb/hsl colour outside :root (a scrim is a token)', () => {
-    const bad = decls.filter((d) => !d.inRoot && /\b(rgba?|hsla?)\(/i.test(d.value)).map(where);
-    expect(bad).toEqual([]);
-  });
+/** The last compound of a selector, without its attribute and pseudo parts. */
+function lastCompound(sel: string): string {
+  const stripped = plainSelector(sel).replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+(\([^)]*\))?/g, '').trim();
+  const parts = stripped.split(/\s*[>+~]\s*|\s+/).filter(Boolean);
+  return parts[parts.length - 1] ?? '';
+}
 
-  it('sets no text under 14 px outside print', () => {
-    const bad: string[] = [];
-    for (const d of decls) {
-      if (d.inPrint) continue;
-      let size: number | undefined;
-      if (d.prop === 'font-size') size = toPx(d.value);
-      if (d.prop === 'font') {
-        const m = /(?:^|\s)(\d*\.?\d+(?:px|rem|pt))(?:\/|\s|$)/.exec(d.value);
-        if (m?.[1]) size = toPx(m[1]);
-      }
-      if (size !== undefined && size < 14 - 1e-9) bad.push(`${where(d)} is ${size.toFixed(2)}px`);
+// ---------------------------------------------------------------------------------------------------------------------
+// The rules. Each returns the offending lines.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A colour is written only inside `:root` of tokens.css. */
+function colourOutsideTokens(ds: Decl[]): string[] {
+  const fn = /(^|[^\w-])(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(|#[0-9a-f]{3,8}(?![\w-])/i;
+  return ds.filter((d) => fn.test(bare(d.value)) && !(d.file === TOKENS_FILE && d.inRoot)).map(where);
+}
+
+/** Colour keywords, by word. A name that ends or starts with a base colour word (lightgray, whitesmoke) counts too. */
+const COLOUR_BASES = ['white', 'black', 'red', 'green', 'blue', 'grey', 'gray', 'silver', 'yellow', 'orange', 'purple', 'magenta', 'cyan', 'pink', 'brown', 'navy', 'teal'];
+const COLOUR_EXTRA = new Set(['gold', 'lime', 'maroon', 'olive', 'aqua', 'fuchsia', 'violet', 'indigo', 'beige', 'coral', 'salmon', 'crimson', 'khaki', 'orchid', 'plum', 'azure', 'ivory', 'lavender', 'turquoise', 'tomato', 'chocolate', 'sienna', 'wheat', 'tan', 'rebeccapurple']);
+const COLOUR_PROPS = /^(color|background|background-color|border(-[a-z-]+)?|outline(-[a-z-]+)?|fill|stroke|text-decoration-color|caret-color|accent-color)$/;
+function isColourWord(word: string): boolean {
+  if (COLOUR_EXTRA.has(word)) return true;
+  return COLOUR_BASES.some((b) => word === b || word.startsWith(b) || word.endsWith(b));
+}
+function colourByWord(ds: Decl[]): string[] {
+  return ds
+    .filter((d) => COLOUR_PROPS.test(d.prop))
+    .filter((d) => {
+      const words = bare(d.value).replace(/var\([^)]*\)/g, ' ').toLowerCase().match(/[a-z]+/g) ?? [];
+      return words.some(isColourWord);
+    })
+    .map(where);
+}
+
+function shadows(ds: Decl[]): string[] {
+  return ds
+    .filter(
+      (d) =>
+        (/^(-webkit-)?(box|text)-shadow$/.test(d.prop) && noImportant(d.value) !== 'none') ||
+        (/^(-webkit-)?(backdrop-)?filter$/.test(d.prop) && /drop-shadow\(/i.test(d.value)),
+    )
+    .map(where);
+}
+
+function gradients(ds: Decl[]): string[] {
+  return ds.filter((d) => /gradient\(/i.test(d.value)).map(where);
+}
+
+const RADIUS_OK = new Set(['0', '0px', '4px', '8px', 'var(--radius)']);
+function pills(ds: Decl[]): string[] {
+  return ds
+    .filter((d) => /^border(-(top|bottom)-(left|right)|-(start|end)-(start|end))?-radius$/.test(d.prop))
+    .filter((d) => (noImportant(d.value).match(/var\([^)]*\)|[^\s/]+/g) ?? []).some((part) => !RADIUS_OK.has(part)))
+    .map(where);
+}
+
+/** No bar down one side: a border on one side, or a thin full-height strip drawn by ::before or ::after. */
+function sideBars(ds: Decl[]): string[] {
+  const rules = new Map<number, Decl[]>();
+  for (const d of ds) rules.set(d.rule, [...(rules.get(d.rule) ?? []), d]);
+  const zero = (v: string | undefined) => v !== undefined && /^0(px)?$/.test(noImportant(v));
+  const get = (group: Decl[], prop: string) => group.find((d) => d.prop === prop)?.value;
+  const out: string[] = [];
+  for (const group of rules.values()) {
+    // A triangle (width 0, height 0, borders making the shape) is not a bar: `.mark` and `.more summary::before`.
+    const triangle = zero(get(group, 'width')) && zero(get(group, 'height'));
+    if (!triangle) {
+      for (const d of group) if (/^border-(left|right|inline-start|inline-end)(-|$)/.test(d.prop)) out.push(where(d));
     }
-    expect(bad).toEqual([]);
-  });
+    const first = group[0];
+    if (first && first.selectors.some((s) => /::?(before|after)$/.test(s))) {
+      const width = toPx(get(group, 'width') ?? '');
+      const full = get(group, 'height') !== undefined && noImportant(get(group, 'height')!) === '100%';
+      const both = zero(get(group, 'top')) && zero(get(group, 'bottom'));
+      if (width !== undefined && width >= 2 && width <= 8 && (full || both)) out.push(`${first.file}: ${first.selector} { width: ${get(group, 'width')}; a full-height strip }`);
+    }
+  }
+  return out;
+}
 
-  it('gives every button, input, select, tab and segmented cell a min-height of at least 48 px', () => {
-    // `.link` is left out on purpose: a dense inline link may be 44 px with 16 px of invisible padding to the next target (DESIGN.md 3.5).
-    const control = /\.btn\b|(^|[\s,>])(input|select|textarea)\b|\.seg button|\.pill\b|\.icon\b|\[role='tab'\]/;
-    const exempt = /type='checkbox'|type='range'/;
-    const bad: string[] = [];
-    for (const d of decls) {
-      if (d.inPrint || d.inRoot || d.prop !== 'min-height') continue;
-      if (!control.test(d.selector) || exempt.test(d.selector)) continue;
+/**
+ * The text floors. Phone Latin 17 px, phone Devanagari 18 px, the wide frame 16 px. Two drawn letterings are named
+ * exceptions, each with its reason: `.keyplan text` is the key plan's letters on a thumbnail (15 px, FINAL-DIRECTION fix 12) and
+ * `.chain text` is the dimension chain's figures on the wide reader (16 px). A page of paper (`.a4`) and print are not checked.
+ */
+const DRAWN_LETTERING: [RegExp, number][] = [
+  [/(^|\s)\.keyplan text$/, 15],
+  [/(^|\s)\.chain text$/, 16],
+];
+function floorFor(sel: string): number {
+  for (const [re, floor] of DRAWN_LETTERING) if (re.test(sel.trim())) return floor;
+  if (hasWide(sel)) return 16;
+  if (hasHindi(sel)) return 18;
+  return 17;
+}
+function textFloors(ds: Decl[]): string[] {
+  const out: string[] = [];
+  for (const d of ds) {
+    if (d.inPrint) continue;
+    if (d.prop === 'font') {
+      if (noImportant(d.value) !== 'inherit') out.push(`${where(d)} (a font shorthand may only be inherit)`);
+      continue;
+    }
+    if (/^--fs-/.test(d.prop)) {
       const px = toPx(d.value);
-      if (px === undefined || px < 48) bad.push(where(d));
+      const floors = d.selectors.filter((s) => !isPaper(s)).map(floorFor);
+      const floor = Math.max(0, ...floors);
+      if (floors.length > 0 && (px === undefined || px < floor - 1e-9)) out.push(`${where(d)} (under ${floor}px or not a length)`);
+      continue;
     }
-    expect(bad).toEqual([]);
+    if (d.prop !== 'font-size') continue;
+    const figures = [...bare(d.value).matchAll(/(\d*\.?\d+)(px|rem)\b/g)].map((m) => Number(m[1]) * (m[2] === 'rem' ? 16 : 1));
+    if (figures.length === 0) continue;
+    const small = d.selectors.filter((s) => !isPaper(s)).filter((s) => figures.some((f) => f < floorFor(s) - 1e-9));
+    if (small.length > 0) out.push(`${where(d)} (under the floor of ${Math.max(...small.map(floorFor))}px)`);
+  }
+  return out;
+}
+
+function capitals(ds: Decl[]): string[] {
+  return ds
+    .filter(
+      (d) =>
+        (d.prop === 'text-transform' && noImportant(d.value) !== 'none') ||
+        (/^font-variant(-caps)?$/.test(d.prop) && /small-caps|all-small-caps|petite-caps|unicase/.test(d.value)) ||
+        (d.prop === 'letter-spacing' && !/^(0|0px|normal)$/.test(noImportant(d.value))),
+    )
+    .map(where);
+}
+
+function families(ds: Decl[]): string[] {
+  return ds
+    .filter((d) => {
+      if (d.prop === 'font-family' && !/^(var\(--face\)|inherit)$/.test(noImportant(d.value))) return true;
+      const value = bare(d.value);
+      return /monospace|(^|[^\w-])mono(?![\w-])|(^|[^\w-])serif(?![\w-])/i.test(value);
+    })
+    .map(where);
+}
+
+/** A control on the phone is 48 px or more. Not checked: `.wide`, inside `.tbl`, print, and paper (`.a4`). */
+function isControl(sel: string): boolean {
+  // A pseudo-element (the triangle of `.more summary::before`) is a part of the control, not the control.
+  if (/::[\w-]+(\([^)]*\))?$|:(before|after)$/.test(sel.trim())) return false;
+  const last = lastCompound(sel);
+  if (/^(button|input|select|textarea|summary)(?![\w-])/.test(last)) return true;
+  if (hasClass(last, 'btn|btn2|btn-text|skip|pic-toggle')) return true;
+  const flat = plainSelector(sel).replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+(\([^)]*\))?/g, '').replace(/\s+/g, ' ').trim();
+  return /(^| )\.(lang|strip) a$/.test(flat);
+}
+function controls(ds: Decl[]): string[] {
+  const out: string[] = [];
+  for (const d of ds) {
+    if (d.inPrint || (d.prop !== 'min-height' && d.prop !== 'height')) continue;
+    const applies = d.selectors.some((s) => isControl(s) && !hasWide(s) && !/\.tbl(?![\w-])/.test(s) && !isPaper(s));
+    if (!applies) continue;
+    const value = noImportant(d.value);
+    if (/^(auto|inherit|initial|unset|revert)$/.test(value)) continue;
+    const px = toPx(value);
+    if (px === undefined || px < 48 - 1e-9) out.push(where(d));
+  }
+  return out;
+}
+
+function opacities(ds: Decl[]): string[] {
+  return ds.filter((d) => d.prop === 'opacity' && !['0', '1'].includes(String(Number(noImportant(d.value))))).map(where);
+}
+
+/** Time in ms of every figure of a transition. */
+function times(value: string): number[] {
+  return [...value.matchAll(/(\d*\.?\d+)(ms|s)\b/g)].map((m) => Number(m[1]) * (m[2] === 's' ? 1000 : 1));
+}
+function motion(ds: Decl[]): string[] {
+  const out: string[] = [];
+  for (const d of ds) {
+    if ((d.prop === 'transition' || d.prop === 'transition-duration') && times(d.value).some((ms) => ms > 150)) out.push(where(d));
+    if ((d.prop === 'animation' || d.prop === 'animation-iteration-count') && /\binfinite\b/.test(d.value)) {
+      const stopped = ds.some(
+        (x) => x.file === d.file && x.inReducedMotion && x.prop === 'animation' && /^none\b/.test(x.value) && x.selectors.some((s) => d.selectors.includes(s)),
+      );
+      if (!stopped) out.push(`${where(d)} (no reduced-motion rule with animation: none)`);
+    }
+  }
+  return out;
+}
+
+/** The classes a selector names, not counting attribute values or :not(...). */
+function classesOf(sel: string): string[] {
+  return [...plainSelector(sel).replace(/\[[^\]]*\]/g, '').matchAll(/\.(-?[a-zA-Z_][\w-]*)/g)].map((m) => m[1]!);
+}
+const SYSTEM_CLASSES = new Set(parseCss(readFileSync(SYSTEM_CSS, 'utf8'), SYSTEM_FILE).flatMap((d) => d.selectors.flatMap(classesOf)));
+/** A screen area's sheet keeps to its own classes: every selector has a class system.css does not define, and none starts with :root, html, body, * or a bare element. */
+function areaOwn(ds: Decl[]): string[] {
+  const seen = new Set<string>();
+  for (const d of ds) {
+    if (d.file.startsWith('web/src/styles/') || d.inKeyframes || d.selector.startsWith('@')) continue;
+    for (const sel of d.selectors) {
+      const startsBare = /^(:root|html|body|\*)(?![\w-])|^[a-zA-Z][\w-]*/.test(sel.trim());
+      const ownClass = classesOf(sel).some((c) => !SYSTEM_CLASSES.has(c));
+      if (startsBare || !ownClass) seen.add(`${d.file}: ${sel}`);
+    }
+  }
+  return [...seen];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The tests.
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('the new sheets', () => {
+  it('finds the sheets it checks', () => {
+    const files = cssFiles();
+    expect(files[0]).toBe(TOKENS_CSS);
+    expect(files[1]).toBe(SYSTEM_CSS);
+    expect(files.some((f) => f.endsWith('old.css'))).toBe(false);
+    expect(decls.length).toBeGreaterThan(150);
   });
 
-  it('never sets text-transform: uppercase', () => {
-    expect(decls.filter((d) => d.prop === 'text-transform' && /uppercase/.test(d.value)).map(where)).toEqual([]);
+  it('writes a colour only in tokens.css, and only the five', () => {
+    expect(colourOutsideTokens(decls)).toEqual([]);
+    const hexes = decls.filter((d) => d.file === TOKENS_FILE && d.inRoot).flatMap((d) => [...bare(d.value).matchAll(/#[0-9a-f]{3,8}(?![\w-])/gi)].map((m) => m[0].toLowerCase()));
+    expect([...new Set(hexes)].sort()).toEqual(['#111111', '#3a3a3a', '#a50e1a', '#e6007e', '#ffffff']);
   });
 
-  it('keeps letter-spacing at 0 outside print', () => {
-    const bad = decls.filter((d) => !d.inPrint && d.prop === 'letter-spacing' && !/^(0|0px|normal)$/.test(d.value)).map(where);
-    expect(bad).toEqual([]);
+  it('names no colour by word', () => {
+    expect(colourByWord(decls)).toEqual([]);
   });
 
-  it('has no box-shadow or text-shadow', () => {
-    const bad = decls.filter((d) => /^(box|text)-shadow$/.test(d.prop) && d.value !== 'none').map(where);
-    expect(bad).toEqual([]);
+  it('has no shadow', () => {
+    expect(shadows(decls)).toEqual([]);
   });
 
-  it('uses only the radii 0, 4px and 50%', () => {
-    const allowed = new Set(['0', '0px', '4px', '50%', 'var(--r-0)', 'var(--r-4)', 'var(--r-disc)', 'var(--radius)']);
-    const bad = decls
-      .filter((d) => /radius/.test(d.prop) && !d.prop.startsWith('--'))
-      .filter((d) => d.value.split(' ').some((part) => !allowed.has(part)))
-      .map(where);
-    expect(bad).toEqual([]);
+  it('has no gradient', () => {
+    expect(gradients(decls)).toEqual([]);
   });
 
-  it('has no gradient other than --hatch and --scale-bar', () => {
-    const bad = decls
-      .filter((d) => /gradient\(/.test(d.value) && !(d.inRoot && (d.prop === '--hatch' || d.prop === '--scale-bar')))
-      .map(where);
-    expect(bad).toEqual([]);
+  it('has no pill', () => {
+    expect(pills(decls)).toEqual([]);
   });
 
-  it('has no dashed border, opacity-based grey, or endless animation', () => {
-    const bad = decls
-      .filter(
-        (d) =>
-          (/^border/.test(d.prop) && /dashed|dotted/.test(d.value)) ||
-          (d.prop === 'opacity' && d.value !== '1') ||
-          (/^animation/.test(d.prop) && /infinite/.test(d.value)),
-      )
-      .map(where);
-    expect(bad).toEqual([]);
+  it('draws no bar down one side', () => {
+    expect(sideBars(decls)).toEqual([]);
   });
 
-  it('names its own focus ring and honours reduced motion', () => {
-    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:[^}]*var\(--focus\)/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition-duration: 0ms/);
+  it('sets no text under the floors', () => {
+    // The token sizes themselves: 17 px on the phone, 18 px for Devanagari, 16 px on the wide frame.
+    const fs = decls.filter((d) => d.file === TOKENS_FILE && /^--fs-/.test(d.prop));
+    expect(fs.length).toBeGreaterThan(4);
+    for (const d of fs) {
+      const px = toPx(d.value);
+      expect(px, where(d)).toBeDefined();
+      const floor = d.inRoot ? 17 : hasWide(d.selector) ? 16 : hasHindi(d.selector) ? 18 : 17;
+      expect(px!, where(d)).toBeGreaterThanOrEqual(floor);
+    }
+    expect(textFloors(decls)).toEqual([]);
+  });
+
+  it('styles no capitals and no tracking', () => {
+    expect(capitals(decls)).toEqual([]);
+  });
+
+  it('uses one family', () => {
+    expect(families(decls)).toEqual([]);
+  });
+
+  it('gives every phone control 48 px', () => {
+    expect(controls(decls)).toEqual([]);
+  });
+
+  it('uses no opacity as a tint', () => {
+    expect(opacities(decls)).toEqual([]);
+  });
+
+  it('moves nothing for long, and stops for reduced motion', () => {
+    expect(motion(decls)).toEqual([]);
+    const stop = decls.filter((d) => d.file === SYSTEM_FILE && d.inReducedMotion);
+    expect(stop.some((d) => d.prop === 'transition-duration' && /^0(ms|s)\b/.test(d.value))).toBe(true);
+    expect(stop.some((d) => d.prop === 'animation-duration' && /^0(ms|s)\b/.test(d.value))).toBe(true);
+  });
+
+  it("keeps a screen area's CSS inside its own classes", () => {
+    expect(areaOwn(decls)).toEqual([]);
+  });
+
+  it('has its focus ring', () => {
+    const ring = decls.filter((d) => d.file === SYSTEM_FILE && d.selector === ':focus-visible' && d.prop === 'outline');
+    expect(ring.map((d) => d.value)).toContain('3px solid var(--ink)');
   });
 });
 
-describe('fonts and runtime requests', () => {
+describe('fonts and requests', () => {
   const main = readFileSync(join(ROOT, 'web/src/main.tsx'), 'utf8');
-  const imports = [...main.matchAll(/import '(@fontsource\/[^']+\.css)'/g)].map((m) => m[1]!);
+  const imports = [...main.matchAll(/import '(@fontsource[^']+)'/g)].map((m) => m[1]!);
+  const ANEK = ['@fontsource-variable/anek-latin/wght.css', '@fontsource-variable/anek-devanagari/wght.css'];
+  /** The IBM Plex faces of the old look. Allowed until F19 takes them out with old.css; never grown. */
+  const LEGACY_FONTS = new Set([
+    '@fontsource/ibm-plex-sans/latin-400.css',
+    '@fontsource/ibm-plex-sans/latin-500.css',
+    '@fontsource/ibm-plex-sans/latin-600.css',
+    '@fontsource/ibm-plex-sans/latin-700.css',
+    '@fontsource/ibm-plex-sans-devanagari/devanagari-500.css',
+    '@fontsource/ibm-plex-sans-devanagari/devanagari-600.css',
+    '@fontsource/ibm-plex-sans-devanagari/devanagari-700.css',
+    '@fontsource/ibm-plex-mono/latin-500.css',
+    '@fontsource/ibm-plex-mono/latin-600.css',
+  ]);
 
-  /** The woff2 files a browser downloads for the imported fontsource css (it ignores the woff fallback). */
-  function woff2Files(): { file: string; bytes: number }[] {
+  it('imports the two Anek faces by weight axis', () => {
+    for (const spec of ANEK) expect(imports, spec).toContain(spec);
+    for (const spec of imports) if (!ANEK.includes(spec)) expect(LEGACY_FONTS.has(spec), `${spec} is not an Anek face and not in LEGACY_FONTS`).toBe(true);
+  });
+
+  it('ships at most 500 KB of Anek font files', () => {
     const seen = new Map<string, number>();
-    for (const spec of imports) {
+    for (const spec of ANEK) {
       const cssFile = resolve(ROOT, 'node_modules', spec);
       const text = readFileSync(cssFile, 'utf8');
       for (const m of text.matchAll(/url\(([^)]+\.woff2)\)/g)) {
@@ -196,33 +483,179 @@ describe('fonts and runtime requests', () => {
         seen.set(file, statSync(file).size);
       }
     }
-    return [...seen].map(([file, bytes]) => ({ file, bytes }));
-  }
-
-  it('imports fonts from @fontsource by subset, and nothing else', () => {
-    expect(imports.length).toBeGreaterThan(5);
-    for (const spec of imports) {
-      expect(spec, spec).toMatch(/^@fontsource\/(ibm-plex-sans|ibm-plex-sans-devanagari|ibm-plex-mono)\/(latin|devanagari)-\d{3}\.css$/);
-    }
-    expect(imports).toContain('@fontsource/ibm-plex-sans-devanagari/devanagari-500.css');
-    expect(imports).toContain('@fontsource/ibm-plex-sans-devanagari/devanagari-700.css');
-    // Devanagari 400 is not used: Hindi body is weight 500 (docs/DESIGN.md 3.2).
-    expect(imports).not.toContain('@fontsource/ibm-plex-sans-devanagari/devanagari-400.css');
-  });
-
-  it('ships at most 500 KB of font files', () => {
-    const files = woff2Files();
-    const total = files.reduce((sum, f) => sum + f.bytes, 0);
-    console.info(`font bytes: ${(total / 1024).toFixed(0)} KB in ${files.length} woff2 files`);
-    expect(files.length).toBeGreaterThan(5);
+    const total = [...seen.values()].reduce((sum, n) => sum + n, 0);
+    console.info(`Anek font bytes: ${(total / 1024).toFixed(0)} KB in ${seen.size} woff2 files`);
+    expect(seen.size).toBeGreaterThan(2);
     expect(total).toBeLessThanOrEqual(500 * 1024);
   });
 
-  it('requests nothing from a CDN at runtime', () => {
+  it('requests nothing from another host', () => {
     const html = readFileSync(join(ROOT, 'web/index.html'), 'utf8');
-    expect(html).not.toMatch(/<(link|script)[^>]+(href|src)="https?:/i);
-    expect(css).not.toMatch(/@import\s+url\(\s*['"]?https?:/i);
-    expect(css).not.toMatch(/url\(\s*['"]?https?:/i);
-    expect(main).not.toMatch(/https?:\/\/(fonts|cdn)/i);
+    expect(html).not.toMatch(/<(link|script)[^>]+(href|src)=["']?(https?:)?\/\//i);
+    expect(main).not.toMatch(/https?:\/\//i);
+    const bad: string[] = [];
+    for (const s of sheets) {
+      const clean = s.css.replace(/\/\*[\s\S]*?\*\//g, '');
+      if (/@import\s+(url\()?\s*["']?(https?:)?\/\//i.test(clean) || /url\(\s*["']?(https?:)?\/\//i.test(clean)) bad.push(s.file);
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('components', () => {
+  function sourceFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') out.push(...sourceFiles(full));
+      } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  }
+  const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/\s.*$/gm, '');
+
+  /** The one file that may name colours: the kit's colours module. */
+  const COLOUR_MODULE = 'web/src/ui/kit/colours.ts';
+  /** The old files that still hold a hex colour. Never grown; a file leaves it when it is clean. */
+  const HEX_BASELINE = new Set(['web/src/ui/bits.tsx', 'web/src/ui/ModelView.tsx']);
+  const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_])|\brgba?\(/;
+
+  it('writes no colour in a component', () => {
+    // web/src/scene/** paints the simulated picture, which is not interface, so only ui and lib are read.
+    const files = [...sourceFiles(resolve(ROOT, 'web/src/ui')), ...sourceFiles(resolve(ROOT, 'web/src/lib'))].map(rel);
+    expect(files.length).toBeGreaterThan(10);
+    const holding = files.filter((f) => f !== COLOUR_MODULE && HEX.test(stripComments(readFileSync(resolve(ROOT, f), 'utf8'))));
+    expect(holding.filter((f) => !HEX_BASELINE.has(f))).toEqual([]);
+    for (const f of HEX_BASELINE) if (!holding.includes(f)) console.warn(`HEX_BASELINE lists ${f}, which no longer holds a colour: remove it`);
+  });
+
+  it('brings no icon library', () => {
+    const names = 'lucide|react-icons|@heroicons|@mui\\/icons-material|@fortawesome|@tabler\\/icons|phosphor|@phosphor-icons';
+    const importRe = new RegExp(`(?:from|import|require\\()\\s*\\(?\\s*['"](?:${names})[^'"]*['"]`);
+    const files = ['web/src', 'shared', 'server'].filter((d) => existsSync(resolve(ROOT, d))).flatMap((d) => sourceFiles(resolve(ROOT, d)));
+    expect(files.filter((f) => importRe.test(readFileSync(f, 'utf8'))).map(rel)).toEqual([]);
+    const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
+    const listed = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(pkg[k] ?? {}));
+    expect(listed.filter((n) => new RegExp(`^(?:${names})|phosphor`).test(n))).toEqual([]);
+  });
+});
+
+describe('the lint itself', () => {
+  const UI = 'web/src/ui/result/sample.css';
+  const sample = (css: string, file = UI) => parseCss(css, file);
+
+  const cases: { rule: string; run: (ds: Decl[]) => string[]; bad: string[]; good: string[] }[] = [
+    {
+      rule: 'colour outside tokens.css',
+      run: colourOutsideTokens,
+      bad: ['.rs-a { color: #123456 }', '.rs-a { background: rgba(0, 0, 0, .5) }', '.rs-a { color: color-mix(in srgb, red, blue) }'],
+      good: ['.rs-a { color: var(--ink); background: var(--paper); fill: url(#mask) }'],
+    },
+    {
+      rule: 'colour by word',
+      run: colourByWord,
+      bad: ['.rs-a { color: red }', '.rs-a { border: 2px solid navy }', '.rs-a { background: lightgray }', '.rs-a { fill: white }'],
+      good: ['.rs-a { color: currentColor; background: transparent; border: 2px dashed var(--ink); fill: none; outline: 3px solid var(--ink) }'],
+    },
+    {
+      rule: 'shadow',
+      run: shadows,
+      bad: ['.rs-a { box-shadow: 0 1px 2px var(--ink) }', '.rs-a { text-shadow: 0 0 2px var(--ink) }', '.rs-a { filter: drop-shadow(0 1px 2px var(--ink)) }'],
+      good: ['.rs-a { box-shadow: none; text-shadow: none }'],
+    },
+    {
+      rule: 'gradient',
+      run: gradients,
+      bad: ['.rs-a { background: linear-gradient(var(--ink), var(--paper)) }', '.rs-a { background-image: radial-gradient(circle, var(--ink), var(--paper)) }'],
+      good: ['.rs-a { background: var(--paper) }'],
+    },
+    {
+      rule: 'pill',
+      run: pills,
+      bad: ['.rs-a { border-radius: 999px }', '.rs-a { border-radius: 50% }', '.rs-a { border-top-left-radius: 12px }'],
+      good: ['.rs-a { border-radius: 0 } .rs-b { border-radius: 4px 8px } .rs-c { border-radius: var(--radius) }'],
+    },
+    {
+      rule: 'side bar',
+      run: sideBars,
+      bad: ['.rs-a { border-left: 4px solid var(--ink) }', '.rs-a { border-inline-start: 3px solid var(--ink) }', '.rs-a::before { content: ""; width: 4px; height: 100% }', '.rs-a::after { content: ""; width: 3px; top: 0; bottom: 0 }'],
+      good: ['.rs-a { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid var(--pen) }', '.rs-a::before { content: ""; width: 14px; height: 14px }'],
+    },
+    {
+      rule: 'text floor',
+      run: textFloors,
+      bad: ['.rs-a { font-size: 14px }', '.rs-a:lang(hi) { font-size: 17px }', '.rs-a { font: 14px/1 var(--face) }', '.rg-page .sh-how { font-size: 16px; min-height: 12mm }', '.wide .rs-a { font-size: 15px }', '.rs-a { --fs-q: 16px }'],
+      good: [
+        '.rs-a { font-size: 17px } .rs-b:lang(hi) { font-size: 18px } .wide .rs-c { font-size: 16px } .rs-d { font: inherit; font-size: var(--fs-q) }',
+        '.keyplan text { font-size: 15px } .chain text { font-size: 16px }',
+        '.a4 .sh-how { font-size: 16px; min-height: 12mm }',
+        '@media print { .rs-a { font-size: 11px } }',
+        '.rs-a:lang(hi):not(.wide *) { --fs-q: 18px }',
+      ],
+    },
+    {
+      rule: 'capitals and tracking',
+      run: capitals,
+      bad: ['.rs-a { text-transform: uppercase }', '.rs-a { letter-spacing: .08em }', '.rs-a { font-variant: small-caps }', '.rs-a { font-variant-caps: all-small-caps }'],
+      good: ['.rs-a { text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums }'],
+    },
+    {
+      rule: 'family',
+      run: families,
+      bad: ['.rs-a { font-family: monospace }', '.rs-a { font-family: Georgia, serif }', '.rs-a { font-family: sans-serif }', '.rs-a { font-family: "IBM Plex Mono" }'],
+      good: ['.rs-a { font-family: var(--face) } .rs-b { font-family: inherit }'],
+    },
+    {
+      rule: 'control height',
+      run: controls,
+      bad: ['.btn { min-height: 40px }', 'button { height: 44px }', '.rs-a input { min-height: 36px }', '.lang a { min-height: 40px }', '.rs-a .btn-text { min-height: 12mm }'],
+      good: [
+        '.btn { min-height: var(--btn-h) } .rs-a button { min-height: 48px } .rs-b { min-height: 20px }',
+        '.wide .btn { min-height: 40px } .tbl input { height: 39px } @media print { .btn { min-height: 10px } }',
+        '.a4 button { min-height: 12mm } .strip a span { height: 34px } .btn small { height: 12px }',
+        '.more summary::before { width: 0; height: 0 }',
+      ],
+    },
+    {
+      rule: 'opacity',
+      run: opacities,
+      bad: ['.rs-a { opacity: .6 }', '.rs-a { opacity: 0.5 }'],
+      good: ['.rs-a { opacity: 1 } .rs-b { opacity: 0 }'],
+    },
+    {
+      rule: 'motion',
+      run: motion,
+      bad: ['.rs-a { transition: color 300ms }', '.rs-a { transition-duration: .4s }', '.rs-a { animation: spin 1s infinite }'],
+      good: [
+        '.rs-a { transition: color 100ms, opacity 0.15s }',
+        '.rs-a { animation: spin 1s infinite } @media (prefers-reduced-motion: reduce) { .rs-a { animation: none } }',
+      ],
+    },
+    {
+      rule: 'area own classes',
+      run: areaOwn,
+      bad: ['main { margin: 0 }', ':root { --pic-h: 264px }', 'html { color: var(--ink) }', '.btn { color: var(--ink) }', '.rs-a, button { color: var(--ink) }', '* { margin: 0 }'],
+      good: ['.rs-page main { margin: 0 } .fd-page { --pic-h: 264px }', '@page record { size: A4 } @page floor { size: A3 }', '@keyframes rs-spin { from { opacity: 0 } 50% { opacity: 1 } }', '[data-x] .rs-a, .btn.rs-a { margin: 0 }'],
+    },
+  ];
+
+  for (const c of cases) {
+    it(`reports ${c.rule} on a bad sample and not on a good one`, () => {
+      for (const css of c.bad) expect(c.run(sample(css)), css).not.toEqual([]);
+      for (const css of c.good) expect(c.run(sample(css)), css).toEqual([]);
+    });
+  }
+
+  it('catches what it is meant to catch', () => {
+    // Colour is allowed inside :root of tokens.css, and nowhere else.
+    expect(colourOutsideTokens(parseCss(':root { --paper: #ffffff }', TOKENS_FILE))).toEqual([]);
+    expect(colourOutsideTokens(parseCss(':root { --paper: #ffffff }', UI))).not.toEqual([]);
+    // A sheet of paper skips the phone floors and the 48 px rule only; every other rule still holds.
+    expect(textFloors(sample('.a4 .sh-how { font-size: 16px; min-height: 12mm }'))).toEqual([]);
+    expect(controls(sample('.a4 .sh-how { font-size: 16px; min-height: 12mm }'))).toEqual([]);
+    expect(textFloors(sample('.rg-page .sh-how { font-size: 16px; min-height: 12mm }'))).not.toEqual([]);
+    expect(shadows(sample('.a4 .sh-how { box-shadow: 0 1px 2px var(--ink) }'))).not.toEqual([]);
+    expect(areaOwn(sample('@page record { size: A4 }'))).toEqual([]);
   });
 });

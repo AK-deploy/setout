@@ -1,17 +1,21 @@
 /// <reference types="node" />
 /**
- * Reads docs/DESIGN.md and web/src/styles/old.css for the design tests. Not imported by the app, so it is not bundled.
+ * Reads docs/DESIGN.md, the frozen web/src/styles/old.css and the new sheets (tokens.css, system.css and the screen areas' own) for the design tests. Not imported by the app, so it is not bundled.
  *
  * The front matter of DESIGN.md is a small, regular subset of YAML (nested maps, block lists, inline `{}` and `[]`,
  * quoted strings). It is parsed here by hand because the repository takes no YAML dependency.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const DESIGN_MD = resolve(ROOT, 'docs/DESIGN.md');
+/** The frozen old sheet. Kept under the name the old tests use until F14; it leaves in F19 and is never linted. */
 export const STYLES_CSS = resolve(ROOT, 'web/src/styles/old.css');
+export const OLD_CSS = STYLES_CSS;
+export const TOKENS_CSS = resolve(ROOT, 'web/src/styles/tokens.css');
+export const SYSTEM_CSS = resolve(ROOT, 'web/src/styles/system.css');
 
 export type YamlValue = string | number | YamlValue[] | { [key: string]: YamlValue };
 type YamlMap = { [key: string]: YamlValue };
@@ -169,6 +173,29 @@ export function rootTokens(css: string): Record<string, string> {
     if (name.startsWith('--')) out[name.slice(2)] = decl.slice(at + 1).trim().replace(/\s+/g, ' ');
   }
   return out;
+}
+
+/** The value of every custom property in the `:root` block of web/src/styles/tokens.css, by name without the dashes. */
+export function readTokens(): Record<string, string> {
+  return rootTokens(readFileSync(TOKENS_CSS, 'utf8'));
+}
+
+/**
+ * Every `.css` file under web/src (absolute paths), found by walking the folders, except the frozen old sheet.
+ * tokens.css comes first, system.css second, the rest in path order.
+ */
+export function cssFiles(): string[] {
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.css') && full !== OLD_CSS) found.push(full);
+    }
+  };
+  walk(resolve(ROOT, 'web/src'));
+  const rest = found.filter((f) => f !== TOKENS_CSS && f !== SYSTEM_CSS).sort();
+  return [TOKENS_CSS, SYSTEM_CSS, ...rest].filter((f) => found.includes(f));
 }
 
 /** WCAG 2.x relative luminance of a `#rrggbb` colour. */
