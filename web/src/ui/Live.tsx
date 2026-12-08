@@ -7,7 +7,7 @@ import { CameraRefused, type CameraRefusal, type CheckProblem, cameraRefusal, pr
 import { sendCheck } from '../check/run';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
-import { navigate, paths } from '../lib/router';
+import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { forget, recall, remember } from '../lib/session';
 import { anchorMatrix, applyIntrinsics, cameraFromPose, codeUp, sensorQuaternion } from '../pose/arCamera';
 import { FUSION, Fusion } from '../pose/fusion';
@@ -19,6 +19,7 @@ import { designOverlay, tokenColours } from '../scene/lines';
 import { Button, FootBand, Header, LoadingState, PhonePage, StatePage, StateMessage, useFrame } from './kit';
 import { LiveBand, type Lock } from './capture/LiveBand';
 import { LiveStart } from './capture/LiveStart';
+import { PhotoCheck } from './capture/PhotoCheck';
 import { ScopeFields } from './capture/Scope';
 import { ProblemBody, ProblemFoot } from './capture/ProblemBody';
 import { WaitBand, waitWhat } from './capture/WaitBand';
@@ -259,6 +260,7 @@ type Phase = { at: 'before' } | { at: 'camera' } | { at: 'waiting'; startedAt: n
 /** Live view for one printed sheet: the design over the camera picture, locked to the code. */
 export function Live({ projectId, anchorId }: { projectId: string; anchorId: string }) {
   const { t, w, lang } = useT();
+  const query = useQuery();
   const loaded = useProject(projectId);
   const frame = useFrame();
   const video = useRef<HTMLVideoElement>(null);
@@ -378,6 +380,8 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     );
   }
 
+  if (query.get('photo') === '1') return <PhotoCheck project={project} />;
+
   const live = phase.at === 'camera' || phase.at === 'waiting';
   const ready = lock === 'locked' || lock === 'held';
   const view = sheetLine(anchor, lang);
@@ -387,7 +391,13 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
 
   let foot;
   if (phase.at === 'before') {
-    foot = <FootBand layout="stack" main={<Button onClick={start} blocked={starting} sub={starting ? tell(t, CAP.starting) : undefined}>{refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}</Button>} />;
+    foot = (
+      <FootBand
+        layout="stack"
+        main={<Button onClick={start} blocked={starting} sub={starting ? tell(t, CAP.starting) : undefined}>{refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}</Button>}
+        other={<Button kind="alt" to={withQuery(paths.live(project.id, anchor.id), { photo: 1 })}>{tell(t, CAP.photoInstead)}</Button>}
+      />
+    );
   } else if (phase.at === 'camera') {
     foot = (
       <LiveBand
