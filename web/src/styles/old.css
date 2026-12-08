@@ -1,6 +1,4 @@
-/* Pramaan. Field Ledger: a field ledger on a drawing sheet. Paper ground, ink-blue linework, one burnt-orange action colour.
-   The tokens below are the same values as the front matter of docs/DESIGN.md; web/src/design-tokens.test.ts fails if they drift.
-   No hex colour appears below :root. */
+/* The old look. Frozen: no rule is added or changed here. It applies only while no kit page is mounted (web/src/styles/look.ts). Deleted in task F19. */
 
 :root {
   /* Colour: names and values are the front matter of docs/DESIGN.md */

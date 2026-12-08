@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Reads docs/DESIGN.md and web/src/styles.css for the design tests. Not imported by the app, so it is not bundled.
+ * Reads docs/DESIGN.md and web/src/styles/old.css for the design tests. Not imported by the app, so it is not bundled.
  *
  * The front matter of DESIGN.md is a small, regular subset of YAML (nested maps, block lists, inline `{}` and `[]`,
  * quoted strings). It is parsed here by hand because the repository takes no YAML dependency.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const DESIGN_MD = resolve(ROOT, 'docs/DESIGN.md');
-export const STYLES_CSS = resolve(ROOT, 'web/src/styles.css');
+export const STYLES_CSS = resolve(ROOT, 'web/src/styles/old.css');
 
 export type YamlValue = string | number | YamlValue[] | { [key: string]: YamlValue };
 type YamlMap = { [key: string]: YamlValue };
@@ -160,7 +160,7 @@ export function readCss(): string {
 export function rootTokens(css: string): Record<string, string> {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const match = /:root\s*\{([^}]*)\}/.exec(clean);
-  if (!match || match[1] === undefined) throw new Error(':root block not found in styles.css');
+  if (!match || match[1] === undefined) throw new Error(':root block not found in styles/old.css');
   const out: Record<string, string> = {};
   for (const decl of match[1].split(';')) {
     const at = decl.indexOf(':');
