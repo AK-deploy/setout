@@ -1,7 +1,5 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { GeminiProvider } from '../ai/gemini.js';
-import type { Provider } from '../ai/provider.js';
-import { StandInProvider } from '../ai/standin.js';
+import { createProvider } from '../ai/select.js';
 import { loadConfig } from '../config.js';
 import { FileStore } from '../store.js';
 import { buildMcpServer } from './tools.js';
@@ -22,9 +20,7 @@ const failure = (err: unknown) => (err instanceof Error ? { error: err.message, 
 try {
   const config = loadConfig();
   const store = new FileStore(config.dataDir);
-  const provider: Provider = config.geminiApiKey
-    ? new GeminiProvider(config.geminiApiKey, config.models, { thinking: config.thinking, concurrency: config.modelConcurrency, attemptMs: { look: config.lookAttemptMs }, log: (event) => log('model call', { modelCall: event }) })
-    : new StandInProvider();
+  const provider = await createProvider(config, { log: (event) => log('model call', { modelCall: event }) });
 
   const server = buildMcpServer({ config, store, provider, localFiles: true, log: (message, err) => log(message, failure(err)) });
   const transport = new StdioServerTransport();

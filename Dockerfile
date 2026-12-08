@@ -7,6 +7,7 @@ COPY tsconfig.base.json vitest.config.ts ./
 COPY shared ./shared
 COPY server ./server
 COPY web ./web
+COPY eval ./eval
 RUN npm run build
 
 FROM node:22-slim AS run

@@ -1,8 +1,8 @@
 import sharp from 'sharp';
 import type { Usage } from '../shared/api.js';
 import { type DrawingReading, readDrawing } from '../shared/reading.js';
-import { TEXT_SCHEMAS } from './ai/gemini.js';
 import type { Provider } from './ai/provider.js';
+import { TEXT_SCHEMAS } from './ai/schemas.js';
 import { ImageError } from './images.js';
 import { DRAWING_SYSTEM } from './prompts.js';
 
@@ -49,7 +49,7 @@ export async function readDrawingFile(provider: Provider, bytes: Buffer, signal:
       system: DRAWING_SYSTEM,
       user: 'Read this drawing and report the column grid, the sizes and the grades, each with the text you read it from.',
       schema: TEXT_SCHEMAS.drawing,
-      standin: undefined,
+      purpose: 'drawing_read',
       file,
     },
     signal,
