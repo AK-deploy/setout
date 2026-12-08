@@ -1,10 +1,12 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { ApiError, CheckRun } from '../../shared/api.js';
+import { type BuyerRecords, type LinkReport, linkReport } from '../../shared/records.js';
 import type { Provider } from '../ai/provider.js';
 import { CheckError } from '../check.js';
 import type { Config } from '../config.js';
 import { HourlyLimiter, indiaDay } from '../limits.js';
+import { SAMPLE_JOB_SOURCE, jobRecords, loadProject } from '../projects.js';
 import type { Store } from '../store.js';
 import { MAX_PHOTO_BYTES, type PoseReport, type RefusalReason, judgePrepared, prepareSitePhoto } from './check.js';
 
@@ -30,6 +32,15 @@ export interface PhotoRouteOptions {
 export interface PhotoCheckResponse {
   run: CheckRun;
   pose: PoseReport;
+}
+
+/** `GET /api/projects/:id/records`: the buyer's records of a project, with the link report made by code. */
+export interface ProjectRecordsResponse {
+  projectId: string;
+  sample: boolean;
+  source: string;
+  records: BuyerRecords;
+  report: LinkReport;
 }
 
 const SESSION = /^[A-Za-z0-9_-]{16,64}$/;
@@ -68,6 +79,21 @@ export const photoChecks: FastifyPluginAsync<PhotoRouteOptions> = async (app, op
   // Looking for a code and drawing the design costs processor time even when the photo is
   // refused, so attempts have an allowance of their own, wider than the one for checks.
   const attempts = new HourlyLimiter(config.checksPerIpPerHour * 4);
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/records', async (req, reply) => {
+    const project = await loadProject(store, req.params.id);
+    if (!project) return reply.status(404).send({ error: 'no_project', message: 'No project with this id. The link may be mistyped.' } satisfies ApiError);
+    const records = jobRecords(project.id);
+    if (!records) return reply.status(404).send({ error: 'no_records', message: 'This project carries no records. Send them with the question.' } satisfies ApiError);
+    const body: ProjectRecordsResponse = {
+      projectId: project.id,
+      sample: project.sample === true,
+      source: SAMPLE_JOB_SOURCE,
+      records,
+      report: linkReport(records, project.equipment),
+    };
+    return body;
+  });
 
   app.post('/api/photo-checks', async (req, reply) => {
     const session = req.headers['x-session'];

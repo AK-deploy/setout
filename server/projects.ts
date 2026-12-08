@@ -3,10 +3,19 @@ import { placeAnchors } from '../shared/anchors.js';
 import type { ProjectCreate } from '../shared/api.js';
 import { DEMO_PROJECT_ID, buildProject, demoProject } from '../shared/demo.js';
 import { generateFrame } from '../shared/frame.js';
+import { jobProject } from '../shared/place/job.js';
+import { PLANT_PROJECT_ID, SAMPLE_JOB } from '../shared/place/sample.js';
+import type { BuyerRecords } from '../shared/records.js';
 import type { Project } from '../shared/types.js';
 import type { Store, StoredProject } from './store.js';
 
+export { PLANT_PROJECT_ID };
+
+/** Where the sample job's records live in the repository. Named for the person; never read at run time. */
+export const SAMPLE_JOB_SOURCE = 'examples/plant-building/job.json';
+
 let demo: Project | undefined;
+let plant: Project | undefined;
 
 export function toProject(stored: StoredProject): Project {
   const storeys = stored.spec.storeyHeights.length;
@@ -19,8 +28,17 @@ export async function loadProject(store: Store, id: string): Promise<Project | u
     demo ??= demoProject();
     return demo;
   }
+  if (id === PLANT_PROJECT_ID) {
+    plant ??= jobProject(SAMPLE_JOB);
+    return plant;
+  }
   const stored = await store.getProject(id);
   return stored ? toProject(stored) : undefined;
+}
+
+/** The records a project carries: the sample job's own. A stored project carries none; records travel with the question. */
+export function jobRecords(projectId: string): BuyerRecords | undefined {
+  return projectId === PLANT_PROJECT_ID ? SAMPLE_JOB.records : undefined;
 }
 
 /** Validate a new project by building it, then store it under a random id. */

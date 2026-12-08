@@ -10,7 +10,7 @@ import { lookAt } from '../render/raster.js';
 import { sheetAxes, standCamera, syntheticPhoto } from '../render/synthetic.js';
 import { MemoryStore } from '../store.js';
 import { ScriptedProvider, jpeg, testConfig } from '../testing.js';
-import type { PhotoCheckResponse } from './route.js';
+import type { PhotoCheckResponse, ProjectRecordsResponse } from './route.js';
 
 process.env.NODE_ENV = 'test';
 
@@ -242,5 +242,26 @@ describe('POST /api/photo-checks', () => {
     expect((await app.inject({ url: '/api/nope' })).json().error).toBe('not_found');
     expect((await app.inject({ url: '/api/photo-checks' })).statusCode).toBe(404);
     expect((await app.inject({ url: '/api/health' })).json().ok).toBe(true);
+  });
+
+  it('returns the sample job\'s records with the link report', async () => {
+    const { app } = await build();
+    const res = await app.inject({ url: '/api/projects/plant-sample/records' });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as ProjectRecordsResponse;
+    expect(body.sample).toBe(true);
+    expect(body.source).toBe('examples/plant-building/job.json');
+    expect(body.report.orderLines).toBe(6);
+    expect(body.report.linkedToDelivery).toBe(6);
+    expect(body.report.unitsWithoutSubmittal).toEqual(['AH-02', 'TX-01']);
+    const none = await app.inject({ url: '/api/projects/shanti-a/records' });
+    expect(none.statusCode).toBe(404);
+    expect(none.json().error).toBe('no_records');
+    const missing = await app.inject({ url: '/api/projects/nope/records' });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().error).toBe('no_project');
+    const project = await app.inject({ url: '/api/projects/plant-sample' });
+    expect(project.statusCode).toBe(200);
+    expect(project.json().sample).toBe(true);
   });
 });
