@@ -6,6 +6,7 @@ import { DEMO_SPEC } from '../shared/demo.js';
 import { type Provider, ProviderBusyError } from './ai/provider.js';
 import { buildApp } from './app.js';
 import { MemoryStore } from './store.js';
+import { call, rig } from './mcp/testing.js';
 import { ScriptedProvider, jpeg, testConfig } from './testing.js';
 
 process.env.NODE_ENV = 'test';
@@ -433,6 +434,38 @@ describe('API', () => {
     for (const name of ['photo', 'design']) expect((await app.inject({ url: `/api/checks/${copy.id}/image/${name}`, headers: h })).statusCode).toBe(200);
     // The stored file is not rewritten.
     expect((await store.getRun(SESSION, copy.id))?.findings.length).toBe(live.findings.length);
+  });
+
+  it('gives a finding as the tools give it', async () => {
+    const r = await rig({ provider: scripted(), env: { PUBLIC_URL: 'https://setout.example' } });
+    try {
+      const run = (await postCheck(r.app)).json() as CheckRun;
+      const h = { 'x-session': SESSION };
+      const got = await r.app.inject({ url: `/api/checks/${run.id}/findings/1/record`, headers: h });
+      expect(got.statusCode).toBe(200);
+      const tool = await call(r.client, 'get_check', { session_id: SESSION, check_id: run.id });
+      const inTool = (tool.data.findings as { finding_n: number }[]).find((f) => f.finding_n === 1);
+      expect(inTool).toBeDefined();
+      expect(got.json()).toEqual(inTool);
+    } finally {
+      await r.close();
+    }
+  });
+
+  it('refuses a finding record that is not this session’s, not there, or not a number', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const copy = await saveStandInCopy(run);
+    const h = { 'x-session': SESSION };
+    for (const url of [`/api/checks/nosuchcheck0001/findings/1/record`, `/api/checks/${run.id}/findings/99/record`, `/api/checks/${copy.id}/findings/1/record`]) {
+      const res = await app.inject({ url, headers: h });
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ error: 'no_check' });
+    }
+    expect((await app.inject({ url: `/api/checks/${run.id}/findings/1/record`, headers: { 'x-session': OTHER } })).statusCode).toBe(404);
+    const bad = await app.inject({ url: `/api/checks/${run.id}/findings/abc/record`, headers: h });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toMatchObject({ error: 'bad_request' });
+    expect((await app.inject({ url: `/api/checks/${run.id}/findings/1/record` })).statusCode).toBe(401);
   });
 
   it('refuses a question when no model is connected and spends nothing', async () => {

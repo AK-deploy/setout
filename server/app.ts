@@ -32,6 +32,7 @@ import { SESSION } from './ids.js';
 import { ImageError, readPicture } from './images.js';
 import { HourlyLimiter, indiaDay } from './limits.js';
 import { mcpHttp } from './mcp/http.js';
+import { assessed, findingView } from './mcp/views.js';
 import { photoChecks } from './photo/route.js';
 import { createProject, loadProject } from './projects.js';
 import { IMAGE_NAME, type Store } from './store.js';
@@ -247,6 +248,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const run = await store.getRun(sessionOf(req), req.params.id).catch(() => undefined);
     if (!run) throw new HttpError(404, 'no_check', 'No check with this id in this browser’s session.');
     return shownRun(run);
+  });
+
+  /** One finding exactly as the tools return it: the same object `get_check` gives an agent for that finding. */
+  app.get<{ Params: { id: string; n: string } }>('/api/checks/:id/findings/:n/record', async (req) => {
+    const session = sessionOf(req);
+    const n = Number(req.params.n);
+    if (!Number.isInteger(n)) throw new HttpError(400, 'bad_request', 'The finding number is not valid.');
+    const run = await store.getRun(session, req.params.id).catch(() => undefined);
+    const finding = run ? assessed(run).find((f) => f.n === n) : undefined;
+    if (!run || !finding) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
+    return findingView(run, finding, await loadProject(store, run.projectId), { publicUrl: config.publicUrl });
   });
 
   app.get<{ Params: { id: string; name: string } }>('/api/checks/:id/image/:name', async (req, reply) => {

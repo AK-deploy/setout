@@ -56,6 +56,7 @@ export const api = {
   },
   checks: () => call<{ checks: CheckRun[] }>('/api/checks').then((r) => r.checks),
   run: (id: string) => call<CheckRun>(`/api/checks/${encodeURIComponent(id)}`),
+  record: (id: string, n: number) => call<Record<string, unknown>>(`/api/checks/${encodeURIComponent(id)}/findings/${n}/record`),
   decide: (id: string, n: number, verdict: Decision['verdict'], note?: string) =>
     call<CheckRun>(`/api/checks/${encodeURIComponent(id)}/findings/${n}/decision`, json({ verdict, ...(note ? { note } : {}) })),
   undoDecision: (id: string, n: number) => call<CheckRun>(`/api/checks/${encodeURIComponent(id)}/findings/${n}/decision`, { method: 'DELETE' }),
