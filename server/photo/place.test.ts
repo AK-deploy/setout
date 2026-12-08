@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { demoProject } from '../../shared/demo.js';
 import { jobProject } from '../../shared/place/job.js';
-import type { Placed } from '../../shared/place/place.js';
+import type { CannotPlace, Placed } from '../../shared/place/place.js';
 import { SAMPLE_JOB } from '../../shared/place/sample.js';
 import type { BuyerRecords } from '../../shared/records.js';
 import type { Anchor } from '../../shared/types.js';
@@ -9,7 +9,7 @@ import { type Camera, projectPoint } from '../render/raster.js';
 import { standCamera, syntheticPhoto } from '../render/synthetic.js';
 import { MemoryStore } from '../store.js';
 import { placeFromPhoto } from './place.js';
-import { boxOfUnit, tableCamera, tabletopPhoto } from './tabletop.js';
+import { type BoxOnTable, boxOfUnit, tableCamera, tabletopPhoto } from './tabletop.js';
 
 /**
  * Place from one photograph, on pictures drawn from cameras whose pose is known exactly, so the
@@ -34,9 +34,29 @@ function fractionsOf(camera: Camera, x: number, z: number): [number, number] {
   return [at[0] / camera.width, at[1] / camera.height];
 }
 
+/** Where the top centre of a box lies in a picture, as fractions of it: what a person aims at when the mark is on a unit. */
+function topFractions(camera: Camera, box: BoxOnTable): [number, number] {
+  const at = projectPoint(camera, [box.x, FLOOR + box.size[2], box.z]);
+  if (!at) throw new Error('the top of the box is not in the picture');
+  return [at[0] / camera.width, at[1] / camera.height];
+}
+
+const chillerOnP1 = boxOfUnit(equipment, 'CH-01', 'P-1');
+const twinOnP1 = boxOfUnit(equipment, 'CH-02', 'P-1');
+const generatorOnP1 = boxOfUnit(equipment, 'G-01', 'P-1');
+/** A chiller across the line between P-1 (to z 4.8) and P-3 (to z 4.2), seen from the west at 50 degrees. */
+const acrossBox: BoxOnTable = { size: [4.5, 1.5, 2.0], x: 3.45, z: 4.5 };
+const fromWest = tableCamera(job, f3, { ...view, target: [acrossBox.x, acrossBox.z], onTableM: 0.6, elevationDeg: 50, azimuthDeg: -90 });
+/** A chiller on no pad: clear of P-3 and P-4. */
+const offPadBox: BoxOnTable = { size: [4.5, 1.5, 2.0], x: 7.25, z: 2.8 };
+
 const photos: Record<string, Buffer> = {};
 beforeAll(async () => {
-  photos.withBox = (await tabletopPhoto({ project: job, anchor: f3, camera: main, boxes: [boxOfUnit(equipment, 'CH-02', 'P-1')] })).jpeg;
+  photos.withBox = (await tabletopPhoto({ project: job, anchor: f3, camera: main, boxes: [twinOnP1] })).jpeg;
+  photos.chiller = (await tabletopPhoto({ project: job, anchor: f3, camera: main, boxes: [chillerOnP1], focalLength35: 28 })).jpeg;
+  photos.generator = (await tabletopPhoto({ project: job, anchor: f3, camera: main, boxes: [generatorOnP1] })).jpeg;
+  photos.across = (await tabletopPhoto({ project: job, anchor: f3, camera: fromWest, boxes: [acrossBox] })).jpeg;
+  photos.offPad = (await tabletopPhoto({ project: job, anchor: f3, camera: main, boxes: [offPadBox] })).jpeg;
   photos.empty = (await tabletopPhoto({ project: job, anchor: f3, camera: main })).jpeg;
   photos.noSheet = (await tabletopPhoto({ project: job, anchor: f3, camera: main, noSheet: true })).jpeg;
   photos.covered = (await tabletopPhoto({ project: job, anchor: f3, camera: main, codeCovered: true })).jpeg;
@@ -59,12 +79,12 @@ if (!p1 || !p3) throw new Error('the sample job has no pads P-1 and P-3');
 
 describe('place from one photograph', () => {
   it('states the pad the phone is aimed at, and what is planned there', async () => {
-    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('withBox'), aim: fractionsOf(main, p1.x, p1.z) });
+    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('withBox'), aim: topFractions(main, twinOnP1) });
     if (!result.ok) throw new Error(result.message);
     const { answer } = result;
     expect(answer).toMatchObject({ projectId: 'plant-sample', sample: true, modelCalls: 0, place: { status: 'placed', level: 3, room: 'Level 3 plant room', pad: { id: 'P-1', level: 3 } } });
     const place = answer.place as Placed;
-    expect(Math.hypot((place.spot?.x ?? 99) - p1.x, (place.spot?.z ?? 99) - p1.z)).toBeLessThan(0.05);
+    expect(Math.hypot((place.spot?.x ?? 99) - p1.x, (place.spot?.z ?? 99) - p1.z)).toBeLessThan(place.margin?.m ?? 0);
     expect(answer.planned?.unit?.tag).toBe('CH-01');
     expect(answer.planned?.records?.orderLine?.id).toBe('PO 1045 line 2');
     expect(answer.planned?.records?.delivery?.id).toBe('D-013');
@@ -76,11 +96,56 @@ describe('place from one photograph', () => {
     expect(result.located?.anchor.id).toBe('F3');
   });
 
+  it('right place: the unit planned on the pad, with the margin of this photograph', async () => {
+    const aim = topFractions(main, chillerOnP1);
+    const withExif = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('chiller'), aim });
+    if (!withExif.ok) throw new Error(withExif.message);
+    expect(withExif.answer.place).toMatchObject({ status: 'placed', pad: { id: 'P-1' }, margin: { focalSource: 'exif' } });
+    expect((withExif.answer.place as Placed).margin?.m).toBeGreaterThan(0);
+    expect(withExif.answer.pose?.focalSource).toBe('exif');
+    expect(withExif.answer.planned?.unit?.tag).toBe('CH-01');
+    // The same box in a picture with no focal length in it: the focal length is assumed, and that adds a part to the margin.
+    const assumed = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('generator'), aim: topFractions(main, generatorOnP1) });
+    if (!assumed.ok) throw new Error(assumed.message);
+    const margin = (assumed.answer.place as Placed).margin;
+    expect(margin?.focalSource).toBe('default');
+    expect(margin?.focal).toBeGreaterThan(0);
+  });
+
+  it('another unit on the pad: still the pad it stands on', async () => {
+    const twin = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('withBox'), aim: topFractions(main, twinOnP1) });
+    if (!twin.ok) throw new Error(twin.message);
+    expect(twin.answer.place).toMatchObject({ status: 'placed', pad: { id: 'P-1' } });
+    const generator = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('generator'), aim: topFractions(main, generatorOnP1) });
+    if (!generator.ok) throw new Error(generator.message);
+    expect(generator.answer.place).toMatchObject({ status: 'placed', pad: { id: 'P-1' } });
+  });
+
+  it('between pads: cannot place, and names both', async () => {
+    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('across'), aim: topFractions(fromWest, acrossBox) });
+    if (!result.ok) throw new Error(result.message);
+    const place = result.answer.place as CannotPlace;
+    expect(place).toMatchObject({ status: 'cannot_place', reason: 'between_two_pads', pads: ['P-1', 'P-3'] });
+    expect(place.margin?.m).toBeGreaterThan(0);
+    expect(result.answer.planned).toBeUndefined();
+    expect(result.answer.modelCalls).toBe(0);
+  });
+
+  it('off every pad: the room, on no planned pad', async () => {
+    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('offPad'), aim: topFractions(main, offPadBox) });
+    if (!result.ok) throw new Error(result.message);
+    const place = result.answer.place as Placed;
+    expect(place.status).toBe('placed');
+    expect(place.pad).toBeUndefined();
+    expect(place.room).toBe('Level 3 plant room');
+    expect(result.answer.planned).toBeUndefined();
+  });
+
   it('answers the empty-pad case without a model', async () => {
-    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('empty'), aim: fractionsOf(main, p3.x, p3.z) });
+    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('empty'), aim: fractionsOf(main, p3.x, p3.z), aimAt: 'pad' });
     if (!result.ok) throw new Error(result.message);
     expect(result.answer.modelCalls).toBe(0);
-    expect(result.answer.place).toMatchObject({ status: 'placed', pad: { id: 'P-3' } });
+    expect(result.answer.place).toMatchObject({ status: 'placed', pad: { id: 'P-3' }, aimAt: 'pad' });
     expect(result.answer.planned?.unit?.tag).toBe('G-01');
     expect(result.answer.planned?.records?.orderLine?.id).toBe('PO 1052 line 1');
     expect(result.answer.planned?.records?.delivery).toMatchObject({ id: 'D-017', date: '2026-12-16' });
@@ -96,7 +161,7 @@ describe('place from one photograph', () => {
     if (!three || !two) throw new Error('the sample job has no PO 1045 lines 2 and 3');
     three.serial = 'K24-O7731';
     two.serial = 'K24-O7729';
-    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('withBox'), aim: fractionsOf(main, p1.x, p1.z), records: sent });
+    const result = await placeFromPhoto({ store }, { projectId: 'plant-sample', photo: need('withBox'), aim: topFractions(main, twinOnP1), records: sent });
     if (!result.ok) throw new Error(result.message);
     expect(result.answer.planned?.records?.orderLine).toMatchObject({ id: 'PO 1045 line 2', row: { serial: 'K24-O7729' } });
     expect(SAMPLE_JOB.records.purchase_orders[0]?.lines[0]?.serial).toBe('K24-07729');

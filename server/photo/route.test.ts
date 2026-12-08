@@ -277,8 +277,12 @@ describe('POST /api/place', () => {
   const pad = job.equipment?.pads.find((p) => p.id === 'P-1');
   if (!f3 || !job.equipment || !pad) throw new Error('the sample job has no floor sheet F3 or no pad P-1');
   const camera = tableCamera(job, f3, { target: [f3.position[0] - 2, f3.position[2] - 1], onTableM: 0.6, elevationDeg: 60, azimuthDeg: 0, width: 1600, height: 1200 });
-  const at = projectPoint(camera, [pad.x, f3.position[1], pad.z]) as [number, number];
+  // The mark is on the top of the unit: the centre of its top face, 2.0 m over the table.
+  const at = projectPoint(camera, [pad.x, f3.position[1] + 2.0, pad.z]) as [number, number];
   const aim = [at[0] / camera.width, at[1] / camera.height];
+  // The same pad with the mark on the bare floor of it.
+  const onFloor = projectPoint(camera, [pad.x, f3.position[1], pad.z]) as [number, number];
+  const aimOnPad = [onFloor[0] / camera.width, onFloor[1] / camera.height];
   let table: Buffer;
   let bare: Buffer;
   beforeAll(async () => {
@@ -302,7 +306,15 @@ describe('POST /api/place', () => {
     expect(res.statusCode).toBe(200);
     const answer = res.json() as PlaceAnswer;
     expect(answer).toMatchObject({ projectId: 'plant-sample', sample: true, modelCalls: 0, place: { status: 'placed', level: 3, pad: { id: 'P-1' } }, planned: { unit: { tag: 'CH-01' } } });
-    expect(Math.hypot(((answer.place as Placed).spot?.x ?? 99) - pad.x, ((answer.place as Placed).spot?.z ?? 99) - pad.z)).toBeLessThan(0.05);
+    const stated = answer.place as Placed;
+    expect(Math.hypot((stated.spot?.x ?? 99) - pad.x, (stated.spot?.z ?? 99) - pad.z)).toBeLessThan(0.05 + (stated.margin?.m ?? 0));
+    expect(typeof stated.margin?.m).toBe('number');
+    expect(stated.margin?.m).toBeGreaterThan(0);
+
+    // A body that says the mark is on the bare pad is accepted, and the answer says so.
+    const onPad = await place(app, { photo: table, meta: { projectId: 'plant-sample', aim: aimOnPad, aimAt: 'pad' } });
+    expect(onPad.statusCode).toBe(200);
+    expect((onPad.json() as PlaceAnswer).place).toMatchObject({ status: 'placed', aimAt: 'pad', pad: { id: 'P-1' } });
     expect((provider as ScriptedProvider).looks).toHaveLength(0);
     expect((provider as ScriptedProvider).strips).toHaveLength(0);
     expect(await store.used('checks', indiaDay())).toBe(0);
