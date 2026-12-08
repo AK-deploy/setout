@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { createElement as h, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BRAND } from '../../../../shared/brand';
+import { WORDS } from '../../../../shared/words';
+import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { Button, FootBand, Header, INK, INK2, LangSwitch, MAGENTA, PAPER, PEN, PhonePage, WidePage, cx } from './index';
+import { Button, ErrorBoundary, FailureState, FootBand, Header, INK, INK2, LangSwitch, LoadingState, MAGENTA, NotFoundState, OfflineState, PAPER, PEN, PhonePage, ServerState, StatePage, WidePage, cx } from './index';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -159,5 +161,116 @@ describe('kit colours are the five', () => {
     expect(value('ink2')).toBe(INK2);
     expect(value('pen')).toBe(PEN);
     expect(value('magenta')).toBe(MAGENTA);
+  });
+});
+
+describe('language switch keeps the address', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps every other query parameter and changes only lang', () => {
+    vi.stubGlobal('location', { pathname: '/a/shanti-a/P1', search: '?photo=1', hash: '' });
+    const hi = render(h(LangSwitch, {}));
+    const hindi = tagWith(hi, 'lang="hi"');
+    const english = tagWith(hi, 'lang="en"');
+    expect(hindi).toContain('photo=1');
+    expect(hindi).toContain('lang=hi');
+    expect(english).toContain('photo=1');
+    expect(english).toContain('lang=en');
+  });
+
+  it('replaces a lang already in the address instead of adding a second', () => {
+    vi.stubGlobal('location', { pathname: '/', search: '?lang=hi&n=19', hash: '' });
+    const markup = render(h(LangSwitch, {}));
+    expect(markup).toContain('href="?lang=en&amp;n=19"');
+    expect(markup).toContain('href="?lang=hi&amp;n=19"');
+  });
+});
+
+describe('states', () => {
+  const retry = () => undefined;
+
+  it('not found: what, what to do, one way back', () => {
+    const en = render(h(NotFoundState, {}));
+    expect(en).toContain('<section class="state" role="status">');
+    expect(en).toContain('<h2 class="state-what">Page not found</h2>');
+    expect(en).toContain('<p>The link may be old.</p>');
+    expect(en).toMatch(/<a [^>]*class="btn2"[^>]*>Go to the start<\/a>/);
+    expect(tagWith(en, 'class="btn2"')).toContain('href="/"');
+    const hi = render(h(NotFoundState, {}), 'hi');
+    expect(hi).toContain('पेज नहीं मिला');
+    expect(hi).toContain('लिंक पुराना हो सकता है।');
+    expect(hi).toContain('शुरुआत पर जाएँ');
+  });
+
+  it('loading: busy, the one word, no button', () => {
+    const en = render(h(LoadingState, {}));
+    expect(en).toContain('aria-busy="true"');
+    expect(en).toContain('>Loading</h2>');
+    expect(en).not.toContain('<button');
+    expect(en).not.toContain('<a ');
+    expect(render(h(LoadingState, {}), 'hi')).toContain('लोड हो रहा है');
+  });
+
+  it('offline and server: the two sentences of each, a Try again button, role alert', () => {
+    const offline = render(h(OfflineState, { onRetry: retry }));
+    expect(offline).toContain('role="alert"');
+    expect(offline).toContain('No connection. Nothing was sent.');
+    expect(offline).toContain('Move to where there is signal.');
+    expect(offline).toContain('<button type="button" class="btn2">Try again</button>');
+    const server = render(h(ServerState, { onRetry: retry }), 'hi');
+    expect(server).toContain('role="alert"');
+    expect(server).toContain('सर्वर तक पहुँच नहीं हो रही');
+    expect(server).toContain('एक मिनट रुकें। कुछ नहीं भेजा गया।');
+    expect(server).toContain('<button type="button" class="btn2">फिर कोशिश करें</button>');
+  });
+
+  it('a failure is shown as what it is', () => {
+    const offline = render(h(FailureState, { failure: new ApiFailure('x', 0, 'offline'), onRetry: retry }));
+    expect(offline).toContain(WORDS.offlineWhat.en);
+    const server = render(h(FailureState, { failure: new ApiFailure('The server answered 503.', 503, 'error'), onRetry: retry }));
+    expect(server).toContain(WORDS.serverWhat.en);
+    expect(server).not.toContain('The server answered 503.');
+    const own = render(h(FailureState, { failure: new ApiFailure('No such check.', 404, 'not_found'), todo: 'Open the list of checks.' }));
+    expect(own).toContain('<h2 class="state-what" lang="en">No such check.</h2>');
+    expect(own).toContain('<p>Open the list of checks.</p>');
+    expect(own).toContain('role="alert"');
+    expect(() => render(h(FailureState, { failure: new Error('boom') }))).toThrow('boom');
+  });
+
+  it('the server\'s own sentence is shown whatever its status, and not the no-server words', () => {
+    const sentence = 'The spending limit for the AI model is reached.';
+    const markup = render(h(FailureState, { failure: new ApiFailure(sentence, 503, 'budget_reached'), onRetry: retry }));
+    expect(markup).toContain(`<h2 class="state-what" lang="en">${sentence}</h2>`);
+    expect(markup).not.toContain(WORDS.serverWhat.en);
+    expect(markup).toContain('>Try again</button>');
+  });
+
+  it('keeps a caller\'s own action in place of Try again', () => {
+    const markup = render(h(FailureState, { failure: new ApiFailure('No such check.', 404, 'not_found'), onRetry: retry, action: h('a', { href: '/checks' }, 'All checks') }));
+    expect(markup).toContain('>All checks</a>');
+    expect(markup).not.toContain('Try again');
+  });
+
+  it('state page: header and main.state-page inside div.phone', () => {
+    const markup = render(h(StatePage, { children: h(NotFoundState, {}) }));
+    expect(markup.startsWith('<div class="phone"><header class="hdr">')).toBe(true);
+    expect(markup).toContain('<main id="main" tabindex="-1" class="state-page"><section class="state"');
+  });
+});
+
+describe('error boundary', () => {
+  it('shows the page when nothing failed', () => {
+    expect(render(h(ErrorBoundary, { children: h('p', null, 'Page') }))).toBe('<p>Page</p>');
+  });
+
+  it('turns only a page-code fetch failure into a state', () => {
+    const fetchFailed = ErrorBoundary.getDerivedStateFromError(new TypeError('Failed to fetch dynamically imported module: /assets/Checks.js'));
+    expect(fetchFailed.fault).toBe('server');
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(ErrorBoundary.getDerivedStateFromError(new TypeError('Importing a module script failed.')).fault).toBe('offline');
+    vi.unstubAllGlobals();
+    const own = ErrorBoundary.getDerivedStateFromError(new Error('boom'));
+    expect(own.fault).toBeUndefined();
+    expect(own.error).toBeInstanceOf(Error);
   });
 });
