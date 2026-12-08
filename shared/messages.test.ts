@@ -3,6 +3,8 @@ import { BRAND } from './brand.js';
 import { STATUS_LABEL } from './findings.js';
 import {
   MESSAGE_WORDS,
+  PROPOSAL_ENGLISH_ONLY,
+  UNIT_MESSAGE_WORDS,
   confirmedState,
   countLine,
   endSentence,
@@ -11,13 +13,22 @@ import {
   issueMessage,
   limitsLine,
   messageDate,
+  proposalMessage,
   passLine,
   reportMessage,
   shortCheckId,
   simulatedLine,
   standards,
+  unitCheckMessage,
   unsureLine,
 } from './messages.js';
+import type { Place } from './place/place.js';
+import { SAMPLE_JOB } from './place/sample.js';
+import { plannedAtPad } from './records.js';
+import { decideUnit } from './unit/compare.js';
+import { readPlate } from './unit/plate.js';
+import { type PlateReply, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY_HIDDEN, REPLY_SIZE } from './unit/replies.js';
+import type { PlatePart, Proposal, UnitCheck } from './unit/types.js';
 
 const missingB3 = { kind: 'column', label: 'Column B3 · second floor', status: 'missing' } as const;
 
@@ -42,7 +53,7 @@ describe('message wording', () => {
       check: 'Check {id}',
       severity: { high: 'High severity', medium: 'Medium severity', low: 'Low severity' },
       finding: {
-        as_designed: 'No difference seen',
+        as_designed: 'Seen built',
         missing: 'Not built',
         shifted: 'Out of position',
         different: 'Differs from the drawing',
@@ -70,7 +81,7 @@ describe('message wording', () => {
       check: 'जाँच {id}',
       severity: { high: 'गंभीर', medium: 'मध्यम गंभीरता', low: 'कम गंभीरता' },
       finding: {
-        as_designed: 'कोई अंतर नहीं दिखा',
+        as_designed: 'बना दिखा',
         missing: 'नहीं बना',
         shifted: 'जगह से हटा',
         different: 'ड्रॉइंग से अलग',
@@ -332,6 +343,252 @@ describe('the day report as one text', () => {
         expect(line.startsWith('Check ')).toBe(false);
         expect(line.startsWith('जाँच ')).toBe(false);
       }
+    }
+  });
+});
+
+// The unit check and the proposal (messages.md sections 3 and 4).
+
+const { records, equipment, spec } = SAMPLE_JOB;
+const placedAt = (padId: string, level: number): Place => ({ status: 'placed', basis: 'placed_by_geometry', sheet: 'floor-3', level, aimAt: 'unit', pad: { id: padId, level } });
+const noSheet: Place = { status: 'cannot_place', reason: 'no_sheet_in_view' };
+const CHECK_ID = 'k3f9a2c71d0e4b86a5c1';
+
+/** A stored check made the way the server makes it: the plate read, the one answer decided, the rest as the record holds it. */
+function checkOf(reply: PlateReply | PlatePart, place: Place, padId?: string, over: Partial<UnitCheck> = {}): UnitCheck {
+  const plate = 'plate_found' in reply ? readPlate(reply, REPLY_SIZE) : reply;
+  const planned = padId !== undefined ? plannedAtPad(equipment, records, padId) : undefined;
+  const d = decideUnit({ place, plate, planned, records, equipment, spec });
+  if (d.outcome !== null && d.compared.some((c) => c.match)) plate.basis = 'text_matched_exactly';
+  return {
+    id: CHECK_ID,
+    createdAt: '2026-12-09T09:00:00.000Z',
+    projectId: 'plant-sample',
+    projectName: 'Plant building',
+    sample: true,
+    aim: [0.5, 0.5],
+    aimAt: 'unit',
+    outcome: d.outcome,
+    place,
+    plate,
+    candidates: d.candidates,
+    compared: d.compared,
+    nearest: d.nearest,
+    proposals: [],
+    withdrew: [],
+    recordsFrom: 'sample_job',
+    mode: 'live',
+    model: 'model-x',
+    usage: { calls: 1, inputTokens: 0, outputTokens: 0, cachedTokens: 0 } as UnitCheck['usage'],
+    durationMs: 100,
+    appVersion: 'test',
+    width: 2000,
+    height: 1500,
+    hashes: { photo: 'h' },
+    images: { photo: 'p' },
+    ...(planned ? { planned } : {}),
+    ...(d.why ? { why: d.why } : {}),
+    ...(d.unit ? { unit: d.unit } : {}),
+    ...(d.unitRecords ? { unitRecords: d.unitRecords } : {}),
+    ...(d.submittalApproved !== undefined ? { submittalApproved: d.submittalApproved } : {}),
+    ...over,
+  };
+}
+
+const DEVANAGARI_DIGIT = /[०-९]/;
+const headline = checkOf(REPLY_CH02, placedAt('P-1', 3), 'P-1', { proposals: [{ kind: 'delivery_issue', delivery: 'D-014', issue: 'wrong_location' }] });
+const notFree: Proposal = { kind: 'drop_off_not_free', delivery: 'D-013', pad: 'P-1', standingUnit: 'G-01', bookedUnit: 'CH-01', bookedDate: '2026-12-12' };
+const g01 = checkOf(REPLY_G01, placedAt('P-1', 3), 'P-1', { proposals: [notFree] });
+
+describe('the message of a unit check', () => {
+  it('the headline check in English, line for line as messages.md section 3, with the name from BRAND', () => {
+    expect(unitCheckMessage(headline, 'en').split('\n')).toEqual([
+      `${BRAND.name} unit check k3f9a2c7.`,
+      'Right model, planned elsewhere.',
+      'You are at pad P-1, Level 3. CH-02 is planned for pad P-2, Level 4.',
+      'Needed by: Set chillers, Level 4, 14 Dec.',
+      'Placed by geometry. PO 1045 line 3: text matched exactly.',
+      'Waiting for a person.',
+    ]);
+  });
+
+  it('the headline check in Hindi, line for line as messages.md section 3', () => {
+    expect(unitCheckMessage(headline, 'hi').split('\n')).toEqual([
+      `${BRAND.name} यूनिट जाँच k3f9a2c7।`,
+      'सही मॉडल, प्लान में दूसरी जगह।',
+      'आप पैड P-1, लेवल 3 पर हैं। CH-02 का प्लान पैड P-2, लेवल 4 पर है।',
+      'इस काम के लिए चाहिए: Set chillers, Level 4, 14 दिसंबर।',
+      'ज्यामिति से जगह तय हुई। प्लेट PO 1045 लाइन 3 से अक्षर-अक्षर मिली।',
+      'इंसान के फ़ैसले का इंतज़ार।',
+    ]);
+  });
+
+  it('a person confirmed the proposal: the waiting line gives way to the confirmed line', () => {
+    const decided = { ...headline, proposals: [{ ...headline.proposals[0]!, decision: { verdict: 'confirmed', at: '2026-12-09T10:00:00.000Z' } } as Proposal] };
+    const lines = unitCheckMessage(decided, 'en').split('\n');
+    expect(lines.at(-1)).toBe('Confirmed by a person.');
+    expect(lines).not.toContain('Waiting for a person.');
+  });
+
+  it('On no order carries the two nearest lines', () => {
+    const check = checkOf(REPLY_DEVICE, placedAt('P-1', 3), 'P-1');
+    const lines = unitCheckMessage(check, 'en').split('\n');
+    expect(lines.slice(0, 3)).toEqual([`${BRAND.name} unit check k3f9a2c7.`, 'On no order.', 'No order line has this model or serial.']);
+    const at = lines.indexOf('Nearest order lines:');
+    expect(at).toBe(3);
+    expect(lines[at + 1]).toMatch(/^- PO 1045 line \d: model differs at the 8th character$/);
+    expect(lines[at + 2]).toMatch(/^- PO 1045 line \d: model differs at the 8th character$/);
+    expect(lines[at + 3]).toBe('Place: pad P-1, Level 3');
+    expect(lines).not.toContain('Waiting for a person.');
+    expect(unitCheckMessage(check, 'hi')).toContain('सबसे पास की ऑर्डर लाइनें:\n- PO 1045 लाइन ');
+  });
+
+  it('Cannot read the plate carries the reason and the next step, and still states the place', () => {
+    const check = checkOf(REPLY_HIDDEN, placedAt('P-1', 3), 'P-1');
+    expect(unitCheckMessage(check, 'en').split('\n')).toEqual([
+      `${BRAND.name} unit check k3f9a2c7.`,
+      'Cannot read the plate.',
+      'Last characters hidden. Nothing was matched.',
+      'Move what covers the plate. Take the photo again.',
+      'Place: pad P-1, Level 3',
+      'Placed by geometry.',
+    ]);
+    expect(unitCheckMessage(check, 'hi')).toContain('प्लेट पढ़ी नहीं जा सकी।\nआख़िरी अक्षर ढके हैं। कुछ भी मिलाया नहीं गया।\nप्लेट के ऊपर जो भी है, उसे हटाएँ। फ़ोटो फिर से लें।\nजगह: पैड P-1, लेवल 3');
+  });
+
+  it('Cannot place says its reason once, then the next step and the plate half', () => {
+    const lines = unitCheckMessage(checkOf(REPLY_CH02, noSheet), 'en').split('\n');
+    expect(lines).toEqual([
+      `${BRAND.name} unit check k3f9a2c7.`,
+      'Cannot place.',
+      'No floor sheet is in this photo.',
+      'Bring the printed floor sheet into the photo. Take the photo again.',
+      'Plate: CH-02, matches PO 1045 line 3. CH-02 is planned for pad P-2, Level 4.',
+      'Needed by: Set chillers, Level 4, 14 Dec.',
+      'No model call. Place from the sheet’s code. PO 1045 line 3: text matched exactly.',
+    ]);
+  });
+
+  it('a margin is a line of its own after the place', () => {
+    const place = { ...placedAt('P-1', 3), margin: { m: 0.43 } } as unknown as Place;
+    const lines = unitCheckMessage(checkOf(REPLY_DEVICE, place, 'P-1'), 'en').split('\n');
+    expect(lines).toContain('Margin from this photo: 0.4 m');
+  });
+
+  it('no model: Not assessed with its reason', () => {
+    const lines = unitCheckMessage(checkOf({ status: 'not_assessed', reason: 'no_model' }, placedAt('P-1', 3), 'P-1'), 'en').split('\n');
+    expect(lines.slice(0, 3)).toEqual([`${BRAND.name} unit check k3f9a2c7.`, 'Not assessed.', 'No AI model is connected.']);
+  });
+
+  it('a side answer stays in English, in both languages', () => {
+    const base = checkOf({ status: 'read', model: { text: 'WC-350-A' }, serial: { text: 'K24-07731' } }, placedAt('P-1', 3), 'P-1');
+    const check: UnitCheck = { ...base, outcome: 'model_only', why: 'no_serial_on_plate', candidates: [{ tag: 'CH-01' }] };
+    const en = unitCheckMessage(check, 'en').split('\n');
+    expect(en[1]).toBe('This model is on an order line. The plate shows no serial to tell units apart.');
+    expect(unitCheckMessage(check, 'hi').split('\n')[1]).toBe(en[1]);
+  });
+
+  it('a check with no answer has no message', () => {
+    expect(() => unitCheckMessage(checkOf({ status: 'reading' }, placedAt('P-1', 3)), 'en')).toThrow(/no answer/);
+  });
+});
+
+describe('the message of a proposal', () => {
+  it('drop-off not free names delivery D-013, pad P-1 and the standing unit, line for line as messages.md section 4', () => {
+    expect(proposalMessage(g01, notFree).split('\n')).toEqual([
+      'Drop-off not free.',
+      'G-01 stands on pad P-1. Pad P-1 is booked for delivery D-013 (CH-01) on 12 Dec.',
+      '',
+      'Proposed for Amber: move delivery D-013 or clear pad P-1.',
+      'Waiting for a person. No record has been changed.',
+      '',
+      'Records cited',
+      '- Delivery D-013: CH-01, PO 1045 line 2, booked 12 Dec, drop-off location pad P-1, Level 3',
+      '- Schedule activity: Set chillers, Level 3, 12 Dec',
+      '- G-01: PO 1052 line 1, planned for pad P-3, Level 3',
+      `- ${BRAND.name} unit check k3f9a2c7`,
+      '',
+      'Basis: pad placed by geometry. Plate text matched exactly.',
+      'Sample data. Photo check on a 1:50 table model. Visual check, not a survey.',
+    ]);
+  });
+
+  it('holds no "sent" and no "approved" until the proposal carries a confirmed decision', () => {
+    for (const lang of ['en', 'hi'] as const) {
+      const text = proposalMessage(g01, notFree, lang);
+      expect(text).not.toMatch(/\bsent\b/i);
+      expect(text).not.toMatch(/approved/i);
+    }
+    const decided: Proposal = { ...notFree, decision: { verdict: 'confirmed', at: new Date(2026, 11, 12, 15, 52).toISOString() } };
+    const lines = proposalMessage({ ...g01, proposals: [decided] }, decided).split('\n');
+    expect(lines).toContain('Approved by a person, 3:52 pm. No record has been changed.');
+    expect(lines).not.toContain('Waiting for a person. No record has been changed.');
+    expect(lines.join('\n')).not.toMatch(/\bsent\b/i);
+  });
+
+  it('in Hindi the lines that have Hindi are Hindi, and the lines of PROPOSAL_ENGLISH_ONLY stay English', () => {
+    const lines = proposalMessage(g01, notFree, 'hi').split('\n');
+    expect(lines.slice(0, 5)).toEqual([
+      'ड्रॉप-ऑफ़ खाली नहीं।',
+      'G-01 पैड P-1 पर रखा है। पैड P-1 12 दिसंबर को डिलीवरी D-013 (CH-01) के लिए बुक है।',
+      '',
+      'Amber के लिए प्रस्ताव: डिलीवरी D-013 की तारीख़ बदलें या पैड P-1 खाली करें।',
+      'इंसान के फ़ैसले का इंतज़ार। ' + PROPOSAL_ENGLISH_ONLY.noRecordChanged,
+    ]);
+    expect(lines).toContain(PROPOSAL_ENGLISH_ONLY.recordsCited);
+    expect(lines).toContain(PROPOSAL_ENGLISH_ONLY.sample);
+  });
+
+  it('a delivery issue and a confirmed drop-off give their own lines and cite the unit’s records', () => {
+    const issue = headline.proposals[0]!;
+    expect(proposalMessage(headline, issue).split('\n')).toEqual([
+      'Proposed for Amber: delivery issue on D-014, wrong location.',
+      'Waiting for a person. No record has been changed.',
+      '',
+      'Records cited',
+      '- Delivery D-014: CH-02, PO 1045 line 3, booked 14 Dec, drop-off location pad P-2, Level 4',
+      '- Schedule activity: Set chillers, Level 4, 14 Dec',
+      `- ${BRAND.name} unit check k3f9a2c7`,
+      '',
+      'Basis: pad placed by geometry. Plate text matched exactly.',
+      'Sample data. Photo check on a 1:50 table model. Visual check, not a survey.',
+    ]);
+    const ok: Proposal = { kind: 'drop_off_confirmed', delivery: 'D-013' };
+    const ch01 = checkOf({ status: 'read', model: { text: 'WC-350-A' }, serial: { text: 'K24-07729' } }, placedAt('P-1', 3), 'P-1', { proposals: [ok] });
+    const lines = proposalMessage(ch01, ok).split('\n');
+    expect(lines[0]).toBe('Delivery D-013: drop-off location confirmed.');
+    expect(lines).toContain('Waiting for a person. No record has been changed.');
+  });
+
+  it('a withdrawn or a dismissed proposal has no message', () => {
+    const withdrawn: Proposal = { ...notFree, withdrawn: { at: '2026-12-12T10:22:00.000Z', by: 'u2' } };
+    expect(() => proposalMessage({ ...g01, proposals: [withdrawn] }, withdrawn)).toThrow(/withdrawn/);
+    const dismissed: Proposal = { ...notFree, decision: { verdict: 'dismissed', at: '2026-12-12T10:22:00.000Z' } };
+    expect(() => proposalMessage({ ...g01, proposals: [dismissed] }, dismissed)).toThrow(/dismissed/);
+  });
+
+  it('a proposal the check does not hold has no message', () => {
+    expect(() => proposalMessage(headline, notFree)).toThrow(/holds no proposal/);
+  });
+});
+
+describe('every unit message', () => {
+  const sample = [
+    ...(['en', 'hi'] as const).flatMap((lang) => [
+      unitCheckMessage(headline, lang),
+      unitCheckMessage(checkOf(REPLY_DEVICE, placedAt('P-1', 3), 'P-1'), lang),
+      unitCheckMessage(checkOf(REPLY_HIDDEN, placedAt('P-1', 3), 'P-1'), lang),
+      proposalMessage(g01, notFree, lang),
+    ]),
+    ...Object.values(UNIT_MESSAGE_WORDS).flatMap((p) => [p.en, p.hi]),
+  ];
+
+  it('holds no old name, no middle dot and no Devanagari digit', () => {
+    for (const text of sample) {
+      expect(text).not.toContain('Pramaan');
+      expect(text).not.toContain('प्रमाण');
+      expect(text).not.toMatch(/[·•]/);
+      expect(text).not.toMatch(DEVANAGARI_DIGIT);
     }
   });
 });
