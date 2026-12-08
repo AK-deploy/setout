@@ -1,0 +1,29 @@
+/* One finding on the phone. The picture's height is the page's: the switch and the first attributed line stay above the foot band. */
+.f-page { --pic-h: 264px; }
+
+/* back control and the number strip on one line */
+.f-nav { display: flex; align-items: center; padding: 0 var(--side) 0 4px; }
+.f-back { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.f-back svg { display: block; transform: translateX(-6px); }           /* the arrow's tip stands on the 16 px edge every text line shares */
+.f-strip { flex: 1; min-width: 0; }
+.f-strip .strip { padding: 0; overflow-x: auto; scrollbar-width: none; }
+.f-strip .strip::-webkit-scrollbar { display: none; }
+.f-strip .strip a { flex: none; }
+
+/* element, outcome, confidence on the left; the key plan on the right */
+.f-top { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: start; padding-top: 4px; padding-bottom: 10px; }
+.f-top .outcome { margin-top: 6px; text-wrap: balance; }
+.f-line { padding-bottom: 10px; line-height: var(--lh-run); }
+.f-decided { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding-bottom: 6px; }
+.f-decided b { display: block; font-weight: 600; }
+.f-decided .q { display: block; font-weight: 400; line-height: 1.3; }
+.f-decided .btn-text { padding-left: 16px; }
+.f-decided .q { margin-left: 8px; font-weight: 400; }
+
+/* the picture, the switch under it, its one caption */
+.f-switch { padding-top: 6px; }
+.f-cap { padding-top: 4px; line-height: 1.3; text-wrap: balance; }
+
+.f-said { padding-top: 14px; }
+.f-std { display: block; }
+.f-end { padding-top: 6px; padding-bottom: 16px; }
