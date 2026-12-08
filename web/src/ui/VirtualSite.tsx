@@ -344,7 +344,7 @@ export function VirtualSite() {
             label={checkLabel}
             onClick={check}
             disabled={busy || unsupported}
-            reason={busy ? t('A check is running. It takes 20 to 60 seconds.', 'जाँच चल रही है। इसमें 20 से 60 सेकंड लगते हैं।') : unsupported ? t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D नहीं दिखा सकता।') : undefined}
+            reason={busy ? t('A check is running. One measured check took 96 s.', 'जाँच चल रही है। एक नापी गई जाँच में 96 सेकंड लगे।') : unsupported ? t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D नहीं दिखा सकता।') : undefined}
           />
           {stage && stage !== 'done' && <Progress stage={stage} marks={marksCount} />}
           {error && <Notice tone="error">{error}</Notice>}

@@ -102,7 +102,7 @@ export function Progress({ stage, marks }: { stage: Stage; marks: number }) {
         ))}
       </ol>
       <p className="fine">
-        {t(`${seconds} s. A check of a full view usually takes 20 to 60 seconds.`, `${seconds} से.। पूरे दृश्य की जाँच में आम तौर पर 20 से 60 सेकंड लगते हैं।`)}
+        {t(`${seconds} s. One measured check of a full view took 96 s.`, `${seconds} से.। पूरे दृश्य की एक नापी गई जाँच में 96 सेकंड लगे।`)}
       </p>
     </div>
   );
