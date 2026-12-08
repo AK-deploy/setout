@@ -10,6 +10,7 @@ import { Answer, FailureState, LoadingState, NotFoundState, StateMessage, StateP
 import { PlannedList, ScenePicture, UnitShell } from './parts';
 import { screenOf } from './state';
 import { UnitAnswer } from './UnitAnswer';
+import { CannotRead, NoOrder, NotAssessed, SideAnswer } from './UnitNoMatch';
 import { unitApi } from './unitApi';
 
 /** The page asks again this often while the plate is being read. The server settles a read that hangs, so the asking ends. */
@@ -85,11 +86,15 @@ function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (ch
     case 'elsewhere':
       return <UnitAnswer check={check} onChange={onChange} />;
     case 'noOrder':
+      return <NoOrder check={check} />;
     case 'cannotRead':
-    case 'cannotPlace':
+      return <CannotRead check={check} />;
     case 'notAssessed':
-    case 'pad':
+      return <NotAssessed check={check} />;
     case 'side':
+      return <SideAnswer check={check} />;
+    case 'cannotPlace':
+    case 'pad':
       // Their own screens come with the tasks that follow; until then the outcome and its sentence say what the record holds.
       return <Stated check={check} />;
   }

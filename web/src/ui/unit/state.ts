@@ -1,6 +1,8 @@
 import type { Pair } from '../../../../shared/words';
 import { openProposals } from '../../../../shared/unit/proposals';
 import type { Proposal, UnitCheck } from '../../../../shared/unit/types';
+import { unitSentences } from '../../../../shared/unit/words';
+import { paths } from '../../lib/router';
 
 /**
  * Which screen a stored unit check is. Pure: the record decides, nothing else. While the plate is being read there is
@@ -64,4 +66,29 @@ export function decidedWord(proposal: Pick<Proposal, 'decision'>, words: { main:
     case undefined:
       return undefined;
   }
+}
+
+/** One nearest order line as the table shows it: the line's id, its text in the field that differs, the 1-based character where it differs, and the sentence under the row. */
+export interface NearestRow {
+  id: string;
+  field: 'model' | 'serial';
+  text: string;
+  diffAt: number;
+  why: Pair;
+}
+
+/** The rows of the nearest lines, in the order the check holds them, each with the sentence `unitSentences` writes for it. */
+export function nearestRows(check: UnitCheck): NearestRow[] {
+  const said = unitSentences(check).nearest;
+  return check.nearest.map((near, i) => {
+    const sentence = said[i];
+    if (sentence === undefined || sentence.id !== near.id) throw new Error(`The unit check holds no sentence for its nearest line ${near.id}, so its row cannot be drawn.`);
+    return { id: near.id, field: near.field, text: near.recordText, diffAt: near.differsAt, why: sentence.row };
+  });
+}
+
+/** Where Retake goes: the units page of the sheet the caller named, else of the sheet the place names; undefined when neither is known. */
+export function retakePath(check: Pick<UnitCheck, 'projectId' | 'anchorId' | 'place'>): string | undefined {
+  const sheet = check.anchorId ?? check.place.sheet;
+  return sheet === undefined ? undefined : paths.units(check.projectId, sheet);
 }
