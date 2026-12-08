@@ -13,3 +13,7 @@ export { SOLID_KINDS, designDrawing } from './design';
 export type { DesignDrawing, DesignLayer, OutlineMark } from './design';
 export { DesignLines } from './DesignLines';
 export type { DesignLinesProps } from './DesignLines';
+export { scaleBar, scaleWords } from './scalebar';
+export type { PictureScale, ScaleGeometry, ScaleWords } from './scalebar';
+export { ScaleBar } from './ScaleBarView';
+export type { ScaleBarProps } from './ScaleBarView';
