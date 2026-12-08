@@ -22,3 +22,7 @@ export type { GridLine, KeyPlanArrow, KeyPlanBubble, KeyPlanGeometry, KeyPlanLin
 export { KeyPlan } from './KeyPlanView';
 export type { KeyPlanProps } from './KeyPlanView';
 export { ringItems, outlineMarks, hasDepth, scaleOfRun, viewpointOfRun, planGrid, planMarkOf } from './run';
+export { limitLines, ringCaption } from './limits';
+export type { LimitInput, LimitSource } from './limits';
+export { PictureCaption, LineSwatch } from './PictureCaption';
+export type { PictureCaptionProps } from './PictureCaption';
