@@ -2,6 +2,7 @@ import type { CheckRun } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { type Finding, STATUS_LABEL, confidenceBand, countFindings, isDeviation, needsPerson, reviewOrder, shownRun } from '../../shared/findings.js';
 import { PLANT_PROJECT_ID } from '../../shared/place/sample.js';
+import { FINDING_BASIS } from '../../shared/repair.js';
 import { type BuildingElement, ELEMENT_KINDS, type ElementKind, type Project, gridLetter, storeyName } from '../../shared/types.js';
 import { dayFacts } from '../text.js';
 import type { CheckView, FindingView, HandoffView, Result, Source, StatusItem } from './schemas.js';
@@ -75,6 +76,9 @@ export function honest(run: CheckRun): CheckRun {
   return shownRun(run);
 }
 
+/** What an agent reads beside the basis of every finding (agent-surface.md section 5). */
+export const FINDING_BASIS_TEXT = 'Seen by eye. A model looked at the photo. Nothing was measured.';
+
 const orNull = (text: string | undefined): string | null => (text ? text : null);
 
 /** One finding, with where it came from. `finding` must come from `assessed(run)`. */
@@ -87,14 +91,17 @@ export function findingView(run: CheckRun, finding: Finding, project: Project | 
     kind: finding.kind,
     status: finding.status,
     status_label: STATUS_LABEL[finding.status],
-    confidence: finding.confidence,
+    // The model's own number and any figure read from a photo are not passed on. The band is the code's own rule.
+    confidence: null,
     confidence_band: confidenceBand(finding.confidence),
     severity: finding.severity,
     why: orNull(finding.why),
     reference: orNull(finding.reference),
     second_look: finding.secondLook,
-    offset_cm: finding.offsetCm ?? null,
-    direction: finding.direction ?? null,
+    offset_cm: null,
+    direction: null,
+    basis: FINDING_BASIS,
+    basis_text: FINDING_BASIS_TEXT,
     note: orNull(finding.note),
     handoff: finding.handoff ?? null,
     decision: finding.decision ? { verdict: finding.decision.verdict, at: finding.decision.at, note: finding.decision.note ?? null } : null,
@@ -301,7 +308,7 @@ export function siteStatus(project: Project, runs: CheckRun[], day: string | nul
       capped: unreviewed.length > STATUS_CAP,
       items: unreviewed.slice(0, STATUS_CAP).map((f) => ({ element_id: f.elementId, label: f.label, status: f.status, severity: f.severity, check_id: runOf(f).id, finding_n: f.n })),
     },
-    confidence: lowest,
+    confidence: null,
     confidence_basis: lowest === null ? 'No element has been judged by a model, so there is no confidence to give.' : `The lowest confidence among the ${plural(judged.length, 'element')} a model judged. Each item carries its own.`,
     handoff,
     notice: notices.length > 0 ? notices.join(' ') : null,

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CheckRun } from '../../shared/api.js';
 import { BRAND } from '../../shared/brand.js';
 import { DEMO_SPEC, demoProject } from '../../shared/demo.js';
-import { CONFIDENCE } from '../../shared/findings.js';
+import { CONFIDENCE, STATUS_LABEL } from '../../shared/findings.js';
+import { UNIT_BASIS } from '../../shared/unit/words.js';
 import { anchorLink as webAnchorLink } from '../../shared/qr/link.js';
 import { ProviderBusyError, type Provider } from '../ai/provider.js';
 import { indiaDay } from '../limits.js';
@@ -381,7 +382,19 @@ describe('ask_element', () => {
   });
 });
 
+const SEEN_BY_EYE = UNIT_BASIS.seen_by_eye.en;
+
 describe('list_checks and get_check', () => {
+  it('passes on no number and no offset from a stored finding, and still gives the band', async () => {
+    const { client, app, store } = await start();
+    const run = await postCheck(app);
+    const finding = { ...run.findings[0], status: 'shifted' as const, offsetCm: 40, confidence: 0.9 };
+    const stored: CheckRun = { ...run, id: 'shiftedshiftedshifted', findings: [finding] };
+    await store.saveRun(SESSION, JSON.parse(JSON.stringify(stored)) as CheckRun, { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const { data } = await call(client, 'get_check', { session_id: SESSION, check_id: stored.id });
+    expect(data.findings[0]).toMatchObject({ status: 'shifted', status_label: STATUS_LABEL.shifted, offset_cm: null, confidence: null, confidence_band: 'high', direction: null, basis: 'seen_by_eye' });
+  });
+
   it('returns a check finding by finding, with the photo region and drawing fields each rests on', async () => {
     const { client, app } = await start();
     const run = await postCheck(app);
@@ -413,11 +426,13 @@ describe('list_checks and get_check', () => {
       severity: 'high',
       reference: 'IS 456:2000 (plain and reinforced concrete); IS 13920:2016 (ductile detailing)',
       second_look: 'agreed',
+      confidence: null,
       offset_cm: null,
       direction: null,
+      basis: 'seen_by_eye',
+      basis_text: SEEN_BY_EYE,
       decision: null,
     });
-    expect(column.confidence).toBeCloseTo(0.85);
     expect(column.why).toMatch(/leaves the beams and slab above it without their support/);
     expect(column.handoff).toEqual(run.findings[0]?.handoff);
     expect(column.handoff.ask).toMatch(/structural engineer/);
@@ -426,13 +441,16 @@ describe('list_checks and get_check', () => {
       { type: 'drawing_schedule', project_id: 'shanti-a', element_id: 'COL-S0-C2', grid: 'C2', fields: Object.keys(element('COL-S0-C2').props) },
     ]);
 
-    expect(rail).toMatchObject({ status: 'cannot_judge', confidence_band: 'low', severity: 'medium', second_look: 'disagreed', offset_cm: null, direction: null });
+    expect(rail).toMatchObject({ status: 'cannot_judge', confidence_band: 'low', severity: 'medium', second_look: 'disagreed', confidence: null, offset_cm: null, direction: null });
     expect(rail.reference).toMatch(/IS 4912:1978/);
     expect(rail.handoff.reason).toMatch(/The two looks did not both see a deviation/);
 
-    // A clean pass: nothing to hand off, no reason, no standard, and still a confidence and sources.
-    expect(wall).toMatchObject({ status: 'as_designed', confidence: 0.95, confidence_band: 'high', severity: 'none', why: null, reference: null, handoff: null, note: 'Present.' });
-    for (const f of data.findings) expectRealSources(f.sources, run);
+    // A clean pass: nothing to hand off, no reason, no standard, no confidence number, a band and sources.
+    expect(wall).toMatchObject({ status: 'as_designed', confidence: null, confidence_band: 'high', severity: 'none', why: null, reference: null, handoff: null, note: 'Present.' });
+    for (const f of data.findings) {
+      expectRealSources(f.sources, run);
+      expect(f).toMatchObject({ confidence: null, offset_cm: null, direction: null, basis: 'seen_by_eye', basis_text: SEEN_BY_EYE });
+    }
 
     expect(data.ledger).toEqual({ model: 'scripted', mode: 'live', model_calls: 2, input_tokens: 5000, output_tokens: 500, cost_usd: run.costUsd, cost_inr: run.costInr, seconds: run.durationMs / 1000, app_version: '0.1.0' });
     expect(data.ledger.cost_usd).toBeCloseTo((5000 * 0.3 + 500 * 2.5) / 1e6, 5);
@@ -637,7 +655,7 @@ describe('site_status', () => {
     expect(data.unreviewed.items.map((i: { element_id: string }) => i.element_id)).toEqual(['COL-S0-C2', 'SLB-S1-B2', 'GRD-S1-A4-B4', 'WAL-S0-A2-A3', 'GRD-S1-C1-C2']);
     expect(data.unreviewed.items[0]).toEqual({ element_id: 'COL-S0-C2', label: 'Column C2 · ground floor', status: 'missing', severity: 'high', check_id: first.id, finding_n: 1 });
 
-    expect(data.confidence).toBe(0.7);
+    expect(data.confidence).toBeNull();
     expect(data.confidence_basis).toMatch(/lowest confidence among the 5 elements a model judged/);
     expect(data.handoff.reason).toMatch(/^4 open deviations and 1 unjudged element\./);
     expect(data.handoff.ask).toMatch(/structural engineer or the safety officer/);
@@ -699,7 +717,7 @@ describe('site_status', () => {
     const { data } = await status(client);
     expect(data.counts).toMatchObject({ elements_checked: 3, matching: 3, deviating: 0, unjudged: 0 });
     expect(data.handoff).toBeNull();
-    expect(data.confidence).toBe(0.95);
+    expect(data.confidence).toBeNull();
     expect(data.unreviewed).toEqual({ count: 0, capped: false, items: [] });
   });
 
@@ -718,7 +736,8 @@ describe('draft_issue', () => {
     expect(data).toMatchObject({ check_id: run.id, finding_n: 1, element_id: 'COL-S0-C2', element_label: 'Column C2 · ground floor', language: 'hi', written_by: 'model', model: 'scripted', saved: false, confidence_band: 'high' });
     expect(data.fields).toEqual({ title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' });
     expect(Object.keys(data.fields)).toEqual(['title', 'location', 'description', 'action']);
-    expect(data.confidence).toBe(data.finding.confidence);
+    expect(data.confidence).toBeNull();
+    expect(data.finding.confidence).toBeNull();
     expect(data.handoff).toEqual(run.findings[0]?.handoff);
     expect(data.finding).toMatchObject({ status: 'missing', severity: 'high' });
     expect(data.sources.map((s: { type: string }) => s.type)).toEqual(['site_photo', 'drawing_schedule', 'check']);
@@ -782,7 +801,7 @@ describe('daily_report', () => {
     expect(data.report.headline).toBe('Scripted headline.');
     expect(data.report.deviations).toEqual(['Scripted deviation.']);
     expect(Object.keys(data.report)).toEqual(['headline', 'safety', 'deviations', 'progress', 'actions']);
-    expect(data.confidence).toBeCloseTo(0.85);
+    expect(data.confidence).toBeNull();
     expect(data.handoff.ask).toMatch(/site engineer read it/);
     expect(data.sources).toEqual([
       { type: 'project_record', project_id: 'shanti-a', origin: 'built_in', record: '/api/projects/shanti-a' },
@@ -811,7 +830,7 @@ describe('daily_report', () => {
     await postCheck(app, SESSION, { ...META, marks: marksFor(['SLB-S1-B2', 'CHJ-S0-C2-C3']) });
     const { data } = await report(client);
     expect(data.facts).toEqual({ checks: 1, elements: 2, matched: 1, unsure: 0, flagged: 1, safety: 1, deviations: 1 });
-    expect(data.confidence).toBe(0.88);
+    expect(data.confidence).toBeNull();
     expect(data.confidence_basis).toBe('The lowest confidence among the 1 flag the report lists.');
   });
 

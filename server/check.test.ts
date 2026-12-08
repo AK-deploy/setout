@@ -79,6 +79,12 @@ describe('runCheck', () => {
     expect(result.modelFailures).toBeUndefined();
   });
 
+  it('says on every finding that it was seen by eye', async () => {
+    const r = await run(provider(answered).p, 5);
+    expect(r.findings).toHaveLength(5);
+    for (const f of r.findings) expect(f.basis).toBe('seen_by_eye');
+  });
+
   it('passes the purpose of each look', async () => {
     const { p, seen } = provider((items, _call, purpose) =>
       purpose === 'first_look' ? { findings: items.map((i) => ({ mark: i.target.mark.n, status: i.target.mark.n === 1 ? 'shifted' : 'as_designed', confidence: 0.9, offset_cm: 5, direction: 'left', note: '' })) } : answered(items),

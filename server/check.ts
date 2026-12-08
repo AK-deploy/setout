@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CheckMeta, CheckRun, ModelFailureCount, Usage } from '../shared/api.js';
 import type { Finding, SecondLook } from '../shared/findings.js';
-import { type Judgement, type MarkedElement, readJudgements, toFinding } from '../shared/repair.js';
+import { FINDING_BASIS, type Judgement, type MarkedElement, readJudgements, toFinding } from '../shared/repair.js';
 import type { Project } from '../shared/types.js';
 import { type LookItem, NO_USAGE, type Provider, addUsage, failureOf } from './ai/provider.js';
 import { toInr } from './ai/prices.js';
@@ -169,7 +169,7 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
     if (failed > 0) warnings.push(`${failed} second look${failed === 1 ? '' : 's'} did not finish; any flag that depended on ${failed === 1 ? 'it' : 'them'} is shown as “Cannot judge”.`);
   }
 
-  const findings: Finding[] = marked.map((me) => toFinding(me, judgements.get(me.mark.n), looks.get(me.mark.n) ?? 'none'));
+  const findings: Finding[] = marked.map((me) => ({ ...toFinding(me, judgements.get(me.mark.n), looks.get(me.mark.n) ?? 'none'), basis: FINDING_BASIS }));
   const unanswered = findings.filter((f) => f.status === 'not_assessed').length;
   if (unanswered > 0) warnings.push(`${unanswered} element${unanswered === 1 ? ' was' : 's were'} not answered and ${unanswered === 1 ? 'is' : 'are'} shown as “not assessed”.`);
 
