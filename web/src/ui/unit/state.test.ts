@@ -6,9 +6,9 @@ import { decideUnit } from '../../../../shared/unit/compare';
 import { readPlate } from '../../../../shared/unit/plate';
 import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY_HIDDEN, REPLY_SIZE } from '../../../../shared/unit/replies';
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
-import { UNIT_WORDS } from '../../../../shared/unit/words';
+import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
-import { answerProposal, decidedWord, dropOff, isOpen, nearestRows, retakePath, screenOf } from './state';
+import { answerProposal, decidedWord, dropOff, isOpen, nearestRows, plateHalf, retakePath, screenOf } from './state';
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -170,5 +170,47 @@ describe('the retake link', () => {
 
   it('is undefined when neither is known', () => {
     expect(retakePath(oneCharacter({ place: noSheet }))).toBeUndefined();
+  });
+});
+
+describe('the plate half under a cannot place', () => {
+  it('no sheet in the photo: the unit the plate named, its order line and its planned pad', () => {
+    const half = plateHalf(checkOf(REPLY_CH02, noSheet));
+    expect(half?.en).toBe('Plate: CH-02, matches PO 1045 line 3. CH-02 is planned for pad P-2, Level 4.');
+    expect(half?.hi).toBe('प्लेट: CH-02, PO 1045 लाइन 3 से मेल खाती है। CH-02 का प्लान पैड P-2, लेवल 4 पर है।');
+  });
+
+  it('a plate that was hidden: its own outcome and reason', () => {
+    const half = plateHalf(checkOf(REPLY_HIDDEN, noSheet));
+    expect(half?.en).toBe('Cannot read the plate. Last characters hidden.');
+    expect(half?.hi).toBe('प्लेट पढ़ी नहीं जा सकी। आख़िरी अक्षर ढके हैं।');
+  });
+
+  it('a device on no order: the sentence that no line has it', () => {
+    expect(plateHalf(checkOf(REPLY_DEVICE, noSheet))).toEqual(UNIT_WORDS.noLine);
+  });
+
+  it('no plate part asked, or the plate still being read: nothing is said about the plate', () => {
+    expect(plateHalf(checkOf({ status: 'not_asked' }, noSheet, undefined, { outcome: null }))).toBeUndefined();
+    expect(plateHalf(checkOf({ status: 'reading' }, noSheet))).toBeUndefined();
+  });
+
+  it('a plate the model did not answer: Not assessed and its reason', () => {
+    expect(plateHalf(checkOf({ status: 'not_assessed', reason: 'no_model' }, noSheet))?.en).toMatch(/^Not assessed\. /);
+  });
+});
+
+describe('what a pad page lists', () => {
+  const empty = checkOf({ status: 'not_asked' }, placedAt('P-3', 3), 'P-3', { outcome: null });
+
+  it('the unit, its order, its delivery and its submittal, in that order', () => {
+    const rows = unitSentences(empty).plannedList;
+    expect(rows.map((r) => r.label.en)).toEqual(['Unit', 'Order', 'Delivery', 'Submittal']);
+    expect(rows.map((r) => r.value.en)).toEqual(['G-01, generator', 'PO 1052 line 1', 'D-017, booked 16 Dec', 'approved, revision A']);
+  });
+
+  it('and the same in Hindi', () => {
+    const rows = unitSentences(empty).plannedList;
+    expect(rows.map((r) => r.value.hi)).toEqual(['G-01, जनरेटर', 'PO 1052 लाइन 1', 'D-017, 16 दिसंबर को बुक', 'मंज़ूर, रिविज़न A']);
   });
 });

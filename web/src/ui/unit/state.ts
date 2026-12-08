@@ -1,7 +1,7 @@
 import type { Pair } from '../../../../shared/words';
 import { openProposals } from '../../../../shared/unit/proposals';
 import type { Proposal, UnitCheck } from '../../../../shared/unit/types';
-import { unitSentences } from '../../../../shared/unit/words';
+import { UNIT_WORDS, sideAnswer, unitSentences, type Said } from '../../../../shared/unit/words';
 import { paths } from '../../lib/router';
 
 /**
@@ -91,4 +91,41 @@ export function nearestRows(check: UnitCheck): NearestRow[] {
 export function retakePath(check: Pick<UnitCheck, 'projectId' | 'anchorId' | 'place'>): string | undefined {
   const sheet = check.anchorId ?? check.place.sheet;
   return sheet === undefined ? undefined : paths.units(check.projectId, sheet);
+}
+
+/**
+ * The plate half under a place that cannot be stated: what the plate said, as far as it was answered. A unit that was
+ * identified gets the sentence of its order line and its planned pad; a plate that could not be read gets its own
+ * outcome and reason; a device on no order gets the sentence that no line has it; a side answer gets its English
+ * sentence; a plate the model did not answer gets 'Not assessed' and its reason. Undefined when no plate part was
+ * asked or it is still being read, and when the place was stated (the plate then has its own screen).
+ */
+export function plateHalf(check: UnitCheck): Said | undefined {
+  const s = unitSentences(check);
+  switch (check.outcome) {
+    case 'cannot_place':
+      return s.plateLine;
+    case 'cannot_read_plate': {
+      if (s.outcome === undefined || s.reason === undefined) throw new Error('The unit check says the plate cannot be read but holds no outcome and reason, so its plate half cannot be written.');
+      return { en: `${s.outcome.en}. ${s.reason.en}`, hi: `${s.outcome.hi}। ${s.reason.hi}` };
+    }
+    case 'on_no_order':
+      return UNIT_WORDS.noLine;
+    case 'model_only':
+    case 'no_planned_pad':
+      return sideAnswer(check);
+    case 'right_unit_right_place':
+    case 'right_model_planned_elsewhere':
+      return undefined;
+    case null: {
+      const said = s.notAssessed;
+      if (said === undefined) return undefined;
+      if (said.why === undefined) return said.lead;
+      if (said.why.englishOnly === true) {
+        const en = `${said.lead.en}. ${said.why.en}`;
+        return { en, hi: en, englishOnly: true };
+      }
+      return { en: `${said.lead.en}. ${said.why.en}`, hi: `${said.lead.hi}। ${said.why.hi}` };
+    }
+  }
 }

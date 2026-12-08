@@ -6,11 +6,12 @@ import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import type { Pair } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { Answer, FailureState, LoadingState, NotFoundState, StateMessage, StatePage, usePageTitle } from '../kit';
+import { Answer, FailureState, LoadingState, NotFoundState, StatePage, usePageTitle } from '../kit';
 import { PlannedList, ScenePicture, UnitShell } from './parts';
 import { screenOf } from './state';
 import { UnitAnswer } from './UnitAnswer';
 import { CannotRead, NoOrder, NotAssessed, SideAnswer } from './UnitNoMatch';
+import { CannotPlace, PadPlanned } from './UnitPlace';
 import { unitApi } from './unitApi';
 
 /** The page asks again this often while the plate is being read. The server settles a read that hangs, so the asking ends. */
@@ -94,9 +95,9 @@ function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (ch
     case 'side':
       return <SideAnswer check={check} />;
     case 'cannotPlace':
+      return <CannotPlace check={check} />;
     case 'pad':
-      // Their own screens come with the tasks that follow; until then the outcome and its sentence say what the record holds.
-      return <Stated check={check} />;
+      return <PadPlanned check={check} />;
   }
 }
 
@@ -123,20 +124,6 @@ function Reading({ check }: { check: UnitCheckRecord }) {
       ) : null}
       <ScenePicture check={check} alt={w(UNIT_WORDS.unitCheck)} />
       <LoadingState />
-    </UnitShell>
-  );
-}
-
-/** The outcome word and its sentence, as the record holds them, for the states whose screens are made by later tasks. */
-function Stated({ check }: { check: UnitCheckRecord }) {
-  const { w } = useT();
-  const s = unitSentences(check);
-  const what = s.outcome ?? s.notAssessed?.lead ?? s.placeLine ?? UNIT_WORDS.unitCheck;
-  const why = s.sentence ?? s.notAssessed?.why;
-  const englishOnly = s.sentence === undefined && s.notAssessed?.why?.englishOnly === true;
-  return (
-    <UnitShell check={check}>
-      <StateMessage what={w(what)} {...(why ? { todo: <span {...(englishOnly ? { lang: 'en' } : {})}>{w(why)}</span> } : {})} />
     </UnitShell>
   );
 }
