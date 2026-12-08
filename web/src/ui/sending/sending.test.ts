@@ -1,6 +1,6 @@
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import { MESSAGE_WORDS, issueMessage, limitsLine, messageDate, simulatedLine } from '../../../../shared/messages';
@@ -12,6 +12,7 @@ import { IssuePage, composeIssue, type IssueReply } from './IssuePage';
 import { checkSending, reportAsked, sendingLinks } from './links';
 import { ReportPage, composeReport, type ReportReply } from './ReportPage';
 import { markSent, recordOpened, sentRecord } from './sent';
+import { SentLines, SentPage } from './SentPage';
 import { clockOf, localDay } from './when';
 
 describe('links', () => {
@@ -230,6 +231,13 @@ const RUN = {
   anchorId: 'P1',
   source: 'virtual',
   mode: 'live',
+  width: 1200,
+  height: 900,
+  marks: [
+    { n: 19, elementId: 'B3', box: [0.55, 0.3, 0.58, 0.37], hull: [[0.55, 0.3], [0.58, 0.3], [0.58, 0.37], [0.55, 0.37]], area: 0.02, depth: 10 },
+    { n: 68, elementId: 'C2', box: [0.2, 0.2, 0.3, 0.25], hull: [[0.2, 0.2], [0.3, 0.2], [0.3, 0.25], [0.2, 0.25]], area: 0.005, depth: 8 },
+  ],
+  images: { photo: '/api/checks/k3f9a2c71d0e4b86a5c1/image/photo', design: '/api/checks/k3f9a2c71d0e4b86a5c1/image/design' },
   findings: [F19, F68],
 } as unknown as CheckRun;
 const REPLY: IssueReply = {
@@ -502,5 +510,90 @@ describe('before the report arrives', () => {
     expect(markup).toContain('<select name="crew"');
     expect(markup).toContain('class="state"');
     expect(markup).not.toContain('<footer');
+  });
+});
+
+describe('the sent state', () => {
+  const sent = (lang: UiLanguage = 'en', extra: Partial<Parameters<typeof SentPage>[0]> = {}, n = 19, run: CheckRun = RUN) => render(h(SentPage, { run, n, place: 'P1 front, left corner', ...extra }), lang);
+  const lines = (markup: string) => /<div class="sd-state">([\s\S]*?)<\/div>/.exec(markup)?.[1] ?? '';
+
+  beforeAll(() => {
+    // The decided line says the clock only on the day of the decision.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 8, 18, 0));
+    recordOpened(RUN.id, 19, new Date(2026, 11, 8, 15, 47));
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
+  it('says what the product knows', () => {
+    const markup = sent();
+    const strip = /<nav class="strip"[\s\S]*?<\/nav>/.exec(markup)?.[0] ?? '';
+    expect(strip.match(/<a /g)).toHaveLength(2);
+    expect(/<a [^>]*aria-current="true"[^>]*><span>19<\/span>/.test(strip)).toBe(true);
+    expect(markup).toContain('<h1 class="name">Column B3</h1>');
+    expect(markup).toContain('<p class="q">second floor</p>');
+    expect(markup).toContain('<p class="outcome">Not built</p>');
+    const conf = /<p class="conf">([^<]*)<\/p>/.exec(markup)?.[1] ?? '';
+    expect(conf).toBe('Confidence high: seen by eye, two looks agree.');
+    expect(conf).not.toMatch(/\d/);
+    const state = lines(markup);
+    expect(state).toContain('Confirmed 3:41 pm');
+    expect(state).toContain('WhatsApp opened with the message 3:47 pm.');
+    expect(state).toMatch(/<button type="button" class="btn-text">Mark as sent<\/button>/);
+  });
+
+  it('never says the message was sent', () => {
+    const markup = sent();
+    expect(lines(markup).replace('Mark as sent', '')).not.toMatch(/\bsent\b/i);
+    expect(markup.replace('Mark as sent', '').replace('phone sd-sent', 'phone')).not.toMatch(/\bsent\b/i);
+    const hi = sent('hi');
+    expect(hi).toContain('पुष्टि हुई, 3:41 pm');
+    expect(hi).toContain('3:47 pm पर WhatsApp मैसेज के साथ खुला।');
+    expect(hi).toContain('भेजा हुआ मार्क करें');
+  });
+
+  it('leaves out the confirmed line when the finding is not confirmed', () => {
+    const run = { ...RUN, findings: [{ ...F19, decision: undefined }, F68] } as unknown as CheckRun;
+    const state = lines(sent('en', {}, 19, run));
+    expect(state).not.toMatch(/Confirmed/);
+    expect(state).toContain('WhatsApp opened with the message 3:47 pm.');
+  });
+
+  it('where it leads: the next finding, then the day report', () => {
+    const first = sent().match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '';
+    expect(first.match(/<a /g)).toHaveLength(1);
+    expect(first).toMatch(/<a [^>]*class="btn"[^>]*href="\/checks\/k3f9a2c71d0e4b86a5c1\?n=68"[^>]*>Next: 68<\/a>|<a [^>]*href="\/checks\/k3f9a2c71d0e4b86a5c1\?n=68"[^>]*class="btn"[^>]*>Next: 68<\/a>/);
+    recordOpened(RUN.id, 68, new Date(2026, 11, 8, 15, 50));
+    const last = sent('en', {}, 68).match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '';
+    expect(last.match(/<a /g)).toHaveLength(1);
+    expect(last).toContain(`href="/checks?report=${RUN.projectId}"`);
+    expect(last).toContain('>Day report<');
+  });
+
+  it('states nothing without a record', () => {
+    const other = { ...RUN, id: 'unrecorded' } as CheckRun;
+    expect(sent('en', {}, 19, other)).toBe('');
+    expect(render(h(SentLines, { run: other, n: 19 }))).toBe('');
+  });
+
+  it('shows the caller\'s own head in place of the four lines', () => {
+    const markup = sent('en', { head: h('p', { className: 'mine' }, 'The open finding') });
+    expect(markup).toContain('<p class="mine">The open finding</p>');
+    expect(markup).not.toContain('class="outcome"');
+    expect(markup).not.toContain('class="name"');
+  });
+
+  it('gives the not-found state for a finding that is not there', () => {
+    expect(sent('en', {}, 7)).not.toContain('sd-state');
+  });
+
+  it('says it was marked, by the person, and offers no button then', () => {
+    markSent(RUN.id, 19, new Date());
+    const state = lines(sent());
+    expect(state).toContain('Marked as sent by you.');
+    expect(state).not.toContain('<button');
+    expect(lines(sent('hi'))).toContain('आपने इसे भेजा हुआ मार्क किया।');
   });
 });
