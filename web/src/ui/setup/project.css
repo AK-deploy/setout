@@ -31,7 +31,8 @@
 .rd .wide-side { overflow: hidden; padding: 10px 0 12px; }
 .rd-list { flex: 1; min-height: 0; overflow: auto; }
 
-.rd-head { font-size: var(--fs-answer); font-weight: 700; line-height: 1.2; padding: 0 var(--side) 2px; }
+.rd-head { font-size: var(--fs-answer); font-weight: 700; line-height: 1.2; }
+.wide .rd-head { padding: 0 var(--side) 2px; }
 .rd-group { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; padding: 4px var(--side) 0; }
 
 .wide .rd-row { grid-template-columns: 176px 254px 1fr; column-gap: 10px; align-items: center; min-height: 27px; padding: 0 var(--side); font-size: var(--fs-q); line-height: 1.3; }
@@ -107,3 +108,7 @@
 .wide .pj-form { grid-template-columns: 1fr 1fr; }
 .wide .pj-side-title { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; padding: 26px var(--side) 6px; }
 .pj .wide-side { padding-top: 26px; }
+
+/* the page: the form holds the right column, so the foot stays at the bottom */
+.rd-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.rd-head { padding: 12px var(--side) 4px; }

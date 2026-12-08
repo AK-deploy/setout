@@ -1,6 +1,8 @@
 import type { AnchorPlacement } from '../../../shared/api';
-import { DEMO_SPEC } from '../../../shared/demo';
 import { type FrameSpec, type ScaffoldFace, SpecError, validateSpec } from '../../../shared/frame';
+import type { DrawingReading, FieldKey } from '../../../shared/reading';
+import { plain } from '../../../shared/words';
+import { ROW_ORDER } from '../ui/setup/reader';
 
 /** The project form as the person types it: millimetres as on the drawings, kept as text until checked. */
 export interface SpecForm {
@@ -22,34 +24,79 @@ export interface SpecForm {
   castStoreys: string;
   columnsAbove: boolean;
   brickworkStoreys: string;
-  edgeProtection: boolean;
-  scaffold: ScaffoldFace;
+  edgeProtection: '' | 'yes' | 'no';
+  scaffold: ScaffoldFace | '';
   anchors: AnchorPlacement[];
 }
 
+/** A form with nothing in it: no value, no fact chosen, no sheet. Nothing here is the sample project's. */
 export const BLANK_FORM: SpecForm = {
   name: '',
   place: '',
-  baysX: '3600, 4200, 3600',
-  baysZ: '4000, 4500',
-  storeys: '4',
-  storeyHeight: '3000',
-  plinth: '450',
-  columnX: '230',
-  columnZ: '450',
-  beamWidth: '230',
-  beamDepth: '450',
-  slab: '125',
-  concreteGrade: 'M25',
-  steelGrade: 'Fe 500D',
-  columnBars: DEMO_SPEC.columnBars,
-  castStoreys: '2',
-  columnsAbove: true,
-  brickworkStoreys: '1',
-  edgeProtection: true,
-  scaffold: 'none',
-  anchors: [{ node: 'A1', face: 'south', height: 1.2 }],
+  baysX: '',
+  baysZ: '',
+  storeys: '',
+  storeyHeight: '',
+  plinth: '',
+  columnX: '',
+  columnZ: '',
+  beamWidth: '',
+  beamDepth: '',
+  slab: '',
+  concreteGrade: '',
+  steelGrade: '',
+  columnBars: '',
+  castStoreys: '',
+  columnsAbove: false,
+  brickworkStoreys: '',
+  edgeProtection: '',
+  scaffold: '',
+  anchors: [],
 };
+
+/** Where the draft of this page is kept. The draft of the old page ('draftProject') has other fields: it is removed when the page opens and never read. */
+export const DRAFT_KEY = 'draftProject2';
+
+/** What is still missing from a form before a project can be saved. */
+export type FormGap = FieldKey | 'name' | 'castStoreys' | 'brickworkStoreys' | 'edgeProtection' | 'scaffold' | 'anchors';
+
+/** The gaps of a form, in the order a person fills it: the name, the thirteen values, the four facts, the sheets. */
+export function gapsOf(form: SpecForm): FormGap[] {
+  const gaps: FormGap[] = [];
+  if (form.name.trim().length < 2) gaps.push('name');
+  for (const key of ROW_ORDER) if (form[key].trim() === '') gaps.push(key);
+  if (form.castStoreys.trim() === '') gaps.push('castStoreys');
+  if (form.brickworkStoreys.trim() === '') gaps.push('brickworkStoreys');
+  if (form.edgeProtection === '') gaps.push('edgeProtection');
+  if (form.scaffold === '') gaps.push('scaffold');
+  if (form.anchors.length === 0) gaps.push('anchors');
+  return gaps;
+}
+
+/**
+ * The form after a reading: every field the reading holds replaces the form's value; a value the drawing did not give keeps
+ * what the person had typed (nothing, when nothing); the title becomes the name only while the name is empty.
+ */
+export function formOfReading(form: SpecForm, reading: DrawingReading): SpecForm {
+  const next: SpecForm = { ...form };
+  const missing = new Set<FieldKey>(reading.missing);
+  for (const field of reading.fields) if (!missing.has(field.key)) next[field.key] = field.value;
+  const title = plain(reading.title).trim().slice(0, 80);
+  if (form.name.trim() === '' && title !== '') next.name = title;
+  return next;
+}
+
+/**
+ * The one rule of the blocked save: 'need' while a value still needs the person, else the first gap, else 'problem' when the
+ * numbers do not make a building, else nothing, and the project can be saved.
+ */
+export function saveBlock(form: SpecForm, need: readonly FieldKey[], problem: string | undefined): { key: 'need' | FormGap | 'problem' } | undefined {
+  if (need.length > 0) return { key: 'need' };
+  const [gap] = gapsOf(form);
+  if (gap !== undefined) return { key: gap };
+  if (problem !== undefined) return { key: 'problem' };
+  return undefined;
+}
 
 export class FormError extends Error {}
 
@@ -78,6 +125,8 @@ function count(text: string, what: string): number {
 
 /** The spec the form describes. Throws a FormError or SpecError with a message to show. */
 export function toSpec(form: SpecForm): FrameSpec {
+  // A fault of the caller, which asks gapsOf first. Never shown.
+  if (form.edgeProtection === '' || form.scaffold === '') throw new Error('toSpec needs a form with no gap.');
   const storeys = count(form.storeys, 'Number of storeys');
   if (storeys < 1 || storeys > 8) throw new FormError('Number of storeys must be between 1 and 8.');
   const spec: FrameSpec = {
@@ -89,17 +138,18 @@ export function toSpec(form: SpecForm): FrameSpec {
     beam: { width: mm(form.beamWidth, 'Beam width'), depth: mm(form.beamDepth, 'Beam depth') },
     slabThickness: mm(form.slab, 'Slab thickness'),
     wallThickness: 0.23,
-    concreteGrade: form.concreteGrade.trim() || 'M25',
-    steelGrade: form.steelGrade.trim() || 'Fe 500D',
-    columnBars: form.columnBars.trim() || 'As per schedule',
-    columnTies: DEMO_SPEC.columnTies,
-    beamBars: DEMO_SPEC.beamBars,
-    slabBars: DEMO_SPEC.slabBars,
+    concreteGrade: form.concreteGrade.trim(),
+    steelGrade: form.steelGrade.trim(),
+    columnBars: form.columnBars.trim(),
+    // The form does not ask for these three, and the sample project's bars are not this project's.
+    columnTies: '',
+    beamBars: '',
+    slabBars: '',
     stage: {
       castStoreys: count(form.castStoreys, 'Storeys cast'),
       columnsAbove: form.columnsAbove,
       brickworkStoreys: count(form.brickworkStoreys, 'Storeys with brickwork'),
-      edgeProtection: form.edgeProtection,
+      edgeProtection: form.edgeProtection === 'yes',
       scaffold: form.scaffold,
       proppedBays: [],
     },

@@ -59,3 +59,27 @@ export const PLAN_WORDS = {
   of: ['{n} of {total}', '{total} में से {n}'],
   columnsAbove: ['Columns of the next storey are cast', 'अगली मंज़िल के कॉलम ढल चुके हैं'],
 } as const satisfies Record<string, Two>;
+
+/** The new project page: the values step, the sheets step and the save. {n}, {total}, {model}, {s} and {inr} are filled by the screen. */
+export const NEW_WORDS = {
+  title: ['New project', 'नया प्रोजेक्ट'],
+  need: ['{n} of {total} values need you', '{total} में से {n} वैल्यू आपको देखनी हैं'],
+  needOne: ['1 of {total} values needs you', '{total} में से 1 वैल्यू आपको देखनी है'],
+  read: ['{n} of {total} read.', '{total} में से {n} पढ़े गए।'],
+  chains: ['Both bay chains add up.', 'दोनों बे चेन का जोड़ सही है।'],
+  compare: ['Still compare it with the sheet.', 'फिर भी शीट से मिलाएँ।'],
+  next: ['Where the QR sheets go', 'QR शीट कहाँ लगेंगी'],
+  stillNeed: ['{n} values still need you', '{n} वैल्यू अभी आपको देखनी हैं'],
+  stillNeedOne: ['1 value still needs you', '1 वैल्यू अभी आपको देखनी है'],
+  run: ['Read by {model} in {s} s for {inr}.', '{model} ने {s} s में {inr} में पढ़ा।'],
+  unsaved: ['Nothing is saved until you save.', 'आपके सेव करने तक कुछ सेव नहीं होता।'],
+  name: ['Project name', 'प्रोजेक्ट का नाम'],
+  place: ['Place', 'जगह'],
+  link: ['Anyone with a sheet’s link can open the model.', 'जिसके पास शीट का लिंक है, वह मॉडल खोल सकता है।'],
+  save: ['Save and get the QR sheets', 'सेव करें और QR शीट लें'],
+  saving: ['Saving…', 'सहेज रहे हैं…'],
+  back: ['Back', 'वापस'],
+  notBuilding: ['The numbers do not make a building', 'ये आँकड़े इमारत नहीं बनाते'],
+  sheets: ['QR sheets', 'QR शीट'],
+  noConnection: ['No connection.', 'कनेक्शन नहीं है।'],
+} as const satisfies Record<string, Two>;
