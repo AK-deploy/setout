@@ -1,0 +1,50 @@
+/* the result of a check on a laptop: the frame, the header of the picture pane, the list rows and the scorecard.
+   Every rule carries a class of this sheet, so it wins over system.css without relying on the order of the sheets. */
+
+/* the right column scrolls on a short window; nothing is cut off */
+.wx-result .wide-side { padding: 4px 0 8px; }
+.wide.wx .answer { margin: 0; line-height: 1.15; }
+.wide.wx .rest { line-height: 1.3; }
+.wide.wx:lang(hi) .answer { line-height: 1.15; }
+
+/* header of the picture pane: project, place, language, on one line */
+.hdr.wx-hdr { flex: none; height: 40px; padding: 0 24px; display: flex; align-items: center; gap: 18px; }
+.wx-hdr .hdr-proj { font-weight: 600; }
+.wx-hdr .lang { margin: 0 -10px 0 auto; }
+.wide .wx-hdr .lang a { min-height: 40px; }
+
+/* under the band: how the picture was made */
+.wx-under { padding: 4px var(--side) 0; }
+
+/* list rows: the key plan 56 px, the selected one reversed */
+.wide.wx .list-head { padding: 2px calc(var(--side) + 66px) 0 var(--side); line-height: 1.2; }
+.wide.wx .row { grid-template-columns: 36px 1fr 56px; min-height: 56px; padding: 0 var(--side); align-items: center; }
+.wide.wx .row .plate { margin: 0; }
+.wide.wx .row-main { line-height: 1.18; }
+.wide.wx:lang(hi) .row-main { line-height: 1.24; }
+.wide.wx .row-what { display: inline; line-height: 1.18; }
+.wide.wx .row-where { display: inline; margin-left: 8px; line-height: 1.18; }
+.wide.wx .row-out { line-height: 1.18; }
+.wide.wx:lang(hi) .row-what, .wide.wx:lang(hi) .row-where, .wide.wx:lang(hi) .row-out { line-height: 1.24; }
+.wide.wx .row-plan { padding: 0; }
+.wide.wx .row-plan svg { background: var(--paper); }
+.wide.wx .row[aria-current] { background: var(--ink); color: var(--paper); }
+.wide.wx .row[aria-current] .row-where, .wide.wx .row[aria-current] .row-conf { color: var(--paper); }
+.wide.wx .row[aria-current] .plate { outline: 2px solid var(--paper); outline-offset: -1px; }
+
+/* the list takes the room it needs; with many rows it scrolls inside itself and what is open below stays in view */
+.wx-rows { flex: 0 1 auto; min-height: 120px; overflow-y: auto; }
+.wx-rows .more { padding: 0 var(--side); }
+
+/* scorecard: a real table, a miss drawn like a catch */
+.wx-score { padding: 4px var(--side) 0; }
+.wx-score + .wide-act { padding-top: 8px; }
+.wx-score h2 { font-size: var(--fs-name); font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
+.wx-score .tbl th, .wx-score .tbl td { height: 28px; }
+.wx-score .tbl tbody th { font-size: 17px; }
+.wx-score .tbl td.n { width: 64px; text-align: right; font-size: var(--fs-name); font-weight: 600; }
+.wx-score .tbl .plate { margin-left: 6px; height: 26px; min-width: 32px; font-size: 17px; vertical-align: middle; }
+.wx-score .tbl tr.note td { padding: 4px 9px; line-height: 1.25; }
+.wx-score .tbl tr.note li + li { margin-top: 3px; }
+.wx-score .tbl tr.note b { font-weight: 600; }
+.wide.wx .wide-act .q { margin-left: 4px; }

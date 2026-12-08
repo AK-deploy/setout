@@ -6,6 +6,7 @@ export * from './text';
 export { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind } from './parts';
 export { FindingBody } from './FindingBody';
 export { ResultPhone } from './ResultPhone';
+export { ResultWide } from './ResultWide';
 export { ScorePhone, ScoreTable } from './Scorecard';
 export { footPlan } from './decide';
 export type { Act, FootPlan } from './decide';

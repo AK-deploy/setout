@@ -1,9 +1,7 @@
-import { useState, type ReactNode } from 'react';
-import { BRAND } from '../../../../shared/brand';
+import type { ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import type { Project } from '../../../../shared/types';
 import { WORDS } from '../../../../shared/words';
-import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { paths } from '../../lib/router';
 import { Answer, Button, cx, FootBand, Header, ListHead, Notice, PhonePage } from '../kit';
@@ -11,18 +9,8 @@ import { LineSwatch } from '../draw';
 import { againPath, findingPath, mainStep, notAssessedWhy, reportPath, resultOf, sheetName } from './model';
 import type { JustMade } from './just-made';
 import { ScorePhone } from './Scorecard';
-import { NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind } from './parts';
+import { NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind, useSavePicture } from './parts';
 import { allChecks, checkAnother, dayReport, howToConnect, needWords, nextWords, restWords, savePicture } from './text';
-
-/** Keeps the picture of a check on the device: the stored picture, as a file. A failed load is the caller's to show. */
-async function savePhoto(run: CheckRun): Promise<void> {
-  const url = await api.image(run.images.photo);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${BRAND.slug}-${run.projectId}-${run.anchorId}.jpg`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
 
 /**
  * The result of one check on a phone: the answer, the picture with its limits, the list worst first, and the one
@@ -39,7 +27,6 @@ export function ResultPhone(props: {
 }) {
   const { run, project, base, made, reportReady, connectTo, notice } = props;
   const { t, w, lang } = useT();
-  const [saveFailure, setSaveFailure] = useState<string | undefined>();
   const view = resultOf(run);
   const step = mainStep(view);
   const hrefFor = (n: number) => findingPath(base, n);
@@ -51,13 +38,7 @@ export function ResultPhone(props: {
   const scored = run.source === 'virtual' && !noModel ? made?.score : undefined;
   const headline = noModel ? w(WORDS.noModelHead) : needWords(view.counts.needPerson, view.counts.total, lang);
 
-  const save = () => {
-    setSaveFailure(undefined);
-    savePhoto(run).catch((failure: unknown) => {
-      if (!(failure instanceof Error)) throw failure;
-      setSaveFailure(failure.message);
-    });
-  };
+  const { save, failure: saveFailure } = useSavePicture(run);
 
   let main: ReactNode;
   switch (step.kind) {

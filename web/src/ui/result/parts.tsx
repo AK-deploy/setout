@@ -1,8 +1,10 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { BRAND } from '../../../../shared/brand';
 import type { CheckRun } from '../../../../shared/api';
 import { needsPerson, type Finding } from '../../../../shared/findings';
 import { isEquipmentKind, type Project } from '../../../../shared/types';
 import { kindCount, WORDS } from '../../../../shared/words';
+import { api } from '../../lib/api';
 import { Link } from '../../lib/router';
 import { useT } from '../../lib/i18n';
 import { Button, cx, ListRow, More, Plate, QuietLine, rupees, seconds } from '../kit';
@@ -12,6 +14,29 @@ import { findingNames, sheetName, type notAssessedWhy, type ResultView } from '.
 import type { JustMade } from './just-made';
 import { byKindWords, decidedWords, hiddenNote, leftOutNote, noModelAlt, picAlt, shortConfidence } from './text';
 import './result.css';
+
+/** Keeps the picture of a check on the device: the stored picture, as a file. A failed load is the caller's to show. */
+async function savePhoto(run: CheckRun): Promise<void> {
+  const url = await api.image(run.images.photo);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${BRAND.slug}-${run.projectId}-${run.anchorId}.jpg`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Saving the picture of a check: the action, and the reason it failed when it did. Phone and laptop share it. */
+export function useSavePicture(run: CheckRun): { save: () => void; failure: string | undefined } {
+  const [failure, setFailure] = useState<string | undefined>();
+  const save = () => {
+    setFailure(undefined);
+    savePhoto(run).catch((reason: unknown) => {
+      if (!(reason instanceof Error)) throw reason;
+      setFailure(reason.message);
+    });
+  };
+  return { save, failure };
+}
 
 /** One row of the list of a check: the plate, what and where, the outcome, the model's number or the decision, and the key plan. */
 export function FindingRow(props: { finding: Finding; project?: Project; to: string; current?: boolean }) {
