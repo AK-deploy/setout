@@ -33,3 +33,7 @@ export type { RingThumbProps } from './RingThumb';
 export { EVIDENCE_REACH, evidenceWindow } from './evidence';
 export { EvidencePicture, SiteDrawingSwitch } from './EvidencePicture';
 export type { EvidencePictureProps, EvidenceState, SiteDrawingSwitchProps } from './EvidencePicture';
+export { dimensionChain, chainWords } from './chain';
+export type { ChainBubble, ChainFigure, ChainGap, ChainGeometry, ChainLine, ChainOptions, ChainOverall, ChainState, ChainWords } from './chain';
+export { DimensionChain } from './DimensionChain';
+export type { DimensionChainProps } from './DimensionChain';

@@ -38,3 +38,8 @@
 .draw-crop img { display: block; position: absolute; }
 .draw-crop svg { position: absolute; inset: 0; display: block; }
 .draw-crop-tab { position: absolute; left: 0; top: 0; padding: 0 8px; background: var(--paper); font-size: 17px; font-weight: 600; line-height: 1.4; }
+
+/* the dimension chain: ink lines and bubbles, the open gap in red pen */
+.ch-line { stroke: var(--ink); stroke-width: 1.5px; }
+.ch-bubble { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5px; }
+.ch-gap { stroke: var(--pen); stroke-width: 3px; stroke-dasharray: 7 5; }
