@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Anchor, Project } from '../../../shared/types';
-import { DesignScenes, capture } from '../check/capture';
+import { type Capture, DesignScenes, capture } from '../check/capture';
 import { SCOPES, type Scope } from '../../../shared/check/marks';
 import { CameraRefused, type CameraRefusal, type CheckProblem, cameraRefusal, problemOf } from '../check/problem';
 import { sendCheck } from '../check/run';
@@ -15,7 +15,7 @@ import { type Corners, type Intrinsics, type Pose, focalFromCorners, focalFromPl
 import { anchorLink, readAnchorLink } from '../../../shared/qr/link';
 import { WORDS } from '../../../shared/words';
 import type { QrReply, QrRequest } from '../qr/worker';
-import { buildElements, designLights, designMaterials, disposeTree } from '../scene/build';
+import { designOverlay, tokenColours } from '../scene/lines';
 import { Button, FootBand, Header, LoadingState, PhonePage, StatePage, StateMessage, useFrame } from './kit';
 import { LiveBand, type Lock } from './capture/LiveBand';
 import { LiveStart } from './capture/LiveStart';
@@ -35,8 +35,8 @@ interface DeviceOrientationWithPermission {
 
 interface Session {
   stop(): void;
-  /** The current frame and pose, ready to be checked. Undefined when there is no lock. */
-  snapshot(scope: Scope, storey: number | 'all'): ReturnType<typeof capture> | undefined;
+  /** The current frame and pose, ready to be checked, and the same frame with the design drawn on it. Undefined when there is no lock. */
+  snapshot(scope: Scope, storey: number | 'all'): { capture: Capture; still: HTMLCanvasElement } | undefined;
 }
 
 interface Callbacks {
@@ -62,10 +62,8 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
   renderer.setSize(width, height, false);
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  scene.add(...designLights());
-  const materials = designMaterials(0.55);
-  const model = buildElements(project.elements, materials);
-  scene.add(model);
+  const overlay = designOverlay(project.elements, tokenColours());
+  scene.add(overlay.object);
   const designs = new DesignScenes(project);
 
   const savedFocal = recall<number>('focal');
@@ -76,6 +74,14 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
   const near = 0.03 * anchor.scaleDown;
   const far = 400 * Math.max(1, anchor.scaleDown / 10);
   applyIntrinsics(camera, k, width, height, near, far);
+  // The canvas has the video's pixels and is shown with object-fit: cover, so one CSS pixel is this many canvas pixels.
+  const stage = canvas.parentElement;
+  const fit = () => {
+    if (stage && stage.clientWidth > 0) overlay.setResolution(width, height, 1 / Math.max(stage.clientWidth / width, stage.clientHeight / height));
+  };
+  fit();
+  const watcher = new ResizeObserver(fit);
+  if (stage) watcher.observe(stage);
 
   const toCode = anchorMatrix(anchor, project);
   const toModel = toCode.clone().invert();
@@ -196,7 +202,9 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
       lock = 'lost';
     }
     visible = lock === 'locked' || lock === 'held';
-    model.visible = visible;
+    overlay.object.visible = visible;
+    overlay.setHeld(lock === 'held');
+    if (visible) overlay.update(camera);
     renderer.render(scene, camera);
     if (lock !== lastLock || t - lastReport > 0.5) {
       lastLock = lock;
@@ -218,12 +226,22 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
       worker.terminate();
       for (const track of stream.getTracks()) track.stop();
       video.srcObject = null;
+      watcher.disconnect();
       designs.dispose();
-      disposeTree(scene);
+      overlay.dispose();
       renderer.dispose();
     },
     snapshot(scope, storey) {
       if (!visible) return undefined;
+      // The lines are copied in the same call that draws them, before the browser clears the drawing buffer.
+      const still = document.createElement('canvas');
+      still.width = width;
+      still.height = height;
+      const stillCtx = still.getContext('2d');
+      stillCtx?.drawImage(video, 0, 0, width, height);
+      overlay.update(camera);
+      renderer.render(scene, camera);
+      stillCtx?.drawImage(canvas, 0, 0, width, height);
       const scale = Math.min(1, 1280 / long);
       const photo = document.createElement('canvas');
       photo.width = Math.round(width * scale);
@@ -231,12 +249,12 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
       photo.getContext('2d')?.drawImage(video, 0, 0, photo.width, photo.height);
       const shot = camera.clone();
       shot.updateMatrixWorld(true);
-      return capture({ renderer, designs, camera: shot, photo, scope, storey });
+      return { capture: capture({ renderer, designs, camera: shot, photo, scope, storey }), still };
     },
   };
 }
 
-type Phase = { at: 'before' } | { at: 'camera' } | { at: 'waiting'; startedAt: number; marks: number } | { at: 'problem'; problem: CheckProblem };
+type Phase = { at: 'before' } | { at: 'camera' } | { at: 'waiting'; startedAt: number; marks: number; still: string } | { at: 'problem'; problem: CheckProblem };
 
 /** Live view for one printed sheet: the design over the camera picture, locked to the code. */
 export function Live({ projectId, anchorId }: { projectId: string; anchorId: string }) {
@@ -319,19 +337,19 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   const check = async () => {
     if (!project || !anchor || !session.current || phase.at !== 'camera') return;
     try {
-      const cap = session.current.snapshot(scope, storey);
-      if (!cap) {
+      const shot = session.current.snapshot(scope, storey);
+      if (!shot) {
         setPhase({ at: 'problem', problem: { kind: 'unsent', reason: 'not_locked' } });
         return;
       }
-      if (cap.marks.length === 0) {
+      if (shot.capture.marks.length === 0) {
         setPhase({ at: 'problem', problem: { kind: 'unsent', reason: 'nothing_in_view' } });
         return;
       }
       stopper.current = new AbortController();
-      setPhase({ at: 'waiting', startedAt: Date.now(), marks: cap.marks.length });
-      const run = await sendCheck(cap, { projectId: project.id, anchorId: anchor.id, source: 'live' }, stopper.current.signal);
-      rememberJustMade(run.id, { notJudged: { hidden: cap.hidden, leftOut: cap.leftOut } });
+      setPhase({ at: 'waiting', startedAt: Date.now(), marks: shot.capture.marks.length, still: shot.still.toDataURL('image/jpeg', 0.85) });
+      const run = await sendCheck(shot.capture, { projectId: project.id, anchorId: anchor.id, source: 'live' }, stopper.current.signal);
+      rememberJustMade(run.id, { notJudged: { hidden: shot.capture.hidden, leftOut: shot.capture.leftOut } });
       if (alive.current) navigate(paths.check(run.id));
     } catch (e) {
       if (alive.current) setPhase({ at: 'problem', problem: problemOf(e) });
@@ -397,6 +415,7 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
       <div className="cap-stage" hidden={!live}>
         <video ref={video} playsInline muted aria-label={tell(t, ready ? CAP.cameraAltDesign : CAP.cameraAlt, { view })} />
         <canvas ref={canvas} aria-hidden="true" />
+        {phase.at === 'waiting' ? <img className="cap-still" src={phase.still} alt={tell(t, CAP.cameraAltDesign, { view })} /> : null}
       </div>
       {phase.at === 'before' ? (
         <LiveStart
