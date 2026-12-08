@@ -59,3 +59,10 @@
 .cap-site-controls { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; padding-bottom: 16px; }
 .cap-site-controls .btn-text { align-self: flex-start; }
 .cap-again { padding-top: 14px; padding-bottom: 16px; }
+
+/* the virtual site on the wide frame: a one-line header over the view (wide.css .wx-hdr), the view stays 4 to 3 and leaves room for the caption on a short window */
+.cap-wide-hdr { flex: none; height: 40px; padding: 0 24px; display: flex; align-items: center; gap: 18px; }
+.cap-wide-hdr .hdr-proj { font-weight: 600; }
+.cap-wide-hdr .lang { margin: 0 -10px 0 auto; }
+.wide .cap-wide-hdr .lang a { min-height: 40px; }
+.wide .cap-site-pic { width: min(100%, calc((100vh - 150px) * 4 / 3)); margin: 0 auto; }

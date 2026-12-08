@@ -10,13 +10,13 @@ import { useT } from '../lib/i18n';
 import { getDemo } from '../lib/project';
 import { navigate, paths } from '../lib/router';
 import { limitLines, PictureCaption } from './draw';
-import { Answer, Button, Field, FootBand, Header, Notice, PhonePage, StateMessage, TextButton } from './kit';
+import { Answer, Button, Field, FootBand, Header, Notice, PhonePage, StateMessage, TextButton, WidePage, useFrame } from './kit';
 import { rememberJustMade } from './result';
 import { useCheckTimes, useNoModel } from './capture/hooks';
 import { ProblemBody, ProblemFoot } from './capture/ProblemBody';
 import { ScopeFields, ScopeLine } from './capture/Scope';
 import { SiteView, type SiteLook, type SiteViewHandle } from './capture/SiteView';
-import { WaitBand, waitWhat } from './capture/WaitBand';
+import { WaitBand, WaitLines, waitWhat } from './capture/WaitBand';
 import { CAP, scopeLine, sheetLine, tell } from './capture/words';
 import './capture/capture.css';
 
@@ -28,6 +28,7 @@ type Phase = { at: 'looking' } | { at: 'waiting'; startedAt: number; marks: numb
  */
 export function VirtualSite() {
   const { t, w, lang } = useT();
+  const frame = useFrame();
   const id = useId();
   const project = getDemo();
   const spots = useMemo(() => project.anchors.filter((a) => a.kind === 'upright'), [project]);
@@ -111,6 +112,84 @@ export function VirtualSite() {
     );
   }
 
+  const figure = unsupported ? (
+    <div className="gut">
+      <StateMessage alert what={tell(t, CAP.no3d)} />
+    </div>
+  ) : (
+    <figure>
+      <div className="cap-site-pic">
+        <SiteView
+          ref={site}
+          project={project}
+          spot={spot}
+          className="cap-site-view"
+          label={tell(t, CAP.siteAria)}
+          locked={waiting}
+          look={look}
+          onTurn={() => setDragged(true)}
+          onUnsupported={() => setUnsupported(true)}
+        />
+      </div>
+      <figcaption>
+        <PictureCaption lines={limitLines({ source: 'virtual', checked: true }, t)} />
+      </figcaption>
+    </figure>
+  );
+
+  const controls = (
+    <>
+      {dragged ? null : <p className="q">{tell(t, CAP.dragHint)}</p>}
+      {noModel ? (
+        <Notice>
+          {w(WORDS.noModelHead)} {tell(t, CAP.willNotLook)}
+        </Notice>
+      ) : null}
+      <Field label={tell(t, CAP.whereToStand)}>
+        <select className="cap-pick" value={spot} disabled={waiting} onChange={(e) => chooseSpot(e.target.value)}>
+          {spots.map((a) => (
+            <option key={a.id} value={a.id}>
+              {sheetLine(a, lang)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <ScopeLine text={scopeLine(scope, storey, lang, t)} open={pick} onToggle={() => setPick((v) => !v)} controls={id} />
+      {pick ? <ScopeFields id={id} project={project} scope={scope} storey={storey} onScope={setScope} onStorey={setStorey} disabled={waiting} /> : null}
+      {waiting ? null : <TextButton onClick={() => void savePhoto()}>{tell(t, CAP.savePhoto)}</TextButton>}
+    </>
+  );
+
+  const heading = <Answer rest={tell(t, CAP.siteIntro)}>{title}</Answer>;
+
+  if (frame === 'wide') {
+    // The wide frame has no foot band: the action sits at the foot of the right column.
+    const act = waiting ? (
+      <Button kind="paper" onClick={() => stopper.current?.abort()}>
+        {tell(t, CAP.stopWaiting)}
+      </Button>
+    ) : unsupported ? null : (
+      <Button onClick={() => void check()}>{w(WORDS.check)}</Button>
+    );
+    return (
+      <WidePage
+        title={title}
+        pic={
+          <>
+            <Header className="cap-wide-hdr" project={project.name} {...(current ? { place: sheetLine(current, lang) } : {})} />
+            {figure}
+          </>
+        }
+        act={act}
+      >
+        {heading}
+        <div className="gut cap-site-controls">
+          {phase.at === 'waiting' ? <WaitLines what={waitWhat(phase.marks, t)} startedAt={phase.startedAt} {...(times ? { times } : {})} /> : controls}
+        </div>
+      </WidePage>
+    );
+  }
+
   const foot = waiting ? (
     <WaitBand band={false} what={waitWhat(phase.marks, t)} startedAt={phase.startedAt} {...(times ? { times } : {})} onStop={() => stopper.current?.abort()} />
   ) : unsupported ? null : (
@@ -120,51 +199,9 @@ export function VirtualSite() {
   return (
     <PhonePage title={title} header={header} foot={foot}>
       <div data-state={waiting ? 'wait' : 'looking'}>
-        <Answer rest={tell(t, CAP.siteIntro)}>{title}</Answer>
-        {unsupported ? (
-          <div className="gut">
-            <StateMessage alert what={tell(t, CAP.no3d)} />
-          </div>
-        ) : (
-          <figure>
-            <div className="cap-site-pic">
-              <SiteView
-                ref={site}
-                project={project}
-                spot={spot}
-                className="cap-site-view"
-                label={tell(t, CAP.siteAria)}
-                locked={waiting}
-                look={look}
-                onTurn={() => setDragged(true)}
-                onUnsupported={() => setUnsupported(true)}
-              />
-            </div>
-            <figcaption>
-              <PictureCaption lines={limitLines({ source: 'virtual', checked: true }, t)} />
-            </figcaption>
-          </figure>
-        )}
-        <div className="gut cap-site-controls">
-          {dragged ? null : <p className="q">{tell(t, CAP.dragHint)}</p>}
-          {noModel ? (
-            <Notice>
-              {w(WORDS.noModelHead)} {tell(t, CAP.willNotLook)}
-            </Notice>
-          ) : null}
-          <Field label={tell(t, CAP.whereToStand)}>
-            <select className="cap-pick" value={spot} disabled={waiting} onChange={(e) => chooseSpot(e.target.value)}>
-              {spots.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {sheetLine(a, lang)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <ScopeLine text={scopeLine(scope, storey, lang, t)} open={pick} onToggle={() => setPick((v) => !v)} controls={id} />
-          {pick ? <ScopeFields id={id} project={project} scope={scope} storey={storey} onScope={setScope} onStorey={setStorey} disabled={waiting} /> : null}
-          {waiting ? null : <TextButton onClick={() => void savePhoto()}>{tell(t, CAP.savePhoto)}</TextButton>}
-        </div>
+        {heading}
+        {figure}
+        <div className="gut cap-site-controls">{controls}</div>
       </div>
     </PhonePage>
   );
