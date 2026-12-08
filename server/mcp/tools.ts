@@ -13,12 +13,12 @@ import { SESSION } from '../ids.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { Answer, CheckRun, IssueFields } from '../../shared/api.js';
+import type { Answer, CheckRun, IssueFields, ModelOutcome } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { type Finding, confidenceBand } from '../../shared/findings.js';
 import { CREW_LANGUAGES, LANGUAGE_CODES } from '../../shared/languages.js';
 import { ELEMENT_KINDS, type Project } from '../../shared/types.js';
-import { type Provider, ProviderBusyError } from '../ai/provider.js';
+import { ModelCallError, type Provider } from '../ai/provider.js';
 import type { Config } from '../config.js';
 import { indiaDay } from '../limits.js';
 import { createProject, loadProject, toProject } from '../projects.js';
@@ -138,6 +138,18 @@ const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true
 /** These call the model and count against a shared daily cap, so a repeat is not free. */
 const SPENDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
 
+/** The code of each typed model failure, the same ones the HTTP API sends. */
+const MODEL_ERROR_CODE: Record<ModelOutcome, ErrorCode> = {
+  busy: 'model_busy',
+  timeout: 'model_timeout',
+  budget_reached: 'budget_reached',
+  refused: 'model_refused',
+  billing: 'model_billing',
+  auth: 'model_auth',
+  invalid: 'model_invalid',
+  incomplete: 'model_incomplete',
+};
+
 /** Register every tool on the server. */
 export function registerTools(server: McpServer, deps: McpDeps): void {
   const { config, store, provider } = deps;
@@ -159,8 +171,14 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
         let error: { code: ErrorCode; message: string; retry_after_seconds?: number };
         if (err instanceof ToolError) {
           error = { code: err.code, message: err.message, ...(err.retryAfterSeconds ? { retry_after_seconds: err.retryAfterSeconds } : {}) };
-        } else if (err instanceof ProviderBusyError) {
-          error = { code: 'model_busy', message: 'The AI model is busy. Try again in a minute.', retry_after_seconds: 60 };
+        } else if (err instanceof ModelCallError) {
+          const busy = err.outcome === 'busy';
+          const retry = busy ? (err.detail.retryAfterSeconds ?? 60) : undefined;
+          error = {
+            code: MODEL_ERROR_CODE[err.outcome],
+            message: busy ? 'The AI model is busy. Try again in a minute.' : err.message,
+            ...(retry !== undefined ? { retry_after_seconds: retry } : {}),
+          };
         } else {
           deps.log?.(`tool ${name} failed`, err);
           error = { code: 'server_error', message: 'Something went wrong on our side. Try again.' };
