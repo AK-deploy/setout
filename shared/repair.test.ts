@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Mark } from './api.js';
 import { demoProject } from './demo.js';
 import { confidenceBand, confidenceText, reviewOrder } from './findings.js';
-import { type MarkedElement, repairCheck } from './repair.js';
+import { readFileSync } from 'node:fs';
+import { FINDING_BASIS, LOOK_STATUSES, type MarkedElement, REPAIRED, looksOf, passedOn, repairCheck } from './repair.js';
 import { assess } from './severity.js';
 import { STRUCTURE_KINDS } from './types.js';
 
@@ -25,7 +26,7 @@ describe('repairCheck', () => {
     const { findings, warnings } = repairCheck(
       {
         findings: [
-          { mark: 1, status: 'shifted', confidence: 0.82, offset_cm: 37, direction: 'right', note: 'Column sits right of its outline.' },
+          { mark: 1, status: 'missing', confidence: 0.82, note: 'No column inside the outline.' },
           { mark: 2, status: 'missing', confidence: 0.9, note: 'No rail on this edge.' },
           { mark: 3, status: 'as_designed', confidence: 0.95, note: '' },
         ],
@@ -33,8 +34,9 @@ describe('repairCheck', () => {
       marked,
     );
     expect(warnings).toEqual([]);
-    expect(findings.map((f) => f.status)).toEqual(['shifted', 'missing', 'as_designed']);
-    expect(findings[0]).toMatchObject({ severity: 'high', offsetCm: 40, direction: 'right', box: [0.1, 0.2, 0.3, 0.6] });
+    expect(findings.map((f) => f.status)).toEqual(['missing', 'missing', 'as_designed']);
+    expect(findings[0]).toMatchObject({ severity: 'high', box: [0.1, 0.2, 0.3, 0.6] });
+    expect(findings[0]).not.toHaveProperty('offsetCm');
     expect(findings[1]?.severity).toBe('high');
     expect(findings[1]?.reference).toMatch(/IS 4912/);
     expect(findings[2]?.severity).toBe('none');
@@ -99,23 +101,49 @@ describe('repairCheck', () => {
     expect(warnings.some((w) => w.startsWith('Mark 1: confidence 0.30 is below') && w.endsWith('shown as “Cannot judge”.'))).toBe(true);
   });
 
-  it('clamps confidence, rounds offsets to tens of centimetres, and points at the design position', () => {
-    const { findings } = repairCheck(
+  it('clamps confidence and takes no position or size answer', () => {
+    const { findings, warnings } = repairCheck(
       {
         findings: [
-          { mark: 1, status: 'shifted', confidence: 7, box: [-50, 100, 2000, 400], offset_cm: 4, direction: 'sideways' },
+          { mark: 1, status: 'shifted', confidence: 7, box: [-50, 100, 2000, 400], offset_cm: 40, direction: 'right' },
           { mark: 2, status: 'missing', confidence: 0.8 },
           { mark: 3, status: 'different', confidence: 0.8, offset_cm: 55, direction: 'left' },
         ],
       },
       marked,
     );
-    expect(findings[0]?.confidence).toBe(1);
+    expect(findings[0]?.status).toBe('cannot_judge');
+    expect(findings[2]?.status).toBe('cannot_judge');
     expect(findings[0]?.box).toEqual([0.1, 0.2, 0.3, 0.6]);
-    expect(findings[0]?.offsetCm).toBe(10);
-    expect(findings[0]?.direction).toBeUndefined();
     expect(findings[1]?.box).toEqual([0.1, 0.2, 0.3, 0.6]);
-    expect(findings[2]?.offsetCm).toBeUndefined();
+    expect(findings[0]?.confidence).toBe(1);
+    for (const f of findings) {
+      expect(f).not.toHaveProperty('offsetCm');
+      expect(f).not.toHaveProperty('direction');
+    }
+    expect(warnings).toContain('Mark 1: the model gave a position or size answer, which this check does not take; shown as “Cannot judge”.');
+    expect(warnings).toContain('Mark 3: the model gave a position or size answer, which this check does not take; shown as “Cannot judge”.');
+  });
+
+  it('takes no position or size answer: shifted with an offset and a direction, and different', () => {
+    const { findings, warnings } = repairCheck(
+      { findings: [{ mark: 1, status: 'shifted', confidence: 0.9, offset_cm: 40, direction: 'right' }, { mark: 2, status: 'different', confidence: 0.9 }, { mark: 3, status: 'as_designed', confidence: 0.9 }] },
+      marked,
+    );
+    expect(findings.map((f) => f.status)).toEqual(['cannot_judge', 'cannot_judge', 'as_designed']);
+    expect(findings[0]).not.toHaveProperty('offsetCm');
+    expect(findings[0]).not.toHaveProperty('direction');
+    expect(warnings.filter((w) => w.includes('a position or size answer'))).toHaveLength(2);
+  });
+
+  it('accepts exactly three answers', () => {
+    expect([...LOOK_STATUSES]).toEqual(['as_designed', 'missing', 'cannot_judge']);
+    for (const status of LOOK_STATUSES) {
+      const { findings, warnings } = repairCheck({ findings: [{ mark: 1, status, confidence: 0.9 }] }, marked);
+      expect(findings[0]?.status).toBe(status);
+      expect(findings[0]?.confidence).toBe(0.9);
+      expect(warnings.filter((w) => w.startsWith('Mark 1'))).toEqual([]);
+    }
   });
 
   it('strips control characters from notes and cuts them short', () => {
@@ -182,5 +210,46 @@ describe('confidence and review order', () => {
       marked,
     );
     expect(reviewOrder(findings).map((f) => f.n)).toEqual([2, 3, 1]);
+  });
+});
+
+describe('what a finding passes on', () => {
+  const base = repairCheck({ findings: [{ mark: 1, status: 'missing', confidence: 0.9 }] }, marked).findings[0];
+
+  it('passedOn drops a stored position and size, and nothing else', () => {
+    if (!base) throw new Error('no finding');
+    const stored = { ...base, offsetCm: 40, direction: 'right' as const };
+    const out = passedOn(stored);
+    expect(out).not.toHaveProperty('offsetCm');
+    expect(out).not.toHaveProperty('direction');
+    expect(out).toEqual(base);
+  });
+
+  it('counts one look, or two when a second look took part', () => {
+    for (const secondLook of ['agreed', 'cleared', 'unsure', 'raised'] as const) expect(looksOf({ status: 'missing', secondLook })).toBe(2);
+    expect(looksOf({ status: 'as_designed', secondLook: 'none' })).toBe(1);
+  });
+
+  it('says in one place that this build is repaired and sees by eye', () => {
+    expect(REPAIRED).toBe(true);
+    expect(FINDING_BASIS).toBe('seen_by_eye');
+  });
+});
+
+describe('the words sent to the model', () => {
+  const source = readFileSync(new URL('../server/prompts.ts', import.meta.url), 'utf8');
+  const section = (name: string) => {
+    const start = source.indexOf(`export const ${name} = \``);
+    return source.slice(start, source.indexOf('`;', start));
+  };
+
+  it('asks for built, missing or cannot judge and nothing about position or size', () => {
+    const look = section('LOOK_SYSTEM');
+    for (const word of ['"as_designed"', '"missing"', '"cannot_judge"']) expect(look).toContain(word);
+    for (const word of ['shifted', 'different', 'offset_cm', 'direction"']) expect(look).not.toContain(word);
+  });
+
+  it('does not tell the report that a pass matches the drawings', () => {
+    expect(section('REPORT_SYSTEM')).not.toContain('match the drawings');
   });
 });

@@ -1,7 +1,32 @@
 import type { Mark } from './api.js';
 import type { BuildingElement } from './types.js';
-import { CONFIDENCE, DIRECTIONS, type Direction, type Finding, MODEL_STATUSES, type ModelStatus, type SecondLook, handoffFor } from './findings.js';
+import { CONFIDENCE, type Finding, type SecondLook, handoffFor } from './findings.js';
 import { assess } from './severity.js';
+
+/**
+ * What a look may answer since the repair. Out of position and differs are not asked for: the
+ * outline comes from one printed code and is off by more than the shifts that matter, and the
+ * one measured run passed three such defects at 0.95.
+ */
+export const LOOK_STATUSES = ['as_designed', 'missing', 'cannot_judge'] as const;
+export type LookStatus = (typeof LOOK_STATUSES)[number];
+
+/** True once this build shows a pass as "Seen built". One place a screen or a runner can read it. */
+export const REPAIRED = true as const;
+
+/** How a finding of this build was reached: by eye, from the picture. */
+export const FINDING_BASIS = 'seen_by_eye' as const;
+
+/** How many looks a finding rests on: 2 when a second look took part, else 1. */
+export function looksOf(f: Pick<Finding, 'status' | 'secondLook'>): 1 | 2 {
+  return f.secondLook === 'none' ? 1 : 2;
+}
+
+/** A copy of a finding without a position or size answer, which this check does not pass on. */
+export function passedOn(f: Finding): Finding {
+  const { offsetCm: _offsetCm, direction: _direction, ...rest } = f;
+  return rest;
+}
 
 export interface MarkedElement {
   mark: Mark;
@@ -13,8 +38,6 @@ export interface RawFinding {
   mark?: unknown;
   status?: unknown;
   confidence?: unknown;
-  offset_cm?: unknown;
-  direction?: unknown;
   note?: unknown;
   /** What the model saw inside the outline on site. Used as the note when no note is given. */
   site_shows?: unknown;
@@ -22,10 +45,8 @@ export interface RawFinding {
 
 export interface Judgement {
   n: number;
-  status: ModelStatus;
+  status: LookStatus;
   confidence: number;
-  offsetCm?: number;
-  direction?: Direction;
   note: string;
 }
 
@@ -78,9 +99,12 @@ export function readJudgements(raw: unknown, allowed: ReadonlySet<number>, warni
       warnings.push(`Dropped a second answer for mark ${n}.`);
       continue;
     }
-    let status: ModelStatus;
-    if (typeof r.status === 'string' && (MODEL_STATUSES as readonly string[]).includes(r.status)) {
-      status = r.status as ModelStatus;
+    let status: LookStatus;
+    if (typeof r.status === 'string' && (LOOK_STATUSES as readonly string[]).includes(r.status)) {
+      status = r.status as LookStatus;
+    } else if (r.status === 'shifted' || r.status === 'different') {
+      warnings.push(`Mark ${n}: the model gave a position or size answer, which this check does not take; shown as “Cannot judge”.`);
+      status = 'cannot_judge';
     } else {
       warnings.push(`Mark ${n}: unknown status, shown as “Cannot judge”.`);
       status = 'cannot_judge';
@@ -96,16 +120,6 @@ export function readJudgements(raw: unknown, allowed: ReadonlySet<number>, warni
       status = 'cannot_judge';
     }
     const j: Judgement = { n, status, confidence, note: cleanNote(r.note) || cleanNote(r.site_shows) };
-    if (status === 'shifted') {
-      const offset = toNumber(r.offset_cm);
-      if (offset !== undefined && offset > 0) {
-        // Tens of centimetres only. A phone photo cannot support anything finer.
-        j.offsetCm = Math.min(300, Math.max(10, Math.round(offset / 10) * 10));
-      }
-      if (typeof r.direction === 'string' && (DIRECTIONS as readonly string[]).includes(r.direction)) {
-        j.direction = r.direction as Direction;
-      }
-    }
     out.set(n, j);
   }
   return out;
@@ -128,8 +142,6 @@ export function toFinding(me: MarkedElement, j: Judgement | undefined, secondLoo
     secondLook,
     ...assess(element.kind, j.status),
   };
-  if (j.offsetCm !== undefined) f.offsetCm = j.offsetCm;
-  if (j.direction !== undefined) f.direction = j.direction;
   const handoff = handoffFor(f);
   if (handoff) f.handoff = handoff;
   return f;

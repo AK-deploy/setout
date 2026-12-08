@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mark } from '../shared/api.js';
 import { demoProject } from '../shared/demo.js';
-import type { Judgement, MarkedElement } from '../shared/repair.js';
+import type { Judgement, LookStatus, MarkedElement } from '../shared/repair.js';
 import { VERIFY, VIEWS, cropRegion, mergeLooks, planSecondLooks } from './verify.js';
 
 const project = demoProject();
@@ -11,7 +11,7 @@ const me = (n: number, id: string): MarkedElement => {
   const mark: Mark = { n, elementId: id, box: [0.4, 0.4, 0.5, 0.6], area: 0.02, hull: [[0.4, 0.4], [0.5, 0.4], [0.5, 0.6], [0.4, 0.6]] };
   return { mark, element };
 };
-const j = (n: number, status: Judgement['status'], confidence: number): Judgement => ({ n, status, confidence, note: 'seen' });
+const j = (n: number, status: LookStatus, confidence: number): Judgement => ({ n, status, confidence, note: 'seen' });
 
 describe('planSecondLooks', () => {
   const marked = [me(1, 'WAL-S0-A2-A3'), me(2, 'COL-S0-C2'), me(3, 'GRD-S1-C1-C2'), me(4, 'BM-S1-C2-C3')];
@@ -19,7 +19,7 @@ describe('planSecondLooks', () => {
   it('looks again at every flag and every “Cannot judge”, safety and structure first', () => {
     const first = new Map([
       [1, j(1, 'missing', 0.9)],
-      [2, j(2, 'shifted', 0.7)],
+      [2, j(2, 'missing', 0.7)],
       [3, j(3, 'cannot_judge', 0.3)],
       [4, j(4, 'as_designed', 0.9)],
     ]);
@@ -67,9 +67,10 @@ describe('mergeLooks', () => {
     expect(m.judgement.confidence).toBeCloseTo(0.8);
   });
 
-  it('keeps the close-up’s status when both see a deviation but name it differently', () => {
-    const m = mergeLooks(j(1, 'shifted', 0.7), j(1, 'missing', 0.8));
-    expect(m).toMatchObject({ secondLook: 'agreed', judgement: { status: 'shifted' } });
+  it('keeps the close-up’s note when both see the element missing', () => {
+    const first = { ...j(1, 'missing', 0.7), note: 'Close-up note.' };
+    const m = mergeLooks(first, { ...j(1, 'missing', 0.8), note: 'Wide note.' });
+    expect(m).toMatchObject({ secondLook: 'agreed', judgement: { status: 'missing', note: 'Close-up note.' } });
   });
 
   it('never clears a flag quietly: when the looks disagree a person decides', () => {
@@ -79,11 +80,11 @@ describe('mergeLooks', () => {
       expect(m.judgement.confidence).toBeLessThanOrEqual(0.55);
       expect(m.judgement.note).toMatch(/the two looks disagree/);
     }
-    expect(mergeLooks(j(1, 'shifted', 0.9), j(1, 'cannot_judge', 0.4)).judgement.note).toMatch(/could not tell/);
+    expect(mergeLooks(j(1, 'missing', 0.9), j(1, 'cannot_judge', 0.4)).judgement.note).toMatch(/could not tell/);
   });
 
   it('shows a flag whose second look failed as “Cannot judge”, never as a confirmed flag', () => {
-    const m = mergeLooks(j(1, 'shifted', 0.95), 'failed');
+    const m = mergeLooks(j(1, 'missing', 0.95), 'failed');
     expect(m).toMatchObject({ secondLook: 'unsure', judgement: { status: 'cannot_judge' } });
     expect(m.judgement.note).toMatch(/second look did not finish/);
   });

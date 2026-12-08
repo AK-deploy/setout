@@ -53,7 +53,7 @@ const noModel: Provider = {
   },
 };
 
-/** First look: 1 shifted, 2 missing, 3 fine. Second look: agrees on 1, is unsure about 2. */
+/** First look: 1 missing, 2 missing, 3 fine. Second look: agrees on 1, is unsure about 2. */
 function scripted() {
   return new ScriptedProvider({
     look: (targets, again) => ({
@@ -61,11 +61,11 @@ function scripted() {
         ...targets.map((t) => {
           const n = t.mark.n;
           if (!again) {
-            if (n === 1) return { mark: 1, status: 'shifted', confidence: 0.8, offset_cm: 42, direction: 'right', note: 'Column right of outline.' };
+            if (n === 1) return { mark: 1, status: 'missing', confidence: 0.8, note: 'No column inside the outline.' };
             if (n === 2) return { mark: 2, status: 'missing', confidence: 0.9, note: 'No rail.' };
             return { mark: n, status: 'as_designed', confidence: 0.95, note: 'Present.' };
           }
-          return n === 1 ? { mark: 1, status: 'shifted', confidence: 0.9, offset_cm: 40, direction: 'right', note: 'Wide view.' } : { mark: n, status: 'as_designed', confidence: 0.6, note: 'Wide view.' };
+          return n === 1 ? { mark: 1, status: 'missing', confidence: 0.9, note: 'Wide view.' } : { mark: n, status: 'as_designed', confidence: 0.6, note: 'Wide view.' };
         }),
         { mark: 77, status: 'missing', confidence: 1, note: 'Not asked.' },
       ],
@@ -104,9 +104,9 @@ describe('API', () => {
     const res = await postCheck(app);
     expect(res.statusCode).toBe(201);
     const run = res.json() as CheckRun;
-    expect(run.findings.map((f) => f.status)).toEqual(['shifted', 'cannot_judge', 'as_designed']);
-    // Mark 1: both looks see it shifted. Mark 2: the second look was not sure either way.
-    expect(run.findings[0]).toMatchObject({ secondLook: 'agreed', severity: 'high', offsetCm: 40, direction: 'right', box: [0.3, 0.4, 0.36, 0.9] });
+    expect(run.findings.map((f) => f.status)).toEqual(['missing', 'cannot_judge', 'as_designed']);
+    // Mark 1: both looks see it missing. Mark 2: the second look was not sure either way.
+    expect(run.findings[0]).toMatchObject({ secondLook: 'agreed', severity: 'high', box: [0.3, 0.4, 0.36, 0.9] });
     expect(run.findings[0]?.confidence).toBeCloseTo(0.85);
     expect(run.findings[1]).toMatchObject({ secondLook: 'unsure', severity: 'medium' });
     expect(run.findings[2]).toMatchObject({ secondLook: 'none', severity: 'none' });
