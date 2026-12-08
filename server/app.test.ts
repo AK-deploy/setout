@@ -3,8 +3,7 @@ import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRun, Issue } from '../shared/api.js';
 import { DEMO_SPEC } from '../shared/demo.js';
-import type { Provider } from './ai/provider.js';
-import { StandInProvider } from './ai/standin.js';
+import { type Provider, ProviderBusyError } from './ai/provider.js';
 import { buildApp } from './app.js';
 import { MemoryStore } from './store.js';
 import { ScriptedProvider, jpeg, testConfig } from './testing.js';
@@ -153,7 +152,7 @@ describe('API', () => {
     let calls = 0;
     await build(
       new ScriptedProvider({
-        look: (targets) => (++calls === 2 ? new Error('upstream 503') : { findings: targets.map((t) => ({ mark: t.mark.n, status: 'as_designed', confidence: 0.9, note: '' })) }),
+        look: (targets) => (++calls === 2 ? new ProviderBusyError('upstream 503') : { findings: targets.map((t) => ({ mark: t.mark.n, status: 'as_designed', confidence: 0.9, note: '' })) }),
       }),
     );
     const res = await postCheck(app, SESSION, { meta: { ...meta, marks: many } });
@@ -163,10 +162,10 @@ describe('API', () => {
     expect(run.findings.filter((f) => f.status === 'as_designed')).toHaveLength(12);
     expect(run.findings.filter((f) => f.status === 'not_assessed')).toHaveLength(8);
     expect(run.warnings.join(' ')).toMatch(/did not answer 1 of 3 calls/);
+    expect(run.modelFailures).toEqual([expect.objectContaining({ outcome: 'busy', calls: 1 })]);
   });
 
   it('fails the check, and says the model is busy, when no call is answered', async () => {
-    const { ProviderBusyError } = await import('./ai/provider.js');
     await build(new ScriptedProvider({ look: () => new ProviderBusyError('busy') }));
     const res = await postCheck(app);
     expect(res.statusCode).toBe(503);
@@ -175,9 +174,8 @@ describe('API', () => {
   });
 
   it.each([
-    ['budget_reached', 'The spending limit for the AI model is reached.', 503, 'budget_reached'],
-    ['timeout', 'The model did not answer in time.', 504, 'model_timeout'],
     ['refused', 'The model declined to answer.', 422, 'model_refused'],
+    ['billing', 'The AI model’s account has a billing problem.', 503, 'model_billing'],
   ] as const)('answers a %s model failure with its code, its outcome and its sentence, and stores nothing', async (outcome, message, status, error) => {
     const { ModelCallError } = await import('./ai/provider.js');
     await build(new ScriptedProvider({ look: () => new ModelCallError(outcome, message) }));
@@ -185,6 +183,22 @@ describe('API', () => {
     expect(res.statusCode).toBe(status);
     expect(res.json()).toEqual({ error, message, outcome });
     expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+  });
+
+  it.each([
+    ['budget_reached', 'The spending limit for the AI model is reached.'],
+    ['timeout', 'The model did not answer in time.'],
+  ] as const)('keeps a check whose every call ends %s, with each element not assessed and the reason', async (outcome, message) => {
+    const { ModelCallError } = await import('./ai/provider.js');
+    await build(new ScriptedProvider({ look: () => new ModelCallError(outcome, message) }));
+    const res = await postCheck(app);
+    expect(res.statusCode).toBe(201);
+    const run = res.json() as CheckRun;
+    expect(run.findings).toHaveLength(3);
+    expect(run.findings.every((f) => f.status === 'not_assessed')).toBe(true);
+    expect(run.modelFailures).toEqual([expect.objectContaining({ outcome, message, calls: 1, elements: 3 })]);
+    expect(run.firstLooks).toEqual({ calls: 1, failed: 1 });
+    expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(1);
   });
 
   it('keeps each session’s checks to itself', async () => {
@@ -384,11 +398,13 @@ describe('API', () => {
     expect(res.json()).toEqual({ erased: 3, checks: 2, issues: 1 });
   });
 
-  it('runs end to end on the offline stand-in', async () => {
-    await build(new StandInProvider());
+  it('with no model connected a check keeps its two pictures and holds no findings', async () => {
+    await build(noModel);
     const res = await postCheck(app);
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ mode: 'standin', costUsd: 0 });
+    const run = res.json() as CheckRun;
+    expect(run).toMatchObject({ mode: 'standin', findings: [], usage: { calls: 0, inputTokens: 0, outputTokens: 0 }, costUsd: 0 });
+    for (const name of ['photo', 'design']) expect((await app.inject({ url: `/api/checks/${run.id}/image/${name}`, headers: { 'x-session': SESSION } })).statusCode).toBe(200);
     expect((await app.inject({ url: '/api/health' })).json().mode).toBe('standin');
   });
 

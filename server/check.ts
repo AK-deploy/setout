@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { CheckMeta, CheckRun, Usage } from '../shared/api.js';
+import type { CheckMeta, CheckRun, ModelFailureCount, Usage } from '../shared/api.js';
 import type { Finding, SecondLook } from '../shared/findings.js';
 import { type Judgement, type MarkedElement, readJudgements, toFinding } from '../shared/repair.js';
 import type { Project } from '../shared/types.js';
-import { type LookItem, NO_USAGE, type Provider, addUsage } from './ai/provider.js';
+import { type LookItem, NO_USAGE, type Provider, addUsage, failureOf } from './ai/provider.js';
+import { toInr } from './ai/prices.js';
 import type { Config } from './config.js';
 import { type Picture, strip } from './images.js';
 import { type SecondResult, type View, cropRegion, mergeLooks, planSecondLooks } from './verify.js';
@@ -62,7 +63,40 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
   const started = Date.now();
   const marked = matchMarks(project, meta);
   const warnings: string[] = [];
+  const id = randomUUID().replace(/-/g, '').slice(0, 20);
+  const record = (): Omit<CheckRun, 'durationMs' | 'usage' | 'costUsd' | 'costInr' | 'findings' | 'warnings' | 'model'> => ({
+    id,
+    createdAt: (deps.now?.() ?? new Date()).toISOString(),
+    projectId: project.id,
+    projectName: project.name,
+    anchorId: meta.anchorId,
+    source: meta.source,
+    mode: provider.mode,
+    appVersion: config.appVersion,
+    width: pictures.photo.width,
+    height: pictures.photo.height,
+    marks: meta.marks,
+    hashes: { photo: pictures.photo.sha256, design: pictures.design.sha256 },
+    images: { photo: `/api/checks/${id}/image/photo`, design: `/api/checks/${id}/image/design` },
+    ...(meta.view ? { view: meta.view } : {}),
+  });
+
+  // No model connected: nothing is asked and nothing is judged. The record keeps the two pictures and holds no findings.
+  if (provider.mode !== 'live') {
+    return { ...record(), model: provider.model, durationMs: Date.now() - started, usage: NO_USAGE, costUsd: 0, costInr: 0, findings: [], warnings: [] };
+  }
+
   const budget = AbortSignal.timeout(config.checkBudgetMs);
+  const failures = new Map<string, ModelFailureCount>();
+  const noteFailure = (reason: unknown, elements: number) => {
+    const failure = failureOf(reason);
+    if (!failure) return;
+    const known = failures.get(failure.outcome);
+    if (known) {
+      known.calls++;
+      known.elements += elements;
+    } else failures.set(failure.outcome, { ...failure, calls: 1, elements });
+  };
   let usage: Usage = NO_USAGE;
   let model = provider.model;
 
@@ -73,28 +107,34 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
 
   // First look: every element on a close-up of its own patch, a few elements to a call.
   const judgements = new Map<number, Judgement>();
+  const firstGroups = chunks(marked, config.lookBatch);
   const firstLooks = await Promise.allSettled(
-    chunks(marked, config.lookBatch).map(async (group) => {
-      const reply = await provider.look(await Promise.all(group.map((t) => itemFor(t, 'close'))), budget);
+    firstGroups.map(async (group) => {
+      const reply = await provider.look(await Promise.all(group.map((t) => itemFor(t, 'close'))), budget, 'first_look');
       return { reply, group };
     }),
   );
   let failedCalls = 0;
   let lastError: unknown;
-  for (const result of firstLooks) {
+  let onlyBudgetOrTime = true;
+  firstLooks.forEach((result, i) => {
     if (result.status === 'rejected') {
       failedCalls++;
       lastError = result.reason;
-      continue;
+      const failure = failureOf(result.reason);
+      if (!failure || (failure.outcome !== 'budget_reached' && failure.outcome !== 'timeout')) onlyBudgetOrTime = false;
+      noteFailure(result.reason, firstGroups[i]?.length ?? 0);
+      return;
     }
     const { reply, group } = result.value;
     usage = addUsage(usage, reply.usage);
     model = reply.model;
     for (const [n, j] of readJudgements(reply.raw, new Set(group.map((m) => m.mark.n)), warnings)) judgements.set(n, j);
-  }
-  // Nothing came back at all: that is a failed check, not a check with no findings.
-  if (failedCalls === firstLooks.length) throw lastError instanceof Error ? lastError : new Error('The model call failed.');
-  if (failedCalls > 0) warnings.push(`The model did not answer ${failedCalls} of ${firstLooks.length} calls; the elements in ${failedCalls === 1 ? 'it' : 'them'} are shown as “not assessed”.`);
+  });
+  // Nothing came back at all. Out of budget or out of time, every element is "Not assessed" and says why;
+  // any other reason is a failed check, not a check with no findings.
+  if (failedCalls === firstLooks.length && !onlyBudgetOrTime) throw lastError instanceof Error ? lastError : new Error('The model call failed.');
+  if (failedCalls > 0) warnings.push(`The model did not answer ${failedCalls} of ${firstLooks.length} calls; the elements in ${failedCalls === 1 ? 'it' : 'them'} are shown as “Not assessed”.`);
 
   // Second look: anything flagged or unjudged, on a wider view of the same place.
   const looks = new Map<number, SecondLook>();
@@ -104,12 +144,13 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
     await Promise.all(
       chunks(targets, config.secondLookBatch).map(async (group) => {
         try {
-          const reply = await provider.look(await Promise.all(group.map((t) => itemFor(t, 'wide'))), budget);
+          const reply = await provider.look(await Promise.all(group.map((t) => itemFor(t, 'wide'))), budget, 'second_look');
           usage = addUsage(usage, reply.usage);
           const scratch: string[] = [];
           for (const [n, j] of readJudgements(reply.raw, new Set(group.map((t) => t.mark.n)), scratch)) answers.set(n, j);
-        } catch {
+        } catch (err) {
           // A second look that fails leaves its elements without an answer; the merge treats that as "failed".
+          noteFailure(err, group.length);
         }
       }),
     );
@@ -132,28 +173,18 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
   const unanswered = findings.filter((f) => f.status === 'not_assessed').length;
   if (unanswered > 0) warnings.push(`${unanswered} element${unanswered === 1 ? ' was' : 's were'} not answered and ${unanswered === 1 ? 'is' : 'are'} shown as “not assessed”.`);
 
-  const usd = costUsd(usage, config);
-  const id = randomUUID().replace(/-/g, '').slice(0, 20);
+  const usd = usage.costUsd ?? costUsd(usage, config);
+  const modelFailures = [...failures.values()];
   return {
-    id,
-    createdAt: (deps.now?.() ?? new Date()).toISOString(),
-    projectId: project.id,
-    projectName: project.name,
-    anchorId: meta.anchorId,
-    source: meta.source,
-    mode: provider.mode,
+    ...record(),
     model,
-    appVersion: config.appVersion,
     durationMs: Date.now() - started,
     usage,
     costUsd: Math.round(usd * 100000) / 100000,
-    costInr: Math.round(usd * config.usdInr * 100) / 100,
-    width: pictures.photo.width,
-    height: pictures.photo.height,
-    marks: meta.marks,
+    costInr: toInr(usd, config.usdInr),
     findings,
     warnings,
-    hashes: { photo: pictures.photo.sha256, design: pictures.design.sha256 },
-    images: { photo: `/api/checks/${id}/image/photo`, design: `/api/checks/${id}/image/design` },
+    ...(modelFailures.length > 0 ? { modelFailures } : {}),
+    firstLooks: { calls: firstLooks.length, failed: failedCalls },
   };
 }
