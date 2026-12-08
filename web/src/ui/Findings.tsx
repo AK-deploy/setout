@@ -9,7 +9,7 @@ import { Provenance } from './Provenance';
 import { NotASurveyRow, StampBox } from './Stamp';
 import { SeverityBox, Status } from './Status';
 import { Confidence, Notice, offsetText } from './bits';
-import { secondLookWords } from './status-words';
+import { SECOND_LOOK_TEXT, secondLookWords } from './status-words';
 
 /**
  * The findings of one check as ledger rows (docs/DESIGN.md 4.5), the one inverted "For a person" block (4.8) and the
@@ -29,7 +29,9 @@ const SECOND_LOOK: Record<Finding['secondLook'], [string, string] | undefined> =
   none: undefined,
   agreed: ['Two looks agree', 'दोनों जाँच सहमत'],
   cleared: ['Settled on the second look', 'दूसरी जाँच में तय हुआ'],
-  unsure: ['Two looks disagree', 'दोनों जाँच सहमत नहीं'],
+  unsure: SECOND_LOOK_TEXT.notSettled,
+  disagreed: SECOND_LOOK_TEXT.disagreed,
+  unfinished: SECOND_LOOK_TEXT.notSettled,
   raised: ['Raised on the second look', 'दूसरी जाँच में मिला'],
 };
 
@@ -42,7 +44,19 @@ const LOOK_GLYPH: Record<Exclude<Finding['secondLook'], 'none'>, ReactNode> = {
       <rect x="9.5" y="5" width="9" height="10" />
     </>
   ),
-  // disagree: two squares offset, with a gap between them
+  // disagree: two squares offset, with a gap between them (also the look that did not settle)
+  disagreed: (
+    <>
+      <rect x="1.5" y="2.5" width="8" height="9" />
+      <rect x="10.5" y="8.5" width="8" height="9" />
+    </>
+  ),
+  unfinished: (
+    <>
+      <rect x="1.5" y="2.5" width="8" height="9" />
+      <rect x="10.5" y="8.5" width="8" height="9" />
+    </>
+  ),
   unsure: (
     <>
       <rect x="1.5" y="2.5" width="8" height="9" />

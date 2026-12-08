@@ -44,6 +44,8 @@ describe('handoff reasons', () => {
     ['pass_low_confidence', { status: 'as_designed', confidence: 0.55, secondLook: 'none' }, 'pass_low_confidence'],
     ['not_assessed', { status: 'not_assessed', confidence: 0, secondLook: 'none' }, 'not_assessed'],
     ['looks_not_settled', { status: 'cannot_judge', confidence: 0.4, secondLook: 'unsure' }, 'looks_not_settled'],
+    ['looks_not_settled disagreed', { status: 'cannot_judge', confidence: 0.4, secondLook: 'disagreed' }, 'looks_not_settled'],
+    ['looks_not_settled unfinished', { status: 'cannot_judge', confidence: 0.4, secondLook: 'unfinished' }, 'looks_not_settled'],
     ['not_clear', { status: 'cannot_judge', confidence: 0.4, secondLook: 'none' }, 'not_clear'],
     ['two_looks_sure', { status: 'missing', confidence: 0.9, secondLook: 'agreed' }, 'two_looks_sure'],
     ['two_looks_unsure', { status: 'shifted', confidence: 0.7, secondLook: 'agreed' }, 'two_looks_unsure'],

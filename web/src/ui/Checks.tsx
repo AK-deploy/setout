@@ -351,7 +351,7 @@ export function FactsPanel({ run }: { run: CheckRun }) {
   const c = counts(run);
   const person = forAPerson(run);
   const agree = run.findings.filter((f) => f.secondLook === 'agreed').length;
-  const disagree = run.findings.filter((f) => f.secondLook === 'unsure').length;
+  const disagree = run.findings.filter((f) => f.secondLook === 'disagreed' || f.secondLook === 'unsure').length;
   const bands = (['high', 'medium', 'low'] as const).map((b) => ({ b, n: run.findings.filter((f) => f.status !== 'not_assessed' && confidenceBand(f.confidence) === b).length }));
   const word = (b: 'high' | 'medium' | 'low') => t(CONFIDENCE_BAND_TEXT[b][0], CONFIDENCE_BAND_TEXT[b][1]);
   return (

@@ -1,4 +1,4 @@
-import { confidenceBand, type ConfidenceBand, type Finding, type HandoffReasonKey, type FindingStatus, isDeviation, STATUS_LABEL, type Severity } from '../../../shared/findings';
+import { confidenceBand, type ConfidenceBand, type Finding, HANDOFF_REASON, type HandoffReasonKey, type FindingStatus, isDeviation, STATUS_LABEL, type Severity } from '../../../shared/findings';
 import { useT } from '../lib/i18n';
 
 /** The Hindi word of each status. The English words are STATUS_LABEL in shared/findings.ts. */
@@ -48,17 +48,23 @@ export function useConfidenceText() {
   };
 }
 
-/** What the second look said, English then Hindi. */
-export const SECOND_LOOK_TEXT: Record<'agreed' | 'unsure' | 'none', [string, string]> = {
+/**
+ * What the second look said, English then Hindi. `notSettled` is the sentence of `looks_not_settled`, said for a second
+ * look that did not finish and for 'unsure' on a check stored earlier. No Hindi for it has been approved: the Hindi side
+ * repeats the English, a named exception of the copy lint until the owner supplies the Hindi.
+ */
+export const SECOND_LOOK_TEXT: Record<'agreed' | 'disagreed' | 'notSettled' | 'none', [string, string]> = {
   agreed: ['Two looks agree', 'दोनों जाँच सहमत'],
-  unsure: ['Two looks disagree', 'दोनों जाँच सहमत नहीं'],
+  disagreed: ['Two looks disagree', 'दोनों जाँच सहमत नहीं'],
+  notSettled: [HANDOFF_REASON.looks_not_settled, HANDOFF_REASON.looks_not_settled],
   none: ['No second look', 'दूसरी जाँच नहीं हुई'],
 };
 
 /** The second-look words of a finding. Raised, cleared, and "none" on a pass have no words. */
 export function secondLookWords(f: Pick<Finding, 'status' | 'secondLook'>): [string, string] | undefined {
   if (f.secondLook === 'agreed') return SECOND_LOOK_TEXT.agreed;
-  if (f.secondLook === 'unsure') return SECOND_LOOK_TEXT.unsure;
+  if (f.secondLook === 'disagreed') return SECOND_LOOK_TEXT.disagreed;
+  if (f.secondLook === 'unfinished' || f.secondLook === 'unsure') return SECOND_LOOK_TEXT.notSettled;
   if (f.secondLook === 'none' && isDeviation(f.status)) return SECOND_LOOK_TEXT.none;
   return undefined;
 }

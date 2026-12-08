@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FindingStatus, SecondLook } from '../../../shared/findings';
+import { HANDOFF_REASON, type FindingStatus, type SecondLook } from '../../../shared/findings';
 import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, STATUS_HI } from './status-words';
 
 describe('STATUS_HI', () => {
@@ -21,9 +21,17 @@ describe('secondLookWords', () => {
 
   it('gives the three pairs', () => {
     expect(words('missing', 'agreed')).toEqual(['Two looks agree', 'दोनों जाँच सहमत']);
-    expect(words('cannot_judge', 'unsure')).toEqual(['Two looks disagree', 'दोनों जाँच सहमत नहीं']);
+    expect(words('cannot_judge', 'disagreed')).toEqual(['Two looks disagree', 'दोनों जाँच सहमत नहीं']);
     expect(words('missing', 'none')).toEqual(['No second look', 'दूसरी जाँच नहीं हुई']);
     expect(SECOND_LOOK_TEXT.none).toEqual(['No second look', 'दूसरी जाँच नहीं हुई']);
+  });
+
+  it('says "Two looks disagree" only when the looks disagreed', () => {
+    for (const look of ['unfinished', 'unsure'] as const) {
+      const w = words('cannot_judge', look);
+      expect(w).toEqual([HANDOFF_REASON.looks_not_settled, HANDOFF_REASON.looks_not_settled]);
+      expect(w?.join(' ')).not.toContain('Two looks disagree');
+    }
   });
 
   it('gives nothing where the wording files hold no words', () => {

@@ -21,7 +21,8 @@ export type Direction = (typeof DIRECTIONS)[number];
 /** Normalised image box, each value 0 to 1: left, top, right, bottom. */
 export type Box = [number, number, number, number];
 
-export type SecondLook = 'none' | 'agreed' | 'cleared' | 'unsure' | 'raised';
+/** 'unsure' is only read from checks stored earlier; new checks say 'disagreed' or 'unfinished' instead. */
+export type SecondLook = 'none' | 'agreed' | 'cleared' | 'unsure' | 'raised' | 'disagreed' | 'unfinished';
 
 export interface Decision {
   verdict: 'confirmed' | 'dismissed';
@@ -51,6 +52,8 @@ export interface Finding {
   why: string;
   reference: string;
   secondLook: SecondLook;
+  /** Set on every finding since the repair: a model looked at the photo; nothing was measured. Absent on checks stored earlier. */
+  basis?: 'seen_by_eye';
   /** Set by code when the answer should not be acted on without a person looking. */
   handoff?: Handoff;
   decision?: Decision;
@@ -90,7 +93,7 @@ export const HANDOFF_REASON: Record<HandoffReasonKey, string> = {
 export function handoffReasonKey(f: Pick<Finding, 'status' | 'confidence' | 'secondLook'>): HandoffReasonKey | undefined {
   if (f.status === 'as_designed') return confidenceBand(f.confidence) === 'low' ? 'pass_low_confidence' : undefined;
   if (f.status === 'not_assessed') return 'not_assessed';
-  if (f.status === 'cannot_judge') return f.secondLook === 'unsure' ? 'looks_not_settled' : 'not_clear';
+  if (f.status === 'cannot_judge') return f.secondLook === 'unsure' || f.secondLook === 'disagreed' || f.secondLook === 'unfinished' ? 'looks_not_settled' : 'not_clear';
   const sure = confidenceBand(f.confidence) === 'high';
   if (f.secondLook === 'agreed') return sure ? 'two_looks_sure' : 'two_looks_unsure';
   if (f.secondLook === 'raised') return 'second_look_only';
