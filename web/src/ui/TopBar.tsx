@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand';
 import { DEMO_PROJECT_ID } from '../../../shared/demo';
 import { useT } from '../lib/i18n';
 import { Link, useRoute } from '../lib/router';
@@ -18,8 +19,7 @@ export function TopBar() {
       <Link to="/" className="brand">
         <BrandMark />
         <span className="brand-name">
-          <span className="brand-word">Pramaan</span>
-          <small lang="hi">प्रमाण</small>
+          <span className="brand-word">{BRAND.name}</span>
         </span>
       </Link>
       <nav aria-label={t('Main', 'मुख्य')}>

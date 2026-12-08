@@ -1,93 +1,195 @@
 /// <reference types="node" />
+import { readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { copyStrings, type CopyString } from './copy-strings';
-import { readDesign } from './design-md';
+import { copyStrings, sourceText, vocabularyStrings, type CopyString } from './copy-strings';
+import { ROOT } from './design-md';
 
 /**
- * The copy rules of docs/DESIGN.md 4.18 as a lint over every string passed to t(en, hi).
- *
- * Rules marked `hard` in the DESIGN.md front matter fail the test for any string that is not in BASELINE.
- * Rules marked `soft` only produce a warning. BASELINE records the copy that existed before the redesign and
- * broke a rule; it is never grown for new copy: write the string so it passes, or change the rule in DESIGN.md.
+ * The copy rules as a lint over every string passed to t(en, hi), every word pair written as an array, and every pair of the
+ * fixed vocabulary (shared/words.ts). The rules live here. Every rule is hard: a string that breaks one fails the test unless it
+ * is in BASELINE, which records what the old screens broke when the rules were written. BASELINE is never grown: write a new
+ * string so that it passes.
  */
-
-const design = readDesign() as unknown as {
-  copy: { hard: string[]; soft: string[]; 'colour-words': { en: string[]; hi: string[] } };
-};
-const { hard, soft } = design.copy;
-const colourWords = design.copy['colour-words'];
-
-const DEVANAGARI = /[ऀ-ॿ]/;
-const asWord = (words: string[]) => new RegExp(`\\b(${words.join('|')})\\b`, 'i');
-// \b does not work next to Devanagari, so Hindi words are fenced by "not a Devanagari letter".
-const asHindiWord = (words: string[]) => new RegExp(`(^|[^\\u0900-\\u097F])(${words.join('|')})(?![\\u0900-\\u097F])`);
 
 type Rule = (c: CopyString) => boolean;
 
+const DEVANAGARI = /[ऀ-ॿ]/;
+const DEVANAGARI_DIGIT = /[०-९]/;
+const MIDDLE_DOT = /[·•∙⋅]/;
+const ARROW = /[←-⇿⟰-⟿⤀-⥿›»‹«➔➜]/;
+/** Capital words of four letters or more that stay as they are (QR, PO, IS, SHA and RCC are shorter). */
+const ACRONYMS = new Set(['JSON']);
+const COLOUR_EN = /\b(red|green|orange|blue)\b/i;
+const COLOUR_HI = /(^|[^ऀ-ॿ])(लाल|हरा|हरी|हरे|नारंगी|नीला|नीली|नीले)(?![ऀ-ॿ])/;
+const RETIRED = [/match(es)? the drawing/i, /placeholder/i, /can[’']t/i, /sign-off/i, /±/, /\bFIG\./, /usually takes/i];
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+const either = (c: CopyString, test: (text: string) => boolean) => test(c.en) || test(c.hi);
+// Parts such as {n} and ${count} are filled in at run time; they are not words.
+const withoutParts = (text: string) => text.replace(/\$?\{[^}]*\}/g, '');
+
 const RULES: Record<string, Rule> = {
-  'colour-word': (c) => asWord(colourWords.en).test(c.en) || asHindiWord(colourWords.hi).test(c.hi),
-  'middle-dot': (c) => /·/.test(c.en) || /·/.test(c.hi),
-  'dash-label': (c) => /\s[—–]\s/.test(c.en) || /\s[—–]\s/.test(c.hi) || /^[A-Z][A-Z ]{2,}\s*[—–-]\s/.test(c.en),
-  'no-hindi': (c) => /[A-Za-z]{4,}/.test(c.en) && !DEVANAGARI.test(c.hi),
-  'trailing-arrow': (c) => /[→›»]\s*$/.test(c.en) || /[→›»]\s*$/.test(c.hi),
-  'caps-label': (c) => /^[A-Z][A-Z0-9 ]{3,}$/.test(c.en),
+  'both-languages': (c) => c.en === '' || c.hi === '' || (/[A-Za-z]{4,}/.test(withoutParts(c.en)) && !DEVANAGARI.test(c.hi)),
+  'latin-digits': (c) => either(c, (x) => DEVANAGARI_DIGIT.test(x)),
+  'middle-dot': (c) => either(c, (x) => MIDDLE_DOT.test(x)),
+  arrow: (c) => either(c, (x) => ARROW.test(x)),
+  'spaced-dash': (c) => either(c, (x) => /\s[—–]\s/.test(x)),
+  capitals: (c) => (withoutParts(c.en).match(/\b[A-Z]{4,}\b/g) ?? []).some((word) => !ACRONYMS.has(word)),
+  'colour-word': (c) => COLOUR_EN.test(c.en) || COLOUR_HI.test(c.hi),
+  'retired-word': (c) => either(c, (x) => RETIRED.some((r) => r.test(x))),
+  emoji: (c) => either(c, (x) => EMOJI.test(x)),
 };
+const RULE_NAMES = Object.keys(RULES);
 
 /**
- * Existing copy that breaks a rule, keyed `rule|English text`. The two middle-dot strings are labels with a value
- * after the dot; they stay until their screens are rewritten.
+ * What the old screens break today, keyed `rule|file|English text`. Never grown. Each entry is deleted by the screen's own
+ * task when it moves to the new parts.
  */
 const BASELINE = new Set<string>([
-  'middle-dot|Daily report · {}',
-  'middle-dot|Holding on motion sensors · {} s',
-  'caps-label|THIS WAY UP',
+  'middle-dot|web/src/ui/Checks.tsx|Daily report · {}',
+  'middle-dot|web/src/ui/Live.tsx|Holding on motion sensors · {} s',
+  'arrow|web/src/ui/NewProject.tsx|Bay widths, grid 1 → 2 → 3 …',
+  'arrow|web/src/ui/NewProject.tsx|Bay widths, grid A → B → C …',
+  'retired-word|web/src/ui/Checks.tsx|can’t judge',
+  'retired-word|web/src/ui/Checks.tsx|All {} match the drawing',
+  'retired-word|web/src/ui/Checks.tsx|Can’t judge',
+  'retired-word|web/src/ui/Checks.tsx|A person confirms each finding on site. This page is a record of the check, not an approval or a sign-off.',
+  'retired-word|web/src/ui/Design.tsx|of 9 match the drawing',
+  'retired-word|web/src/ui/Design.tsx|A placeholder picture with its markers.',
+  'retired-word|web/src/ui/Findings.tsx|Every numbered element matches the drawing.',
+  'retired-word|web/src/ui/Findings.tsx|Show {} that match the drawing',
+  'retired-word|web/src/ui/Home.tsx|As measured, it finds elements that are missing. In one measured run it wrongly passed three defects, each at confidence 0.95. Two were columns, one 400 mm off its grid and one 450 mm off the column below. The third was a beam cast half as deep. A pass is not a sign-off. All of this was measured on pictures drawn by code, not on a real site.',
+  'retired-word|web/src/ui/Home.tsx|Each answer carries the model’s confidence. Anything below 0.5, and any flag a closer look does not back, is shown as “Can’t judge from this photo”.',
+  'capitals|web/src/ui/Sheets.tsx|▲ THIS WAY UP ▲',
+  'retired-word|web/src/ui/Provenance.tsx|FIG.',
+  'retired-word|web/src/ui/RunSummary.tsx|match the drawing',
+  'retired-word|web/src/ui/RunSummary.tsx|Can’t judge',
 ]);
 
-const strings = copyStrings();
-const keyOf = (rule: string, c: CopyString) => `${rule}|${c.en}`;
+/** Old files whose source holds a middle dot or an arrow written straight into the code or the JSX. Never grown. */
+const SOURCE_BASELINE: string[] = [
+  'web/src/ui/Checks.tsx',
+  'web/src/ui/ConfidenceMeter.tsx',
+  'web/src/ui/DrawingReader.tsx',
+  'web/src/ui/Live.tsx',
+  'web/src/ui/NewProject.tsx',
+  'web/src/ui/ReportDialog.tsx',
+  'web/src/ui/VirtualSite.tsx',
+];
+
+const screens = copyStrings();
+const vocabulary = vocabularyStrings();
+const keyOf = (rule: string, c: CopyString) => `${rule}|${c.file}|${c.en}`;
+const show = (c: CopyString) => `${c.file}:${c.line}  "${c.en}" / "${c.hi}"`;
+
+function tsxFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) tsxFiles(full, out);
+    else if (name.endsWith('.tsx') && !name.endsWith('.test.tsx')) out.push(full);
+  }
+  return out;
+}
 
 describe('copy lint', () => {
   it('finds the strings it checks', () => {
-    expect(strings.length).toBeGreaterThan(200);
-    expect(strings.every((c) => c.en.length > 0)).toBe(true);
+    expect(screens.length).toBeGreaterThan(200);
+    expect(vocabulary.length).toBeGreaterThan(120);
   });
 
-  it('names only rules it implements', () => {
-    for (const rule of [...hard, ...soft]) expect(RULES[rule], `rule "${rule}" in DESIGN.md has no check`).toBeDefined();
-    for (const rule of Object.keys(RULES)) expect([...hard, ...soft], `rule "${rule}" is not marked hard or soft`).toContain(rule);
-  });
-
-  it.each(hard)('hard rule %s: no new string breaks it', (rule) => {
-    const bad = strings
-      .filter((c) => RULES[rule]!(c) && !BASELINE.has(keyOf(rule, c)))
-      .map((c) => `${c.file}:${c.line}  "${c.en}" / "${c.hi}"`);
-    expect(bad, `new copy breaks "${rule}" (docs/DESIGN.md 4.18)`).toEqual([]);
-  });
-
-  it('lists the warnings: baseline copy and soft rules', () => {
-    const warnings: string[] = [];
-    for (const rule of [...hard, ...soft]) {
-      for (const c of strings) {
-        if (!RULES[rule]!(c)) continue;
-        const known = BASELINE.has(keyOf(rule, c));
-        if (known || soft.includes(rule)) warnings.push(`${rule}${known ? ' (baseline)' : ''}: ${c.file}:${c.line} "${c.en}"`);
+  it('the vocabulary breaks no rule', () => {
+    const bad: string[] = [];
+    for (const c of vocabulary) {
+      for (const rule of RULE_NAMES) {
+        // The name is one word, the same in both languages.
+        if (rule === 'both-languages' && c.key === 'WORDS.appName') continue;
+        if (RULES[rule]!(c)) bad.push(`${rule}: ${c.key} "${c.en}" / "${c.hi}"`);
       }
     }
-    const stale = [...BASELINE].filter((key) => !strings.some((c) => Object.keys(RULES).some((rule) => keyOf(rule, c) === key && RULES[rule]!(c))));
-    if (warnings.length) console.warn(`copy lint warnings (${warnings.length}):\n  ${warnings.join('\n  ')}`);
+    expect(bad).toEqual([]);
+  });
+
+  it.each(RULE_NAMES)('no new string breaks %s', (rule) => {
+    const bad = screens.filter((c) => RULES[rule]!(c) && !BASELINE.has(keyOf(rule, c))).map(show);
+    expect(bad, `new copy breaks "${rule}"`).toEqual([]);
+  });
+
+  it("no dot or arrow in a screen's source", () => {
+    const bad: string[] = [];
+    for (const file of tsxFiles(join(ROOT, 'web/src'))) {
+      const path = relative(ROOT, file);
+      if (SOURCE_BASELINE.includes(path)) continue;
+      const lines = sourceText(file).split('\n');
+      lines.forEach((line, i) => {
+        if (MIDDLE_DOT.test(line) || ARROW.test(line)) bad.push(`${path}:${i + 1}  ${line.trim()}`);
+      });
+    }
+    expect(bad, 'a middle dot or an arrow is written into a screen').toEqual([]);
+  });
+
+  it('lists baseline entries that are gone', () => {
+    const warnings: string[] = [];
+    for (const rule of RULE_NAMES) {
+      for (const c of screens) if (RULES[rule]!(c) && BASELINE.has(keyOf(rule, c))) warnings.push(`${rule} (baseline): ${show(c)}`);
+    }
+    const stale = [...BASELINE].filter((key) => !screens.some((c) => RULE_NAMES.some((rule) => keyOf(rule, c) === key && RULES[rule]!(c))));
+    const staleFiles = SOURCE_BASELINE.filter((path) => !sourceText(join(ROOT, path)).match(new RegExp(`${MIDDLE_DOT.source}|${ARROW.source}`)));
+    if (warnings.length) console.warn(`copy lint, old strings still in the baseline (${warnings.length}):\n  ${warnings.join('\n  ')}`);
     if (stale.length) console.warn(`copy lint baseline entries no longer in the code (delete them):\n  ${stale.join('\n  ')}`);
+    if (staleFiles.length) console.warn(`copy lint source baseline files that no longer break the rule (delete them):\n  ${staleFiles.join('\n  ')}`);
     // Warnings never fail the build; this only proves the report ran.
     expect(Array.isArray(warnings)).toBe(true);
   });
 
   it('catches what it is meant to catch', () => {
     const sample = (en: string, hi: string): CopyString => ({ file: 'x.tsx', line: 1, en, hi });
-    expect(RULES['colour-word']!(sample('Mark the red ones', 'x'))).toBe(true);
-    expect(RULES['colour-word']!(sample('Shared', 'हरा निशान'))).toBe(true);
-    expect(RULES['colour-word']!(sample('Credit', 'सीमा'))).toBe(false);
-    expect(RULES['middle-dot']!(sample('Column · P1', 'x'))).toBe(true);
-    expect(RULES['dash-label']!(sample('Result — all clear', 'x'))).toBe(true);
-    expect(RULES['no-hindi']!(sample('Save the project', 'Save the project'))).toBe(true);
-    expect(RULES['no-hindi']!(sample('Save the project', 'प्रोजेक्ट सहेजें'))).toBe(false);
+    const breaks = (rule: string, en: string, hi: string) => RULES[rule]!(sample(en, hi));
+
+    expect(breaks('both-languages', 'Save', 'Save the project')).toBe(true);
+    expect(breaks('both-languages', 'Save the project', 'Save the project')).toBe(true);
+    expect(breaks('both-languages', 'Save the project', '')).toBe(true);
+    expect(breaks('both-languages', '{n} of {total}', '{total} में से {n}')).toBe(false);
+    expect(breaks('both-languages', '{count} items', '{count}')).toBe(true);
+    expect(breaks('both-languages', 'Save the project', 'प्रोजेक्ट सहेजें')).toBe(false);
+    expect(breaks('both-languages', 'P1', 'P1')).toBe(false);
+
+    expect(breaks('latin-digits', '5 of 75', '७५ में से ५')).toBe(true);
+    expect(breaks('latin-digits', '5 of 75', '75 में से 5')).toBe(false);
+
+    expect(breaks('middle-dot', 'Column · P1', 'कॉलम · P1')).toBe(true);
+    expect(breaks('middle-dot', 'Column P1', 'कॉलम P1')).toBe(false);
+
+    expect(breaks('arrow', 'Grid 1 → 2', 'ग्रिड')).toBe(true);
+    expect(breaks('arrow', 'Open ›', 'खोलें')).toBe(true);
+    expect(breaks('arrow', 'Grid 1 to 2', 'ग्रिड 1 से 2')).toBe(false);
+
+    expect(breaks('spaced-dash', 'Result — all clear', 'नतीजा')).toBe(true);
+    expect(breaks('spaced-dash', 'Result', 'नतीजा – साफ़')).toBe(true);
+    expect(breaks('spaced-dash', 'Grid A-B', 'ग्रिड A-B')).toBe(false);
+
+    expect(breaks('capitals', 'THIS WAY UP', 'ऊपर')).toBe(true);
+    expect(breaks('capitals', 'Read the JSON, scan the QR', 'पढ़ें')).toBe(false);
+
+    expect(breaks('colour-word', 'Mark the red ones', 'x')).toBe(true);
+    expect(breaks('colour-word', 'Shared', 'हरा निशान')).toBe(true);
+    expect(breaks('colour-word', 'Credit', 'सीमा')).toBe(false);
+    expect(breaks('colour-word', 'Greenfield', 'x')).toBe(false);
+
+    expect(breaks('retired-word', 'That is not a sign-off.', 'यह मंज़ूरी नहीं है।')).toBe(true);
+    expect(breaks('retired-word', 'That is not a sign‑off.', 'यह मंज़ूरी नहीं है।')).toBe(false);
+    expect(breaks('retired-word', 'It matches the drawing', 'x')).toBe(true);
+    expect(breaks('retired-word', 'Within ±5 cm', 'x')).toBe(true);
+    expect(breaks('retired-word', 'It can’t be read', 'x')).toBe(true);
+    expect(breaks('retired-word', 'Seen built', 'बना दिखा')).toBe(false);
+
+    expect(breaks('emoji', 'Done ✅', 'x')).toBe(true);
+    expect(breaks('emoji', 'Done', 'पूरा')).toBe(false);
+  });
+
+  it('cuts comments out of a source and keeps the text', () => {
+    const text = sourceText('web/src/copy-strings.ts');
+    expect(text).not.toContain('The text of a source file');
+    expect(text).toContain('export function sourceText');
   });
 });
