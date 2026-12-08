@@ -64,6 +64,8 @@ const STATUS: Record<RefusalReason, number> = {
   other_anchor: 422,
   unknown_anchor: 422,
   desk_sheet: 422,
+  floor_sheet: 422,
+  not_a_floor_sheet: 422,
   pose_unreliable: 422,
   nothing_in_view: 422,
 };

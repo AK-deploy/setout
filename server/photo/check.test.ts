@@ -10,11 +10,14 @@ import type { Anchor } from '../../shared/types.js';
 import { type Camera, cameraPosition, lookAt, projectPoint, scaleCamera } from '../render/raster.js';
 import { seeElements } from '../render/scene.js';
 import { type SyntheticOptions, type SyntheticPhoto, sheetAxes, standCamera, syntheticPhoto } from '../render/synthetic.js';
+import { jobProject } from '../../shared/place/job.js';
+import { SAMPLE_JOB } from '../../shared/place/sample.js';
 import { MemoryStore } from '../store.js';
 import { ScriptedProvider, testConfig } from '../testing.js';
 import { cropRegion } from '../verify.js';
 import { CHECK_LONG_SIDE, type Prepared, checkSitePhoto, elementOutline, prepareSitePhoto } from './check.js';
 import { focalPixelsFrom35 } from './exif.js';
+import { tableCamera, tabletopPhoto } from './tabletop.js';
 
 /**
  * End to end on synthetic photographs: the as-built demo site drawn by the rasteriser from a
@@ -490,4 +493,15 @@ describe('photos that cannot be checked', () => {
     expect(result.ok).toBe(false);
     expect(provider.looks).toHaveLength(0);
   });
+
+  it('does not run the structure check on a floor sheet', async () => {
+    // A table holds no building to compare: the floor sheet is turned away, with its own reason.
+    const job = jobProject(SAMPLE_JOB);
+    const f3 = job.anchors.find((a) => a.id === 'F3') as Anchor;
+    const camera = tableCamera(job, f3, { target: [f3.position[0] - 2, f3.position[2] - 1], onTableM: 0.6, elevationDeg: 50, azimuthDeg: 0, width: 1600, height: 1200 });
+    const photo = (await tabletopPhoto({ project: job, anchor: f3, camera })).jpeg;
+    const result = await prepareSitePhoto({ store }, { projectId: 'plant-sample', photo });
+    expect(result).toMatchObject({ ok: false, reason: 'floor_sheet' });
+    expect(result.ok ? '' : result.message).toMatch(/Sheet F3 is a floor sheet/);
+  }, 30_000);
 });
