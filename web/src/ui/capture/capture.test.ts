@@ -1,11 +1,16 @@
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCOPES } from '../../../../shared/check/marks';
-import { demoProject } from '../../../../shared/demo';
+import { demoAnchors, demoProject } from '../../../../shared/demo';
+import type { CheckProblem } from '../../check/problem';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { LiveBand, type Lock } from './LiveBand';
+import { LiveStart } from './LiveStart';
+import { ProblemBody, ProblemFoot } from './ProblemBody';
 import { ScopeFields } from './Scope';
+import { WaitBand, useElapsed, waitWhat } from './WaitBand';
+import { tell } from './words';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -129,5 +134,163 @@ describe('the scope pickers', () => {
     const markup = fields('hi');
     expect(options(markup, 0)[0]).toBe('जो दिख रहा है वह सब');
     expect(options(markup, 1)[0]).toBe('सभी मंज़िलें');
+  });
+});
+
+describe('before the camera', () => {
+  const project = demoProject();
+  const anchor = (id: string) => demoAnchors().find((a) => a.id === id)!;
+  const start = (id: string, extra: Partial<Parameters<typeof LiveStart>[0]> = {}, lang: UiLanguage = 'en') =>
+    render(h(LiveStart, { project, anchor: anchor(id), noModel: false, calibrated: true, onMeasureAgain: noop, wide: false, link: 'https://example.test/a/shanti-a/P1', ...extra }), lang);
+
+  it('names the sheet, where it is fixed and what to do', () => {
+    const markup = start('P1');
+    expect(textOf(markup, 'class="answer"')).toBe('P1');
+    expect(textOf(markup, 'class="name"')).toBe('front, left corner');
+    expect(textOf(markup, 'class="q"')).toBe('On a stand at the site gate, 1.3 m above the ground');
+    expect(count(markup, 'class="run"')).toBe(1);
+    expect(textOf(markup, 'class="run"')).toBe('Stand about 1 m from the sheet and point at its code.');
+    const hi = start('P1', {}, 'hi');
+    expect(textOf(hi, 'class="name"')).toBe('सामने, बायाँ कोना');
+    expect(textOf(hi, 'class="q"')).toBe('साइट गेट पर स्टैंड पर, ज़मीन से 1.3 m ऊपर');
+    expect(textOf(hi, 'class="run"')).toBe('शीट से लगभग 1 m दूर खड़े हों और फ़ोन उसके कोड की ओर करें।');
+    expect(tagWith(start('P2', {}, 'hi'), 'class="q"')).toContain('lang="en"');
+    expect(tagWith(hi, 'class="q"')).not.toContain('lang=');
+  });
+
+  it('says the first use and the desk sheet', () => {
+    const first = start('P1', { calibrated: false });
+    expect(count(first, 'class="run"')).toBe(2);
+    expect(first).toContain('First time on this phone: look at the code from the left, then from the right, so the camera can be measured.');
+    expect(first).not.toContain('Measure the camera again');
+    expect(start('P1')).toContain('Measure the camera again');
+    expect(start('P1')).not.toContain('First time on this phone');
+    expect(textOf(start('D1'), 'class="run"')).toBe('Lay the printed desk sheet flat on a table. The building stands on it at 1:100.');
+  });
+
+  it('puts a camera refusal in place of the instruction', () => {
+    const markup = start('P1', { refusal: 'not_allowed' });
+    expect(tagWith(markup, 'class="state"')).toContain('role="alert"');
+    expect(textOf(markup, 'class="state-what"')).toBe('The camera was not allowed.');
+    expect(markup).toContain('Allow it in the browser’s site settings, then try again.');
+    expect(markup).not.toContain('Stand about 1 m');
+    expect(markup).not.toContain('class="run"');
+    expect(tagWith(start('P1', { refusal: 'no_picture' }, 'hi'), 'class="state-what"')).toContain('lang="en"');
+    expect(tagWith(start('P1', { refusal: 'not_allowed' }, 'hi'), 'class="state-what"')).not.toContain('lang=');
+  });
+
+  it('says there is no model before a check, and never calls it a placeholder', () => {
+    const markup = start('P1', { noModel: true });
+    expect(markup).toContain('<p class="notice">No AI model is connected. A check will not look at the picture.</p>');
+    expect(start('P1')).not.toContain('A check will not look at the picture.');
+    for (const m of [markup, start('P1'), start('D1', { noModel: true, refusal: 'failed' })]) expect(m.toLowerCase()).not.toContain('placeholder');
+  });
+
+  it('shows the demo notice and the print link', () => {
+    const markup = start('P1');
+    expect(markup).toContain('The demo block is not built where you are standing');
+    expect(markup).toContain('>Try the virtual site</a>');
+    expect(markup).toContain('>Print this sheet</a>');
+    const other = render(h(LiveStart, { project: { ...project, id: 'other' }, anchor: anchor('P1'), noModel: false, calibrated: true, onMeasureAgain: noop, wide: false, link: 'x' }));
+    expect(other).not.toContain('The demo block');
+  });
+
+  it('shows the laptop hand-over on the wide frame only', () => {
+    expect(count(start('P1', { wide: true }), '<svg class="cap-qr"')).toBe(1);
+    expect(start('P1', { wide: true })).toContain('On a laptop?');
+    expect(count(start('P1'), 'cap-qr')).toBe(0);
+  });
+});
+
+describe('the wait', () => {
+  afterEach(() => vi.useRealTimers());
+  const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
+  const wait = (times: readonly number[] | undefined, lang: UiLanguage = 'en') => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    return render(h(WaitBand, { what: 'What', startedAt: T0 - 38_000, ...(times ? { times } : {}), onStop: noop }), lang);
+  };
+
+  it('counts the seconds and gives the measured range', () => {
+    const markup = wait([40, 26, 96]);
+    expect(textOf(markup, 'role="timer"')).toBe('38 s');
+    expect(textOf(markup, '<span>')).toBe('Checks have taken 26 to 96 s.');
+    const bar = tagWith(markup, 'class="cap-prog"');
+    expect(bar).toContain('role="progressbar"');
+    expect(bar).not.toContain('aria-valuenow');
+    expect(tagWith(markup, 'Stop waiting')).toContain('class="btn btn--alt"');
+    expect(markup).toContain('>Stop waiting</button>');
+    expect(markup.toLowerCase()).not.toContain('sample data');
+    expect(wait([40, 26, 96], 'hi')).toContain('जाँचों में 26 से 96 s लगे हैं।');
+  });
+
+  it('gives the one measured check when there is no range', () => {
+    for (const times of [undefined, [], [40], [50, 50]]) {
+      const markup = wait(times);
+      expect(textOf(markup, '<span>')).toBe('One measured check of a full view took 96 s.');
+      expect(markup.toLowerCase()).not.toContain('sample data');
+    }
+  });
+
+  it('counts whole seconds from the moment the check was sent', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const seen = render(h(function Probe() { return h('i', null, String(useElapsed(T0 - 5_900))); }, null));
+    expect(seen).toBe('<i>5</i>');
+  });
+
+  it('says what the check is doing, without the claim that fails past 16 flags', () => {
+    const en = (a: string, _b: string) => a;
+    const text = waitWhat(75, en);
+    expect(text).toBe('Checking 75 elements, each on its own close-up. It looks a second time at what it flags, up to 16 in one check.');
+    expect(text).not.toContain('Anything flagged');
+    expect(waitWhat(undefined, en)).toBe('It looks a second time at what it flags, up to 16 in one check.');
+    expect(tell((_a, b) => b, ['x {n}', 'y {n}'], { n: 3 })).toBe('y 3');
+  });
+});
+
+describe('the problem page', () => {
+  const problem = (extra: CheckProblem) => extra;
+  const refused = problem({ kind: 'refused', code: 'no_code', message: 'No sheet.' });
+
+  it('says what happened and what to do for a refused photo', () => {
+    const markup = render(h(ProblemBody, { problem: refused, at: 'photo' }));
+    expect(tagWith(markup, 'class="gut cap-page"')).toContain('role="alert"');
+    expect(textOf(markup, 'class="answer"')).toBe('No QR sheet was found in this photo.');
+    expect(textOf(markup, 'class="run"')).toBe('Take it again with the sheet fully in view, in focus.');
+    expect(tagWith(markup, 'class="answer"')).not.toContain('lang=');
+    expect(render(h(ProblemBody, { problem: refused, at: 'photo' }), 'hi')).toContain('इस फ़ोटो में कोई QR शीट नहीं मिली।');
+  });
+
+  it('puts Take another before See an example, and the example only when asked for', () => {
+    const both = render(h(ProblemFoot, { problem: refused, at: 'photo', onMain: noop, onExample: noop }));
+    expect(both).toContain('class="foot-stack"');
+    expect(both.indexOf('Take another')).toBeGreaterThan(-1);
+    expect(both.indexOf('Take another')).toBeLessThan(both.indexOf('See an example'));
+    const alone = render(h(ProblemFoot, { problem: refused, at: 'photo', onMain: noop }));
+    expect(alone).toContain('Take another');
+    expect(alone).not.toContain('See an example');
+    expect(alone).not.toContain('foot-stack');
+  });
+
+  it('marks the server’s sentence as English', () => {
+    const desk = problem({ kind: 'refused', code: 'desk_sheet', message: 'This is a desk sheet. Open it from the sheets page.' });
+    const markup = render(h(ProblemBody, { problem: desk, at: 'photo' }), 'hi');
+    expect(tagWith(markup, 'class="answer"')).toContain('lang="en"');
+    expect(textOf(markup, 'class="answer"')).toBe('This is a desk sheet.');
+    expect(tagWith(markup, 'class="run"')).toContain('lang="en"');
+    expect(count(markup, 'lang="en"')).toBe(2);
+  });
+
+  it('says a stopped wait may still finish, and offers Check again and Checks', () => {
+    const stopped = problem({ kind: 'stopped' });
+    const markup = render(h(ProblemBody, { problem: stopped, at: 'live' }));
+    expect(textOf(markup, 'class="answer"')).toBe('Stopped waiting.');
+    expect(textOf(markup, 'class="run"')).toBe('The check may still finish and appear in Checks.');
+    const foot = render(h(ProblemFoot, { problem: stopped, at: 'live', onMain: noop }));
+    expect(foot).toContain('>Check again</button>');
+    expect(foot).toContain('href="/checks"');
+    expect(textOf(foot, 'href="/checks"')).toBe('Checks');
+    expect(foot).not.toContain('No connection');
   });
 });
