@@ -10,6 +10,7 @@ import { Answer, Button, cx, FootBand, Header, ListHead, Notice, PhonePage } fro
 import { LineSwatch } from '../draw';
 import { againPath, findingPath, mainStep, notAssessedWhy, reportPath, resultOf, sheetName } from './model';
 import type { JustMade } from './just-made';
+import { ScorePhone } from './Scorecard';
 import { NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind } from './parts';
 import { allChecks, checkAnother, dayReport, howToConnect, needWords, nextWords, restWords, savePicture } from './text';
 
@@ -47,6 +48,7 @@ export function ResultPhone(props: {
   const why = notAssessedWhy(run);
 
   const noModel = view.state === 'no_model';
+  const scored = run.source === 'virtual' && !noModel ? made?.score : undefined;
   const headline = noModel ? w(WORDS.noModelHead) : needWords(view.counts.needPerson, view.counts.total, lang);
 
   const save = () => {
@@ -106,6 +108,7 @@ export function ResultPhone(props: {
         </ResultFigure>
         <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
         <SameByKind view={view} hrefFor={hrefFor} />
+        {scored ? <ScorePhone score={scored} hrefFor={hrefFor} /> : null}
         <NotJudgedNotes {...(made ? { made } : {})} />
       </>
     );
@@ -121,6 +124,7 @@ export function ResultPhone(props: {
         <OutcomeGroups view={view} hrefFor={hrefFor} {...projectProp} />
         <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
         <SameByKind view={view} hrefFor={hrefFor} />
+        {scored ? <ScorePhone score={scored} hrefFor={hrefFor} /> : null}
         <NotJudgedNotes {...(made ? { made } : {})} />
       </>
     );
