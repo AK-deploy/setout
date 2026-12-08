@@ -182,7 +182,7 @@ export function Home() {
         <ul className="notes">
           <li>
             <h3>{t('A visual check, not a survey', 'फ़ोटो से जाँच, सर्वे नहीं')}</h3>
-            <p>{t('It catches what a careful eye would: an element not built, a column off its grid, a missing guardrail. Offsets are given in tens of centimetres, never millimetres.', 'यह वही पकड़ता है जो एक सतर्क नज़र पकड़ती: कोई हिस्सा नहीं बना, कॉलम ग्रिड से हटा, रेलिंग ग़ायब। अंतर दस-दस सेंटीमीटर में बताया जाता है, मिलीमीटर में कभी नहीं।')}</p>
+            <p>{t('As measured, it finds elements that are missing. In one measured run it wrongly passed three defects, each at confidence 0.95. Two were columns, one 400 mm off its grid and one 450 mm off the column below. The third was a beam cast half as deep. A pass is not a sign-off. All of this was measured on pictures drawn by code, not on a real site.', 'अब तक की जाँच में यह वे हिस्से पकड़ता है जो बने ही नहीं। एक जाँच में इसने तीन गलतियों को सही मान लिया, हर बार 0.95 भरोसे के साथ। दो कॉलम थे: एक ग्रिड से 400 mm हटा था और एक नीचे वाले कॉलम से 450 mm हटा था। तीसरी एक बीम थी जो आधी गहराई की ढली थी। कोई अंतर न दिखना मंज़ूरी नहीं है। यह सब कोड से बनी तस्वीरों पर जाँचा गया है, असली साइट पर नहीं।')}</p>
           </li>
           <li>
             <h3>{t('It says when it cannot tell', 'जब पता न चले तो साफ़ कहता है')}</h3>
