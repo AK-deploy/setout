@@ -162,3 +162,56 @@ export function reviewOrder(findings: Finding[]): Finding[] {
       a.n - b.n,
   );
 }
+
+/**
+ * Whether a finding is one the check hands to a person. Decided from the status and the confidence alone, never from a stored
+ * `handoff`, which may be stale and is set for the not assessed too. A deviation, a finding that cannot be judged and a pass at
+ * low confidence need a person; the not assessed are counted on their own; a pass at medium or high confidence shows no difference.
+ */
+export function needsPerson(f: Pick<Finding, 'status' | 'confidence'>): boolean {
+  if (f.status === 'not_assessed') return false;
+  if (f.status === 'as_designed') return confidenceBand(f.confidence) === 'low';
+  return true;
+}
+
+export interface FindingCounts {
+  /** Every finding of the check. */
+  total: number;
+  /** differ + cannotJudge + lowConfidencePass. */
+  needPerson: number;
+  /** Missing, shifted or different. */
+  differ: number;
+  cannotJudge: number;
+  /** Passes at low confidence. */
+  lowConfidencePass: number;
+  /** Elements the check did not assess. Not part of needPerson. */
+  notAssessed: number;
+  /** Passes that are not at low confidence. Not a sign-off. */
+  noDifference: number;
+  /** Findings that need a person and already carry that person's decision. Counted beside needPerson, never taken from it. */
+  decided: number;
+}
+
+/**
+ * The one counting rule: needPerson + notAssessed + noDifference === total.
+ * Other fields still count the old way, for the first build's clients: `handed_to_person` and `as_designed` in a check's
+ * `counts`, `matching` and `unjudged` in `site_status`, `matched` and `unsure` in the report's `facts`.
+ */
+export function countFindings(findings: readonly Finding[]): FindingCounts {
+  const counts: FindingCounts = { total: findings.length, needPerson: 0, differ: 0, cannotJudge: 0, lowConfidencePass: 0, notAssessed: 0, noDifference: 0, decided: 0 };
+  for (const f of findings) {
+    if (f.status === 'not_assessed') counts.notAssessed += 1;
+    else if (isDeviation(f.status)) counts.differ += 1;
+    else if (f.status === 'cannot_judge') counts.cannotJudge += 1;
+    else if (needsPerson(f)) counts.lowConfidencePass += 1;
+    else counts.noDifference += 1;
+    if (needsPerson(f) && f.decision) counts.decided += 1;
+  }
+  counts.needPerson = counts.differ + counts.cannotJudge + counts.lowConfidencePass;
+  return counts;
+}
+
+/** The findings a person should look at, in review order. */
+export function reviewList(findings: Finding[]): Finding[] {
+  return reviewOrder(findings.filter(needsPerson));
+}
