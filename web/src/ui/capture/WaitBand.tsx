@@ -51,13 +51,16 @@ export function WaitLines(props: { what: string; startedAt: number; times?: read
   );
 }
 
-/** The foot band while a check is out: the lines of the wait and the way out. */
-export function WaitBand(props: { what: string; startedAt: number; times?: readonly number[]; onStop: () => void }) {
-  const { what, startedAt, times, onStop } = props;
+/**
+ * The foot band while a check is out: the lines of the wait and the way out. With `band` false it is the ordinary sticky foot
+ * band of a scrolling page; otherwise it has the fixed height of the camera page.
+ */
+export function WaitBand(props: { what: string; startedAt: number; times?: readonly number[]; onStop: () => void; band?: boolean }) {
+  const { what, startedAt, times, onStop, band } = props;
   const { t } = useT();
   return (
     <FootBand
-      className="cap-band"
+      className={band === false ? undefined : 'cap-band'}
       main={
         <Button kind="alt" onClick={onStop}>
           {tell(t, CAP.stopWaiting)}

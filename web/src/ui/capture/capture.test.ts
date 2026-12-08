@@ -241,6 +241,16 @@ describe('the wait', () => {
     expect(seen).toBe('<i>5</i>');
   });
 
+  it('is the ordinary foot band of a scrolling page when it is not the camera page’s band', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const props = { what: 'What', startedAt: T0 - 5_000, onStop: noop };
+    expect(tagWith(render(h(WaitBand, props)), '<footer')).toContain('class="foot cap-band"');
+    const scrolling = tagWith(render(h(WaitBand, { ...props, band: false })), '<footer');
+    expect(scrolling).toContain('class="foot"');
+    expect(scrolling).not.toContain('cap-band');
+  });
+
   it('says what the check is doing, without the claim that fails past 16 flags', () => {
     const en = (a: string, _b: string) => a;
     const text = waitWhat(75, en);
