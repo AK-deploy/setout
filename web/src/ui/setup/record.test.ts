@@ -9,7 +9,7 @@ import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:photo' }) }));
 
 const { CheckRecord } = await import('./CheckRecord');
-const { confShort, decisionWords, hashMid, shortId, whenWords } = await import('./record');
+const { decisionWords, hashMid, shortId, whenWords } = await import('./record');
 
 const project = demoProject();
 
@@ -25,7 +25,7 @@ function finding(n: number, over: Partial<Finding>): Finding {
     severity: 'high',
     why: '',
     reference: '',
-    secondLook: 'none',
+    secondLook: 'agreed',
     ...over,
   };
 }
@@ -102,14 +102,6 @@ describe('what a person decided', () => {
   });
 });
 
-describe('confidence in short', () => {
-  it('gives the band word and the number, and nothing for a finding not assessed', () => {
-    expect(confShort(finding(1, { confidence: 0.96 }))).toEqual(['high 0.96', 'ऊँचा 0.96']);
-    expect(confShort(finding(1, { confidence: 0.58 }))?.[0]).toBe('low 0.58');
-    expect(confShort(finding(1, { status: 'not_assessed', confidence: 0 }))).toBeUndefined();
-  });
-});
-
 describe('the record', () => {
   const markup = render(run());
 
@@ -117,7 +109,8 @@ describe('the record', () => {
     expect(markup).toContain('<section class="a4 ck" data-sheet="record">');
     expect(markup).toContain('Record of one check');
     expect(markup).toContain('3 of 6 need a person');
-    expect(markup).toContain('2 show no difference. That is not a sign‑off.');
+    expect(markup).toContain('2 seen built. Position and size not checked. That is not a sign‑off.');
+    expect(markup).not.toContain('show no difference');
     expect(markup).toContain('1 not assessed');
     const body = markup.slice(markup.indexOf('<tbody>'), markup.indexOf('</tbody>'));
     const rows = body.match(/<tr>/g) ?? [];
@@ -125,7 +118,28 @@ describe('the record', () => {
     expect(body.match(/class="plate/g)).toHaveLength(3);
     expect(body.indexOf('B1')).toBeLessThan(body.indexOf('B2'));
     expect(body.indexOf('B2')).toBeLessThan(body.indexOf('B3'));
-    for (const head of ['No.', 'Element and where', 'Outcome', 'Confidence', 'A person decided']) expect(markup).toContain(`<th>${head}</th>`);
+    for (const head of ['No.', 'Element and where', 'Outcome', 'Second look', 'A person decided']) expect(markup).toContain(`<th>${head}</th>`);
+  });
+
+  it('has a second-look column, the word agree in each cell, and no confidence number', () => {
+    const body = markup.slice(markup.indexOf('<tbody>'), markup.indexOf('</tbody>'));
+    expect(body.match(/<td>agree<\/td>/g)).toHaveLength(3);
+    expect(markup).not.toContain('Confidence');
+    expect(markup).not.toContain('0.9');
+    expect(markup).not.toContain('0.5');
+  });
+
+  it('leaves the cell empty for any second look but agreed and disagreed, and says disagree', () => {
+    const body = (list: Finding[]) => {
+      const m = render(run({ findings: list }));
+      return m.slice(m.indexOf('<tbody>'), m.indexOf('</tbody>'));
+    };
+    expect(body([finding(1, { secondLook: 'disagreed' })])).toContain('<td>disagree</td>');
+    expect(body([finding(1, { secondLook: 'none' })])).not.toMatch(/<td>(agree|disagree)<\/td>/);
+  });
+
+  it('states what the check does and does not check under the picture', () => {
+    expect(markup).toContain('Checks whether each element is there, not where or how big.');
   });
 
   it('says when it was made and what was decided, from the check alone', () => {
@@ -161,6 +175,9 @@ describe('the record', () => {
     expect(hi).toContain('फ़ैसला बाकी');
     expect(hi).toContain('मॉडल कॉल');
     expect(hi).toContain('मंज़ूरी नहीं');
+    expect(hi).toContain('दूसरी जाँच');
+    expect(hi).toContain('सहमत');
+    expect(hi).toContain('बने दिखे');
   });
 });
 

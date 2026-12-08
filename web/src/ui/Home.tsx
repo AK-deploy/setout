@@ -26,8 +26,8 @@ const IS_LINES: readonly { line: readonly [string, string]; body: readonly [stri
   {
     line: ['It says when it cannot tell.', 'जब तय नहीं कर पाता, तो बताता है।'],
     body: [
-      'Each answer carries the model’s own confidence. That number is not proof: in one measured run, three wrong passes each carried 0.95. Anything below 0.5, and any flag that a second look does not back, is shown as “Cannot judge”.',
-      'हर उत्तर के साथ मॉडल का अपना भरोसा दिखता है। यह नंबर सबूत नहीं है: एक नापी गई जाँच में तीन ग़लत पास पर भी 0.95 था। 0.5 से कम वाला उत्तर, और हर वह चेतावनी जिसे दूसरी जाँच ने नहीं माना, “तय नहीं हो सका” दिखता है।',
+      'Each answer states its basis: placed by geometry, text matched exactly, or seen by eye. A pass reads “Seen built. Position and size not checked from this photo.”',
+      'हर उत्तर अपना आधार बताता है: ज्यामिति से जगह तय हुई, लिखा हुआ हूबहू मिला, या देखकर बताया गया। पास पर लिखा आता है: “बना हुआ दिखा। इस फ़ोटो से जगह और साइज़ नहीं जाँचे गए।”',
     ],
   },
   {

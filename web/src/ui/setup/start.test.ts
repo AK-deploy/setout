@@ -42,14 +42,19 @@ describe('the start page', () => {
     expect(drawing).toBeGreaterThan(site);
     expect(stack).toContain('href="/site"');
     expect(stack).toContain('href="/new"');
-    for (const banned of ['placeholder', 'catches', 'exactly', 'looks twice', '12 languages', 'Can’t']) expect(markup).not.toContain(banned);
+    for (const banned of ['placeholder', 'catches', 'phone exactly', 'looks twice', '12 languages', 'Can’t']) expect(markup).not.toContain(banned);
     expect(markup).toContain('A pass is not a sign‑off.');
+    expect(markup).toContain('Each answer states its basis');
+    expect(markup).toContain('Seen built. Position and size not checked from this photo.');
+    expect(markup).not.toContain('That number is not proof');
   });
 
   it('says it in Hindi', () => {
     const markup = render('hi');
     expect(markup).toContain('जो बना है उसे ड्रॉइंग से मिलाएँ, साइट पर ही।');
     expect(markup).toContain('वर्चुअल साइट आज़माएँ');
+    expect(markup).toContain('हर उत्तर अपना आधार बताता है');
+    expect(markup).not.toContain('यह नंबर सबूत नहीं है');
   });
 
   it('carries the links the old chrome held', () => {

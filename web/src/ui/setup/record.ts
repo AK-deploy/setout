@@ -1,6 +1,5 @@
 import type { CheckRun } from '../../../../shared/api';
-import { confidenceBand, type Finding } from '../../../../shared/findings';
-import { CONFIDENCE_BAND_TEXT } from '../status-words';
+import type { Finding } from '../../../../shared/findings';
 import type { Two } from './two';
 
 /** The first eight characters of a check's id: how a check is named on paper. */
@@ -41,12 +40,4 @@ export function decisionWords(f: Finding, timeZone?: string): Two {
   if (!d) return ['Not decided', 'फ़ैसला बाकी'];
   const time = clock(d.at, timeZone);
   return d.verdict === 'confirmed' ? [`Confirmed, ${time}`, `पुष्टि की, ${time}`] : [`False alarm, ${time}`, `ग़लत चेतावनी, ${time}`];
-}
-
-/** The band word and the model's number: "high 0.96". Nothing for a finding that was not assessed. */
-export function confShort(f: Finding): Two | undefined {
-  if (f.status === 'not_assessed') return undefined;
-  const [en, hi] = CONFIDENCE_BAND_TEXT[confidenceBand(f.confidence)];
-  const v = f.confidence.toFixed(2);
-  return [`${en} ${v}`, `${hi} ${v}`];
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CheckRun } from '../../../../shared/api';
 import { demoProject } from '../../../../shared/demo';
 import type { Finding, FindingStatus } from '../../../../shared/findings';
+import { WORDS } from '../../../../shared/words';
 import type { BuildingElement } from '../../../../shared/types';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { floorName, floorsOf, lastCheckOf, lastCheckWords, onFloor, panelRows } from './element';
@@ -16,7 +17,7 @@ const element = (id: string): BuildingElement => {
   return e;
 };
 
-function finding(status: FindingStatus, confidence: number, elementId = 'COL-S0-C2', n = 1): Finding {
+function finding(status: FindingStatus, confidence: number, elementId = 'COL-S0-C2', n = 1, secondLook: Finding['secondLook'] = 'none'): Finding {
   return {
     n,
     elementId,
@@ -28,7 +29,7 @@ function finding(status: FindingStatus, confidence: number, elementId = 'COL-S0-
     severity: status === 'missing' ? 'high' : 'none',
     why: '',
     reference: '',
-    secondLook: 'none',
+    secondLook,
   };
 }
 
@@ -78,13 +79,26 @@ describe('the floors', () => {
 describe('what the last check says', () => {
   const words = (r: CheckRun | undefined, id = 'COL-S0-C2') => lastCheckWords(lastCheckOf(r, undefined, id));
 
-  it('says the outcome, the confidence and, for a pass, what was not measured', () => {
-    expect(words(run([finding('as_designed', 0.95)]))).toEqual([
-      'Seen built, confidence high 0.95. Position and size not measured.',
-      'बना दिखा, भरोसा ऊँचा 0.95। जगह और साइज़ नापे नहीं गए।',
-    ]);
-    expect(words(run([finding('missing', 0.96)]))).toEqual(['Not built, confidence high 0.96.', 'नहीं बना, भरोसा ऊँचा 0.96।']);
+  it('says a pass as seen built and nothing more, with no number', () => {
+    const pass = [WORDS.passSeen.en, WORDS.passSeen.hi];
+    expect(words(run([finding('as_designed', 0.95)]))).toEqual(pass);
+    expect(words(run([finding('as_designed', 0.55, 'COL-S0-C2', 1, 'agreed')]))).toEqual(pass);
+    for (const side of pass) expect(side).not.toMatch(/\d/);
+  });
+
+  it('says the outcome and the second look, with no number', () => {
+    expect(words(run([finding('missing', 0.96, 'COL-S0-C2', 1, 'agreed')]))).toEqual(['Not built. Two looks agree.', 'नहीं बना। दोनों जाँच सहमत।']);
+    expect(words(run([finding('missing', 0.96, 'COL-S0-C2', 1, 'disagreed')]))).toEqual(['Not built. Two looks disagree.', 'नहीं बना। दोनों जाँच सहमत नहीं।']);
+    expect(words(run([finding('missing', 0.96)]))).toEqual(['Not built. No second look.', 'नहीं बना। दूसरी जाँच नहीं हुई।']);
     expect(words(run([finding('not_assessed', 0)]))).toEqual(['Not assessed.', 'जाँचा नहीं गया।']);
+  });
+
+  it('gives no sentence a number, whatever the confidence or the second look', () => {
+    for (const status of ['as_designed', 'missing', 'cannot_judge', 'not_assessed'] as const) {
+      for (const look of ['none', 'agreed', 'disagreed', 'unsure', 'unfinished'] as const) {
+        for (const side of words(run([finding(status, 0.95, 'COL-S0-C2', 1, look)])) ?? []) expect(side).not.toMatch(/\d/);
+      }
+    }
   });
 
   it('says why there is nothing to say', () => {

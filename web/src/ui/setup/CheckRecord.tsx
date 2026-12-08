@@ -7,8 +7,9 @@ import { PictureCaption, RunPicture, limitLines, scaleOfRun } from '../draw';
 import { Plate, QuietLine, rupees, seconds } from '../kit';
 import { picAlt } from '../result/text';
 import { useStatusText } from '../status-words';
+import { secondLookCell } from '../unit/repair';
 import './print.css';
-import { MADE, confShort, decisionWords, hashMid, shortId, whenWords } from './record';
+import { MADE, decisionWords, hashMid, shortId, whenWords } from './record';
 import { atWords } from './sheet';
 
 /** What the virtual site planted in the view and what the check made of it. Only the caller that has just made the check holds it; a stored check does not. */
@@ -69,14 +70,14 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
       ) : (
         <>
           <p className="answer">{needLine(counts.needPerson, counts.total, lang)}</p>
-          <p className="rest">{w(WORDS.rest, { n: counts.noDifference })}</p>
+          <p className="rest">{w(WORDS.restRepaired, { n: counts.noDifference })}</p>
           {counts.notAssessed > 0 ? <p className="rest">{w(WORDS.notAssessed, { n: counts.notAssessed })}</p> : null}
         </>
       )}
 
       <figure>
         <RunPicture run={run} need={need} labelFor={label} alt={picAlt(view, need.length, t)} maxH={330} width={PICTURE_WIDTH} design="off" scaleBar />
-        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}), checked: counts.total > 0 }, t)} />
+        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}), checked: counts.total > 0, extra: [w(WORDS.limitRepaired)] }, t)} />
       </figure>
 
       {need.length > 0 ? (
@@ -93,7 +94,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
               <th>{t('No.', 'नं.')}</th>
               <th>{t('Element and where', 'एलिमेंट और जगह')}</th>
               <th>{t('Outcome', 'नतीजा')}</th>
-              <th>{t('Confidence', 'भरोसा')}</th>
+              <th>{w(WORDS.secondLook)}</th>
               <th>{t('A person decided', 'इंसान का फ़ैसला')}</th>
             </tr>
           </thead>
@@ -101,7 +102,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
             {list.map((f) => {
               const parts = splitLabel(f.label);
               const place = whereText(parts.where, lang);
-              const conf = confShort(f);
+              const look = secondLookCell(f);
               return (
                 <tr key={f.n}>
                   <td>
@@ -112,7 +113,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
                     {place !== '' ? <span>{place}</span> : null}
                   </th>
                   <td>{statusText(f.status)}</td>
-                  <td>{conf ? two(conf) : null}</td>
+                  <td>{look ? w(look) : null}</td>
                   <td>{two(decisionWords(f))}</td>
                 </tr>
               );

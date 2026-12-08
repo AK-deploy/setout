@@ -1,7 +1,8 @@
 import type { CheckRun } from '../../../../shared/api';
-import { confidenceBand, type Finding, reviewOrder, STATUS_LABEL } from '../../../../shared/findings';
+import { type Finding, reviewOrder, STATUS_LABEL } from '../../../../shared/findings';
 import type { BuildingElement } from '../../../../shared/types';
-import { CONFIDENCE_BAND_TEXT, STATUS_HI } from '../status-words';
+import { WORDS } from '../../../../shared/words';
+import { secondLookWords, STATUS_HI } from '../status-words';
 import type { Two } from './two';
 
 /** The four schedule values the model viewer shows first; the rest are behind a details line. */
@@ -95,7 +96,6 @@ export function lastCheckOf(run: CheckRun | undefined, failure: unknown, element
 const NO_CHECK: Two = ['No check has been run on this model from this browser.', 'इस ब्राउज़र से इस मॉडल की कोई जाँच नहीं हुई है।'];
 const NO_MODEL: Two = ['No AI model is connected. Nothing looked at this picture.', 'कोई AI मॉडल नहीं जुड़ा है। इस तस्वीर को किसी ने नहीं देखा।'];
 const NOT_IN: Two = ['Not in the last check.', 'पिछली जाँच में नहीं था।'];
-const NOT_MEASURED: Two = ['Position and size not measured.', 'जगह और साइज़ नापे नहीं गए।'];
 
 /** The sentence under "Last check". A failed check has none here: the screen shows the failure itself. */
 export function lastCheckWords(last: LastCheck): Two | undefined {
@@ -104,11 +104,10 @@ export function lastCheckWords(last: LastCheck): Two | undefined {
   if (last.kind === 'noModel') return NO_MODEL;
   if (last.kind === 'notIn') return NOT_IN;
   const f = last.finding;
+  if (f.status === 'as_designed') return [WORDS.passSeen.en, WORDS.passSeen.hi];
   const out: Two = [STATUS_LABEL[f.status], STATUS_HI[f.status]];
-  if (f.status === 'not_assessed') return [`${out[0]}.`, `${out[1]}।`];
-  const [bandEn, bandHi] = CONFIDENCE_BAND_TEXT[confidenceBand(f.confidence)];
-  const v = f.confidence.toFixed(2);
-  const en = `${out[0]}, confidence ${bandEn} ${v}.`;
-  const hi = `${out[1]}, भरोसा ${bandHi} ${v}।`;
-  return f.status === 'as_designed' ? [`${en} ${NOT_MEASURED[0]}`, `${hi} ${NOT_MEASURED[1]}`] : [en, hi];
+  const looks = secondLookWords(f);
+  if (!looks) return [`${out[0]}.`, `${out[1]}।`];
+  const bare = (text: string): string => text.replace(/[.।]$/, '');
+  return [`${out[0]}. ${bare(looks[0])}.`, `${out[1]}। ${bare(looks[1])}।`];
 }
