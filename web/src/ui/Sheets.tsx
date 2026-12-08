@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { floorSheetPrint, isFloorSheet } from '../../../shared/place/sheet';
 import { anchorLink } from '../../../shared/qr/link';
 import type { Anchor, Project } from '../../../shared/types';
 import { useT } from '../lib/i18n';
@@ -6,34 +7,43 @@ import { useProject } from '../lib/project';
 import { Link, paths, useQuery, withQuery } from '../lib/router';
 import { Answer, Button, FootBand, Header, LoadingState, Notice, PhonePage, StatePage, TextButton, WidePage, FailureState, useFrame } from './kit';
 import { A4Sheet } from './setup/A4Sheet';
+import { FloorSheet } from './setup/FloorSheet';
 import { atWords, countSheets, fixWords, isLocalHost, pageOf } from './setup/sheet';
 
 /** A4 is 794 px wide at 96 dpi. */
 const A4_PX = 794;
+/** A4 landscape is 1123 px wide at 96 dpi. */
+const A4_LAND_PX = 1123;
 
 /** The page's own address; nothing where there is no window (a page drawn to a string). */
 const ORIGIN = () => (typeof location === 'undefined' ? '' : location.origin);
 const HOST = () => (typeof location === 'undefined' ? '' : location.host);
+
+/** What a sheet prints as: a sheet with a floor is the floor sheet at 1:50, never the desk layout; every other sheet is the QR sheet. */
+function PrintedSheet({ project, anchor, link, printed, current }: { project: Project; anchor: Anchor; link: string; printed: Date; current?: boolean }) {
+  return isFloorSheet(anchor) ? <FloorSheet project={project} anchor={anchor} link={link} current={current} /> : <A4Sheet project={project} anchor={anchor} link={link} printed={printed} current={current} />;
+}
 
 /** The chosen sheet as it will print, in a box that says what it is. On a phone it is scaled to the column. */
 function Preview({ project, anchor, link, printed, fit }: { project: Project; anchor: Anchor; link: string; printed: Date; fit: boolean }) {
   const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number>();
+  const land = isFloorSheet(anchor);
   useEffect(() => {
     const el = box.current;
     if (!fit || !el) return undefined;
-    const measure = () => setScale(Math.max(0.2, (el.clientWidth - 32) / A4_PX));
+    const measure = () => setScale(Math.max(0.2, (el.clientWidth - 32) / (land ? A4_LAND_PX : A4_PX)));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fit]);
+  }, [fit, land]);
   return (
     <div className="pr-fit" ref={box}>
-      <div className="pr-prev" role="img" aria-label={t(`Preview of sheet ${anchor.id}`, `शीट ${anchor.id} का प्रीव्यू`)} style={fit && scale !== undefined ? ({ '--pr-scale': scale } as CSSProperties) : undefined}>
+      <div className={land ? 'pr-prev pr-prev--land' : 'pr-prev'} role="img" aria-label={t(`Preview of sheet ${anchor.id}`, `शीट ${anchor.id} का प्रीव्यू`)} style={fit && scale !== undefined ? ({ '--pr-scale': scale } as CSSProperties) : undefined}>
         <div className="pr-prev-page" aria-hidden="true">
-          <A4Sheet project={project} anchor={anchor} link={link} printed={printed} />
+          <PrintedSheet project={project} anchor={anchor} link={link} printed={printed} />
         </div>
       </div>
     </div>
@@ -56,6 +66,13 @@ export function Sheets({ projectId }: { projectId: string }) {
       </StatePage>
     );
   return <SheetsOf project={loaded.project} />;
+}
+
+/** A floor sheet's row names its level or room as the data gives it, without the sheet's id in front, with the Hindi the sheet prints. */
+function floorAtWords(project: Project, anchor: Anchor): readonly [string] | readonly [string, string] {
+  const en = anchor.label.startsWith(`${anchor.id}, `) ? anchor.label.slice(anchor.id.length + 2) : anchor.label;
+  const first = floorSheetPrint(project, anchor).captions[0];
+  return first !== undefined && first.en === en ? [en, first.hi] : [en];
 }
 
 function SheetsOf({ project }: { project: Project }) {
@@ -82,7 +99,7 @@ function SheetsOf({ project }: { project: Project }) {
   const rows = (
     <ol className="pr-rows" aria-label={t('Sheets in this project', 'इस प्रोजेक्ट की शीट')}>
       {project.anchors.map((a) => {
-        const at = said(atWords(a));
+        const at = said(isFloorSheet(a) ? floorAtWords(project, a) : atWords(a));
         const fix = said(fixWords(a));
         return (
           <li key={a.id}>
@@ -166,7 +183,7 @@ function SheetsOf({ project }: { project: Project }) {
       )}
       <div className="pr-print" ref={prints}>
         {project.anchors.map((a) => (
-          <A4Sheet key={a.id} project={project} anchor={a} link={link(a)} printed={printed} current={a.id === chosen.id} />
+          <PrintedSheet key={a.id} project={project} anchor={a} link={link(a)} printed={printed} current={a.id === chosen.id} />
         ))}
       </div>
     </>

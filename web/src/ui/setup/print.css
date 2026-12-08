@@ -1,5 +1,6 @@
 /* Print group of the setup area: the page rules, and the printed QR sheet. Paper and ink only; both languages on the sheet. */
 @page { size: A4; margin: 0; }
+@page floor { size: A4 landscape; margin: 0; }
 
 /* One A4 page: 210 x 297 mm, colours kept on paper. */
 .a4 { width: 210mm; height: 297mm; background: var(--paper); color: var(--ink); overflow: hidden; position: relative; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -68,3 +69,15 @@
 .pr-prev { width: calc(210mm * var(--pr-scale, 0.55)); height: calc(297mm * var(--pr-scale, 0.55)); outline: 1.5px solid var(--ink); overflow: hidden; }
 .pr-prev-page { width: 210mm; transform: scale(var(--pr-scale, 0.55)); transform-origin: 0 0; }
 .pr-phone .pr-fit { padding: 0 16px; }
+
+/* The floor sheet: A4 landscape, drawn in millimetres by FloorSheet.tsx. */
+.a4.a4--land { width: 297mm; height: 210mm; page: floor; }
+.fs-drawing { display: block; }
+.fs-outline { fill: none; stroke: var(--ink); stroke-width: 0.5px; }
+.fs-grid { stroke: var(--ink); stroke-width: 0.25px; stroke-dasharray: 6 1.5 1 1.5; }
+.fs-pad { fill: none; stroke: var(--ink); stroke-width: 0.35px; }
+.fs-text { fill: var(--ink); font-family: var(--face); font-weight: 600; }
+.fs-code { position: absolute; }
+.fs-code svg { display: block; width: 100%; height: 100%; }
+.pr-prev--land { width: calc(297mm * var(--pr-scale, 0.55)); height: calc(210mm * var(--pr-scale, 0.55)); }
+.pr-prev--land .pr-prev-page { width: 297mm; }
