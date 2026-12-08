@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BRAND } from '../../shared/brand.js';
 import { buildApp } from '../app.js';
 import { MemoryStore } from '../store.js';
 import { testConfig } from '../testing.js';
@@ -28,7 +29,7 @@ async function build(env: Record<string, string> = {}): Promise<FastifyInstance>
 async function connect(app: FastifyInstance): Promise<Client> {
   await app.listen({ port: 0, host: '127.0.0.1' });
   const { port } = app.server.address() as AddressInfo;
-  const client = new Client({ name: 'pramaan-http-tests', version: '0.0.0' });
+  const client = new Client({ name: `${BRAND.slug}-http-tests`, version: '0.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
   closers.push(() => client.close());
   return client;
@@ -45,7 +46,7 @@ describe('MCP over HTTP at /mcp', () => {
     const app = await build();
     const run = await postCheck(app);
     const client = await connect(app);
-    expect(client.getServerVersion()).toMatchObject({ name: 'pramaan' });
+    expect(client.getServerVersion()).toMatchObject({ name: BRAND.slug });
     expect(client.getInstructions()).toMatch(/list_projects/);
     const { tools } = await client.listTools();
     expect(tools).toHaveLength(12);
@@ -77,7 +78,7 @@ describe('MCP over HTTP at /mcp', () => {
     expect(body.result.structuredContent.projects[0].project_id).toBe('shanti-a');
 
     const [a, b] = await Promise.all([rpc(app, initialize), rpc(app, { jsonrpc: '2.0', id: 2, method: 'tools/list' })]);
-    expect(a.json().result.serverInfo).toMatchObject({ name: 'pramaan', version: '0.1.0' });
+    expect(a.json().result.serverInfo).toMatchObject({ name: BRAND.slug, version: '0.1.0' });
     expect(b.json().result.tools).toHaveLength(12);
     // A notification is taken with no answer to wait for.
     expect((await rpc(app, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);

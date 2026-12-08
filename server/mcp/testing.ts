@@ -2,7 +2,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { FastifyInstance } from 'fastify';
 import type { CheckRun } from '../../shared/api.js';
+import { BRAND } from '../../shared/brand.js';
 import type { Provider } from '../ai/provider.js';
+import { TEXT_SCHEMAS } from '../ai/schemas.js';
 import { buildApp } from '../app.js';
 import { MemoryStore, type Store } from '../store.js';
 import { ScriptedProvider, jpeg, testConfig } from '../testing.js';
@@ -56,7 +58,15 @@ export function firstAnswers(): Answers {
 type TextScript = ConstructorParameters<typeof ScriptedProvider>[0]['text'];
 
 /** A model whose answers come from `answers`, read at the time of each look, so a test can change them between checks. */
-export function scripted(answers: Answers = firstAnswers(), text: TextScript = (task) => task.standin) {
+export function scripted(
+  answers: Answers = firstAnswers(),
+  text: TextScript = (task) =>
+    task.schema === TEXT_SCHEMAS.report
+      ? { headline: 'Scripted headline.', progress: [], deviations: [], safety: [], actions: [] }
+      : task.schema === TEXT_SCHEMAS.answer
+        ? { answer: 'Scripted answer.', cited: [], unknown: false }
+        : { title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' },
+) {
   return new ScriptedProvider({
     look: (targets, again) => ({
       findings: targets.map((t) => {
@@ -113,7 +123,7 @@ export async function rig(options: { provider?: Provider; env?: Record<string, s
   const server = buildMcpServer(deps);
   const [near, far] = InMemoryTransport.createLinkedPair();
   await server.connect(far);
-  const client = new Client({ name: 'pramaan-tests', version: '0.0.0' });
+  const client = new Client({ name: `${BRAND.slug}-tests`, version: '0.0.0' });
   await client.connect(near);
   // The client learns each tool's output schema here and checks every later result against it.
   await client.listTools();

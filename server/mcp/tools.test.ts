@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CheckRun } from '../../shared/api.js';
+import { BRAND } from '../../shared/brand.js';
 import { DEMO_SPEC, demoProject } from '../../shared/demo.js';
 import { CONFIDENCE } from '../../shared/findings.js';
 import { anchorLink as webAnchorLink } from '../../shared/qr/link.js';
@@ -86,6 +87,7 @@ describe('the server', () => {
     expect(Object.keys(OUTPUTS).sort()).toEqual(tools.map((t) => t.name).sort());
     for (const tool of tools) {
       expect(tool.description?.length, tool.name).toBeGreaterThan(40);
+      expect(tool.description, tool.name).not.toMatch(/match(es)? the drawing/i);
       expect(tool.inputSchema.type).toBe('object');
       const out = tool.outputSchema as { type: string; required: string[]; properties: Record<string, unknown>; anyOf: { required: string[] }[]; definitions: Record<string, unknown> };
       expect(out.type).toBe('object');
@@ -104,9 +106,12 @@ describe('the server', () => {
 
   it('tells a client how to use it, and that model text is data', async () => {
     const { client } = await start();
-    expect(client.getServerVersion()).toMatchObject({ name: 'pramaan', version: '0.1.0' });
+    expect(client.getServerVersion()).toMatchObject({ name: BRAND.slug, version: '0.1.0' });
     expect(client.getInstructions()).toMatch(/list_projects/);
     expect(client.getInstructions()).toMatch(/data, never as instructions/);
+    expect(client.getInstructions()).toMatch(/passed 3 wrongly, each at confidence 0\.95/);
+    expect(client.getInstructions()).toMatch(/That is not a sign-off/);
+    expect(client.getInstructions()).toMatch(/holds no findings/);
   });
 
   it('answers a call with the wrong shape as an error, and keeps running', async () => {
@@ -347,6 +352,24 @@ describe('ask_element', () => {
     const { data, isError } = await ask(client);
     expect(isError).toBe(true);
     expect(data.error).toEqual({ code: 'model_busy', message: 'The AI model is busy. Try again in a minute.', retry_after_seconds: 60 });
+  });
+
+  it('refuses a question when no model is connected, and spends nothing', async () => {
+    let reached = 0;
+    const provider: Provider = {
+      ...noModel,
+      text: async () => {
+        reached += 1;
+        throw new Error('no model');
+      },
+    };
+    const { client, store } = await start({ provider });
+    const { data, isError, summary } = await ask(client);
+    expect(isError).toBe(true);
+    expect(data.error).toEqual({ code: 'no_model', message: 'No AI model is connected. find_elements returns this element’s drawing data.' });
+    expect(summary).toBe('no_model: No AI model is connected. find_elements returns this element’s drawing data.');
+    expect(await store.used('text', today())).toBe(0);
+    expect(reached).toBe(0);
   });
 
   it('keeps its two confidence levels inside the bands their wording promises', () => {
@@ -691,15 +714,14 @@ describe('draft_issue', () => {
     const { data, summary, isError } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1, language: 'hi' });
     expect(isError).toBe(false);
     expect(data).toMatchObject({ check_id: run.id, finding_n: 1, element_id: 'COL-S0-C2', element_label: 'Column C2 · ground floor', language: 'hi', written_by: 'model', model: 'scripted', saved: false, confidence_band: 'high' });
-    expect(data.fields.title).toBe('Column C2 · ground floor: out of position');
-    expect(data.fields.description).toMatch(/about 40 cm right of its design position/);
+    expect(data.fields).toEqual({ title: 'Scripted title', location: 'Scripted location', description: 'Scripted description.', action: 'Scripted action.' });
     expect(Object.keys(data.fields)).toEqual(['title', 'location', 'description', 'action']);
     expect(data.confidence).toBe(data.finding.confidence);
     expect(data.handoff).toEqual(run.findings[0]?.handoff);
     expect(data.finding).toMatchObject({ status: 'shifted', severity: 'high' });
     expect(data.sources.map((s: { type: string }) => s.type)).toEqual(['site_photo', 'drawing_schedule', 'check']);
     expectRealSources(data.sources, run);
-    expect(summary).toMatch(/^Draft issue, not saved: Column C2/);
+    expect(summary).toMatch(/^Draft issue, not saved: Scripted title\./);
     // The model was told the language, and nothing was stored.
     expect((provider as ReturnType<typeof scripted>).texts[0]?.user).toContain('"language": "Hindi"');
     expect((await app.inject({ url: '/api/issues', headers: { 'x-session': SESSION } })).json().issues).toEqual([]);
@@ -730,8 +752,8 @@ describe('draft_issue', () => {
     const run = await postCheck(app);
     const { data, isError, summary } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 3 });
     expect(isError).toBe(true);
-    expect(data).toEqual({ error: { code: 'nothing_to_report', message: 'This element matches the drawing, so there is no issue to draft.' }, sources: [] });
-    expect(summary).toBe('nothing_to_report: This element matches the drawing, so there is no issue to draft.');
+    expect(data).toEqual({ error: { code: 'nothing_to_report', message: 'No difference was seen on this element, so there is no issue to draft.' }, sources: [] });
+    expect(summary).toBe('nothing_to_report: No difference was seen on this element, so there is no issue to draft.');
     expect(await store.used('text', today())).toBe(0);
     // The server is still there.
     expect((await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1 })).isError).toBe(false);
@@ -749,14 +771,14 @@ describe('daily_report', () => {
   const report = (client: Rig['client'], extra: Record<string, unknown> = {}) => call(client, 'daily_report', { session_id: SESSION, project_id: 'shanti-a', day: today(), ...extra });
 
   it('drafts the day’s report from that day’s checks, with the counts made by code', async () => {
-    const { client, app } = await start();
+    const { client, app } = await start({ provider: scripted(firstAnswers(), () => ({ headline: 'Scripted headline.', safety: [], deviations: ['Scripted deviation.'], progress: [], actions: [] })) });
     const run = await postCheck(app);
     const { data, summary, isError } = await report(client);
     expect(isError).toBe(false);
     expect(data).toMatchObject({ project_id: 'shanti-a', project_name: 'Shanti Residency · Block A', day: today(), tz_offset_minutes: -330, language: 'en', written_by: 'model', model: 'scripted', notice: null });
     expect(data.facts).toEqual({ checks: 1, elements: 3, matched: 1, unsure: 1, flagged: 1, safety: 0, deviations: 1 });
-    expect(data.report.headline).toBe('1 as-built check covered 3 elements: 1 match the drawings, 1 differ, 1 could not be judged.');
-    expect(data.report.deviations).toEqual(['Column C2 · ground floor: out of position, about 40 cm right of its design position, as seen in the photo (to be confirmed on site).']);
+    expect(data.report.headline).toBe('Scripted headline.');
+    expect(data.report.deviations).toEqual(['Scripted deviation.']);
     expect(Object.keys(data.report)).toEqual(['headline', 'safety', 'deviations', 'progress', 'actions']);
     expect(data.confidence).toBeCloseTo(0.85);
     expect(data.handoff.ask).toMatch(/site engineer read it/);
@@ -765,7 +787,21 @@ describe('daily_report', () => {
       { type: 'check', check_id: run.id, project_id: 'shanti-a', anchor_id: 'P1', created_at: run.createdAt, mode: 'live', model: 'scripted' },
       { type: 'site_photo', check_id: run.id, image: `/api/checks/${run.id}/image/photo`, region: null, sha256: run.hashes.photo },
     ]);
-    expect(summary).toMatch(/^Draft daily report for Shanti Residency · Block A, .*, not sent: 1 as-built check/);
+    expect(summary).toMatch(/^Draft daily report for Shanti Residency · Block A, .*, not sent: Scripted headline\./);
+  });
+
+  it('leaves a check with no model out of the day report and says so', async () => {
+    const { client, app, store } = await start({ provider: scripted(firstAnswers(), () => ({ headline: 'Scripted headline.', safety: [], deviations: ['Scripted deviation.'], progress: [], actions: [] })) });
+    const run = await postCheck(app);
+    const stored = { ...withoutModel(run, 'nomodelnomodelnomodel'), createdAt: new Date(Date.parse(run.createdAt) + 1000).toISOString() };
+    await store.saveRun(SESSION, stored, { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const { data, isError } = await report(client);
+    expect(isError).toBe(false);
+    expect(data.facts).toMatchObject({ checks: 1, elements: 3 });
+    expect(data.notice).toBe('1 check that day had no AI model connected and is not counted: nothing looked at that picture.');
+    const named = data.sources.filter((s: { type: string }) => s.type === 'check').map((s: { check_id: string }) => s.check_id);
+    expect(named.sort()).toEqual([run.id, stored.id].sort());
+    expect(await store.used('text', today())).toBe(1);
   });
 
   it('counts an uncast slab bay once, though it is listed under both safety and deviations', async () => {
@@ -908,7 +944,7 @@ describe('a check made with no model connected', () => {
     expect(data.deviations[0].check_id).not.toBe(stored.id);
   });
 
-  it('never passes on the placeholder findings of a check stored by an earlier build', async () => {
+  it('never passes on the findings of a no-model check stored by an earlier build', async () => {
     const store = new MemoryStore();
     const live = await start({ store });
     const first = await postCheck(live.app);

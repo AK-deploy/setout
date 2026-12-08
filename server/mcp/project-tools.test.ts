@@ -3,9 +3,24 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import { StandInProvider } from '../ai/standin.js';
+import type { Provider } from '../ai/provider.js';
 import { ScriptedProvider } from '../testing.js';
 import { type Rig, call, rig } from './testing.js';
+
+/** No model is connected: every call fails, so a test that reaches the model shows it. */
+const noModel: Provider = {
+  mode: 'standin',
+  model: 'none',
+  look: async () => {
+    throw new Error('no model');
+  },
+  text: async () => {
+    throw new Error('no model');
+  },
+  read: async () => {
+    throw new Error('no model');
+  },
+};
 
 /** The tools that start a project: read a 2D drawing, then make the project from its numbers. */
 
@@ -88,8 +103,8 @@ describe('read_drawing', () => {
   });
 
   it('says so when no model is connected, and when the daily cap is used up', async () => {
-    open = await rig({ provider: new StandInProvider() });
-    expect((await call(open.client, 'read_drawing', { file_base64: await png() })).data.error.code).toBe('no_model');
+    open = await rig({ provider: noModel });
+    expect((await call(open.client, 'read_drawing', { file_base64: await png() })).data.error).toEqual({ code: 'no_model', message: 'No AI model is connected. Set MODEL_PROVIDER and its key, or type the values in to create_project.' });
     await open.close();
     open = await rig({ provider: reader(), env: { TEXT_PER_DAY: '1' } });
     expect((await call(open.client, 'read_drawing', { file_base64: await png() })).isError).toBe(false);
