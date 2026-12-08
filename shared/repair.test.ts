@@ -4,7 +4,7 @@ import { demoProject } from './demo.js';
 import { confidenceBand, confidenceText, reviewOrder } from './findings.js';
 import { type MarkedElement, repairCheck } from './repair.js';
 import { assess } from './severity.js';
-import { ELEMENT_KINDS } from './types.js';
+import { STRUCTURE_KINDS } from './types.js';
 
 const RLO = String.fromCodePoint(0x202e);
 const project = demoProject();
@@ -81,8 +81,8 @@ describe('repairCheck', () => {
     expect(warnings).toHaveLength(5);
   });
 
-  it('turns low confidence and unknown statuses into “can’t judge”', () => {
-    const { findings } = repairCheck(
+  it('turns low confidence and unknown statuses into “Cannot judge”', () => {
+    const { findings, warnings } = repairCheck(
       {
         findings: [
           { mark: 1, status: 'missing', confidence: 0.3 },
@@ -95,6 +95,8 @@ describe('repairCheck', () => {
     expect(findings.map((f) => f.status)).toEqual(['cannot_judge', 'cannot_judge', 'cannot_judge']);
     expect(findings[0]?.severity).toBe('medium');
     expect(findings[2]?.severity).toBe('low');
+    expect(warnings).toContain('Mark 2: unknown status, shown as “Cannot judge”.');
+    expect(warnings.some((w) => w.startsWith('Mark 1: confidence 0.30 is below') && w.endsWith('shown as “Cannot judge”.'))).toBe(true);
   });
 
   it('clamps confidence, rounds offsets to tens of centimetres, and points at the design position', () => {
@@ -148,7 +150,7 @@ describe('severity rules', () => {
   });
 
   it('gives every kind a reason and a reference for every deviation', () => {
-    for (const kind of ELEMENT_KINDS) {
+    for (const kind of STRUCTURE_KINDS) {
       for (const status of ['missing', 'shifted', 'different'] as const) {
         const a = assess(kind, status);
         expect(a.why.length, `${kind} ${status}`).toBeGreaterThan(20);

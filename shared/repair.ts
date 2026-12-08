@@ -82,7 +82,7 @@ export function readJudgements(raw: unknown, allowed: ReadonlySet<number>, warni
     if (typeof r.status === 'string' && (MODEL_STATUSES as readonly string[]).includes(r.status)) {
       status = r.status as ModelStatus;
     } else {
-      warnings.push(`Mark ${n}: unknown status, shown as “can’t judge”.`);
+      warnings.push(`Mark ${n}: unknown status, shown as “Cannot judge”.`);
       status = 'cannot_judge';
     }
     let confidence = toNumber(r.confidence);
@@ -92,7 +92,7 @@ export function readJudgements(raw: unknown, allowed: ReadonlySet<number>, warni
     }
     confidence = Math.min(1, Math.max(0, confidence));
     if (status !== 'cannot_judge' && confidence < CONFIDENCE.floor) {
-      warnings.push(`Mark ${n}: confidence ${confidence.toFixed(2)} is below ${CONFIDENCE.floor}, shown as “can’t judge”.`);
+      warnings.push(`Mark ${n}: confidence ${confidence.toFixed(2)} is below ${CONFIDENCE.floor}, shown as “Cannot judge”.`);
       status = 'cannot_judge';
     }
     const j: Judgement = { n, status, confidence, note: cleanNote(r.note) || cleanNote(r.site_shows) };

@@ -125,7 +125,7 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
       judgements.set(n, merged.judgement);
       looks.set(n, merged.secondLook);
     });
-    if (failed > 0) warnings.push(`${failed} second look${failed === 1 ? '' : 's'} did not finish; any flag that depended on ${failed === 1 ? 'it' : 'them'} is shown as “can’t judge”.`);
+    if (failed > 0) warnings.push(`${failed} second look${failed === 1 ? '' : 's'} did not finish; any flag that depended on ${failed === 1 ? 'it' : 'them'} is shown as “Cannot judge”.`);
   }
 
   const findings: Finding[] = marked.map((me) => toFinding(me, judgements.get(me.mark.n), looks.get(me.mark.n) ?? 'none'));

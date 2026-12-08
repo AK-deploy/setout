@@ -16,7 +16,7 @@ const j = (n: number, status: Judgement['status'], confidence: number): Judgemen
 describe('planSecondLooks', () => {
   const marked = [me(1, 'WAL-S0-A2-A3'), me(2, 'COL-S0-C2'), me(3, 'GRD-S1-C1-C2'), me(4, 'BM-S1-C2-C3')];
 
-  it('looks again at every flag and every “can’t judge”, safety and structure first', () => {
+  it('looks again at every flag and every “Cannot judge”, safety and structure first', () => {
     const first = new Map([
       [1, j(1, 'missing', 0.9)],
       [2, j(2, 'shifted', 0.7)],
@@ -82,13 +82,13 @@ describe('mergeLooks', () => {
     expect(mergeLooks(j(1, 'shifted', 0.9), j(1, 'cannot_judge', 0.4)).judgement.note).toMatch(/could not tell/);
   });
 
-  it('shows a flag whose second look failed as “can’t judge”, never as a confirmed flag', () => {
+  it('shows a flag whose second look failed as “Cannot judge”, never as a confirmed flag', () => {
     const m = mergeLooks(j(1, 'shifted', 0.95), 'failed');
     expect(m).toMatchObject({ secondLook: 'unsure', judgement: { status: 'cannot_judge' } });
     expect(m.judgement.note).toMatch(/second look did not finish/);
   });
 
-  it('settles a “can’t judge” only on a decisive second look', () => {
+  it('settles a “Cannot judge” only on a decisive second look', () => {
     expect(mergeLooks(j(1, 'cannot_judge', 0.3), j(1, 'as_designed', 0.9))).toMatchObject({ secondLook: 'cleared', judgement: { status: 'as_designed' } });
     const raised = mergeLooks(j(1, 'cannot_judge', 0.3), j(1, 'missing', 0.95));
     expect(raised).toMatchObject({ secondLook: 'raised', judgement: { status: 'missing', confidence: VERIFY.raisedCap } });
