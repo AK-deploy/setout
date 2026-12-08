@@ -80,6 +80,34 @@ export function node(ix: number, iz: number): string {
 
 export class SpecError extends Error {}
 
+/**
+ * The bay that holds the point, named as slabs are (`A1-B2`). A point on a shared grid line
+ * belongs to the bay with the lower index. Undefined outside the grid.
+ */
+export function bayOf(spec: FrameSpec, x: number, z: number): string | undefined {
+  const { gridX, gridZ } = frameGrids(spec);
+  const index = (grid: number[], v: number): number | undefined => {
+    const last = grid.length - 1;
+    if (!Number.isFinite(v) || v < (grid[0] ?? 0) || v > (grid[last] ?? 0)) return undefined;
+    for (let i = 0; i < last; i++) {
+      if (v <= (grid[i + 1] ?? 0)) return i;
+    }
+    return undefined;
+  };
+  const ix = index(gridX, x);
+  const iz = index(gridZ, z);
+  if (ix === undefined || iz === undefined) return undefined;
+  return `${node(ix, iz)}-${node(ix + 1, iz + 1)}`;
+}
+
+/** Finished floor level of Level N, metres above ground. Level N is storey N. */
+export function floorLevel(spec: FrameSpec, level: number): number {
+  if (!Number.isInteger(level) || level < 0 || level > spec.storeyHeights.length) {
+    throw new SpecError(`There is no Level ${level} in this building.`);
+  }
+  return frameLevels(spec)[level] ?? 0;
+}
+
 export function validateSpec(spec: FrameSpec): void {
   const positive = (v: number, what: string, min: number, max: number) => {
     if (!Number.isFinite(v) || v < min || v > max) {

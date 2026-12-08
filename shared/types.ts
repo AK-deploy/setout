@@ -1,6 +1,8 @@
 /** Core domain types shared by the browser and the server. Units are metres and radians. */
 
-export const ELEMENT_KINDS = [
+import type { Equipment } from './equipment.js';
+
+export const STRUCTURE_KINDS = [
   'column',
   'beam',
   'plinth_beam',
@@ -12,6 +14,17 @@ export const ELEMENT_KINDS = [
   'scaffold',
   'props',
 ] as const;
+
+export const EQUIPMENT_KINDS = ['pad', 'unit'] as const;
+
+export const ELEMENT_KINDS = STRUCTURE_KINDS;
+
+export type StructureKind = (typeof STRUCTURE_KINDS)[number];
+export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
+
+export function isEquipmentKind(kind: string): kind is EquipmentKind {
+  return (EQUIPMENT_KINDS as readonly string[]).includes(kind);
+}
 
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
@@ -38,6 +51,13 @@ export interface BuildingElement {
 
 export type AnchorKind = 'upright' | 'desk';
 
+export interface FloorSheetInfo {
+  /** The level whose floor this sheet shows. Level N is storey N: its floor is Project.levels[N]. */
+  level: number;
+  /** Name of the room the sheet shows, when the equipment list names one. */
+  room?: string;
+}
+
 /** A printed QR sheet whose place in the model is known. */
 export interface Anchor {
   id: string;
@@ -55,6 +75,8 @@ export interface Anchor {
   stand?: { eye: Vec3; target: Vec3 };
   /** Where to fix the sheet on site, in words. */
   where: string;
+  /** Set on a floor sheet: a desk sheet that lays one floor flat on a table. `position` is then the model point under the centre of the printed code, and the code is printed inside the floor. */
+  floor?: FloorSheetInfo;
 }
 
 export interface Project {
@@ -70,6 +92,9 @@ export interface Project {
   levels: number[];
   elements: BuildingElement[];
   anchors: Anchor[];
+  equipment?: Equipment;
+  /** True when every record and plate of this project is sample data. A screen that shows any of it says "Sample data". */
+  sample?: boolean;
 }
 
 export const STOREY_NAMES = [
@@ -85,6 +110,14 @@ export const STOREY_NAMES = [
 
 export function storeyName(storey: number): string {
   return STOREY_NAMES[storey] ?? `floor ${storey}`;
+}
+
+export function levelName(level: number): string {
+  return `Level ${level}`;
+}
+
+export function levelNameHi(level: number): string {
+  return `लेवल ${level}`;
 }
 
 export function gridLetter(index: number): string {

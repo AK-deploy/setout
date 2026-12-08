@@ -23,6 +23,8 @@ export const LAYERS = [
 
 export type LayerId = (typeof LAYERS)[number]['id'];
 
+export type EquipmentLayerId = 'equipment';
+
 export function layerOf(kind: ElementKind): LayerId {
   return LAYERS.find((l) => (l.kinds as readonly ElementKind[]).includes(kind))?.id ?? 'structure';
 }
