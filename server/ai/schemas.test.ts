@@ -1,6 +1,6 @@
 import { Type } from '@google/genai';
 import { describe, expect, it } from 'vitest';
-import { DIRECTIONS, MODEL_STATUSES } from '../../shared/findings.js';
+import { LOOK_STATUSES } from '../../shared/repair.js';
 import { FINDINGS_SCHEMA, TEXT_SCHEMAS, toAnthropic, toGemini, type Schema } from './schemas.js';
 
 // Today's Gemini objects, as they were before the neutral form.
@@ -10,13 +10,11 @@ const FINDING_BEFORE = {
     mark: { type: Type.INTEGER },
     design_shows: { type: Type.STRING },
     site_shows: { type: Type.STRING },
-    status: { type: Type.STRING, enum: [...MODEL_STATUSES] },
+    status: { type: Type.STRING, enum: [...LOOK_STATUSES] },
     confidence: { type: Type.NUMBER },
-    offset_cm: { type: Type.NUMBER },
-    direction: { type: Type.STRING, enum: [...DIRECTIONS] },
   },
   required: ['mark', 'design_shows', 'site_shows', 'status', 'confidence'],
-  propertyOrdering: ['mark', 'design_shows', 'site_shows', 'status', 'confidence', 'offset_cm', 'direction'],
+  propertyOrdering: ['mark', 'design_shows', 'site_shows', 'status', 'confidence'],
 };
 
 const FINDINGS_BEFORE = {
@@ -173,8 +171,9 @@ describe('toAnthropic', () => {
   it('keeps the finding required list and statuses', () => {
     const findings = (toAnthropic(FINDINGS_SCHEMA).properties as Json).findings as { items: { required: string[]; properties: Json } };
     expect(findings.items.required).toEqual(['mark', 'design_shows', 'site_shows', 'status', 'confidence']);
-    expect((findings.items.properties.status as Json).enum).toEqual([...MODEL_STATUSES]);
-    expect((findings.items.properties.direction as Json).enum).toEqual([...DIRECTIONS]);
+    expect((findings.items.properties.status as Json).enum).toEqual([...LOOK_STATUSES]);
+    expect(findings.items.properties).not.toHaveProperty('offset_cm');
+    expect(findings.items.properties).not.toHaveProperty('direction');
   });
 
   it.each(FIVE)('is the same on two calls for %s', (_name, schema) => {

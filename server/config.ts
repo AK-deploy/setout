@@ -136,7 +136,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secondLook: (env.SECOND_LOOK ?? 'on') !== 'off',
     lookBatch: int(env, 'LOOK_BATCH', 8, 1, 24),
     secondLookBatch: int(env, 'SECOND_LOOK_BATCH', 4, 1, 16),
-    checkBudgetMs: int(env, 'CHECK_BUDGET_MS', 100000, 5000, 300000),
+    checkBudgetMs: int(env, 'CHECK_BUDGET_MS', 55000, 5000, 300000),
     lookAttemptMs: int(env, 'LOOK_ATTEMPT_MS', 30000, 5000, 300000),
     region: env.REGION ?? 'local',
     publicUrl: env.PUBLIC_URL?.replace(/\/+$/, '') || undefined,

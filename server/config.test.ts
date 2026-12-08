@@ -81,3 +81,13 @@ describe('loadConfig: the spending cap', () => {
     expect(config.priceOutPerM).toBe(3);
   });
 });
+
+describe('loadConfig: the time a check is given', () => {
+  it('is 55 seconds with no CHECK_BUDGET_MS set, under the 60 seconds a client waits', () => {
+    expect(loadConfig({}).checkBudgetMs).toBe(55000);
+  });
+
+  it('keeps a value that is set', () => {
+    expect(loadConfig({ CHECK_BUDGET_MS: '40000' }).checkBudgetMs).toBe(40000);
+  });
+});

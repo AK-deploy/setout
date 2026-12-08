@@ -1,4 +1,4 @@
-import { DIRECTIONS, MODEL_STATUSES } from '../../shared/findings.js';
+import { LOOK_STATUSES } from '../../shared/repair.js';
 
 /** The shape of a model's answer, written once. `toGemini` and `toAnthropic` turn it into each provider's own form. */
 export type Schema =
@@ -13,10 +13,8 @@ const FINDING_SCHEMA: Schema = {
     mark: { type: 'integer' },
     design_shows: { type: 'string' },
     site_shows: { type: 'string' },
-    status: { type: 'string', enum: [...MODEL_STATUSES] },
+    status: { type: 'string', enum: [...LOOK_STATUSES] },
     confidence: { type: 'number' },
-    offset_cm: { type: 'number' },
-    direction: { type: 'string', enum: [...DIRECTIONS] },
   },
   required: ['mark', 'design_shows', 'site_shows', 'status', 'confidence'],
   ordered: true,
