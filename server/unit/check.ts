@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Usage } from '../../shared/api.js';
+import type { Decision } from '../../shared/findings.js';
 import type { FrameSpec } from '../../shared/frame.js';
 import type { AimAt } from '../../shared/place/place.js';
 import type { BuyerRecords } from '../../shared/records.js';
 import { decideUnit } from '../../shared/unit/compare.js';
-import type { PlatePart, Pt, UnitCheck } from '../../shared/unit/types.js';
+import { proposalsFor, withdrawals } from '../../shared/unit/proposals.js';
+import type { PlatePart, Proposal, ProposalKind, Pt, UnitCheck } from '../../shared/unit/types.js';
 import { ModelCallError, NO_USAGE, type Provider, failureOf } from '../ai/provider.js';
 import { toInr } from '../ai/prices.js';
 import type { Config } from '../config.js';
@@ -217,7 +219,19 @@ export async function startUnitCheck(deps: UnitDeps, input: UnitInput): Promise<
       crop = await cropPlate(still, plate.box);
       finished.images.plate = `/api/unit-checks/${id}/image/plate`;
     }
+    // The proposals of this answer, each a draft; and the earlier proposals this photograph withdraws.
+    const earlier = (await store.listUnitChecks(input.session)).filter((e) => e.projectId === finished.projectId && e.id !== id && e.createdAt < createdAt);
+    finished.proposals = proposalsFor(finished, records, equipment, earlier);
+    finished.withdrew = withdrawals(finished, earlier);
     await store.updateUnitCheck(input.session, id, () => finished, crop ? { plate: crop } : undefined);
+    for (const w of finished.withdrew) {
+      await store.updateUnitCheck(input.session, w.check, (c) => ({
+        ...c,
+        proposals: c.proposals.map((p) =>
+          p.kind === 'drop_off_not_free' && p.sameAs === undefined && p.withdrawn === undefined && p.pad === w.pad ? { ...p, withdrawn: { at: w.at, by: id } } : p,
+        ),
+      }));
+    }
     return finished;
   };
 
@@ -225,4 +239,48 @@ export async function startUnitCheck(deps: UnitDeps, input: UnitInput): Promise<
   // A caller that does not wait must not take the process down; one that waits still sees the failure.
   done.catch((err) => deps.log?.(`unit check ${id}: the record could not be finished`, err));
   return { ok: true, check, done };
+}
+
+/** The proposal a person means: 'answer' is the first that is not "drop-off not free". */
+function proposalAbout(check: UnitCheck, about: ProposalKind | 'answer'): Proposal | undefined {
+  return check.proposals.find((p) => (about === 'answer' ? p.kind !== 'drop_off_not_free' : p.kind === about));
+}
+
+/** The same proposal with a person's decision set (with the server's time) or cleared. */
+function decided(p: Proposal, verdict: Decision['verdict'] | 'undo', at: string): Proposal {
+  const { decision: _old, ...rest } = p;
+  return verdict === 'undo' ? rest : { ...rest, decision: { verdict, at } };
+}
+
+/**
+ * Records a person's decision on one proposal of a check: confirmed or dismissed, with the
+ * server's time, or undone. A "drop-off not free" that only points at an earlier check's
+ * (`sameAs`) is decided on that check's proposal and on this one, so both records say the same.
+ * Undefined when the check or the proposal does not exist, or the proposal was withdrawn: a
+ * withdrawn proposal takes no decision. Returns the record of `id`.
+ */
+export async function decideProposal(
+  deps: Pick<UnitDeps, 'store' | 'now'>,
+  session: string,
+  id: string,
+  about: ProposalKind | 'answer',
+  verdict: Decision['verdict'] | 'undo',
+): Promise<UnitCheck | undefined> {
+  const { store } = deps;
+  const check = await store.getUnitCheck(session, id);
+  if (!check) return undefined;
+  const proposal = proposalAbout(check, about);
+  if (!proposal || proposal.withdrawn) return undefined;
+  const at = (deps.now?.() ?? new Date()).toISOString();
+
+  if (proposal.sameAs !== undefined) {
+    const origin = await store.getUnitCheck(session, proposal.sameAs);
+    const held = origin?.proposals.find((p) => p.kind === 'drop_off_not_free' && p.sameAs === undefined);
+    if (!origin || !held || held.withdrawn) return undefined;
+    await store.updateUnitCheck(session, origin.id, (c) => ({
+      ...c,
+      proposals: c.proposals.map((p) => (p.kind === 'drop_off_not_free' && p.sameAs === undefined ? decided(p, verdict, at) : p)),
+    }));
+  }
+  return store.updateUnitCheck(session, id, (c) => ({ ...c, proposals: c.proposals.map((p) => (p.kind === proposal.kind ? decided(p, verdict, at) : p)) }));
 }

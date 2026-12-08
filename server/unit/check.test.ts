@@ -3,12 +3,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MODEL_OUTCOMES } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { PLANT_PROJECT_ID } from '../../shared/place/sample.js';
-import { REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_HIDDEN } from '../../shared/unit/replies.js';
+import { REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY_HIDDEN } from '../../shared/unit/replies.js';
 import type { UnitCheck } from '../../shared/unit/types.js';
 import { ModelCallError, type DocumentTask, type ModelReply, type Provider } from '../ai/provider.js';
 import { testConfig, ScriptedProvider } from '../testing.js';
 import { MemoryStore } from '../store.js';
-import { PLATE_BUDGET_MS, STALE_READING_MS, type UnitDeps, type UnitInput, startUnitCheck } from './check.js';
+import { PLATE_BUDGET_MS, STALE_READING_MS, type UnitDeps, type UnitInput, decideProposal, startUnitCheck } from './check.js';
 import { type TablePhoto, type TablePhotoName, noModel, plateProvider, tablePhoto } from './testing.js';
 
 const off = vi.hoisted(() => ({ records: false }));
@@ -22,7 +22,7 @@ const config = testConfig();
 
 const photos = {} as Record<TablePhotoName, TablePhoto>;
 beforeAll(async () => {
-  for (const name of ['ch02-on-p1', 'ch01-on-p1', 'no-sheet', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
+  for (const name of ['ch02-on-p1', 'ch01-on-p1', 'g01-on-p1', 'g01-on-p3', 'no-sheet', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
 }, 120_000);
 
 afterEach(() => vi.restoreAllMocks());
@@ -389,5 +389,95 @@ describe('one unit check', () => {
     await noSheet.done;
     expect((await none.store.getUnitCheck(SESSION, noSheet.check.id))?.scene).toBeUndefined();
     expect(finished.scene).toEqual(check.scene);
+  });
+});
+
+describe('the proposals of a unit check', () => {
+  /** A clock that moves on a second every time it is read, so the checks of one session have an order. */
+  function ticking() {
+    let n = 0;
+    return () => new Date(Date.UTC(2026, 11, 9, 10, 0, n++));
+  }
+
+  it('the answer carries its proposals, every one unapproved', async () => {
+    const { deps, input } = setup(plateProvider(REPLY_CH02), { now: ticking() });
+    const finished = await (await started(deps, input('ch02-on-p1'))).done;
+    expect(finished.proposals.map((p) => p.kind)).toEqual(['delivery_issue', 'drop_off_not_free']);
+    expect(finished.proposals.every((p) => p.decision === undefined && p.withdrawn === undefined)).toBe(true);
+    expect(finished.withdrew).toEqual([]);
+  });
+
+  it('the later photo withdraws the earlier proposal in the store', async () => {
+    const store = new MemoryStore();
+    const now = ticking();
+    const run = async (name: TablePhotoName) => {
+      const deps: UnitDeps = { store, provider: plateProvider(REPLY_G01), config, now };
+      const input: UnitInput = { session: SESSION, projectId: PLANT_PROJECT_ID, photo: photos[name].jpeg, aim: photos[name].aim };
+      return (await started(deps, input)).done;
+    };
+    const first = await run('g01-on-p1');
+    expect(first.proposals.find((p) => p.kind === 'drop_off_not_free')).toMatchObject({ pad: 'P-1', standingUnit: 'G-01', delivery: 'D-013' });
+
+    const second = await run('g01-on-p3');
+    expect(second.place).toMatchObject({ status: 'placed', pad: { id: 'P-3' } });
+    expect(second.withdrew).toEqual([{ check: first.id, pad: 'P-1', at: second.createdAt }]);
+    expect(second.proposals.map((p) => p.kind)).toEqual(['drop_off_confirmed']);
+
+    const stored = await store.getUnitCheck(SESSION, first.id);
+    expect(stored?.proposals.find((p) => p.kind === 'drop_off_not_free')?.withdrawn).toEqual({ at: second.createdAt, by: second.id });
+    expect(stored?.proposals.find((p) => p.kind === 'delivery_issue')?.withdrawn).toBeUndefined();
+    expect((await store.getUnitCheck(SESSION, second.id))?.withdrew).toEqual(second.withdrew);
+
+    // A withdrawn proposal takes no decision.
+    expect(await decideProposal({ store, now }, SESSION, first.id, 'drop_off_not_free', 'confirmed')).toBeUndefined();
+  });
+
+  it('a second photo of the same unit on the same pad points at the first, and the decision is written on both', async () => {
+    const store = new MemoryStore();
+    const now = ticking();
+    const run = async () => {
+      const deps: UnitDeps = { store, provider: plateProvider(REPLY_G01), config, now };
+      return (await started(deps, { session: SESSION, projectId: PLANT_PROJECT_ID, photo: photos['g01-on-p1'].jpeg, aim: photos['g01-on-p1'].aim })).done;
+    };
+    const first = await run();
+    const second = await run();
+    expect(second.proposals.find((p) => p.kind === 'drop_off_not_free')).toMatchObject({ sameAs: first.id });
+    const decided = await decideProposal({ store, now }, SESSION, second.id, 'drop_off_not_free', 'dismissed');
+    expect(decided?.proposals.find((p) => p.kind === 'drop_off_not_free')?.decision?.verdict).toBe('dismissed');
+    expect((await store.getUnitCheck(SESSION, first.id))?.proposals.find((p) => p.kind === 'drop_off_not_free')?.decision?.verdict).toBe('dismissed');
+    // Dismissed, so a third photo raises a new one.
+    const third = await run();
+    expect(third.proposals.find((p) => p.kind === 'drop_off_not_free')?.sameAs).toBeUndefined();
+  });
+
+  it("a decision is recorded with the server's time and can be undone", async () => {
+    const store = new MemoryStore();
+    const now = ticking();
+    const deps: UnitDeps = { store, provider: plateProvider(REPLY_CH02), config, now };
+    const finished = await (await started(deps, { session: SESSION, projectId: PLANT_PROJECT_ID, photo: photos['ch02-on-p1'].jpeg, aim: photos['ch02-on-p1'].aim })).done;
+
+    const confirmed = await decideProposal({ store, now }, SESSION, finished.id, 'answer', 'confirmed');
+    const issue = confirmed?.proposals.find((p) => p.kind === 'delivery_issue');
+    expect(issue?.decision?.verdict).toBe('confirmed');
+    expect(new Date(issue?.decision?.at ?? '').getTime()).toBeGreaterThan(new Date(finished.createdAt).getTime());
+    // Only that proposal was decided.
+    expect(confirmed?.proposals.find((p) => p.kind === 'drop_off_not_free')?.decision).toBeUndefined();
+    expect((await store.getUnitCheck(SESSION, finished.id))?.proposals[0]?.decision?.verdict).toBe('confirmed');
+
+    const undone = await decideProposal({ store, now }, SESSION, finished.id, 'answer', 'undo');
+    expect(undone?.proposals.find((p) => p.kind === 'delivery_issue')?.decision).toBeUndefined();
+    expect((await store.getUnitCheck(SESSION, finished.id))?.proposals[0]?.decision).toBeUndefined();
+
+    const dismissed = await decideProposal({ store, now }, SESSION, finished.id, 'drop_off_not_free', 'dismissed');
+    expect(dismissed?.proposals.find((p) => p.kind === 'drop_off_not_free')?.decision?.verdict).toBe('dismissed');
+  });
+
+  it('nothing to decide gives nothing', async () => {
+    const store = new MemoryStore();
+    const deps: UnitDeps = { store, provider: plateProvider(REPLY_DEVICE), config };
+    const finished = await (await started(deps, { session: SESSION, projectId: PLANT_PROJECT_ID, photo: photos['ch02-on-p1'].jpeg, aim: photos['ch02-on-p1'].aim })).done;
+    expect(finished.proposals).toEqual([]);
+    expect(await decideProposal({ store }, SESSION, finished.id, 'answer', 'confirmed')).toBeUndefined();
+    expect(await decideProposal({ store }, SESSION, 'nope', 'answer', 'confirmed')).toBeUndefined();
   });
 });
