@@ -85,12 +85,9 @@ const SOURCES = ['web/src', 'shared', 'server'].flatMap((dir) => sources(resolve
  */
 const OLD_NAME_BASELINE: string[] = [
   'web/src/ui/Checks.tsx',
-  'web/src/ui/IssueDialog.tsx',
-  'web/src/ui/ReportDialog.tsx',
   'server/index.ts',
   'server/mcp/stdio.ts',
   'server/mcp/tools.ts',
-  'docs/DESIGN.md',
   'package.json',
 ];
 

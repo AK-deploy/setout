@@ -59,8 +59,6 @@ const BASELINE = new Set<string>([
   'retired-word|web/src/ui/Design.tsx|A placeholder picture with its markers.',
   'retired-word|web/src/ui/Findings.tsx|Every numbered element matches the drawing.',
   'retired-word|web/src/ui/Findings.tsx|Show {} that match the drawing',
-  'retired-word|web/src/ui/Home.tsx|As measured, it finds elements that are missing. In one measured run it wrongly passed three defects, each at confidence 0.95. Two were columns, one 400 mm off its grid and one 450 mm off the column below. The third was a beam cast half as deep. A pass is not a sign-off. All of this was measured on pictures drawn by code, not on a real site.',
-  'retired-word|web/src/ui/Home.tsx|Each answer carries the model’s confidence. Anything below 0.5, and any flag a closer look does not back, is shown as “Can’t judge from this photo”.',
   'capitals|web/src/ui/Sheets.tsx|▲ THIS WAY UP ▲',
   'retired-word|web/src/ui/Provenance.tsx|FIG.',
   'retired-word|web/src/ui/RunSummary.tsx|match the drawing',
@@ -74,7 +72,6 @@ const SOURCE_BASELINE: string[] = [
   'web/src/ui/DrawingReader.tsx',
   'web/src/ui/Live.tsx',
   'web/src/ui/NewProject.tsx',
-  'web/src/ui/ReportDialog.tsx',
   'web/src/ui/VirtualSite.tsx',
 ];
 
