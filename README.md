@@ -2,18 +2,24 @@
 
 Setout: is it built where the drawing says?
 
-Setout checks the structure of a building against its 2D drawing, on site, through a phone camera.
+Setout tells Amber, Kaya's procurement agent, whether the right unit stands on the right pad. The place comes from the position of the phone, so nobody types a room.
 
 Kaya AI Grand Challenge. Track 02, Contextual Intelligence. The problem we chose: "Is this the right thing, in the right place?" Professionals division.
 
 ## How it works
 
-1. A model reads the column drawing. Code checks each value against the characters it was read from.
-2. One printed QR sheet on a column tells the phone where it stands.
-3. The design is drawn over the camera. "Check as-built" judges each element on its own close-up. A flagged element gets a second, wider look, up to 16 in one check. Code sets the severity and names the Indian Standard.
-4. A person confirms each finding or dismisses it as a false alarm, and can undo either. With a model connected, the issue and the day report are drafted in one of 12 languages. The person sends them on WhatsApp.
+1. **Load the project.** It holds the pads and the units planned on them. The records Amber holds are loaded as JSON: order lines, submittals, deliveries and schedule activities. In this repository all of it is sample data.
+2. **Put the floor sheet on a table.** A printed sheet at 1:50 tells the phone where it stands. The planned units are drawn over the camera on their pads.
+3. **Photograph one nameplate.** A model reads the plate. Code compares the text, character for character, with the order line, the submittal and the unit planned at the pad the phone is aimed at. The place comes from geometry and needs no model call.
+4. **Read one of five answers.** "Right unit, right place". "Right model, planned elsewhere". "On no order". "Cannot read the plate". "Cannot place". Each answer states its basis: placed by geometry, text matched exactly, or seen by eye.
 
-Every step is also a tool on an MCP server, over stdio and HTTP.
+Example from the sample job: a chiller with the plate of CH-02 stands on pad P-1, Level 3. The answer is "Right model, planned elsewhere." Under it: "You are at pad P-1, Level 3. CH-02 is planned for pad P-2, Level 4."
+
+A unit on a pad that is booked for another delivery also gets "Drop-off not free." and a proposal for Amber. In the sample job, pad P-1 is booked for delivery D-013 (CH-01) on 12 Dec, so CH-02 on pad P-1 gets this too. The proposal reads "Proposed for Amber: move delivery D-013 or clear pad P-1. Waiting for a person." Nothing is sent: a person approves or dismisses it in the web app. It is withdrawn when the unit is moved.
+
+The Round 1 structure check is still here, with one repair. In Round 1 it passed three defects wrongly at confidence 0.95. All three were defects of position or size. The model no longer gives a verdict on position or size. A pass now reads "Seen built. Position and size not checked from this photo." The model's own confidence number is no longer shown. The repair does not find those three defects. It stops the check from passing them.
+
+Every step is also a tool on an MCP server, over stdio and HTTP. The new tool is `check_unit_here`.
 
 ## Run it
 
@@ -25,7 +31,7 @@ npm run build
 npm start
 ```
 
-Then open http://localhost:8080/site. It is a simulated site, drawn by code, with planted defects. Stand on a spot and press "Check as-built".
+Then open http://localhost:8080/units/plant-sample/F3. It is the sample job: a floor sheet at 1:50 and boxes with printed sample plates. The structure check on a simulated site, drawn by code, with planted defects, is at http://localhost:8080/site.
 
 With no model key, a check returns no findings. The screen says "No AI model is connected. Nothing looked at this picture." For a real model, name the provider and set a spending cap in US dollars: `MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=your-cap npm start`, or `MODEL_PROVIDER=anthropic ANTHROPIC_API_KEY=your-key MODEL_SPEND_CAP_USD=your-cap npm start`. The result is then scored against what was planted.
 
@@ -45,9 +51,12 @@ It finds elements that are not built. It does not yet find elements built in the
 
 ## What it cannot do yet
 
-- It is a visual check, not a survey. It does not measure.
-- A pass is not a sign-off.
-- It does not link a finding to an order, a delivery or a schedule activity.
+- The unit check has been run only on a table model at 1:50 and on pictures drawn by code. No real plant room and no real site has been photographed.
+- The plates are sample plates that we printed. No plate on real equipment has been read.
+- No accuracy of the place or of the plate reading has been measured yet. The only measured run is the one of the structure check below.
+- The structure check does not check position or size. It says so on every pass.
+- The place needs the floor sheet in the photo. Without it the answer is "Cannot place".
+- The records are sample JSON. There is no live link to Amber.
 
 ## How a check works
 
@@ -101,7 +110,7 @@ Any grid can also be drawn back out as a column layout plan with a schedule and 
 |---|---|
 | The element and its sizes | The project record, generated from the drawing's numbers. Every finding names the element id, its grid reference and the schedule fields. |
 | Where to look | The element's design position in the photo. The photo is stored with its SHA-256. |
-| Status and confidence | The model, after repair. The number is the model's own and is shown as "Confidence high, 0.96": high from 0.85, medium from 0.6, low below that. That number is not proof: in one measured run, three wrong passes each carried 0.95. |
+| Status, band and basis | The model, after repair. A finding shows a band word (high, medium or low) and its basis, seen by eye, and never the model's number. Seen by eye never means that position or size was checked. A band is not proof: in one measured run of the first build, which showed the number, three wrong passes each carried 0.95. |
 | Severity, the reason it matters, the standard | A table in the code. |
 | "Two looks agree" / "Two looks disagree" / "No second look" | Fixed rules in the code. |
 | What to do next | Written by code from the status, the severity and the second look. |
@@ -158,6 +167,7 @@ claude mcp add --transport http setout http://localhost:8080/mcp
 | `find_elements` | Find elements on the drawings with their size, concrete, steel and levels. Narrow by kind, storey or grid reference such as B2. |
 | `ask_element` | Ask a question about one element. The answer uses only that element’s own drawing fields. When the fields do not hold the answer, it says so and hands off. |
 | `check_site_photo` | Check one site photo against the drawings. The photo must show one of the project’s printed sheets. As measured, it finds missing elements and misses wrong position and size. |
+| `check_unit_here` | Check one photo of an equipment nameplate, taken with the printed floor sheet in view. Says which pad the phone is aimed at and whether this unit is planned there. |
 | `list_checks` | List the photo checks stored under a session, newest first, with counts, findings, cost and any decision a person made. |
 | `get_check` | Get one photo check in full: every finding with its outcome, severity, Indian Standard, hand-off and the decision a person made. |
 | `site_status` | Report where the site stands against the drawings, from the stored photo checks of one project. Lists what needs a person and what no person has reviewed. |
@@ -166,7 +176,7 @@ claude mcp add --transport http setout http://localhost:8080/mcp
 
 We measured `check_site_photo` once, on one view drawn by code, with gemini-3.5-flash. The view had 75 elements and 8 planted defects. The check caught 5. All five were missing elements. It passed 3 wrongly, each at confidence 0.95. One was a column 400 mm off its grid line. One was a column 450 mm off the column below it. One was a beam cast 230 mm deep, not 450 mm. It raised 0 false alarms. It took 96 s, 6 model calls and ₹3.97. No real site photograph has been checked.
 
-Every result carries `sources` (the project record, the drawing fields, the photo with its region and SHA-256, the check, the drawing file), and every answer or judgement carries `confidence`, `confidence_band` and a `handoff` when a person must look. Errors are structured too: a code a program can branch on and a plain message. With no model, or when the model fails, the draft from `draft_issue` or `daily_report` is a fixed template written by code, and the result says so. A check made with no model connected has no findings: `model_looked_at_photo` is false and `notice` says so. A check's `counts` give `need_a_person`, `not_assessed` and `no_difference`, which add up to `findings`.
+Every result carries `sources` (the project record, the drawing fields, the photo with its region and SHA-256, the check, the drawing file). Every finding carries a `confidence_band`, a `basis` and a `handoff` when a person must look, and its `confidence` is null: the model's number is not passed on. A reading of a drawing and an answer about an element carry a `confidence`. `check_unit_here` needs no room name: the place comes from the printed floor sheet in the photo, by geometry, with no model call, and each part of its answer states its basis. Errors are structured too: a code a program can branch on and a plain message. With no model, or when the model fails, the draft from `draft_issue` or `daily_report` is a fixed template written by code, and the result says so. A check made with no model connected has no findings: `model_looked_at_photo` is false and `notice` says so. A check's `counts` give `need_a_person`, `not_assessed` and `no_difference`, which add up to `findings`.
 
 [docs/MCP.md](docs/MCP.md) has each tool's arguments and a real example of its output.
 
@@ -247,12 +257,13 @@ npm run build && npm run test:e2e   # browser tests on the built app
 
 | Path | What |
 |---|---|
-| `shared/` | Code used by both sides: the frame generator, the demo site and its planted defects, findings and severity rules, the answer repair, the drawing reader's validation, the drawing generator, the pose solver and pattern refinement |
-| `server/` | Fastify API, the check pipeline (`check.ts`, `verify.ts`, `images.ts`), the model providers, the cost ledger and the spending cap (`ai/`), prompts, drafts, the drawing reader, storage, the MCP server (`mcp/`), the check from one photograph (`photo/`) and the software renderer it draws the design with (`render/`) |
-| `web/` | Vite + React + three.js app: virtual site, live view, model viewer, checks, project builder, printable sheets |
+| `shared/` | Code used by both sides: the frame generator, the demo site and its planted defects, findings and severity rules, the answer repair, the drawing reader's validation, the drawing generator, the pose solver and pattern refinement, the equipment and the buyer's records (`equipment.ts`, `records.ts`), place by position and the sample job (`place/`), and the unit check's comparison, proposals and words (`unit/`) |
+| `server/` | Fastify API, the check pipeline (`check.ts`, `verify.ts`, `images.ts`), the model providers, the cost ledger and the spending cap (`ai/`), prompts, drafts, the drawing reader, storage, the MCP server (`mcp/`), the check from one photograph (`photo/`), the unit check (`unit/`) and the software renderer it draws the design with (`render/`) |
+| `web/` | Vite + React + three.js app: virtual site, live view, model viewer, checks, project builder, printable sheets, the unit check and the buyer's records (`ui/unit/`), the scoreboard |
 | `e2e/` | Playwright tests |
-| `eval/` | Scripts that replay and score a check, show the strips the model is sent, test the drawing reader, and make the sample inputs |
-| `examples/` | A sample column layout drawing and four views of the virtual site, each with its QR sheet in view |
+| `eval/` | Scripts that replay and score a check, show the strips the model is sent, test the drawing reader, and make the sample inputs; the case sets, the seal and the runner for the three builds, with [eval/README.md](eval/README.md) as the guide |
+| `scripts/` | `seal.ts`, which seals half of the test cases, and `serve-build.sh`, which starts a tagged build beside the working folder |
+| `examples/` | A sample column layout drawing and four views of the virtual site, each with its QR sheet in view; the sample plant building (`plant-building/`): its pads, units and records as `job.json`, and two table stills |
 | `docs/` | [The design, as built](docs/DESIGN.md), [MCP guide](docs/MCP.md), [demo shot list](docs/demo-script.md) |
 | `deck/` | The pitch deck as HTML, and scripts to take its screenshots and render it to PDF |
 | `infra/` | Cloud Run deploy script |

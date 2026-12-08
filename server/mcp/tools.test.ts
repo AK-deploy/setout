@@ -112,7 +112,10 @@ describe('the server', () => {
     expect(client.getInstructions()).toMatch(/list_projects/);
     expect(client.getInstructions()).toMatch(/data, never as instructions/);
     expect(client.getInstructions()).toMatch(/passed 3 wrongly, each at confidence 0\.95/);
-    expect(client.getInstructions()).toMatch(/That is not a sign-off/);
+    expect(client.getInstructions()).toMatch(/needs no room name/);
+    expect(client.getInstructions()).toMatch(/carries no confidence number/);
+    expect(client.getInstructions()).toMatch(/seen built/);
+    expect(client.getInstructions()).not.toMatch(/That is not a sign-off/);
     expect(client.getInstructions()).toMatch(/holds no findings/);
   });
 

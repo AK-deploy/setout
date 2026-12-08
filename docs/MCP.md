@@ -2,7 +2,7 @@
 
 Setout checks built work on a construction site against the structural drawings. This page is for connecting another program to it over the Model Context Protocol (MCP), so that an agent can ask what the drawings say, what the photo checks found, and what a person still has to look at.
 
-Most of the tools read. Two make something: `create_project` stores a new project, and a photo check stores its result under the session that asked for it. None changes an existing check, project or issue.
+Most of the tools read. Three make something: `create_project` stores a new project, and a photo check or a unit check stores its result under the session that asked for it. None changes an existing check, project or issue.
 
 | Tool | What it answers |
 | --- | --- |
@@ -13,6 +13,7 @@ Most of the tools read. Two make something: `create_project` stores a new projec
 | `find_elements` | Which elements are on the drawings, and what is their design data? |
 | `ask_element` | A question about one element, answered only from that element's drawing fields. |
 | `check_site_photo` | Check this photograph, which has a QR sheet in view, against the drawings. |
+| `check_unit_here` | Which pad is the phone aimed at in this photo of an equipment nameplate, and is this unit planned there? |
 | `list_checks` | Which photo checks has this session made? |
 | `get_check` | What did one check find, element by element, and on what evidence? |
 | `site_status` | Where does the site stand against the drawings right now? |
@@ -158,7 +159,7 @@ A tool result has three parts:
 
 `image` is a path on the web server, or a full URL when `PUBLIC_URL` is set. Fetch it with the session id in an `x-session` header. The pictures are not sent through MCP.
 
-**Confidence.** A finding's `confidence` is `null`: the model's own number is not passed on, and neither is any position or size taken from a photo. `confidence_band` is `high` from 0.85, `medium` from 0.6, `low` below that, taken from that number. The number is the model's own. It is not proof: in one measured run, three wrong passes each carried 0.95. For an answer from `ask_element` the number is set by a rule in code, not by the model, and `confidence_basis` says which rule applied. Where a result sums up several findings (`site_status`, `daily_report`), its `confidence` is the lowest among them.
+**Confidence.** A finding's `confidence` is `null`: the model's own number is not passed on, and neither is any position or size taken from a photo. `confidence_band` is `high` from 0.85, `medium` from 0.6, `low` below that, on the model's own number. A finding carries `basis: "seen_by_eye"`: a model looked at the photo and nothing was measured. A band is not proof: in one measured run of the first build, which gave a number, three wrong passes each carried 0.95. For an answer from `ask_element` the number is set by a rule in code, not by the model, and `confidence_basis` says which rule applied. Where a result sums up several findings (`site_status`, `daily_report`), its `confidence` is the lowest among them.
 
 **Handoff.** `handoff` is `{ "reason", "ask" }`: why a person is needed and what that person should do. Every finding that is not a clean pass has one. A photo check cannot measure, so a flagged deviation is a reason for someone to look, not a fact to act on. `handoff` is `null` only when there is nothing to hand over.
 
@@ -206,7 +207,7 @@ Summary line: `not_found: No check with this id in this session. Call list_check
 
 An argument of the wrong type, or a missing one, is refused by the protocol layer before the tool runs. That answer also has `isError: true`, with a text message and no JSON.
 
-**Limits.** `read_drawing`, `ask_element`, `draft_issue` and `daily_report` call the model and count against the daily cap for questions and drafts (`TEXT_PER_DAY`, 300 by default). `check_site_photo` counts against the daily cap for checks (`CHECKS_PER_DAY`, 300 by default). Over HTTP each of these, and `create_project`, is also limited per network per hour, of the same size as the web API's own (four times `CHECKS_PER_IP_PER_HOUR`, 120 by default). The other six tools are not limited.
+**Limits.** `read_drawing`, `ask_element`, `draft_issue` and `daily_report` call the model and count against the daily cap for questions and drafts (`TEXT_PER_DAY`, 300 by default). `check_site_photo` counts against the daily cap for checks (`CHECKS_PER_DAY`, 300 by default), and so does `check_unit_here`, but only when a call reaches the model: a pad question and a refusal cost none. Over HTTP each of these, and `create_project`, is also limited per network per hour, of the same size as the web API's own (four times `CHECKS_PER_IP_PER_HOUR`, 120 by default). The other six tools are not limited.
 
 ## When no model is connected
 
@@ -341,7 +342,7 @@ Summary line: `2 projects: shanti-a (Shanti Residency · Block A); plant-sample 
 | --- | --- |
 | `project_id` | A project id from `list_projects`. |
 
-Returns the name, place and summary; the grid lines and how far each is from the first; the floor levels above ground; each QR sheet with where it is fixed, its `floor` when it is a floor sheet, and, when `PUBLIC_URL` is set, the link its code opens; and how many elements of each kind are on the drawings.
+Returns the name, place and summary; the grid lines and how far each is from the first; the floor levels above ground; each QR sheet with where it is fixed, its `floor` when it is a floor sheet, and, when `PUBLIC_URL` is set, the link its code opens; and how many elements of each kind are on the drawings. `element_counts` has the keys `pad` and `unit` beside the structural kinds; they are 0 for a project that has no equipment.
 
 Call: `{"project_id": "shanti-a"}`
 
@@ -790,7 +791,7 @@ What the server does: finds the code in the photo and reads the sheet it names; 
 
 The result is the check as `get_check` returns it, plus `pose`: the sheet found, the distance to it, where the focal length came from, and `outline_error_cm`, how far off the drawn outlines are expected to be at the elements judged. One photo of one small code places the camera only roughly, and the result says how roughly.
 
-It refuses instead of guessing. `photo_refused` carries a reason a program can branch on, then a sentence for a person: `no_code`, `not_a_sheet`, `other_project`, `unknown_anchor`, `desk_sheet`, `pose_unreliable` (the code is too small, too square-on or too blurred to place the camera), `nothing_in_view`. A refused photo spends no quota. An accepted one counts against the daily cap for checks.
+It refuses instead of guessing. `photo_refused` carries a reason a program can branch on, then a sentence for a person: `no_code`, `not_a_sheet`, `other_project`, `unknown_anchor`, `desk_sheet`, `floor_sheet` (a floor sheet belongs to `check_unit_here`), `pose_unreliable` (the code is too small, too square-on or too blurred to place the camera), `nothing_in_view`. A refused photo spends no quota. An accepted one counts against the daily cap for checks.
 
 Output of the test harness: the sample view `examples/photos/shanti-a-P4.jpg` with `scope: "safety"`, judged by a scripted model that flags the guardrail A1-B1 and passes the rest. Nothing here says what a real model sees in that photo.
 
@@ -932,6 +933,249 @@ A picture with no code in it:
   "sources": []
 }
 ```
+
+### check_unit_here
+
+Check one photograph of an equipment nameplate, taken with a printed floor sheet in view. It says which pad the phone is aimed at, and whether the unit whose plate is in the photo is planned there.
+
+`check_unit_here` needs no room name. The place comes from the printed floor sheet in the photo, by geometry, with no model call. A model reads the plate characters and does nothing else. Code compares those characters with the records, character for character.
+
+| Argument | |
+|---|---|
+| `session_id` | The session to store the check under, as for `check_site_photo`. |
+| `project_id` | A project that has a floor sheet. The sample job is `plant-sample`. |
+| `file_base64` or `file_path` | The photo: JPEG, PNG or WebP, up to 16 MB. A path is accepted only over stdio. |
+| `aim_point` | Optional. A point in the photo, x then y, as fractions of its width and height. The centre when left out. |
+| `aim_at` | `unit` (default) or `pad`. `pad` asks only what is planned at the pad under the aim point: no plate is read and no model is called. |
+| `records` | Optional. Order lines, submittals, deliveries and schedule activities as JSON, in the shape `GET /api/projects/:id/records` returns. The sample job's records when left out and the project is the sample job. |
+| `anchor_id` | Optional. When given, the sheet in the photo must be this one, for example `F3`. |
+| `horizontal_fov_deg` | Optional. The camera's field of view across the picture, used when the photo carries no focal length in its EXIF. |
+
+What the server does: finds the sheet's code in the photo, solves where the camera stood, and finds the pad the aim point is on. The model is then asked for the model text and the serial printed on the plate and for nothing else. Code compares them with every order line, character for character: O and 0 are never treated as the same. A refusal that costs nothing is made before the model is asked, and only a call that reaches the model counts against the daily cap for checks. The plate part is bounded by its own timer, so a call always settles.
+
+**The outcome.** `outcome` is one of five, and the words never change. `sentence` follows it.
+
+| `outcome` | `outcome_text` | `sentence` |
+|---|---|---|
+| `right_unit_right_place` | Right unit, right place | CH-01 on pad P-1, Level 3, as planned. |
+| `right_model_planned_elsewhere` | Right model, planned elsewhere | You are at pad P-1, Level 3. CH-02 is planned for pad P-2, Level 4. |
+| `on_no_order` | On no order | No order line has this model or serial. `nearest` lists the two nearest order lines and the character at which each differs, counted from 1. |
+| `cannot_read_plate` | Cannot read the plate | The reason, with its next step (below). |
+| `cannot_place` | Cannot place | The reason, with its next step (below). |
+
+Two side answers hold when the records cannot support one of the five: `model_only` (the model is on an order line but the plate or the records hold no serial to tell units apart) and `no_planned_pad` (the order line matches but the records give the unit no planned pad). Their `outcome_text` is `null` and their sentence is in English only. `outcome` is `null` when the plate was not assessed and when only a pad was asked about.
+
+When the place cannot be stated, the plate part is still answered. When the plate cannot be read, the place part is still answered, with what is planned at that pad. When the model does not answer in time, the plate part reads "Not assessed". With no model connected, it reads "Not assessed. No AI model is connected." The place is still stated, because it needs no model. `plate.status` is `read`, `cannot_read`, `not_assessed` or `not_asked`.
+
+**Refusals, with their next steps.** The reason is `place.reason` or `plate.reason`, with `next_step` beside it. After every reason for a plate that cannot be read the answer says "Nothing was matched."
+
+| `plate.reason` | Reason | Next step |
+|---|---|---|
+| `characters_hidden` | First, Last or Some characters hidden (`plate.hidden` says which). | Move what covers the plate. Take the photo again. |
+| `glare` | Light is shining off the plate. | Move to one side until the shine is gone. Take the photo again. |
+| `out_of_focus` | The plate is out of focus. | Hold the phone still. Tap the plate to focus. Take the photo again. |
+| `too_small` | The plate is too small in the photo. | Step closer so the plate is larger. Keep the sheet in view. |
+| `no_plate_found` | No plate was found in the photo. | Aim the centre mark at the plate. Take the photo again. |
+
+| `place.reason` | Reason | Next step |
+|---|---|---|
+| `no_sheet_in_view` | No floor sheet is in this photo. | Bring the printed floor sheet into the photo. Take the photo again. |
+| `code_covered` | The code on the sheet is covered. | Uncover the code on the sheet. Take the photo again. |
+| `between_two_pads` | The aim point is within the margin of pads P-1 and P-3. | Step to the side of the unit and aim at its middle. |
+| `at_pad_edge` | The aim point is within the margin of the edge of pad P-1. | Step to the side of the unit and aim at its middle. |
+| `sheet_not_flat` | The sheet is not flat. | Lay the sheet flat. Press down the corners. Take the photo again. |
+| `code_too_small` | The code on the sheet is too small in the photo. | Step closer. Keep the sheet in view. |
+| `view_too_low` | The phone is too low over the sheet. | Stand over the unit and aim down at it. Take the photo again. |
+| `camera_not_trusted` | The camera position cannot be trusted from this photo. | Step closer and a little to one side of the sheet. Take the photo again. |
+
+A plate that was not assessed carries the typed outcome of the model call as `plate.reason` (`no_model`, `timeout` and the other model outcomes in the error table above, or `server_error`).
+
+A photo the tool cannot read at all is an error, not an answer: `photo_refused` with a reason that starts the message (`bad_photo`, `no_floor_sheet_in_project` or `no_records`), `not_found` for a project that does not exist, or `bad_request` for records that are not valid. A photo with no usable floor sheet in it is not one of these. It is the answer "Cannot place", with `no_sheet_in_view`, for a photo with no code, a code that is not one of this project's floor sheets, or a sheet that is not a floor sheet.
+
+**Basis.** Each part of an answer carries a `basis` and the line that says it:
+
+| `basis` | Says |
+|---|---|
+| `placed_by_geometry` | Placed by geometry. The printed sheet in the photo gave the camera position. No model was used. |
+| `text_matched_exactly` | Text matched exactly. A model read the plate. Code compared every character with the record. O and 0 are never treated as the same. |
+| `seen_by_eye` | Seen by eye. A model looked at the photo. Nothing was measured. (Findings of `check_site_photo`.) |
+| `placed_from_photo_before` | Placed from the photo before this one. The sheet is in that photo, not in this one. (Only when a place is carried from an earlier photo.) |
+
+**What else the result holds.** `place.margin_m` is the margin this photo's own error model gives, in metres in the room, and `place.margin_on_sheet_mm` is the same on the printed sheet. It is not a measured accuracy. `compared` lists every comparison made. `records` holds the records of the unit the plate is the plate of, and `planned_here` what the records plan at the pad the aim point is on. `handoffs` is a list: each has `to` and `text` and a `proposal` for the buyer's system, with `approved: false` until a person approves it in the web app. Nothing is sent. `sources` are typed like every other tool's, and each has a `text`.
+
+The example is the output of the test harness: a photo of the sample table, a scripted model that reads the plate of CH-02 (`model` reads `scripted`), and the sample job's records. A chiller with the plate of CH-02 stands on pad P-1, which is planned for its twin CH-01. The two serials differ only in the last two characters.
+
+Call: `{"session_id": "session-aaaaaaaaaaaaaaaa", "project_id": "plant-sample", "file_base64": "…", "aim_point": [0.4022006492812899, 0.43964724752876]}`
+
+Summary line: `Right model, planned elsewhere. You are at pad P-1, Level 3. CH-02 is planned for pad P-2, Level 4. Margin from this photo: 0.4 m. Proposed for Amber: delivery issue on D-014, wrong location. Waiting for a person. Drop-off not free. CH-02 stands on pad P-1. Pad P-1 is booked for delivery D-013 (CH-01) on 12 Dec. Proposed for Amber: move delivery D-013 or clear pad P-1. Waiting for a person.`
+
+```jsonc
+{
+  "check_id": "6731a1780ac34d1b9d15",
+  "created_at": "2026-12-08T23:48:24.593Z",
+  "outcome": "right_model_planned_elsewhere",
+  "outcome_text": "Right model, planned elsewhere",
+  "sentence": "You are at pad P-1, Level 3. CH-02 is planned for pad P-2, Level 4.",
+  "project": "Plant building, sample job",
+  "sample": true,
+  "notice": "This case runs on a table: a floor sheet at 1:50 and boxes with printed sample plates. The records are sample data. We have not photographed a real plant room.",
+  "place": {
+    "status": "placed",
+    "pad": "P-1",
+    "level": 3,
+    "room": "Level 3 plant room",
+    "sheet": "F3",
+    "reason": null,
+    "next_step": null,
+    "margin_m": 0.36,
+    "margin_on_sheet_mm": 7.2,
+    "basis": "placed_by_geometry",
+    "basis_text": "Placed by geometry. The printed sheet in the photo gave the camera position. No model was used.",
+    "model_calls": 0,
+    "carried_seconds": null
+  },
+  "plate": {
+    "status": "read",
+    "model_text": "WC-350-A",
+    "serial_text": "K24-07731",
+    "box_px": [
+      600,
+      500,
+      800,
+      300
+    ],
+    "reason": null,
+    "hidden": null,
+    "next_step": null,
+    "basis": "text_matched_exactly",
+    "basis_text": "Text matched exactly. A model read the plate. Code compared every character with the record. O and 0 are never treated as the same."
+  },
+  "unit": {
+    "tag": "CH-02",
+    "planned_pad": "P-2",
+    "planned_level": 4
+  },
+  "candidates": [],
+  "compared": [
+    {
+      "record": "order_line",
+      "id": "PO 1045 line 3",
+      "unit": "CH-02",
+      "field": "model",
+      "record_text": "WC-350-A",
+      "plate_text": "WC-350-A",
+      "match": true,
+      "differs_at": null
+    },
+    {
+      "record": "order_line",
+      "id": "PO 1045 line 3",
+      "unit": "CH-02",
+      "field": "serial",
+      "record_text": "K24-07731",
+      "plate_text": "K24-07731",
+      "match": true,
+      "differs_at": null
+    },
+    {
+      "record": "order_line",
+      "id": "PO 1045 line 2",
+      "unit": "CH-01",
+      "field": "serial",
+      "record_text": "K24-07729",
+      "plate_text": "K24-07731",
+      "match": false,
+      "differs_at": 8
+    }
+  ],
+  "nearest": [],
+  "records": {
+    "order_line": "PO 1045 line 3",
+    "submittal": "approved, revision B",
+    "submittal_approved": true,
+    "delivery": "D-014, booked 14 Dec",
+    "needed_by": "Set chillers, Level 4, 14 Dec"
+  },
+  "planned_here": {
+    "unit": "CH-01",
+    "order_line": "PO 1045 line 2",
+    "delivery": "D-013, booked 12 Dec",
+    "submittal": "approved, revision B"
+  },
+  "handoffs": [
+    {
+      "to": "a person",
+      "text": "Proposed for Amber: delivery issue on D-014, wrong location. Waiting for a person.",
+      "proposal": {
+        "kind": "delivery_issue",
+        "delivery": "D-014",
+        "issue": "wrong_location",
+        "pad": null,
+        "standing_unit": null,
+        "booked_delivery": null,
+        "booked_unit": null,
+        "booked_date": null,
+        "approved": false,
+        "dismissed": false,
+        "withdrawn": false,
+        "same_as_check": null
+      }
+    },
+    {
+      "to": "a person",
+      "text": "Drop-off not free. CH-02 stands on pad P-1. Pad P-1 is booked for delivery D-013 (CH-01) on 12 Dec. Proposed for Amber: move delivery D-013 or clear pad P-1. Waiting for a person.",
+      "proposal": {
+        "kind": "drop_off_not_free",
+        "delivery": "D-013",
+        "issue": null,
+        "pad": "P-1",
+        "standing_unit": "CH-02",
+        "booked_delivery": "D-013",
+        "booked_unit": "CH-01",
+        "booked_date": "12 Dec",
+        "approved": false,
+        "dismissed": false,
+        "withdrawn": false,
+        "same_as_check": null
+      }
+    }
+  ],
+  "withdrawn": [],
+  "model": "scripted",
+  "model_calls": 1,
+  "seconds": 0.3,
+  "cost_inr": null,
+  "sources": [
+    {
+      "type": "unit_photo",
+      "check_id": "6731a1780ac34d1b9d15",
+      "image": "/api/unit-checks/6731a1780ac34d1b9d15/image/photo",
+      "plate_image": "/api/unit-checks/6731a1780ac34d1b9d15/image/plate",
+      "sha256": "700704e29320985477b6aa16668753cae83ae0ab06d84b51348d4d25a602d03b",
+      "text": "photo: the one photograph sent with this call"
+    },
+    {
+      "type": "floor_sheet",
+      "project_id": "plant-sample",
+      "anchor_id": "F3",
+      "level": 3,
+      "scale": "1:50",
+      "text": "sheet: Level 3 plant room floor sheet, 1:50"
+    }
+    // … 2 more sources: the records, the project record
+  ]
+}
+```
+
+A photo with no floor sheet in it gets an answer and not an error. Same call with a photo of the same table with no floor sheet on it, from the same harness:
+
+Summary line: `Cannot place. No floor sheet is in this photo. Bring the printed floor sheet into the photo. Take the photo again.`
+
+Its `outcome` is `cannot_place`, `place.reason` is `no_sheet_in_view`, and its plate part is still answered.
+
+This case runs on a table: a floor sheet at 1:50 and boxes with printed sample plates. The records are sample data. We have not photographed a real plant room.
+
+**Beside the tool, over HTTP.** The sample job is the project `plant-sample`, with its pads, units and records. `POST /api/place` takes a multipart `photo` and a `meta` of `{ projectId, aim? }` and answers where the phone is aimed and what is planned there. No model is called and no check quota is taken. `GET /api/projects/:id/records` returns a project's records and the link report that code makes of them. `GET /api/unit-checks/:id/tool-result` returns a stored unit check exactly as the tool does.
 
 ### list_checks
 
@@ -1422,7 +1666,7 @@ Summary line: `Draft daily report for Shanti Residency · Block A, 2026-12-09, n
     "headline": "5 elements checked. 3 of 5 need a person.",
     "safety": ["Edge guardrail A4-B4, second floor slab: Not built. Confirmed by a person."],
     "deviations": ["Column C2, ground floor: Not built. Not yet confirmed by a person."],
-    "progress": ["Cannot judge: 1. Not assessed: 0.", "No difference seen: 2. That is not a sign‑off."],
+    "progress": ["Cannot judge: 1. Not assessed: 0.", "Seen built: 2. Position and size not checked."],
     "actions": [
       "Barricade and make safe every fall hazard listed under Safety before work resumes near it.",
       "Send the structural deviations to the structural engineer and hold the next pour in those bays.",
@@ -1477,6 +1721,6 @@ Summary line: `Draft daily report for Shanti Residency · Block A, 2026-12-09, n
 
 ## Limits of this interface
 
-- It reads, and it checks a photo. Recording or undoing a decision and saving an issue are done in the web app.
+- It reads, and it checks a photo or a nameplate. Recording or undoing a decision and saving an issue are done in the web app.
 - Pictures are named, hashed and located, but not sent. To see one, fetch `image` from the web server with the `x-session` header.
 - The stdio server and the web server can share one `DATA_DIR`. The daily cap is then counted in a file that both write, without a lock between the two processes, so under load it can be passed by a call or two.
