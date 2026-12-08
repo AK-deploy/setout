@@ -1,6 +1,7 @@
 import { ApiError, GoogleGenAI } from '@google/genai';
 import type { Usage } from '../../shared/api.js';
 import { LOOK_SYSTEM, lookLine } from '../prompts.js';
+import { Gate } from './gate.js';
 import { ATTEMPT_MS, type CallLog, type DocumentTask, type LookItem, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
 import { FINDINGS_SCHEMA, type Schema, toGemini } from './schemas.js';
 
@@ -38,28 +39,6 @@ export interface GeminiOptions {
   log?: (event: CallLog) => void;
   /** For tests: anything with the SDK's `models.generateContent`. */
   client?: Pick<GoogleGenAI, 'models'>;
-}
-
-/** Lets a fixed number of tasks run at once; the rest wait their turn. */
-class Gate {
-  private free: number;
-  private readonly waiting: (() => void)[] = [];
-
-  constructor(size: number) {
-    this.free = Math.max(1, size);
-  }
-
-  async run<T>(task: () => Promise<T>): Promise<T> {
-    if (this.free > 0) this.free--;
-    else await new Promise<void>((resolve) => this.waiting.push(resolve));
-    try {
-      return await task();
-    } finally {
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.free++;
-    }
-  }
 }
 
 export class GeminiProvider implements Provider {
