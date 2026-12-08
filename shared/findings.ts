@@ -87,7 +87,7 @@ export function handoffFor(f: Pick<Finding, 'status' | 'confidence' | 'secondLoo
 }
 
 export const STATUS_LABEL: Record<FindingStatus, string> = {
-  as_designed: 'Matches the drawing',
+  as_designed: 'No difference seen',
   missing: 'Not built',
   shifted: 'Out of position',
   different: 'Differs from the drawing',

@@ -6,7 +6,7 @@ export type Lang = 'en' | 'hi';
 
 /** The six words of docs/DESIGN.md 4.4, English and Hindi, from STATUS_LABEL and STATUS_HI. */
 export const STATUS_WORDS: Record<string, Record<Lang, string>> = {
-  as_designed: { en: 'Matches the drawing', hi: 'ड्रॉइंग के अनुसार' },
+  as_designed: { en: 'No difference seen', hi: 'कोई अंतर नहीं दिखा' },
   missing: { en: 'Not built', hi: 'नहीं बना' },
   shifted: { en: 'Out of position', hi: 'जगह से हटा हुआ' },
   different: { en: 'Differs from the drawing', hi: 'ड्रॉइंग से अलग' },
