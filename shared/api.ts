@@ -37,8 +37,40 @@ export type CheckMeta = z.infer<typeof CheckMetaSchema>;
 
 export interface Usage {
   calls: number;
+  /** Every prompt token, cached or not. */
   inputTokens: number;
+  /** Every token written, thinking included. */
   outputTokens: number;
+  /** The part of inputTokens read from the provider's cache. */
+  cacheReadTokens?: number;
+  /** The part of inputTokens written to the provider's cache. */
+  cacheWriteTokens?: number;
+  /** The part of outputTokens spent thinking. */
+  thinkingTokens?: number;
+  /** Absent when no price was applied. */
+  costUsd?: number;
+}
+
+export const PROVIDER_NAMES = ['anthropic', 'gemini', 'none'] as const;
+export type ProviderName = (typeof PROVIDER_NAMES)[number];
+
+export const MODEL_OUTCOMES = ['budget_reached', 'timeout', 'refused', 'busy', 'billing', 'auth', 'invalid', 'incomplete'] as const;
+export type ModelOutcome = (typeof MODEL_OUTCOMES)[number];
+
+/** Why a model call gave no answer. The reason is typed so a screen or a tool can say it. */
+export interface ModelFailure {
+  outcome: ModelOutcome;
+  message: string;
+  seconds?: number;
+  category?: string | null;
+  spentUsd?: number;
+  capUsd?: number;
+  retryAfterSeconds?: number;
+}
+
+export interface ModelFailureCount extends ModelFailure {
+  calls: number;
+  elements: number;
 }
 
 export interface CheckRun {
@@ -66,6 +98,8 @@ export interface CheckRun {
   hashes: { photo: string; design: string };
   /** Paths of the stored pictures: the site photo and the design drawn from the same position. */
   images: { photo: string; design: string };
+  /** Model calls of this check that gave no answer, one entry per kind of failure. */
+  modelFailures?: ModelFailureCount[];
 }
 
 export const DecisionSchema = z.object({
@@ -195,6 +229,7 @@ export interface Health {
   store: string;
   region: string;
   retentionDays: number;
+  provider?: ProviderName;
 }
 
 export interface Limits {
@@ -206,4 +241,5 @@ export interface ApiError {
   error: string;
   message: string;
   retryAfterSeconds?: number;
+  outcome?: ModelOutcome;
 }

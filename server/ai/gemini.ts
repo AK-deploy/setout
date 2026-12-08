@@ -2,7 +2,9 @@ import { ApiError, GoogleGenAI, Type } from '@google/genai';
 import type { Usage } from '../../shared/api.js';
 import { DIRECTIONS, MODEL_STATUSES } from '../../shared/findings.js';
 import { LOOK_SYSTEM, lookLine } from '../prompts.js';
-import { type DocumentTask, type LookItem, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
+import { ATTEMPT_MS, type CallLog, type DocumentTask, type LookItem, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
+
+export type { CallLog };
 
 const FINDING_SCHEMA = {
   type: Type.OBJECT,
@@ -47,14 +49,6 @@ export function parseJson(text: string | undefined): unknown {
 
 export type Thinking = 'off' | 'low' | 'medium' | 'high';
 
-export interface CallLog {
-  kind: 'look' | 'text' | 'read';
-  model: string;
-  ms: number;
-  outcome: 'ok' | 'busy' | 'timeout' | 'error';
-  status?: number;
-}
-
 export interface GeminiOptions {
   /** How much the model may reason before answering. Low keeps a check fast and cheap. */
   thinking?: Thinking;
@@ -66,8 +60,6 @@ export interface GeminiOptions {
   /** For tests: anything with the SDK's `models.generateContent`. */
   client?: Pick<GoogleGenAI, 'models'>;
 }
-
-const ATTEMPT_MS: Record<CallLog['kind'], number> = { look: 30_000, text: 25_000, read: 50_000 };
 
 /** Lets a fixed number of tasks run at once; the rest wait their turn. */
 class Gate {
