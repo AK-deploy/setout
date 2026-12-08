@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRun, Issue } from '../shared/api.js';
 import { DEMO_SPEC } from '../shared/demo.js';
-import { type Provider, ProviderBusyError } from './ai/provider.js';
+import { ModelCallError, type Provider, ProviderBusyError } from './ai/provider.js';
 import { buildApp } from './app.js';
 import { MemoryStore } from './store.js';
 import { call, rig } from './mcp/testing.js';
@@ -55,7 +55,7 @@ const noModel: Provider = {
 };
 
 /** First look: 1 missing, 2 missing, 3 fine. Second look: agrees on 1, is unsure about 2. */
-function scripted() {
+function scripted(text: ConstructorParameters<typeof ScriptedProvider>[0]['text'] = () => ({ title: 'Column C2 · ground floor: out of position', location: 'Column C2 · ground floor', description: 'Scripted description.', action: 'Scripted action.' })) {
   return new ScriptedProvider({
     look: (targets, again) => ({
       findings: [
@@ -71,7 +71,7 @@ function scripted() {
         { mark: 77, status: 'missing', confidence: 1, note: 'Not asked.' },
       ],
     }),
-    text: () => ({ title: 'Column C2 · ground floor: out of position', location: 'Column C2 · ground floor', description: 'Scripted description.', action: 'Scripted action.' }),
+    text,
   });
 }
 
@@ -305,10 +305,25 @@ describe('API', () => {
     const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     const res = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day, tzOffsetMinutes: -330 } });
     expect(res.statusCode).toBe(200);
-    expect(res.json().facts).toMatchObject({ checks: 1, elements: 3, matched: 1, unsure: 1 });
+    expect(res.json().facts).toMatchObject({ checks: 1, elements: 3, matched: 1, unsure: 1, needPerson: 2, notAssessed: 0, noDifference: 1, virtualChecks: 1 });
     expect(res.json().report.deviations.join(' ')).toMatch(/Column C2/);
     const empty = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day: '2020-01-01' } });
     expect(empty.json().report.headline).toMatch(/0 elements checked/);
+  });
+
+  it('says why a model did not write, on the issue draft and on the day report', async () => {
+    await build(scripted(() => new ModelCallError('busy', 'The model is busy.')));
+    const run = (await postCheck(app)).json() as CheckRun;
+    const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'en' } });
+    expect(draft.statusCode).toBe(200);
+    expect(draft.json().by).toBe('template');
+    expect(draft.json().failure.outcome).toBe('busy');
+    const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const report = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day, tzOffsetMinutes: -330 } });
+    expect(report.statusCode).toBe(200);
+    expect(report.json().by).toBe('template');
+    expect(report.json().failure.outcome).toBe('busy');
+    expect(report.json().facts.virtualChecks).toBe(1);
   });
 
   it('answers questions only from the element’s own fields', async () => {

@@ -1,4 +1,4 @@
-import type { Answer, ApiError, CheckMeta, CheckRun, Health, Issue, IssueFields, Limits, ProjectCreate, Report } from '../../../shared/api';
+import type { Answer, ApiError, CheckMeta, CheckRun, Health, Issue, IssueFields, Limits, ModelFailure, ProjectCreate, Report } from '../../../shared/api';
 import type { Decision } from '../../../shared/findings';
 import type { DrawingReading } from '../../../shared/reading';
 import type { Project } from '../../../shared/types';
@@ -67,11 +67,21 @@ export const api = {
     return call<{ run: CheckRun }>('/api/photo-checks', { method: 'POST', body: form, ...(signal ? { signal } : {}) });
   },
   draftIssue: (runId: string, n: number, language: string) =>
-    call<{ draft: IssueFields; by: 'model' | 'template'; model: string; language: string }>('/api/issues/draft', json({ runId, n, language })),
+    call<{ draft: IssueFields; by: 'model' | 'template'; model: string; language: string; failure?: ModelFailure }>('/api/issues/draft', json({ runId, n, language })),
   saveIssue: (body: IssueFields & { runId: string; n: number; language: string; assignee?: string }) => call<Issue>('/api/issues', json(body)),
   issues: () => call<{ issues: Issue[] }>('/api/issues').then((r) => r.issues),
   report: (body: { projectId: string; language: string; day: string; tzOffsetMinutes: number; weather?: string; labour?: string }) =>
-    call<{ report: Report; by: 'model' | 'template'; model: string; facts: { checks: number; elements: number; matched: number; unsure: number }; project: string; day: string; language: string }>(
+    call<{
+      report: Report;
+      by: 'model' | 'template';
+      model: string;
+      facts: { checks: number; elements: number; matched: number; unsure: number; needPerson: number; notAssessed: number; noDifference: number; virtualChecks: number };
+      project: string;
+      day: string;
+      language: string;
+      withoutModel: number;
+      failure?: ModelFailure;
+    }>(
       '/api/report',
       json(body),
     ),

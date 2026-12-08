@@ -308,7 +308,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if (provider.mode === 'live') await spendText(req);
     const draft = await draftIssue(provider, finding, body.language, AbortSignal.timeout(30000));
-    return { draft: draft.value, by: draft.by, model: draft.model, language: body.language };
+    return { draft: draft.value, by: draft.by, model: draft.model, language: body.language, ...(draft.failure ? { failure: draft.failure } : {}) };
   });
 
   app.post('/api/issues', async (req, reply) => {
@@ -355,7 +355,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       { language: body.language, project: project.name, day: body.day, ...(body.weather ? { weather: body.weather } : {}), ...(body.labour ? { labour: body.labour } : {}) },
       AbortSignal.timeout(45000),
     );
-    return { report: draft.value, by: draft.by, model: draft.model, facts: { checks: draft.facts.checks, elements: draft.facts.elements, matched: draft.facts.matched, unsure: draft.facts.unsure }, project: project.name, day: body.day, language: body.language, withoutModel };
+    return { report: draft.value, by: draft.by, model: draft.model, facts: {
+        checks: draft.facts.checks,
+        elements: draft.facts.elements,
+        matched: draft.facts.matched,
+        unsure: draft.facts.unsure,
+        needPerson: draft.facts.needPerson,
+        notAssessed: draft.facts.notAssessed,
+        noDifference: draft.facts.noDifference,
+        virtualChecks: draft.facts.virtualChecks,
+      },
+      project: project.name,
+      day: body.day,
+      language: body.language,
+      withoutModel,
+      ...(draft.failure ? { failure: draft.failure } : {}),
+    };
   });
 
   app.post('/api/ask', async (req) => {
