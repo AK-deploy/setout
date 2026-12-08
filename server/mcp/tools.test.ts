@@ -426,7 +426,7 @@ describe('list_checks and get_check', () => {
       { type: 'drawing_schedule', project_id: 'shanti-a', element_id: 'COL-S0-C2', grid: 'C2', fields: Object.keys(element('COL-S0-C2').props) },
     ]);
 
-    expect(rail).toMatchObject({ status: 'cannot_judge', confidence_band: 'low', severity: 'medium', second_look: 'unsure', offset_cm: null, direction: null });
+    expect(rail).toMatchObject({ status: 'cannot_judge', confidence_band: 'low', severity: 'medium', second_look: 'disagreed', offset_cm: null, direction: null });
     expect(rail.reference).toMatch(/IS 4912:1978/);
     expect(rail.handoff.reason).toMatch(/The two looks did not both see a deviation/);
 
@@ -734,7 +734,7 @@ describe('draft_issue', () => {
     const run = await postCheck(app);
     const { data } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1 });
     expect(data).toMatchObject({ written_by: 'template', language: 'en' });
-    expect(data.fields.title).toBe('Column C2 · ground floor: not built');
+    expect(data.fields.title).toBe('Column C2, ground floor: Not built');
   });
 
   it('does not claim a deviation for an element nobody could judge', async () => {
@@ -742,7 +742,7 @@ describe('draft_issue', () => {
     const run = await postCheck(app);
     const { data } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 2 });
     expect(data.written_by).toBe('template');
-    expect(data.fields.title).toBe('Edge guardrail C1-C2 · second floor slab: cannot judge');
+    expect(data.fields.title).toBe('Edge guardrail C1-C2, second floor slab: Cannot judge');
     expect(data.fields.description).toMatch(/^A photo check could not tell whether this element matches the drawing\./);
     expect(data.fields.description).not.toMatch(/differs from the drawing/);
     expect(data.confidence_band).toBe('low');
@@ -820,7 +820,7 @@ describe('daily_report', () => {
     await postCheck(app);
     const { data, isError } = await report(client, { day: '2020-01-01' });
     expect(isError).toBe(false);
-    expect(data.report).toEqual({ headline: 'No as-built checks were run today.', safety: [], deviations: [], progress: [], actions: [] });
+    expect(data.report).toEqual({ headline: '0 elements checked.', safety: [], deviations: [], progress: [], actions: [] });
     expect(data).toMatchObject({ written_by: 'template', confidence: null, facts: { checks: 0, elements: 0 } });
     expect(data.handoff.reason).toMatch(/No check was made on this day/);
     expect(data.sources).toHaveLength(1);

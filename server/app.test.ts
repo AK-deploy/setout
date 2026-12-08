@@ -105,10 +105,10 @@ describe('API', () => {
     expect(res.statusCode).toBe(201);
     const run = res.json() as CheckRun;
     expect(run.findings.map((f) => f.status)).toEqual(['missing', 'cannot_judge', 'as_designed']);
-    // Mark 1: both looks see it missing. Mark 2: the second look was not sure either way.
+    // Mark 1: both looks see it missing. Mark 2: the second look saw nothing wrong, so the looks disagree.
     expect(run.findings[0]).toMatchObject({ secondLook: 'agreed', severity: 'high', box: [0.3, 0.4, 0.36, 0.9] });
     expect(run.findings[0]?.confidence).toBeCloseTo(0.85);
-    expect(run.findings[1]).toMatchObject({ secondLook: 'unsure', severity: 'medium' });
+    expect(run.findings[1]).toMatchObject({ secondLook: 'disagreed', severity: 'medium' });
     expect(run.findings[2]).toMatchObject({ secondLook: 'none', severity: 'none' });
     expect(run.warnings.join(' ')).toMatch(/mark 77/);
     const p = provider as ScriptedProvider;
@@ -307,7 +307,7 @@ describe('API', () => {
     expect(res.json().facts).toMatchObject({ checks: 1, elements: 3, matched: 1, unsure: 1 });
     expect(res.json().report.deviations.join(' ')).toMatch(/Column C2/);
     const empty = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day: '2020-01-01' } });
-    expect(empty.json().report.headline).toMatch(/No as-built checks/);
+    expect(empty.json().report.headline).toMatch(/0 elements checked/);
   });
 
   it('answers questions only from the element’s own fields', async () => {

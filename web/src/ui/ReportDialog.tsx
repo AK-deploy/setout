@@ -25,7 +25,8 @@ export function reportText(report: Report, about: { project: string; day: string
     '',
     ...section('Safety', report.safety),
     ...section('Deviations from drawings', report.deviations),
-    ...section('No difference seen', report.progress),
+    ...report.progress,
+    '',
     ...section('Actions', report.actions),
     `Sent from ${BRAND.name}. Visual checks from photos; confirm on site.`,
   ]
@@ -67,7 +68,7 @@ export function ReportDialog({ projectId, onClose }: { projectId: string; onClos
     ? [
         [t('Safety', 'सुरक्षा'), result.report.safety],
         [t('Deviations from drawings', 'ड्रॉइंग से अंतर'), result.report.deviations],
-        [t('No difference seen', 'कोई अंतर नहीं दिखा'), result.report.progress],
+        ['', result.report.progress],
         [t('Actions', 'कार्रवाई'), result.report.actions],
       ]
     : [];
@@ -145,7 +146,7 @@ export function ReportDialog({ projectId, onClose }: { projectId: string; onClos
           {lists.map(([title, items]) =>
             items.length ? (
               <section key={title}>
-                <h4>{title}</h4>
+                {title !== '' && <h4>{title}</h4>}
                 <ul>
                   {items.map((item) => (
                     <li key={item}>{item}</li>

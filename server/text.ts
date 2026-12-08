@@ -1,7 +1,8 @@
 import type { Answer, CheckRun, IssueFields, Report, Usage } from '../shared/api.js';
 import { IssueFieldsSchema, ReportSchema } from '../shared/api.js';
-import { type Finding, STATUS_LABEL, isDeviation } from '../shared/findings.js';
-import { languageName } from '../shared/languages.js';
+import { type Finding, STATUS_LABEL, countFindings, isDeviation, reviewOrder } from '../shared/findings.js';
+import { languageName, wordedLanguage } from '../shared/languages.js';
+import { countLine, findingLine, findingTitle, passLine, unsureLine } from '../shared/messages.js';
 import { KIND_LABEL } from '../shared/severity.js';
 import type { BuildingElement } from '../shared/types.js';
 import { TEXT_SCHEMAS } from './ai/gemini.js';
@@ -9,9 +10,10 @@ import type { Provider } from './ai/provider.js';
 import { ASK_SYSTEM, ISSUE_SYSTEM, REPORT_SYSTEM } from './prompts.js';
 
 /**
- * Text drafts: an issue, the daily report, and answers about one element. Each has a template
- * made by plain code. The model's draft is used only when it passes the schema; otherwise the
- * template is returned, so the person always gets something correct to edit.
+ * Text drafts: an issue, the day report, and answers about one element. Each has a fixed template made by plain code,
+ * worded in English and Hindi (shared/messages.ts); for the ten other crew languages the template is in English. A model's
+ * draft is used only where the template leaves room for it and only when it passes the checks below; the caller is always
+ * told who wrote the text.
  */
 
 export interface Drafted<T> {
@@ -27,31 +29,55 @@ function offsetWords(f: Finding): string {
   return `about ${f.offsetCm} cm${f.direction ? ` ${f.direction} of its design position, as seen in the photo` : ' from its design position'}`;
 }
 
-export function issueTemplate(f: Finding): IssueFields {
-  const what = STATUS_LABEL[f.status].toLowerCase();
+/** What the check saw, as one fixed sentence for each outcome (truth-fixes.md item 4: a check flags, it does not find). English: no other wording exists. */
+export function seenSentence(f: Finding): string {
   const offset = offsetWords(f);
+  switch (f.status) {
+    case 'missing':
+      return 'A photo check flagged this element as not built.';
+    case 'shifted':
+      return `A photo check flagged this element as out of position${offset ? `, ${offset}` : ''}.`;
+    case 'different':
+      return 'A photo check flagged this element as different from the drawing.';
+    case 'cannot_judge':
+      return 'A photo check could not tell whether this element matches the drawing.';
+    case 'not_assessed':
+      return 'A photo check gave no answer for this element.';
+    default:
+      return 'A photo check flagged this element.';
+  }
+}
+
+const ACT_LOOK = 'Look at this element on site and record whether it matches the drawing, or photograph it from closer and check again.';
+const ACT_TODAY = 'Inspect on site today and report to the structural engineer or safety officer before work continues here.';
+const ACT_BEFORE_NEXT = 'Inspect on site and correct before the following trade starts.';
+const ACT_BARRICADE = 'Barricade and make safe every fall hazard listed under Safety before work resumes near it.';
+const ACT_STRUCTURAL = 'Send the structural deviations to the structural engineer and hold the next pour in those bays.';
+const ACT_REMAINING = 'Correct the remaining deviations before the following trade starts.';
+
+/** Hindi for the template sentences that have it in the wording files. A sentence with no entry is sent in English: none exists yet (plan, open question 2). */
+const TEMPLATE_HI: Readonly<Record<string, string>> = {
+  [ACT_TODAY]: 'आज साइट पर देखें। यहाँ काम आगे बढ़ने से पहले स्ट्रक्चरल इंजीनियर या सेफ़्टी ऑफ़िसर को बताएँ।',
+  [ACT_STRUCTURAL]: 'स्ट्रक्चर के अंतर स्ट्रक्चरल इंजीनियर को भेजें और उन बे में अगली ढलाई रोकें।',
+};
+
+function worded(sentence: string, lang: 'en' | 'hi'): string {
+  return lang === 'hi' ? (TEMPLATE_HI[sentence] ?? sentence) : sentence;
+}
+
+export function issueTemplate(f: Finding, language = 'en'): IssueFields {
+  const lang = wordedLanguage(language);
   const unsure = f.status === 'cannot_judge' || f.status === 'not_assessed';
-  const saw: Record<string, string> = {
-    missing: 'A photo check found this element is not built.',
-    shifted: `A photo check found this element is out of position${offset ? `, ${offset}` : ''}.`,
-    different: 'A photo check found this element differs from the drawing.',
-    cannot_judge: 'A photo check could not tell whether this element matches the drawing.',
-    not_assessed: 'A photo check gave no answer for this element.',
-  };
   return {
-    title: `${f.label}: ${what}`,
+    title: findingTitle(f, lang),
     location: f.label,
-    description: [saw[f.status] ?? 'A photo check flagged this element.', f.why, unsure ? 'Nothing has been found wrong; it needs a person to look.' : 'This is a visual check from a photo. Confirm it on site before acting.'].filter(Boolean).join(' '),
-    action: unsure
-      ? 'Look at this element on site and record whether it matches the drawing, or photograph it from closer and check again.'
-      : f.severity === 'high'
-        ? 'Inspect on site today and report to the structural engineer or safety officer before work continues here.'
-        : 'Inspect on site and correct before the following trade starts.',
+    description: seenSentence(f),
+    action: worded(unsure ? ACT_LOOK : f.severity === 'high' ? ACT_TODAY : ACT_BEFORE_NEXT, lang),
   };
 }
 
 export async function draftIssue(provider: Provider, f: Finding, language: string, signal: AbortSignal): Promise<Drafted<IssueFields>> {
-  const template = issueTemplate(f);
+  const template = issueTemplate(f, language);
   const facts = {
     language: languageName(language),
     element: f.label,
@@ -90,8 +116,19 @@ function live(f: Finding): boolean {
 export interface DayFacts {
   checks: number;
   elements: number;
+  /** Kept for the daily_report tool and the reply of /api/report as the first build gave them: every pass, and cannot judge plus not assessed. */
   matched: number;
   unsure: number;
+  /** Elements that differ, cannot be judged, or passed at low confidence (the one counting rule). */
+  needPerson: number;
+  /** Elements the check gave no answer for. */
+  notAssessed: number;
+  /** Passes that are not at low confidence. Not a sign-off. */
+  noDifference: number;
+  /** Elements whose check could not tell. */
+  cannotJudge: number;
+  /** Checks of the day that ran on the virtual site. */
+  virtualChecks: number;
   safety: Finding[];
   deviations: Finding[];
 }
@@ -103,39 +140,36 @@ export function dayFacts(runs: CheckRun[]): DayFacts {
     for (const f of run.findings) latest.set(f.elementId, f);
   }
   const all = [...latest.values()].filter(live);
+  const counts = countFindings(all);
   const flagged = all.filter((f) => isDeviation(f.status));
   return {
     checks: runs.length,
     elements: all.length,
     matched: all.filter((f) => f.status === 'as_designed').length,
     unsure: all.filter((f) => f.status === 'cannot_judge' || f.status === 'not_assessed').length,
-    safety: flagged.filter((f) => SAFETY_KINDS.has(f.kind) || (f.kind === 'slab' && f.status === 'missing')),
-    deviations: flagged.filter((f) => !SAFETY_KINDS.has(f.kind)),
+    needPerson: counts.needPerson,
+    notAssessed: counts.notAssessed,
+    noDifference: counts.noDifference,
+    cannotJudge: counts.cannotJudge,
+    virtualChecks: runs.filter((r) => r.source === 'virtual').length,
+    safety: reviewOrder(flagged.filter((f) => SAFETY_KINDS.has(f.kind) || (f.kind === 'slab' && f.status === 'missing'))),
+    deviations: reviewOrder(flagged.filter((f) => !SAFETY_KINDS.has(f.kind))),
   };
 }
 
-function line(f: Finding): string {
-  const offset = offsetWords(f);
-  const state = f.decision?.verdict === 'confirmed' ? 'confirmed on review' : 'to be confirmed on site';
-  return `${f.label}: ${STATUS_LABEL[f.status].toLowerCase()}${offset ? `, ${offset}` : ''} (${state}).`;
-}
-
-export function reportTemplate(facts: DayFacts): Report {
-  // A missing slab bay is both a fall hazard and a deviation; it is one element all the same.
-  const flagged = new Set([...facts.safety, ...facts.deviations].map((f) => f.elementId)).size;
+export function reportTemplate(facts: DayFacts, language = 'en'): Report {
+  const lang = wordedLanguage(language);
   const actions: string[] = [];
-  if (facts.safety.length) actions.push('Barricade and make safe every fall hazard listed under Safety before work resumes near it.');
-  if (facts.deviations.some((f) => f.severity === 'high')) actions.push('Send the structural deviations to the structural engineer and hold the next pour in those bays.');
-  if (facts.deviations.some((f) => f.severity !== 'high')) actions.push('Correct the remaining deviations before the following trade starts.');
-  if (facts.unsure) actions.push(`Re-check ${facts.unsure} element${facts.unsure === 1 ? '' : 's'} the photos could not settle, from closer or another angle.`);
+  if (facts.safety.length) actions.push(worded(ACT_BARRICADE, lang));
+  if (facts.deviations.some((f) => f.severity === 'high')) actions.push(worded(ACT_STRUCTURAL, lang));
+  if (facts.deviations.some((f) => f.severity !== 'high')) actions.push(worded(ACT_REMAINING, lang));
+  if (facts.unsure) actions.push(worded(`Re-check ${facts.unsure} element${facts.unsure === 1 ? '' : 's'} the photos could not settle, from closer or another angle.`, lang));
+  const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang)].filter((l): l is string => l !== undefined);
   return {
-    headline:
-      facts.checks === 0
-        ? 'No as-built checks were run today.'
-        : `${facts.checks} as-built check${facts.checks === 1 ? '' : 's'} covered ${facts.elements} element${facts.elements === 1 ? '' : 's'}: ${facts.matched} match the drawings, ${flagged} differ, ${facts.unsure} could not be judged.`,
-    safety: facts.safety.map(line),
-    deviations: facts.deviations.map(line),
-    progress: facts.matched ? [`${facts.matched} checked element${facts.matched === 1 ? ' matches' : 's match'} the drawings.`] : [],
+    headline: countLine(facts.elements, facts.needPerson, lang),
+    safety: facts.safety.map((f) => findingLine(f, lang)),
+    deviations: facts.deviations.map((f) => findingLine(f, lang)),
+    progress,
     actions,
   };
 }
@@ -147,7 +181,7 @@ export async function draftReport(
   signal: AbortSignal,
 ): Promise<Drafted<Report> & { facts: DayFacts }> {
   const facts = dayFacts(runs);
-  const template = reportTemplate(facts);
+  const template = reportTemplate(facts, options.language);
   if (facts.checks === 0) return { value: template, by: 'template', usage: { calls: 0, inputTokens: 0, outputTokens: 0 }, model: provider.model, facts };
   const brief = (f: Finding) => ({
     element: f.label,
@@ -167,7 +201,9 @@ export async function draftReport(
       labour: options.labour,
       checks_run: facts.checks,
       elements_checked: facts.elements,
-      elements_matching_drawings: facts.matched,
+      elements_with_no_difference_seen: facts.noDifference,
+      elements_needing_a_person: facts.needPerson,
+      elements_not_assessed: facts.notAssessed,
       elements_not_judged: facts.unsure,
       safety_findings: facts.safety.map(brief),
       deviation_findings: facts.deviations.map(brief),
