@@ -76,4 +76,10 @@ describe('router', () => {
       expect(app, page).toContain(`case '${page}'`);
     }
   });
+
+  it('the shell shows the old chrome only in the old look', () => {
+    const app = code('web/src/App.tsx');
+    expect(app).toContain("look === 'old' ? <TopBar />");
+    expect(app).not.toMatch(/from '\.\/ui\/States'/);
+  });
 });

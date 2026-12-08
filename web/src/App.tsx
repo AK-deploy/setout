@@ -1,9 +1,10 @@
 import { Suspense, lazy } from 'react';
 import { useT } from './lib/i18n';
-import { Link, useRoute } from './lib/router';
+import { useRoute } from './lib/router';
+import { useLook } from './styles/look';
 import { Footer } from './ui/Footer';
 import { Home } from './ui/Home';
-import { LoadingSheet } from './ui/States';
+import { ErrorBoundary, LoadingState, NotFoundState, StatePage } from './ui/kit';
 import { TopBar } from './ui/TopBar';
 
 // The 3D pages carry three.js; the start page should not wait for it.
@@ -19,22 +20,10 @@ const Privacy = lazy(() => import('./ui/Privacy').then((m) => ({ default: m.Priv
 // dropped from the bundle and there is no chunk for it.
 const Design = import.meta.env.DEV ? lazy(() => import('./ui/Design').then((m) => ({ default: m.Design }))) : undefined;
 
-function Lost() {
-  const { t } = useT();
-  return (
-    <main className="page narrow">
-      <h1>{t('This page does not exist', 'यह पेज मौजूद नहीं है')}</h1>
-      <p>{t('The link may be mistyped, or the QR sheet may belong to a project that was removed.', 'लिंक ग़लत हो सकता है, या QR शीट किसी हटाए गए प्रोजेक्ट की हो सकती है।')}</p>
-      <Link className="btn" to="/">
-        {t('Go to the start page', 'शुरुआती पेज पर जाएँ')}
-      </Link>
-    </main>
-  );
-}
-
 export function App() {
   const route = useRoute();
   const { t } = useT();
+  const look = useLook();
   const page = (() => {
     switch (route.page) {
       case 'home':
@@ -56,9 +45,9 @@ export function App() {
       case 'privacy':
         return <Privacy />;
       case 'design':
-        return Design ? <Design /> : <Lost />;
+        return Design ? <Design /> : <StatePage><NotFoundState /></StatePage>;
       default:
-        return <Lost />;
+        return <StatePage><NotFoundState /></StatePage>;
     }
   })();
   return (
@@ -66,19 +55,21 @@ export function App() {
       <a className="skip" href="#main">
         {t('Skip to content', 'सीधे सामग्री पर जाएँ')}
       </a>
-      <TopBar />
-      <div id="main">
-        <Suspense
-          fallback={
-            <div className="page narrow">
-              <LoadingSheet />
-            </div>
-          }
-        >
-          {page}
-        </Suspense>
+      {look === 'old' ? <TopBar /> : null}
+      <div id={look === 'old' ? 'main' : undefined}>
+        <ErrorBoundary key={location.pathname}>
+          <Suspense
+            fallback={
+              <StatePage>
+                <LoadingState />
+              </StatePage>
+            }
+          >
+            {page}
+          </Suspense>
+        </ErrorBoundary>
       </div>
-      {route.page !== 'live' && <Footer />}
+      {look === 'old' && route.page !== 'live' ? <Footer /> : null}
     </>
   );
 }
