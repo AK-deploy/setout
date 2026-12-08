@@ -43,7 +43,9 @@ const NO_SHEET_NEXT_TWO: Words = {
 };
 const STAND_OVER: Words = { en: 'Stand over the unit and aim down at it. Take the photo again.', hi: 'यूनिट के ठीक ऊपर खड़े होकर नीचे की ओर फ़ोटो लें।' };
 
-/** Reasons with one fixed sentence. `between_two_pads` needs the pad ids and `at_pad_edge` has no approved sentence yet. */
+const STEP_ASIDE: Words = { en: 'Step to the side of the unit and aim at its middle.', hi: 'यूनिट के बगल में जाएँ और उसके बीच पर निशाना लगाएँ।' };
+
+/** Reasons with one fixed sentence. `between_two_pads` and `at_pad_edge` name pads, so they are written where the pad ids are known. */
 const FIXED: Partial<Record<CannotPlaceReason, { reason: Words; nextStep: (o: PlaceWordsOptions) => Words }>> = {
   no_sheet_in_view: {
     reason: { en: 'No floor sheet is in this photo.', hi: 'इस फ़ोटो में फ़्लोर शीट नहीं है।' },
@@ -101,8 +103,15 @@ export function placeWords(place: Place, options: PlaceWordsOptions = {}): Place
   if (place.reason === 'between_two_pads') {
     const [a, b] = place.pads ?? [];
     if (a !== undefined && b !== undefined) {
-      out.reason = { en: `The aim point is within the margin of pads ${a} and ${b}.`, hi: `निशाना पैड ${a} और ${b}, दोनों के मार्जिन के अंदर है।` };
-      out.nextStep = STAND_OVER;
+      out.reason = { en: `The aim point is within the margin of pads ${a} and ${b}.`, hi: `निशाना पैड ${a} और ${b} दोनों के मार्जिन के भीतर है।` };
+      out.nextStep = STEP_ASIDE;
+    }
+  } else if (place.reason === 'at_pad_edge') {
+    const [pad] = place.pads ?? [];
+    if (pad !== undefined) {
+      // New wording, in no wording file yet: it is the approved between-pads sentence for one pad, and waits for the owner's yes before it is shown.
+      out.reason = { en: `The aim point is within the margin of the edge of pad ${pad}.`, hi: `निशाना पैड ${pad} के किनारे के मार्जिन के भीतर है।` };
+      out.nextStep = STEP_ASIDE;
     }
   } else {
     const fixed = FIXED[place.reason];

@@ -1,12 +1,13 @@
 import type { Equipment, Pad } from '../equipment.js';
 import { padRect, padsOnLevel, roomAt, signedInside } from '../equipment.js';
 import type { FrameSpec } from '../frame.js';
-import type { Pt } from '../pose/pose.js';
+import type { Corners, Intrinsics, Pose, Pt } from '../pose/pose.js';
 import type { PlannedAtPad } from '../records.js';
 import type { Anchor, Project } from '../types.js';
-import type { PlaceCamera } from './flat.js';
+import { type PlaceCamera, flatFrame } from './flat.js';
+import { angleTerm, cornerNoiseOf, focalShift, heightDoubt, placeMargin, spotSpread, targetHeight } from './margin.js';
 import { spotOnSheetMm } from './sheet.js';
-import { aimRay, hitLevel } from './ray.js';
+import { aimRay, hitLevel, rayElevationDeg } from './ray.js';
 
 /** Where the camera position came from: placed by the sheet's code ('placed_by_geometry') or from the photo before this one. */
 export type PlaceBasis = 'placed_by_geometry' | 'placed_from_photo_before';
@@ -124,6 +125,19 @@ export interface PlaceGeometry {
   aimAt?: AimAt;
 }
 
+/**
+ * What the pose of the sheet's code stands on, kept so that its error can be worked out for the
+ * photograph in hand: the pose, the intrinsics it was solved with, the corners it was solved from,
+ * whether those corners were fitted to the whole pattern, and where the focal length came from.
+ */
+export interface PoseEvidence {
+  pose: Pose;
+  k: Intrinsics;
+  corners: Corners;
+  cornersRefined: boolean;
+  focalSource: FocalSource;
+}
+
 /** The distance from a point to a rectangle: 0 inside. */
 const distanceTo = (pad: Pad, x: number, z: number): number => Math.max(0, -signedInside(padRect(pad), x, z));
 
@@ -179,4 +193,86 @@ export function placeFirst(g: PlaceGeometry): Placed {
     out.pad = { id: near.pad.id, level, ...(out.room !== undefined ? { room: out.room } : {}), ...(out.roomHi !== undefined ? { roomHi: out.roomHi } : {}) };
   }
   return out;
+}
+
+/**
+ * Place by position, the full rule, as pure geometry. The aim ray is met at the height of the unit
+ * planned on each pad of the level, and a margin is worked out for that pad from this photograph's
+ * own error (`placeMargin`). Inside one pad by more than its margin: that pad. Within the margin of
+ * the line of a pad and nothing else: Cannot place, naming that pad (`at_pad_edge`). Within the
+ * margin of two pads: Cannot place, naming both (`between_two_pads`). Within the margin of none:
+ * the room, on no planned pad. A ray that does not go down to the height it is to be met at cannot
+ * be placed at all (`view_too_low`). Nothing here falls back to the nearest pad.
+ */
+export function decidePlace(g: PlaceGeometry, e: PoseEvidence): Place {
+  const { project, anchor } = g;
+  const equipment = project.equipment;
+  if (!anchor.floor || !equipment) throw new Error('Place by position needs a floor sheet of a project with an equipment list.');
+  const level = anchor.floor.level;
+  const floor = project.levels[level] as number;
+  const aimAt = g.aimAt ?? 'unit';
+  const onTable = anchor.scaleDown !== 1;
+  const frame = flatFrame(anchor, project);
+  const ray = aimRay(g.camera, g.aim);
+  const elevationDeg = rayElevationDeg(ray);
+  const sigma = cornerNoiseOf(e);
+
+  const marginAt = (pad: Pad | undefined, y: number) => {
+    const spread = spotSpread(frame, e, anchor.codeSize, g.aim, y);
+    const focal = focalShift(frame, e, anchor.codeSize, g.aim, y);
+    if (spread === undefined || focal === undefined) return undefined;
+    const angle = aimAt === 'unit' ? angleTerm(heightDoubt(equipment, pad), ray) : 0;
+    return placeMargin({ spread, angle, focal, elevationDeg, focalSource: e.focalSource, cornerNoisePx: sigma, scaleDown: anchor.scaleDown });
+  };
+
+  const codeRoom = roomOf(project, equipment, level, anchor.position[0], anchor.position[2]);
+  const cannot = (reason: CannotPlaceReason, extra: Partial<CannotPlace> = {}): CannotPlace => ({
+    status: 'cannot_place',
+    reason,
+    sheet: anchor.id,
+    level,
+    ...(codeRoom ? { room: codeRoom.name, ...(codeRoom.nameHi !== undefined ? { roomHi: codeRoom.nameHi } : {}) } : {}),
+    aimAt,
+    ...extra,
+  });
+  const tooLow = (): CannotPlace => cannot('view_too_low', { detail: 'the aim ray does not go down to the height of the unit' });
+
+  const pads = padsOnLevel(equipment, level);
+  const found: { pad: Pad; s: number; spot: { x: number; z: number }; margin: PlaceMargin }[] = [];
+  for (const pad of pads) {
+    const y = floor + targetHeight(equipment, pad, aimAt, onTable);
+    const spot = hitLevel(ray, y);
+    const margin = spot ? marginAt(pad, y) : undefined;
+    if (!spot || !margin) return tooLow();
+    const s = signedInside(padRect(pad), spot.x, spot.z);
+    if (s >= -margin.m) found.push({ pad, s, spot, margin });
+  }
+
+  const placed = (pad: Pad | undefined, spot: { x: number; z: number }, margin: PlaceMargin): Placed => {
+    const room = pad ? roomOf(project, equipment, level, pad.x, pad.z) : roomOf(project, equipment, level, spot.x, spot.z);
+    const out: Placed = { status: 'placed', basis: 'placed_by_geometry', sheet: anchor.id, level, aimAt, spot, spotOnSheetMm: spotOnSheetMm(anchor, spot.x, spot.z), margin };
+    if (room) {
+      out.room = room.name;
+      if (room.nameHi !== undefined) out.roomHi = room.nameHi;
+    }
+    if (pad) out.pad = { id: pad.id, level, ...(out.room !== undefined ? { room: out.room } : {}), ...(out.roomHi !== undefined ? { roomHi: out.roomHi } : {}) };
+    return out;
+  };
+
+  if (found.length === 0) {
+    const y = floor + targetHeight(equipment, undefined, aimAt, onTable);
+    const spot = hitLevel(ray, y);
+    const margin = spot ? marginAt(undefined, y) : undefined;
+    if (!spot || !margin) return tooLow();
+    return placed(undefined, spot, margin);
+  }
+  if (found.length === 1) {
+    const one = found[0] as (typeof found)[number];
+    if (one.s > one.margin.m) return placed(one.pad, one.spot, one.margin);
+    return cannot('at_pad_edge', { pads: [one.pad.id], margin: one.margin });
+  }
+  // Two or more within reach: the two nearest to being inside, named in the order of the equipment list. Neither is picked.
+  const two = [...found].sort((a, b) => b.s - a.s).slice(0, 2).sort((a, b) => equipment.pads.indexOf(a.pad) - equipment.pads.indexOf(b.pad));
+  const [a, b] = two as [(typeof found)[number], (typeof found)[number]];
+  return cannot('between_two_pads', { pads: [a.pad.id, b.pad.id], margin: a.margin.m >= b.margin.m ? a.margin : b.margin });
 }

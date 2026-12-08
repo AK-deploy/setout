@@ -4,13 +4,17 @@ import { cameraElevationDeg, flatCamera, flatFrame, modelToSheet } from '../../s
 import type { Anchor, Project } from '../../shared/types.js';
 import type { Camera } from '../render/raster.js';
 import { focalPixelsFrom35 } from './exif.js';
+import { nudgedPoses } from '../../shared/place/margin.js';
+import type { FocalSource } from '../../shared/place/place.js';
+
+// The two corner-noise assumptions live with the margin that uses them; they are re-exported so every present import keeps working.
+export { ASSUMED_CORNER_NOISE, UNREFINED_CORNER_NOISE } from '../../shared/place/margin.js';
+export type { FocalSource } from '../../shared/place/place.js';
 
 /**
  * From the corners of a sheet's code in a photograph to the camera that took it, in the
  * model's own coordinates, and how far that camera can be trusted.
  */
-
-export type FocalSource = 'exif' | 'caller' | 'default';
 
 /** Focal length as a share of the frame's longer side when nothing better is known: a phone's main camera, as in the web app. */
 export const DEFAULT_FOCAL = 0.78;
@@ -132,11 +136,7 @@ export function rollDeg(pose: Pose): number {
 export function outlineSpread(pose: Pose, k: Intrinsics, corners: Corners, size: number, points: readonly V3[], sigma: number): number[] {
   const base = points.map((p) => project(pose, k, p));
   const sums = new Array<number>(points.length).fill(0);
-  for (let c = 0; c < 8; c++) {
-    const nudged = corners.map((p) => [...p]) as Corners;
-    const point = nudged[c >> 1] as Pt;
-    point[c & 1] = (point[c & 1] as number) + sigma;
-    const moved = refinePose(pose, nudged, k, size, 20);
+  for (const moved of nudgedPoses(pose, k, corners, size, sigma)) {
     points.forEach((p, i) => {
       const [u, v] = project(moved, k, p);
       const b = base[i] as Pt;
@@ -228,13 +228,6 @@ export function outlineSpread(pose: Pose, k: Intrinsics, corners: Corners, size:
  * MIN_CODE_PX is a floor under all of this: at about 2 pixels a module the decoder's corners
  * and our refinement are both unreliable, whatever the arithmetic says.
  */
-export const ASSUMED_CORNER_NOISE = 0.15;
-/**
- * The corner noise assumed when the pattern could not be fitted and the decoder's own corners
- * are all there is: on synthetic photos those were 0.2 to 0.7 px out when sharp, and worse
- * when soft. Few poses survive this, which is the intent.
- */
-export const UNREFINED_CORNER_NOISE = 0.7;
 export const MAX_OUTLINE_SPREAD_M = 0.3;
 export const MIN_MIRROR_ERROR_PX = 0.6;
 export const MAX_REPROJECTION_PX = 0.5;

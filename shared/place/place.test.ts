@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { V3 } from '../pose/linalg.js';
-import type { Pt } from '../pose/pose.js';
+import { padById, padRect, signedInside } from '../equipment.js';
+import { type V3, mul3, mulVec, transpose3 } from '../pose/linalg.js';
+import { type Corners, type Intrinsics, type Pose, type Pt, codeCorners, project as projectPoint, solvePose } from '../pose/pose.js';
 import type { Anchor, Project } from '../types.js';
 import { TWO_PHOTO_PLACE } from './carry.js';
-import type { PlaceCamera } from './flat.js';
+import { FLAT_TURN, type PlaceCamera, flatCamera, flatFrame } from './flat.js';
 import { jobProject } from './job.js';
-import { CANNOT_PLACE_REASONS, type CannotPlace, type Place, type Placed, nearestPad, placeFirst } from './place.js';
+import { CANNOT_PLACE_REASONS, type CannotPlace, type Place, type Placed, type PoseEvidence, decidePlace, nearestPad, placeFirst } from './place.js';
 import { aimRay, hitLevel, rayElevationDeg } from './ray.js';
 import { SAMPLE_JOB } from './sample.js';
 import { placeWords } from './words.js';
@@ -201,7 +202,13 @@ describe('the words of a place', () => {
     }
 
     const between = placeWords(cannot('between_two_pads', { pads: ['P-1', 'P-3'] }));
-    expect(between.reason).toEqual({ en: 'The aim point is within the margin of pads P-1 and P-3.', hi: 'निशाना पैड P-1 और P-3, दोनों के मार्जिन के अंदर है।' });
+    expect(between.reason).toEqual({ en: 'The aim point is within the margin of pads P-1 and P-3.', hi: 'निशाना पैड P-1 और P-3 दोनों के मार्जिन के भीतर है।' });
+    expect(between.nextStep).toEqual({ en: 'Step to the side of the unit and aim at its middle.', hi: 'यूनिट के बगल में जाएँ और उसके बीच पर निशाना लगाएँ।' });
+
+    const edge = placeWords(cannot('at_pad_edge', { pads: ['P-4'] }));
+    expect(edge.outcome).toEqual({ en: 'Cannot place', hi: 'जगह तय नहीं हो सकी' });
+    expect(edge.reason).toEqual({ en: 'The aim point is within the margin of the edge of pad P-4.', hi: 'निशाना पैड P-4 के किनारे के मार्जिन के भीतर है।' });
+    expect(edge.nextStep).toEqual(between.nextStep);
 
     const withMargin = placeWords(placedAt({ margin: { m: 0.44, onSheetMm: 9, pose: 0.1, angle: 0.3, focal: 0.1, elevationDeg: 50, focalSource: 'exif', cornerNoisePx: 0.5 } }));
     expect(withMargin.margin).toEqual({ en: 'Margin from this photo: 0.4 m', hi: 'इस फ़ोटो से मार्जिन: 0.4 m' });
@@ -237,7 +244,203 @@ describe('the words of a place', () => {
 
   it('keeps the place type whole', () => {
     const place: Place = cannot('at_pad_edge', { pads: ['P-4'] });
-    expect(placeWords(place).reason).toBeUndefined();
     expect(placeWords(place).outcome?.en).toBe('Cannot place');
+    // With no pad named there is no sentence to write.
+    expect(placeWords(cannot('at_pad_edge')).reason).toBeUndefined();
+  });
+});
+
+describe('the full rule', () => {
+  const W2 = 1600;
+  const H2 = 1200;
+  const K: Intrinsics = { f: 0.78 * W2, cx: W2 / 2, cy: H2 / 2 };
+  const CODE = f3.codeSize;
+  const frame = flatFrame(f3, project);
+  const FROM = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] } as const;
+
+  /** The pose (code to camera, metres on the paper) that `flatCamera` turns into this model camera. */
+  function poseOf(cam: PlaceCamera): Pose {
+    const ro = mulVec(cam.r, frame.origin);
+    return { r: mul3(cam.r, transpose3(FLAT_TURN)), t: [(cam.t[0] + ro[0]) / frame.scale, (cam.t[1] + ro[1]) / frame.scale, (cam.t[2] + ro[2]) / frame.scale] };
+  }
+
+  interface View {
+    camera: PlaceCamera;
+    evidence: PoseEvidence;
+    aim: Pt;
+  }
+
+  /** A picture taken from `dist` model metres, `elevation` degrees up, on the side `from`, aimed at the centre of the picture, which is `target`. */
+  function view(target: V3, elevation: number, from: readonly [number, number], over: { dist?: number; focalSource?: PoseEvidence['focalSource'] } = {}): View {
+    const base = cameraFor(target, over.dist ?? 30, elevation, [from[0], from[1]]);
+    const camera: PlaceCamera = { ...base, f: K.f, cx: K.cx, cy: K.cy };
+    const pose = poseOf(camera);
+    const corners = codeCorners(CODE).map((p) => projectPoint(pose, K, p)) as Corners;
+    return { camera, evidence: { pose, k: K, corners, cornersRefined: true, focalSource: over.focalSource ?? 'exif' }, aim: [K.cx, K.cy] };
+  }
+
+  const decide = (v: View, aimAt?: 'unit' | 'pad') => decidePlace({ project, anchor: f3, camera: v.camera, aim: v.aim, ...(aimAt ? { aimAt } : {}) }, v.evidence);
+  const top = (x: number, z: number, height: number): V3 => [x, FLOOR + height, z];
+  const placed = (p: Place): Placed => {
+    expect(p.status).toBe('placed');
+    return p as Placed;
+  };
+  const cannotPlace = (p: Place): CannotPlace => {
+    expect(p.status).toBe('cannot_place');
+    return p as CannotPlace;
+  };
+
+  it('places a unit standing on its pad', () => {
+    for (const from of Object.values(FROM)) {
+      const p = placed(decide(view(top(3.45, 5.85, 2.0), 50, from)));
+      expect(p.pad?.id).toBe('P-1');
+      expect(Math.hypot((p.spot?.x as number) - 3.45, (p.spot?.z as number) - 5.85)).toBeLessThan(0.005);
+      const m = p.margin!;
+      expect(m.m).toBeGreaterThan(0.3);
+      expect(m.m).toBeLessThan(0.5);
+      expect(m.angle).toBeGreaterThan(m.pose);
+      expect(m.angle).toBeGreaterThan(m.focal);
+      expect(m.focalSource).toBe('exif');
+      expect(m.onSheetMm).toBeCloseTo((m.m / 50) * 1000, 1);
+    }
+  });
+
+  it('places another unit standing on that pad', () => {
+    for (const from of Object.values(FROM)) {
+      // G-01 is 2.4 m high and CH-01 was planned: the 0.4 m it did not expect is inside the margin.
+      expect(placed(decide(view(top(3.45, 5.85, 2.4), 50, from))).pad?.id).toBe('P-1');
+    }
+  });
+
+  it('cannot place across the line between two pads, and names both', () => {
+    const answer = cannotPlace(decide(view(top(3.45, 4.5, 2.0), 50, FROM.west)));
+    expect(answer.reason).toBe('between_two_pads');
+    expect(answer.pads).toEqual(['P-1', 'P-3']);
+    expect(answer.margin?.m).toBeGreaterThan(0);
+    expect(answer.sheet).toBe('F3');
+    expect(answer.level).toBe(3);
+    expect(answer.room).toBe('Level 3 plant room');
+    expect(answer.aimAt).toBe('unit');
+  });
+
+  it('still cannot place from the far side, where only one pad is within the margin', () => {
+    const answer = cannotPlace(decide(view(top(3.45, 4.5, 2.0), 50, FROM.south)));
+    expect(answer.reason).toBe('at_pad_edge');
+    expect(answer.pads).toEqual(['P-1']);
+    expect(answer.margin?.m).toBeGreaterThan(0);
+  });
+
+  it('cannot place at the edge of a pad with no neighbour', () => {
+    const answer = cannotPlace(decide(view(top(11.8, 2.25, 1.8), 50, FROM.west)));
+    expect(answer.reason).toBe('at_pad_edge');
+    expect(answer.pads).toEqual(['P-4']);
+  });
+
+  it('says on no planned pad when the aim is clear of every pad', () => {
+    const p = placed(decide(view(top(7.25, 2.8, 2.0), 60, FROM.south)));
+    expect(p.pad).toBeUndefined();
+    expect(p.room).toBe('Level 3 plant room');
+    // The ray is met at the middle of the job's unit heights, 2.1 m, 0.1 m above the box's top: 0.1 / tan(60°) = 0.06 m further on.
+    expect(Math.hypot((p.spot?.x as number) - 7.25, (p.spot?.z as number) - 2.8)).toBeLessThan(0.1);
+    expect(p.margin?.m).toBeGreaterThan(0);
+    expect(placeWords(p).line).toEqual({ en: 'Level 3 plant room, on no planned pad.', hi: 'लेवल 3 प्लांट रूम, किसी तय पैड पर नहीं।' });
+  });
+
+  it('places a bare pad when the person says it is a pad', () => {
+    const p = placed(decide(view(top(3.45, 2.8, 0), 50, FROM.east), 'pad'));
+    expect(p.pad?.id).toBe('P-3');
+    expect(p.aimAt).toBe('pad');
+    expect(p.margin?.angle).toBe(0);
+  });
+
+  it('refuses a low view of a unit rather than name the pad behind it', () => {
+    const answer = cannotPlace(decide(view(top(3.45, 5.85, 2.0), 20.5, FROM.south)));
+    // 0.4 / tan(20.5°) = 1.07 m, over the pad's half depth of 1.05 m.
+    expect(['at_pad_edge', 'between_two_pads']).toContain(answer.reason);
+    expect(answer.margin?.angle).toBeGreaterThan(1.05);
+    expect(answer.pads).toContain('P-1');
+  });
+
+  it('adds the focal part when the focal length was assumed', () => {
+    const from = view(top(3.45, 5.85, 2.0), 50, FROM.east);
+    const exif = placed(decide(from));
+    const assumed = placed(decide({ ...from, evidence: { ...from.evidence, focalSource: 'default' } }));
+    expect(exif.margin?.focal).toBe(0);
+    expect(assumed.margin?.focalSource).toBe('default');
+    expect(assumed.margin?.focal).toBeGreaterThan(0);
+    expect(assumed.margin!.m).toBeGreaterThan(exif.margin!.m);
+  });
+
+  it('says so when the aim ray does not go down to the height of the unit', () => {
+    const up = view(top(3.45, 5.85, 2.0), 50, FROM.east);
+    const skyward = cameraFor([3.45, FLOOR + 14, 5.85], 10, 0, [1, 0]);
+    const answer = cannotPlace(decide({ ...up, camera: { ...skyward, f: K.f, cx: K.cx, cy: K.cy } }));
+    expect(answer.reason).toBe('view_too_low');
+    expect(answer.margin).toBeUndefined();
+  });
+
+  it('refuses a caller who gives no floor sheet or no equipment list', () => {
+    const v = view(top(3.45, 5.85, 2.0), 50, FROM.east);
+    const message = 'Place by position needs a floor sheet of a project with an equipment list.';
+    const upright = { ...f3 } as Anchor;
+    delete upright.floor;
+    expect(() => decidePlace({ project, anchor: upright, camera: v.camera, aim: v.aim }, v.evidence)).toThrow(message);
+    const bare: Project = { ...project };
+    delete bare.equipment;
+    expect(() => decidePlace({ project: bare, anchor: f3, camera: v.camera, aim: v.aim }, v.evidence)).toThrow(message);
+  });
+
+  it('is never wrong about the pad when it names one (seeded trial)', () => {
+    let s = 20261208;
+    const rnd = () => {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+    const gauss = () => Math.sqrt(-2 * Math.log(Math.max(rnd(), 1e-12))) * Math.cos(2 * Math.PI * rnd());
+    const pads3 = equipment.pads.filter((p) => p.level === 3);
+    const counts = { placed: 0, noPad: 0, cannot: 0 };
+    let ownHeightCases = 0;
+    let cases = 0;
+    while (cases < 400) {
+      let unit = equipment.units[Math.floor(rnd() * equipment.units.length)]!;
+      const mode = Math.floor(rnd() * 4);
+      const pad = pads3[Math.floor(rnd() * pads3.length)]!;
+      let cx: number;
+      let cz: number;
+      if (mode === 0) {
+        // On a pad's centre, within 0.15 m, and half the time the unit planned on it.
+        [cx, cz] = [pad.x + (rnd() - 0.5) * 0.3, pad.z + (rnd() - 0.5) * 0.3];
+        if (rnd() < 0.5) unit = equipment.units.find((u) => u.pad === pad.id) ?? unit;
+      }
+      else if (mode === 1) [cx, cz] = [pad.x + (rnd() - 0.5) * pad.sizeX, pad.z + (rnd() - 0.5) * pad.sizeZ];
+      else if (mode === 2) [cx, cz] = [0.5 + rnd() * 11, 0.5 + rnd() * 8];
+      else [cx, cz] = [0.9 + rnd() * 5.1, 4.5 + (rnd() - 0.5) * 0.3];
+      const elevation = 35 + rnd() * 30;
+      const azimuth = rnd() * 2 * Math.PI;
+      const dist = (0.45 + rnd() * 0.15) * 50;
+      const truth = view(top(cx, cz, unit.height), elevation, [Math.cos(azimuth), Math.sin(azimuth)], { dist });
+      const inFrame = truth.evidence.corners.every((p) => p[0] > 0 && p[0] < W2 && p[1] > 0 && p[1] < H2);
+      if (!inFrame) continue;
+      cases++;
+      const noisy = truth.evidence.corners.map(([u, v]) => [u + gauss() * 0.15, v + gauss() * 0.15]) as Corners;
+      const solved = solvePose(noisy, K, CODE);
+      if (!solved) throw new Error('the pose of a case could not be solved');
+      const camera: PlaceCamera = { ...flatCamera(frame, solved.pose, K) };
+      const answer = decidePlace({ project, anchor: f3, camera, aim: truth.aim }, { pose: solved.pose, k: K, corners: noisy, cornersRefined: true, focalSource: 'exif' });
+      if (answer.status === 'cannot_place') counts.cannot++;
+      else if (answer.pad === undefined) counts.noPad++;
+      else counts.placed++;
+      if (answer.status === 'placed' && answer.pad) {
+        const named = padById(equipment, answer.pad.id)!;
+        expect(signedInside(padRect(named), cx, cz), `box at ${cx.toFixed(2)}, ${cz.toFixed(2)} named ${named.id}`).toBeGreaterThan(0);
+      }
+      const planned = pads3.find((p) => p.id === unit.pad);
+      if (planned && Math.hypot(cx - planned.x, cz - planned.z) < 0.2 && elevation >= 50) {
+        ownHeightCases++;
+        expect(answer.status === 'placed' ? answer.pad?.id : undefined, `box of ${unit.tag} at ${cx.toFixed(2)}, ${cz.toFixed(2)}`).toBe(planned.id);
+      }
+    }
+    process.stderr.write(`seeded trial: placed ${counts.placed}, on no pad ${counts.noPad}, cannot place ${counts.cannot}, own-height cases ${ownHeightCases}\n`);
+    expect(counts.placed + counts.noPad + counts.cannot).toBe(400);
   });
 });
