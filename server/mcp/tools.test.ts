@@ -384,7 +384,7 @@ describe('list_checks and get_check', () => {
 
     expect(rail).toMatchObject({ status: 'cannot_judge', confidence_band: 'low', severity: 'medium', second_look: 'unsure', offset_cm: null, direction: null });
     expect(rail.reference).toMatch(/IS 4912:1978/);
-    expect(rail.handoff.reason).toMatch(/One look saw a deviation and the other did not/);
+    expect(rail.handoff.reason).toMatch(/The two looks did not both see a deviation/);
 
     // A clean pass: nothing to hand off, no reason, no standard, and still a confidence and sources.
     expect(wall).toMatchObject({ status: 'as_designed', confidence: 0.95, confidence_band: 'high', severity: 'none', why: null, reference: null, handoff: null, note: 'Present.' });

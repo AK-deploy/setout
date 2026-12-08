@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FindingStatus, SecondLook } from '../../../shared/findings';
-import { CONFIDENCE_BAND_TEXT, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, STATUS_HI } from './status-words';
+import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, STATUS_HI } from './status-words';
 
 describe('STATUS_HI', () => {
   it('holds the six Hindi outcome words exactly', () => {
@@ -48,5 +48,13 @@ describe('severity and confidence words', () => {
       medium: ['medium', 'मध्यम'],
       low: ['low', 'कम'],
     });
+  });
+});
+
+describe('HANDOFF_REASON_HI', () => {
+  it('has exactly the two keys that have Hindi in the wording files', () => {
+    expect(Object.keys(HANDOFF_REASON_HI).sort()).toEqual(['one_look_sure', 'one_look_unsure']);
+    expect(HANDOFF_REASON_HI.one_look_sure).toBe('एक जाँच में अंतर दिखा। दूसरी जाँच नहीं हुई। फ़ोटो से की गई जाँच इसे नाप नहीं सकती।');
+    expect(HANDOFF_REASON_HI.one_look_unsure).toBe('एक जाँच में अंतर दिखा, पर ऊँचे भरोसे के साथ नहीं। दूसरी जाँच नहीं हुई।');
   });
 });

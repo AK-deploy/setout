@@ -1,4 +1,4 @@
-import { confidenceBand, type ConfidenceBand, type Finding, type FindingStatus, isDeviation, STATUS_LABEL, type Severity } from '../../../shared/findings';
+import { confidenceBand, type ConfidenceBand, type Finding, type HandoffReasonKey, type FindingStatus, isDeviation, STATUS_LABEL, type Severity } from '../../../shared/findings';
 import { useT } from '../lib/i18n';
 
 /** The Hindi word of each status. The English words are STATUS_LABEL in shared/findings.ts. */
@@ -62,3 +62,12 @@ export function secondLookWords(f: Pick<Finding, 'status' | 'secondLook'>): [str
   if (f.secondLook === 'none' && isDeviation(f.status)) return SECOND_LOOK_TEXT.none;
   return undefined;
 }
+
+/**
+ * The Hindi of the handoff reasons that have it in the wording files. A key with no entry is shown in English,
+ * marked lang="en".
+ */
+export const HANDOFF_REASON_HI: Partial<Record<HandoffReasonKey, string>> = {
+  one_look_sure: 'एक जाँच में अंतर दिखा। दूसरी जाँच नहीं हुई। फ़ोटो से की गई जाँच इसे नाप नहीं सकती।',
+  one_look_unsure: 'एक जाँच में अंतर दिखा, पर ऊँचे भरोसे के साथ नहीं। दूसरी जाँच नहीं हुई।',
+};

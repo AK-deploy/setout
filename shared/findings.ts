@@ -62,28 +62,63 @@ export interface Handoff {
   ask: string;
 }
 
+export type HandoffReasonKey =
+  | 'pass_low_confidence'
+  | 'not_assessed'
+  | 'looks_not_settled'
+  | 'not_clear'
+  | 'two_looks_sure'
+  | 'two_looks_unsure'
+  | 'one_look_sure'
+  | 'one_look_unsure'
+  | 'second_look_only';
+
+/** The reason a finding is handed to a person, one sentence per key. */
+export const HANDOFF_REASON: Record<HandoffReasonKey, string> = {
+  pass_low_confidence: 'The check passed this element, but with low confidence.',
+  not_assessed: 'The model gave no answer for this element.',
+  looks_not_settled: 'The two looks did not both see a deviation, so no flag is raised and no pass is given.',
+  not_clear: 'The photo does not show this element clearly enough to judge.',
+  two_looks_sure: 'Both looks see a deviation. A photo check cannot measure it.',
+  two_looks_unsure: 'Both looks see a deviation, but not with high confidence.',
+  one_look_sure: 'One look sees a deviation. There was no second look. A photo check cannot measure it.',
+  one_look_unsure: 'One look sees a deviation, but not with high confidence. There was no second look.',
+  second_look_only: 'The first look could not judge. The second look sees a deviation, but not with high confidence.',
+};
+
+/** Which reason fits what happened. Undefined only for a pass that is not at low confidence. */
+export function handoffReasonKey(f: Pick<Finding, 'status' | 'confidence' | 'secondLook'>): HandoffReasonKey | undefined {
+  if (f.status === 'as_designed') return confidenceBand(f.confidence) === 'low' ? 'pass_low_confidence' : undefined;
+  if (f.status === 'not_assessed') return 'not_assessed';
+  if (f.status === 'cannot_judge') return f.secondLook === 'unsure' ? 'looks_not_settled' : 'not_clear';
+  const sure = confidenceBand(f.confidence) === 'high';
+  if (f.secondLook === 'agreed') return sure ? 'two_looks_sure' : 'two_looks_unsure';
+  if (f.secondLook === 'raised') return 'second_look_only';
+  return sure ? 'one_look_sure' : 'one_look_unsure';
+}
+
 /**
  * Decide whether a finding needs a person before anyone acts on it. Unsure answers always do.
  * So does any deviation: the model's flag is a prompt to look, never an instruction to break out concrete.
  */
 export function handoffFor(f: Pick<Finding, 'status' | 'confidence' | 'secondLook' | 'label' | 'severity'>): Handoff | undefined {
-  if (f.status === 'as_designed') {
-    // A pass the model was barely sure of is not a pass to rely on.
-    if (confidenceBand(f.confidence) !== 'low') return undefined;
-    return { reason: 'The check passed this element, but with low confidence.', ask: `Glance at ${f.label} on site to confirm it matches the drawing.` };
-  }
-  if (f.status === 'not_assessed') return { reason: 'The model gave no answer for this element.', ask: `Look at ${f.label} on site and record whether it matches the drawing.` };
-  if (f.status === 'cannot_judge') {
-    return {
-      reason: f.secondLook === 'unsure' ? 'One look saw a deviation and the other did not, so no flag is raised and no pass is given.' : 'The photo does not show this element clearly enough to judge.',
-      ask: `Check ${f.label} on site, or photograph it from closer or from another side and check again.`,
-    };
-  }
-  const sure = confidenceBand(f.confidence) === 'high';
+  const key = handoffReasonKey(f);
+  if (key === undefined) return undefined;
+  const reason = HANDOFF_REASON[key];
+  if (f.status === 'as_designed') return { reason, ask: `Glance at ${f.label} on site to confirm it matches the drawing.` };
+  if (f.status === 'not_assessed') return { reason, ask: `Look at ${f.label} on site and record whether it matches the drawing.` };
+  if (f.status === 'cannot_judge') return { reason, ask: `Check ${f.label} on site, or photograph it from closer or from another side and check again.` };
   return {
-    reason: sure ? 'Both looks see a deviation. A photo check cannot measure it.' : 'Both looks see a deviation, but not with high confidence.',
+    reason,
     ask: f.severity === 'high' ? `Confirm ${f.label} on site today, then take it to the structural engineer or safety officer.` : `Confirm ${f.label} on site before the next trade starts.`,
   };
+}
+
+/** The finding with its handoff worked out again from its stored facts, and without the property when none is due. */
+export function withHandoff(f: Finding): Finding {
+  const { handoff: _stale, ...rest } = f;
+  const handoff = handoffFor(f);
+  return handoff ? { ...rest, handoff } : rest;
 }
 
 export const STATUS_LABEL: Record<FindingStatus, string> = {
