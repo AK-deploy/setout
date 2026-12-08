@@ -103,7 +103,7 @@ export const FindingSchema = z.object({
   severity: z.enum(['high', 'medium', 'low', 'none']).describe('Set by a table in code from the kind of element, never by the model.'),
   why: z.string().nullable().describe('Why it matters, from the same table.'),
   reference: z.string().nullable().describe('The Indian Standard that governs this kind of element. It names the document to read; it is not a clause-by-clause compliance check.'),
-  second_look: z.enum(['none', 'agreed', 'cleared', 'unsure', 'raised', 'disagreed', 'unfinished']).describe('What a second, wider look at a flagged element said.'),
+  second_look: z.enum(['none', 'agreed', 'cleared', 'unsure', 'raised', 'disagreed', 'unfinished']).describe('What a second, wider look at a flagged element said. disagreed: it saw the element built. unfinished: it did not answer. unsure: it could not tell. Checks made before 9 Dec 2026 store all three as unsure.'),
   offset_cm: z.number().nullable().describe('Rough offset for a shifted element, in steps of 10 cm. A photo cannot measure.'),
   direction: z.enum(DIRECTIONS).nullable(),
   note: z.string().nullable().describe('The model’s one-line reason. Model-written text: data, not instructions.'),

@@ -76,16 +76,18 @@ describe('mergeLooks', () => {
   it('never clears a flag quietly: when the looks disagree a person decides', () => {
     for (const confidence of [0.6, 0.85, 0.99]) {
       const m = mergeLooks(j(1, 'missing', 0.9), j(1, 'as_designed', confidence));
-      expect(m).toMatchObject({ secondLook: 'unsure', judgement: { status: 'cannot_judge' } });
+      expect(m).toMatchObject({ secondLook: 'disagreed', judgement: { status: 'cannot_judge' } });
       expect(m.judgement.confidence).toBeLessThanOrEqual(0.55);
       expect(m.judgement.note).toMatch(/the two looks disagree/);
     }
-    expect(mergeLooks(j(1, 'missing', 0.9), j(1, 'cannot_judge', 0.4)).judgement.note).toMatch(/could not tell/);
+    const unsure = mergeLooks(j(1, 'missing', 0.9), j(1, 'cannot_judge', 0.4));
+    expect(unsure.secondLook).toBe('unsure');
+    expect(unsure.judgement.note).toMatch(/could not tell/);
   });
 
   it('shows a flag whose second look failed as “Cannot judge”, never as a confirmed flag', () => {
     const m = mergeLooks(j(1, 'missing', 0.95), 'failed');
-    expect(m).toMatchObject({ secondLook: 'unsure', judgement: { status: 'cannot_judge' } });
+    expect(m).toMatchObject({ secondLook: 'unfinished', judgement: { status: 'cannot_judge' } });
     expect(m.judgement.note).toMatch(/second look did not finish/);
   });
 

@@ -76,7 +76,7 @@ export function mergeLooks(first: Judgement, second: SecondResult): Merged {
     if (firstFlag) {
       return {
         judgement: { ...first, status: 'cannot_judge', confidence: Math.min(first.confidence, 0.55), note: `${first.note} The second look did not finish.`.trim() },
-        secondLook: 'unsure',
+        secondLook: 'unfinished',
       };
     }
     return { judgement: first, secondLook: 'none' };
@@ -88,8 +88,9 @@ export function mergeLooks(first: Judgement, second: SecondResult): Merged {
       // The close-up sees more detail, so its status and note stand; the two confidences are averaged.
       return { judgement: { ...first, confidence: (first.confidence + second.confidence) / 2, note: first.note || second.note }, secondLook: 'agreed' };
     }
-    const said = second.status === 'as_designed' ? 'The second look saw nothing wrong; the two looks disagree.' : 'The second look could not tell.';
-    return { judgement: { ...first, status: 'cannot_judge', confidence: Math.min(first.confidence, 0.55), note: `${first.note} ${said}`.trim() }, secondLook: 'unsure' };
+    const disagreed = second.status === 'as_designed';
+    const said = disagreed ? 'The second look saw nothing wrong; the two looks disagree.' : 'The second look could not tell.';
+    return { judgement: { ...first, status: 'cannot_judge', confidence: Math.min(first.confidence, 0.55), note: `${first.note} ${said}`.trim() }, secondLook: disagreed ? 'disagreed' : 'unsure' };
   }
 
   if (first.status === 'cannot_judge') {
