@@ -1,13 +1,16 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { PLANT_PROJECT_ID, SAMPLE_JOB } from '../../../shared/place/sample';
 import { floorSheetPrint, isFloorSheet } from '../../../shared/place/sheet';
 import { anchorLink } from '../../../shared/qr/link';
 import type { Anchor, Project } from '../../../shared/types';
+import { WORDS } from '../../../shared/words';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { Link, paths, useQuery, withQuery } from '../lib/router';
 import { Answer, Button, FootBand, Header, LoadingState, Notice, PhonePage, StatePage, TextButton, WidePage, FailureState, useFrame } from './kit';
 import { A4Sheet } from './setup/A4Sheet';
 import { FloorSheet } from './setup/FloorSheet';
+import { Plates } from './setup/Plates';
 import { atWords, countSheets, fixWords, isLocalHost, pageOf } from './setup/sheet';
 
 /** A4 is 794 px wide at 96 dpi. */
@@ -24,12 +27,13 @@ function PrintedSheet({ project, anchor, link, printed, current }: { project: Pr
   return isFloorSheet(anchor) ? <FloorSheet project={project} anchor={anchor} link={link} current={current} /> : <A4Sheet project={project} anchor={anchor} link={link} printed={printed} current={current} />;
 }
 
-/** The chosen sheet as it will print, in a box that says what it is. On a phone it is scaled to the column. */
-function Preview({ project, anchor, link, printed, fit }: { project: Project; anchor: Anchor; link: string; printed: Date; fit: boolean }) {
-  const { t } = useT();
+/** The address of the plates page, which is a page of the sheets list and no sheet of the project. */
+const PLATES = 'plates';
+
+/** The chosen page as it will print, in a box that says what it is. On a phone it is scaled to the column. */
+function Preview({ label, land, fit, children }: { label: string; land: boolean; fit: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number>();
-  const land = isFloorSheet(anchor);
   useEffect(() => {
     const el = box.current;
     if (!fit || !el) return undefined;
@@ -41,9 +45,9 @@ function Preview({ project, anchor, link, printed, fit }: { project: Project; an
   }, [fit, land]);
   return (
     <div className="pr-fit" ref={box}>
-      <div className={land ? 'pr-prev pr-prev--land' : 'pr-prev'} role="img" aria-label={t(`Preview of sheet ${anchor.id}`, `शीट ${anchor.id} का प्रीव्यू`)} style={fit && scale !== undefined ? ({ '--pr-scale': scale } as CSSProperties) : undefined}>
+      <div className={land ? 'pr-prev pr-prev--land' : 'pr-prev'} role="img" aria-label={label} style={fit && scale !== undefined ? ({ '--pr-scale': scale } as CSSProperties) : undefined}>
         <div className="pr-prev-page" aria-hidden="true">
-          <PrintedSheet project={project} anchor={anchor} link={link} printed={printed} />
+          {children}
         </div>
       </div>
     </div>
@@ -80,6 +84,9 @@ function SheetsOf({ project }: { project: Project }) {
   const frame = useFrame();
   const query = useQuery();
   const chosen = pageOf(project.anchors, query.get('s'));
+  /** The table boxes of the sample job, and no other project's: their plates are a page after the sheets. */
+  const boxes = project.id === PLANT_PROJECT_ID && SAMPLE_JOB.tableBoxes !== undefined && SAMPLE_JOB.tableBoxes.length > 0 ? SAMPLE_JOB.tableBoxes : undefined;
+  const onPlates = boxes !== undefined && query.get('s') === PLATES;
   const printed = useMemo(() => new Date(), []);
   const prints = useRef<HTMLDivElement>(null);
   if (!chosen) return null;
@@ -103,7 +110,7 @@ function SheetsOf({ project }: { project: Project }) {
         const fix = said(fixWords(a));
         return (
           <li key={a.id}>
-            <Link className="pr-row" to={withQuery(paths.sheets(project.id), { s: a.id })} aria-current={a.id === chosen.id ? 'true' : undefined}>
+            <Link className="pr-row" to={withQuery(paths.sheets(project.id), { s: a.id })} aria-current={!onPlates && a.id === chosen.id ? 'true' : undefined}>
               <b>{a.id}</b>
               <span>
                 <span className="pr-at" lang={at.lang}>
@@ -117,6 +124,21 @@ function SheetsOf({ project }: { project: Project }) {
           </li>
         );
       })}
+      {boxes !== undefined && (
+        <li>
+          <Link className="pr-row" to={withQuery(paths.sheets(project.id), { s: PLATES })} aria-current={onPlates ? 'true' : undefined}>
+            <b />
+            <span>
+              <span className="pr-at" lang={lang}>
+                {t('Plates', 'प्लेटें')}
+              </span>
+              <span className="pr-fix" lang={lang}>
+                {t(WORDS.sample.en, WORDS.sample.hi)}
+              </span>
+            </span>
+          </Link>
+        </li>
+      )}
     </ol>
   );
   const local = isLocalHost(HOST()) ? <Notice className="pr-local">{t('These codes point to this computer; a phone cannot open them.', 'ये कोड इसी कंप्यूटर पर खुलते हैं; फ़ोन इन्हें नहीं खोल सकता।')}</Notice> : null;
@@ -128,11 +150,21 @@ function SheetsOf({ project }: { project: Project }) {
   );
   const preview = (
     <>
-      <Preview project={project} anchor={chosen} link={link(chosen)} printed={printed} fit={frame === 'phone'} />
+      {onPlates ? (
+        <Preview label={t('Preview of the plates', 'प्लेटों का प्रीव्यू')} land={false} fit={frame === 'phone'}>
+          <Plates boxes={boxes} />
+        </Preview>
+      ) : (
+        <Preview label={t(`Preview of sheet ${chosen.id}`, `शीट ${chosen.id} का प्रीव्यू`)} land={isFloorSheet(chosen)} fit={frame === 'phone'}>
+          <PrintedSheet project={project} anchor={chosen} link={link(chosen)} printed={printed} />
+        </Preview>
+      )}
       <p className="q pr-note">{t('The preview is not to scale.', 'प्रीव्यू पैमाने पर नहीं है।')}</p>
-      <p className="pr-more">
-        <TextButton to={paths.live(project.id, chosen.id)}>{t('Open this sheet’s page', 'इस शीट का पेज खोलें')}</TextButton>
-      </p>
+      {!onPlates && (
+        <p className="pr-more">
+          <TextButton to={paths.live(project.id, chosen.id)}>{t('Open this sheet’s page', 'इस शीट का पेज खोलें')}</TextButton>
+        </p>
+      )}
     </>
   );
 
@@ -183,8 +215,9 @@ function SheetsOf({ project }: { project: Project }) {
       )}
       <div className="pr-print" ref={prints}>
         {project.anchors.map((a) => (
-          <PrintedSheet key={a.id} project={project} anchor={a} link={link(a)} printed={printed} current={a.id === chosen.id} />
+          <PrintedSheet key={a.id} project={project} anchor={a} link={link(a)} printed={printed} current={!onPlates && a.id === chosen.id} />
         ))}
+        {boxes !== undefined && <Plates boxes={boxes} current={onPlates} />}
       </div>
     </>
   );
