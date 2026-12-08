@@ -5,7 +5,7 @@ import { useT } from '../../lib/i18n';
 import { useProject } from '../../lib/project';
 import { paths } from '../../lib/router';
 import { Answer, Button, FailureState, Header, LoadingState, More, NotFoundState, PhonePage, StateMessage, StatePage, TextButton, WidePage, useFrame } from '../kit';
-import { REC, headline, recordTables, reportLists, type Cell, type RecordTable, type ReportList } from './records';
+import { REC, headline, recordTables, reportLists, type Cell, type RecordTable, type ReportList } from './recordData';
 import type { ProjectRecordsResponse } from './unitApi';
 import { unitApi } from './unitApi';
 import './records.css';

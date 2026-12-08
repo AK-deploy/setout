@@ -4,7 +4,7 @@ import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import { linkReport, type BuyerRecords } from '../../../../shared/records';
 import type { Project } from '../../../../shared/types';
 import { say } from '../../../../shared/words';
-import { REC, headline, recordTables, reportLists } from './records';
+import { REC, headline, recordTables, reportLists } from './recordData';
 import type { ProjectRecordsResponse } from './unitApi';
 
 const project: Project = jobProject(SAMPLE_JOB);

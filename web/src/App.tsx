@@ -16,6 +16,7 @@ const CheckPage = lazy(() => import('./ui/Checks').then((m) => ({ default: m.Che
 const NewProject = lazy(() => import('./ui/NewProject').then((m) => ({ default: m.NewProject })));
 const Sheets = lazy(() => import('./ui/Sheets').then((m) => ({ default: m.Sheets })));
 const Privacy = lazy(() => import('./ui/Privacy').then((m) => ({ default: m.Privacy })));
+const Records = lazy(() => import('./ui/unit/Records').then((m) => ({ default: m.Records })));
 // Development only: `import.meta.env.DEV` is the constant false in a production build, so this import and the page are
 // dropped from the bundle and there is no chunk for it.
 const Design = import.meta.env.DEV ? lazy(() => import('./ui/Design').then((m) => ({ default: m.Design }))) : undefined;
@@ -44,6 +45,8 @@ export function App() {
         return <Sheets key={route.project} projectId={route.project} />;
       case 'privacy':
         return <Privacy />;
+      case 'records':
+        return <Records key={route.project} projectId={route.project} />;
       case 'design':
         return Design ? <Design /> : <StatePage><NotFoundState /></StatePage>;
       default:
