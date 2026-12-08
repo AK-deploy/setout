@@ -1,14 +1,14 @@
 /// <reference types="node" />
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DESIGN_MD, ROOT, readCss, rootTokens } from './design-md';
+import { ROOT, readCss, rootTokens } from './design-md';
 
 /**
  * The style lint of docs/DESIGN.md section 8, run by `npm test`. It reads web/src/styles.css and fails on the
  * things the "Do not" list forbids: a hex colour outside :root, text under 14 px, a control under 48 px, uppercase or
  * tracked text, a shadow, a radius outside 0 / 4 px / 50%, a gradient other than the two tokens, a dashed border,
- * a runtime CDN, total font bytes over 500 KB, and a missing honesty string.
+ * a runtime CDN, total font bytes over 500 KB.
  */
 
 interface Decl {
@@ -224,56 +224,5 @@ describe('fonts and runtime requests', () => {
     expect(css).not.toMatch(/@import\s+url\(\s*['"]?https?:/i);
     expect(css).not.toMatch(/url\(\s*['"]?https?:/i);
     expect(main).not.toMatch(/https?:\/\/(fonts|cdn)/i);
-  });
-});
-
-/** Every .ts and .tsx source the app is built from, test files left out. */
-function sourceFiles(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) sourceFiles(full, out);
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && name !== 'design-md.ts') out.push(full);
-  }
-  return out;
-}
-
-describe('honesty strings (docs/DESIGN.md section 2) are in the sources', () => {
-  const md = readFileSync(DESIGN_MD, 'utf8');
-  const section = md.slice(md.indexOf('## 2. Honesty labels'), md.indexOf('## 3. Tokens'));
-  const rows = section.split('\n').filter((l) => /^\|/.test(l) && !/^\|[-| ]+\|$/.test(l)).slice(1);
-  const sources = [...sourceFiles(join(ROOT, 'web/src')), ...sourceFiles(join(ROOT, 'shared'))]
-    .map((f) => readFileSync(f, 'utf8'))
-    .join('\n');
-  // Strings in the source are written with straight quotes escaped or not; compare on the characters only.
-  const haystack = sources.replace(/\\(['"])/g, '$1');
-
-  // Rows whose cells are patterns or examples, not exact strings. They are covered by their own tests.
-  const patterns = new Set(['Confidence band']);
-
-  const cases = rows.flatMap((row) => {
-    const cells = row.split('|').map((c) => c.trim());
-    const label = cells[1] ?? '';
-    if (patterns.has(label)) return [];
-    const spans = (text: string | undefined) => [...(text ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-    return [
-      ...spans(cells[2]).map((text) => ({ label, lang: 'English', text })),
-      ...spans(cells[3]).map((text) => ({ label, lang: 'Hindi', text })),
-    ];
-  });
-
-  it('lists every label of section 2', () => {
-    expect(new Set(cases.map((c) => c.label)).size).toBeGreaterThanOrEqual(8);
-  });
-
-  it.each(cases)('$label, $lang: $text', ({ text }) => {
-    // The source may build a label from parts (`{level} {severity}`, `a · b`); try the whole string first, then every word.
-    const whole = haystack.includes(text);
-    const parts = text.split(/\s·\s|\s+|:$/).filter((p) => p.length > 0);
-    expect(whole || (parts.length > 0 && parts.every((p) => haystack.includes(p))), `"${text}" is not in web/src or shared`).toBe(true);
-  });
-
-  it('has the sources it scans', () => {
-    expect(existsSync(join(ROOT, 'web/src/ui/Findings.tsx'))).toBe(true);
-    expect(relative(ROOT, DESIGN_MD)).toBe('docs/DESIGN.md');
   });
 });

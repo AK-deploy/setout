@@ -36,13 +36,13 @@ export function StampPlate({ children, corner = false }: { children: ReactNode; 
 /** Simulated site. */
 export function SimulatedRow() {
   const { t } = useT();
-  return <StampRow strip="solid">{t('Simulated site · not a photo', 'नक़ली साइट · असली फ़ोटो नहीं')}</StampRow>;
+  return <StampRow strip="solid">{t('Simulated site, drawn by code, not a photo.', 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।')}</StampRow>;
 }
 
 /** The plate for the corner of the simulated canvas. */
 export function SimulatedPlate({ corner = true }: { corner?: boolean }) {
   const { t } = useT();
-  return <StampPlate corner={corner}>{t('Simulated site · not a photo', 'नक़ली साइट · असली फ़ोटो नहीं')}</StampPlate>;
+  return <StampPlate corner={corner}>{t('Simulated site, drawn by code, not a photo.', 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।')}</StampPlate>;
 }
 
 /** Offline stand-in on a result: above every result block and in the check header. */
@@ -51,8 +51,8 @@ export function StandInResultRow() {
   return (
     <StampRow strip="hatch">
       {t(
-        'No AI model is connected to this server, so these answers are placeholders from an offline stand-in. Nothing looked at the photo.',
-        'इस सर्वर से कोई AI मॉडल नहीं जुड़ा है, इसलिए ये उत्तर सिर्फ़ नमूने हैं। फ़ोटो को किसी ने नहीं देखा।',
+        'No AI model is connected. Nothing looked at this picture.',
+        'कोई AI मॉडल नहीं जुड़ा है। इस तस्वीर को किसी ने नहीं देखा।',
       )}
     </StampRow>
   );
@@ -63,7 +63,7 @@ export function StandInGeneralRow() {
   const { t } = useT();
   return (
     <StampRow strip="hatch">
-      {t('No AI model is connected to this server. Checks return placeholder answers from an offline stand-in.', 'इस सर्वर से कोई AI मॉडल नहीं जुड़ा है। जाँच के उत्तर सिर्फ़ नमूने होंगे।')}
+      {t('No AI model is connected.', 'कोई AI मॉडल नहीं जुड़ा है।')}
     </StampRow>
   );
 }

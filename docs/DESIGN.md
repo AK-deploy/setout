@@ -84,14 +84,14 @@ These are the product's promise. Restyle them as the rules below allow. Never hi
 
 | Label | English (exact) | Hindi (exact) | Source of the string | Rendered as |
 |---|---|---|---|---|
-| Simulated site | `Simulated site · not a photo` | `नक़ली साइट · असली फ़ोटो नहीं` | `VirtualSite.tsx` | Full-width stamp above the canvas, a smaller plate inside the canvas corner, and burned into the exported PNG |
-| Offline stand-in, general | `No AI model is connected to this server. Checks return placeholder answers from an offline stand-in.` | `इस सर्वर से कोई AI मॉडल नहीं जुड़ा है। जाँच के उत्तर सिर्फ़ नमूने होंगे।` | `Home.tsx` | Stamp at the top of Home and in the footer line, in reserved space so it never pops in |
-| Offline stand-in, on a result | `No AI model is connected to this server, so these answers are placeholders from an offline stand-in. Nothing looked at the photo.` | `इस सर्वर से कोई AI मॉडल नहीं जुड़ा है, इसलिए ये उत्तर सिर्फ़ नमूने हैं। फ़ोटो को किसी ने नहीं देखा।` | `RunSummary.tsx` | Stamp above every result block and in the check header |
-| Confidence band | `High · 0.91`, `Medium · 0.70`, `Low · 0.42 — take a closer look` | same numbers, band words as in `confidenceText` | `shared/findings.ts` | Band word, meter with a tick at 0.5, value |
-| Cannot judge | `Can’t judge from this photo` | `इस फ़ोटो से तय नहीं` | `STATUS_LABEL`, `STATUS_HI` | Status stamp with the dashed-circle glyph |
+| Simulated site | `Simulated site, drawn by code, not a photo.` | `बनावटी साइट, कोड से बनी, फ़ोटो नहीं।` | `VirtualSite.tsx` | Full-width stamp above the canvas, a smaller plate inside the canvas corner, and burned into the exported PNG |
+| Offline stand-in, general | `No AI model is connected.` | `कोई AI मॉडल नहीं जुड़ा है।` | `Home.tsx` | Stamp at the top of Home and in the footer line (the footer line adds how long photos and checks are kept), in reserved space so it never pops in |
+| Offline stand-in, on a result | `No AI model is connected. Nothing looked at this picture.` | `कोई AI मॉडल नहीं जुड़ा है। इस तस्वीर को किसी ने नहीं देखा।` | `RunSummary.tsx` | Stamp above every result block and in the check header |
+| Confidence band | `Confidence high, 0.96` | `भरोसा ऊँचा, 0.96` | `shared/findings.ts` | Band word, meter with a tick at 0.5, value |
+| Cannot judge | `Cannot judge` | `तय नहीं हो सका` | `STATUS_LABEL`, `STATUS_HI` | Status stamp with the dashed-circle glyph |
 | Handoff | `For a person:` followed by the ask | `इंसान के लिए:` | `Findings.tsx` | The one inverted ink block on the screen |
-| Second look | `Two looks agree`, `The two looks disagree`, `Settled on the second look`, `Raised on the second look` | `दोनों जाँच सहमत`, `दोनों जाँच सहमत नहीं`, `दूसरी जाँच में तय हुआ`, `दूसरी जाँच में मिला` | `Findings.tsx` | Outlined box with a two-square glyph |
-| Severity | `High severity`, `Medium severity`, `Low severity` | `गंभीर गंभीरता`, `मध्यम गंभीरता`, `कम गंभीरता` | `SEVERITY_TEXT`, from the code table in `shared/` | Word box with 3, 2 or 1 filled squares |
+| Second look | `Two looks agree`, `Two looks disagree`, `No second look` | `दोनों जाँच सहमत`, `दोनों जाँच सहमत नहीं`, `दूसरी जाँच नहीं हुई` | `Findings.tsx` | Outlined box with a two-square glyph |
+| Severity | `High severity.`, `Medium severity.`, `Low severity.` | `गंभीर।`, `मध्यम गंभीरता।`, `कम गंभीरता।` | `SEVERITY_TEXT`, from the code table in `shared/` | Word box with 3, 2 or 1 filled squares |
 | Not a survey | `Visual check, not a survey. Confirm on site before acting.` | `यह फ़ोटो से की गई जाँच है, सर्वे नहीं। कार्रवाई से पहले साइट पर पुष्टि करें।` | `Findings.tsx` | 14 px line directly under the findings and as the last row of the check facts panel |
 
 The strings come from the components that own them. A visual change never edits a string. `e2e/honesty.e2e.ts` asserts that each label is visible on its screen at 360 px in English and Hindi.

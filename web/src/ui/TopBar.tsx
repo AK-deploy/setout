@@ -24,7 +24,7 @@ export function TopBar() {
       </Link>
       <nav aria-label={t('Main', 'मुख्य')}>
         <Link to="/site" aria-current={here(['site'])}>
-          {t('Virtual site', 'नक़ली साइट')}
+          {t('Virtual site', 'वर्चुअल साइट')}
         </Link>
         <Link to={`/model/${DEMO_PROJECT_ID}`} aria-current={here(['model'])}>
           {t('Model', 'मॉडल')}

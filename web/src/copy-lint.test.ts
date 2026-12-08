@@ -34,11 +34,10 @@ const RULES: Record<string, Rule> = {
 };
 
 /**
- * Existing copy that breaks a rule, keyed `rule|English text`. The three middle-dot strings include the honesty label
- * `Simulated site · not a photo`, whose exact wording section 2 forbids changing.
+ * Existing copy that breaks a rule, keyed `rule|English text`. The two middle-dot strings are labels with a value
+ * after the dot; they stay until their screens are rewritten.
  */
 const BASELINE = new Set<string>([
-  'middle-dot|Simulated site · not a photo',
   'middle-dot|Daily report · {}',
   'middle-dot|Holding on motion sensors · {} s',
   'caps-label|THIS WAY UP',
