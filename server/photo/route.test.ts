@@ -3,14 +3,19 @@ import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CheckRun } from '../../shared/api.js';
 import { DEMO_DEFECTS, applyDefects, demoProject } from '../../shared/demo.js';
+import { jobProject } from '../../shared/place/job.js';
+import type { Placed, PlaceAnswer } from '../../shared/place/place.js';
+import { SAMPLE_JOB } from '../../shared/place/sample.js';
+import type { Anchor } from '../../shared/types.js';
 import { type Provider, ProviderBusyError } from '../ai/provider.js';
 import { buildApp } from '../app.js';
 import { indiaDay } from '../limits.js';
-import { lookAt } from '../render/raster.js';
+import { lookAt, projectPoint } from '../render/raster.js';
 import { sheetAxes, standCamera, syntheticPhoto } from '../render/synthetic.js';
 import { MemoryStore } from '../store.js';
 import { ScriptedProvider, jpeg, testConfig } from '../testing.js';
 import type { PhotoCheckResponse, ProjectRecordsResponse } from './route.js';
+import { boxOfUnit, tableCamera, tabletopPhoto } from './tabletop.js';
 
 process.env.NODE_ENV = 'test';
 
@@ -263,5 +268,73 @@ describe('POST /api/photo-checks', () => {
     const project = await app.inject({ url: '/api/projects/plant-sample' });
     expect(project.statusCode).toBe(200);
     expect(project.json().sample).toBe(true);
+  });
+});
+
+describe('POST /api/place', () => {
+  const job = jobProject(SAMPLE_JOB);
+  const f3 = job.anchors.find((a) => a.id === 'F3') as Anchor;
+  const pad = job.equipment?.pads.find((p) => p.id === 'P-1');
+  if (!f3 || !job.equipment || !pad) throw new Error('the sample job has no floor sheet F3 or no pad P-1');
+  const camera = tableCamera(job, f3, { target: [f3.position[0] - 2, f3.position[2] - 1], onTableM: 0.6, elevationDeg: 60, azimuthDeg: 0, width: 1600, height: 1200 });
+  const at = projectPoint(camera, [pad.x, f3.position[1], pad.z]) as [number, number];
+  const aim = [at[0] / camera.width, at[1] / camera.height];
+  let table: Buffer;
+  let bare: Buffer;
+  beforeAll(async () => {
+    table = (await tabletopPhoto({ project: job, anchor: f3, camera, boxes: [boxOfUnit(job.equipment as NonNullable<typeof job.equipment>, 'CH-02', 'P-1')] })).jpeg;
+    bare = (await tabletopPhoto({ project: job, anchor: f3, camera, noSheet: true })).jpeg;
+  }, 120_000);
+
+  async function place(app: FastifyInstance, upload: { photo?: Buffer; meta?: unknown; session?: string | null } = {}) {
+    const form = new FormData();
+    form.set('meta', JSON.stringify(upload.meta ?? { projectId: 'plant-sample', aim }));
+    if (upload.photo !== undefined) form.set('photo', new Blob([new Uint8Array(upload.photo)], { type: 'image/jpeg' }), 'table.jpg');
+    const request = new Request('http://x/', { method: 'POST', body: form });
+    const headers: Record<string, string> = { 'content-type': request.headers.get('content-type') ?? '' };
+    if (upload.session !== null) headers['x-session'] = upload.session ?? SESSION;
+    return app.inject({ method: 'POST', url: '/api/place', payload: Buffer.from(await request.arrayBuffer()), headers });
+  }
+
+  it('places from one photograph over HTTP, with no model and no check quota', async () => {
+    const { app, store, provider } = await build();
+    const res = await place(app, { photo: table });
+    expect(res.statusCode).toBe(200);
+    const answer = res.json() as PlaceAnswer;
+    expect(answer).toMatchObject({ projectId: 'plant-sample', sample: true, modelCalls: 0, place: { status: 'placed', level: 3, pad: { id: 'P-1' } }, planned: { unit: { tag: 'CH-01' } } });
+    expect(Math.hypot(((answer.place as Placed).spot?.x ?? 99) - pad.x, ((answer.place as Placed).spot?.z ?? 99) - pad.z)).toBeLessThan(0.05);
+    expect((provider as ScriptedProvider).looks).toHaveLength(0);
+    expect((provider as ScriptedProvider).strips).toHaveLength(0);
+    expect(await store.used('checks', indiaDay())).toBe(0);
+    // Nothing of the call is kept for the session.
+    expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+
+    expect((await place(app, { photo: table, session: null })).statusCode).toBe(401);
+    const bad = await place(app, { photo: table, meta: { projectId: 'plant-sample', records: { purchase_orders: 'x' } } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toMatchObject({ error: 'bad_records' });
+    expect(bad.json().problems.length).toBeGreaterThan(0);
+    expect(bad.json().message).toBe(bad.json().problems[0].message);
+
+    // No sheet in the picture is an answer, not an error status.
+    const none = await place(app, { photo: bare });
+    expect(none.statusCode).toBe(200);
+    expect(none.json()).toMatchObject({ modelCalls: 0, place: { status: 'cannot_place', reason: 'no_sheet_in_view', detail: 'no_code' } });
+    expect(await store.used('checks', indiaDay())).toBe(0);
+  }, 60_000);
+
+  it('answers a project it cannot place in with the reason', async () => {
+    const { app } = await build();
+    const none = await place(app, { photo: table, meta: { projectId: 'shanti-a' } });
+    expect(none.statusCode).toBe(422);
+    expect(none.json()).toMatchObject({ error: 'no_floor_sheet_in_project', message: 'This project has no floor sheet, so nothing can be placed by position.' });
+    expect((await place(app, { photo: table, meta: { projectId: 'nope' } })).statusCode).toBe(404);
+  });
+
+  it('answers 415 not_multipart to a call with the session header and no body, never 404', async () => {
+    const { app } = await build();
+    const res = await app.inject({ method: 'POST', url: '/api/place', headers: { 'x-session': SESSION } });
+    expect(res.statusCode).toBe(415);
+    expect(res.json()).toMatchObject({ error: 'not_multipart' });
   });
 });

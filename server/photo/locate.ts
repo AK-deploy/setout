@@ -26,6 +26,7 @@ export type RefusalReason =
   | 'bad_request'
   | 'bad_photo'
   | 'no_project'
+  | 'no_floor_sheet_in_project'
   | 'no_code'
   | 'not_a_sheet'
   | 'other_project'
