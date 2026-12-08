@@ -85,7 +85,7 @@ describe('the server', () => {
   it('offers its tools, each with a typed result', async () => {
     const { client } = await start();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['ask_element', 'check_site_photo', 'create_project', 'daily_report', 'draft_issue', 'find_elements', 'get_check', 'get_project', 'list_checks', 'list_projects', 'read_drawing', 'site_status']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['ask_element', 'check_site_photo', 'check_unit_here', 'create_project', 'daily_report', 'draft_issue', 'find_elements', 'get_check', 'get_project', 'list_checks', 'list_projects', 'read_drawing', 'site_status']);
     expect(Object.keys(OUTPUTS).sort()).toEqual(tools.map((t) => t.name).sort());
     for (const tool of tools) {
       expect(tool.description?.length, tool.name).toBeGreaterThan(40);
@@ -101,9 +101,9 @@ describe('the server', () => {
       expect(out.anyOf[0]).toEqual({ required: ['error'] });
       expect(out.anyOf[1]?.required.sort()).toEqual(Object.keys(out.properties).filter((k) => k !== 'error').sort());
     }
-    expect(JSON.stringify(tools).length).toBeLessThan(150_000);
+    expect(JSON.stringify(tools).length).toBeLessThan(165_000);
     const spends = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
-    expect(spends).toEqual(['ask_element', 'check_site_photo', 'create_project', 'daily_report', 'draft_issue', 'read_drawing']);
+    expect(spends).toEqual(['ask_element', 'check_site_photo', 'check_unit_here', 'create_project', 'daily_report', 'draft_issue', 'read_drawing']);
   });
 
   it('tells a client how to use it, and that model text is data', async () => {

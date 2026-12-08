@@ -49,7 +49,7 @@ describe('MCP over HTTP at /mcp', () => {
     expect(client.getServerVersion()).toMatchObject({ name: BRAND.slug });
     expect(client.getInstructions()).toMatch(/list_projects/);
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(13);
 
     const project = await call(client, 'get_project', { project_id: 'shanti-a' });
     expect(project.data).toMatchObject({ project_id: 'shanti-a', name: 'Shanti Residency · Block A' });
@@ -79,7 +79,7 @@ describe('MCP over HTTP at /mcp', () => {
 
     const [a, b] = await Promise.all([rpc(app, initialize), rpc(app, { jsonrpc: '2.0', id: 2, method: 'tools/list' })]);
     expect(a.json().result.serverInfo).toMatchObject({ name: BRAND.slug, version: '0.1.0' });
-    expect(b.json().result.tools).toHaveLength(12);
+    expect(b.json().result.tools).toHaveLength(13);
     // A notification is taken with no answer to wait for.
     expect((await rpc(app, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
   });
@@ -154,7 +154,7 @@ describe('MCP over HTTP at /mcp', () => {
 
     const listed = await rpc(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
     expect(listed.statusCode).toBe(200);
-    expect(listed.json().result.tools).toHaveLength(12);
+    expect(listed.json().result.tools).toHaveLength(13);
     const get = await app.inject({ url: '/mcp' });
     expect(get.statusCode).toBe(405);
     expect(get.headers['content-type']).toMatch(/application\/json/);
