@@ -1,6 +1,5 @@
-import { type CallLog, GeminiProvider } from './ai/gemini.js';
-import type { Provider } from './ai/provider.js';
-import { StandInProvider } from './ai/standin.js';
+import type { CallLog } from './ai/provider.js';
+import { createProvider } from './ai/select.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { FileStore } from './store.js';
@@ -9,9 +8,7 @@ const config = loadConfig();
 const store = new FileStore(config.dataDir);
 // The provider is made before the app, so its call log is held until the app's logger exists.
 let logCall: (event: CallLog) => void = () => undefined;
-const provider: Provider = config.geminiApiKey
-  ? new GeminiProvider(config.geminiApiKey, config.models, { thinking: config.thinking, concurrency: config.modelConcurrency, attemptMs: { look: config.lookAttemptMs }, log: (event) => logCall(event) })
-  : new StandInProvider();
+const provider = await createProvider(config, { log: (event) => logCall(event) });
 
 const app = await buildApp({ config, store, provider });
 logCall = (event) => app.log.info({ modelCall: event }, 'model call');
@@ -36,4 +33,4 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 await app.listen({ port: config.port, host: config.host });
-app.log.info({ mode: provider.mode, model: provider.model, store: store.kind }, 'Pramaan is up');
+app.log.info({ mode: provider.mode, model: provider.model, provider: config.provider, store: store.kind, ...(provider.spend ? { spend: provider.spend() } : {}) }, 'Pramaan is up');
