@@ -1,50 +1,53 @@
-# Pramaan
+# Setout
 
-**Stand on site, point a phone at a QR sheet on a column, and see whether what is built is what the drawing says.** The structural design appears over the real building at true scale. One tap compares the photo with the design, element by element, and every difference comes back with where to look, how sure the check is, and what a person should do next.
+Setout: is it built where the drawing says?
 
-*Pramaan* (प्रमाण) is Hindi for proof.
+Setout checks the structure of a building against its 2D drawing, on site, through a phone camera.
 
-Kaya AI Grand Challenge · Track 02, Contextual Intelligence · the question we chose: **is this the right thing, in the right place?**, asked of the structure of a building.
+Kaya AI Grand Challenge. Track 02, Contextual Intelligence. The problem we chose: "Is this the right thing, in the right place?" Professionals division.
 
-## The problem
+## How it works
 
-A ground-floor column is cast 400 mm off its grid line. Nobody notices until the beam shuttering above will not fit. A slab edge has had its guardrail taken down for a material hoist and it never went back. A bay was left out of a pour. None of these is a big decision. They are small checks, made from memory against a drawing that is back in the site office, and each one that slips costs rework, delay or an injury.
+1. A model reads the column drawing. Code checks each value against the characters it was read from.
+2. One printed QR sheet on a column tells the phone where it stands.
+3. The design is drawn over the camera. "Check as-built" judges each element on its own close-up. A flagged element gets a second, wider look, up to 16 in one check. Code sets the severity and names the Indian Standard.
+4. A person confirms each finding or dismisses it as a false alarm, and can undo either. With a model connected, the issue and the day report are drafted in one of 12 languages. The person sends them on WhatsApp.
 
-Tools that put the design in front of the site engineer exist, but they start from a BIM model. In India that means metros, airports and large public works. The ordinary site (a house, an apartment block, a small commercial building) is built from 2D drawings, and has no model to put in front of anyone.
+Every step is also a tool on an MCP server, over stdio and HTTP.
 
-Pramaan starts from the drawing.
-
-## What it does
-
-1. **Read the drawing.** Upload a photo, scan or PDF of the column layout plan. A vision model reads the grid, the member sizes and the grades, each with the characters it read them from. Code checks every value against its own quote and adds the bays up against the overall dimension printed on the sheet. You confirm, and the 3D frame is built from those numbers. No BIM model, no file format.
-2. **Fix a QR sheet to a column.** Print the A4 sheet at 100% and tape it flat to the column face it names. Cast columns are the first thing every site has, so that one sheet tells a phone exactly where it stands.
-3. **Scan, look, check.** In the phone's browser the design sits over the camera picture, locked to the code and held steady by the motion sensors. Tap *Check as-built*. Every element of the drawing that is in view is judged on its own close-up, and anything flagged is looked at a second time.
-4. **Decide and send.** Each finding says what a person should do. You confirm or dismiss it. The issue and the day's site report are drafted in the crew's language (twelve Indian languages) and go out on WhatsApp.
-
-Everything the phone app does, another agent can do through the MCP server: read a drawing, open a project, check a site photo, ask what the site looks like against the drawings.
-
-## Try it in five minutes
+## Run it
 
 Needs Node 20.19 or newer.
 
 ```bash
 npm ci
 npm run build
-npm start            # http://localhost:8080
+npm start
 ```
 
-With no key set, the server runs on an **offline stand-in**: every screen works, but checks return placeholder answers and the interface says so on every result. To use a real model:
+Then open http://localhost:8080/site. It is a simulated site, drawn by code, with planted defects. Stand on a spot and press "Check as-built".
 
-```bash
-GEMINI_API_KEY=your-key npm start
-```
+With no model key, a check returns no findings. The screen says "No AI model is connected. Nothing looked at this picture." For a real model, name the provider and set a spending cap in US dollars: `MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=your-cap npm start`, or `MODEL_PROVIDER=anthropic ANTHROPIC_API_KEY=your-key MODEL_SPEND_CAP_USD=your-cap npm start`. The result is then scored against what was planted.
 
-Then:
+## What we measured, including what it missed
 
-- **Virtual site** (`/site`): no printer, no site. A simulated block as it was put up, with eleven defects planted on purpose. Stand on a spot, look around, tap *Check as-built*. With a model connected the result is scored against what was planted: caught, missed, not judged, false alarms.
-- **Your project** (`/new`): tap *Get a sample drawing to try*, then *Upload a drawing* with the file you just saved. The grid fills in, each value with the text it was read from.
-- **Model** (`/model/shanti-a`): turn the design, tap an element, ask a question. The answer comes only from that element's schedule data, and names the fields it used.
-- **QR sheets** (`/sheets/shanti-a`): the A4 sheets. The desk sheet stands the block on your table at 1:100.
+Every picture was drawn by code. None was taken on a real site.
+
+| What we ran | Result | Time and cost |
+|---|---|---|
+| Drawing reader, gemini-3.5-flash-lite, sample sheet | 13 of 13 fields right | 4 to 12 s, about ₹0.24 |
+| As-built check, gemini-3.5-flash, one run of one view: 75 elements, 8 planted defects | 5 caught, 3 passed wrongly at confidence 0.95, 0 false alarms | 96 s, 6 model calls, ₹3.97 |
+| The 5 it caught | All 5 were elements that were not built | |
+| The 3 it passed wrongly | A column 400 mm off its grid line. A column 450 mm off the column below it. A beam cast 230 mm deep, not 450 mm. | |
+| A real site photograph | Not measured | |
+
+It finds elements that are not built. It does not yet find elements built in the wrong place or at the wrong size. The full table, with the commands, is under "What we measured" below.
+
+## What it cannot do yet
+
+- It is a visual check, not a survey. It does not measure.
+- A pass is not a sign-off.
+- It does not link a finding to an order, a delivery or a schedule activity.
 
 ## How a check works
 
