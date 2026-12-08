@@ -96,7 +96,7 @@ export async function draftIssue(provider: Provider, f: Finding, language: strin
   // No model connected: nothing is asked, so there is no failure to report.
   if (provider.mode !== 'live') return { value: template, by: 'template', usage: NO_USAGE, model: provider.model };
   try {
-    const reply = await provider.text({ system: ISSUE_SYSTEM, user: JSON.stringify(facts, null, 1), schema: TEXT_SCHEMAS.issue, standin: template, purpose: 'issue_draft' }, signal);
+    const reply = await provider.text({ system: ISSUE_SYSTEM, user: JSON.stringify(facts, null, 1), schema: TEXT_SCHEMAS.issue, purpose: 'issue_draft' }, signal);
     const parsed = IssueFieldsSchema.safeParse(trimStrings(reply.raw));
     if (parsed.success) {
       // In English and Hindi the title and the location are the fixed lines; the model writes what was seen and the action.
@@ -224,7 +224,7 @@ export async function draftReport(
     1,
   );
   try {
-    const reply = await provider.text({ system: REPORT_SYSTEM, user, schema: TEXT_SCHEMAS.report, standin: template, purpose: 'day_report' }, signal);
+    const reply = await provider.text({ system: REPORT_SYSTEM, user, schema: TEXT_SCHEMAS.report, purpose: 'day_report' }, signal);
     const parsed = ReportSchema.safeParse(trimStrings(reply.raw));
     if (parsed.success) {
       const d = parsed.data;

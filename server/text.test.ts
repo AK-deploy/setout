@@ -293,6 +293,17 @@ describe('the issue draft', () => {
     expect(tasks[2]?.purpose).toBe('question');
   });
 
+  it('no stand-in answer is handed over', async () => {
+    const { provider, tasks } = model((task) => (task.purpose === 'issue_draft' ? issueAnswer : task.purpose === 'day_report' ? { headline: 'h', safety: [], deviations: [], progress: [], actions: [] } : { answer: 'M25.', cited: ['Concrete'], unknown: false }));
+    await draftIssue(provider, finding({}), 'en', signal);
+    await draftReport(provider, [run([finding({})])], options, signal);
+    const el = demoProject().elements.find((e) => e.id === 'COL-S0-C2');
+    if (!el) throw new Error('demo element missing');
+    await ask(provider, el, 'What concrete grade?', 'en', signal);
+    expect(tasks).toHaveLength(3);
+    for (const task of tasks) expect('standin' in task).toBe(false);
+  });
+
   it('is the template, with the reason, when the draft fails the schema', async () => {
     const f = finding({});
     const { provider } = model(() => ({ title: '' }));
