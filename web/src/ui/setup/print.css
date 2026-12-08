@@ -41,3 +41,30 @@
 .qs-last { margin-top: 1.6mm; display: flex; justify-content: space-between; align-items: baseline; }
 .qs-last [lang] { display: inline; }
 .qs-date { display: flex; column-gap: 4mm; }
+
+/* The sheets page: the screen with its rows and preview, and the A4 pages that are all that prints. */
+.pr-print { display: none; }
+@media print {
+  .pr-screen { display: none; }
+  .pr-print { display: block; }
+  .pr-print[data-print="one"] .a4:not([data-current]) { display: none; }
+}
+.wide.pr-wide { grid-template-columns: 680fr 600fr; }
+.pr-wide .wide-side { order: 1; }
+.pr-wide .wide-pic { order: 2; padding: 20px 0 0; align-items: center; }
+.pr-rows { margin-top: 14px; }
+.pr-row { display: grid; grid-template-columns: 56px 1fr; align-items: center; column-gap: 8px; min-height: 68px; padding: 8px var(--side); text-decoration: none; }
+.pr-row b { font-size: var(--fs-answer); font-weight: 700; line-height: 1; }
+.pr-row span { display: block; }
+.pr-at { font-size: var(--fs-name); font-weight: 600; line-height: 1.2; }
+.pr-fix { font-size: var(--fs-q); color: var(--ink2); line-height: 1.3; }
+.pr-row[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.pr-row[aria-current="true"] .pr-fix { color: var(--paper); }
+.pr-local { margin: 14px var(--side) 0; font-size: var(--fs-q); }
+.pr-more { padding: 0 var(--side); }
+.pr-note { margin-top: 14px; }
+.pr-wide .wide-act .btn { flex: 1; }
+.pr-wide .wide-act .btn2 { white-space: nowrap; flex: none; }
+.pr-prev { width: calc(210mm * var(--pr-scale, 0.55)); height: calc(297mm * var(--pr-scale, 0.55)); outline: 1.5px solid var(--ink); overflow: hidden; }
+.pr-prev-page { width: 210mm; transform: scale(var(--pr-scale, 0.55)); transform-origin: 0 0; }
+.pr-phone .pr-fit { padding: 0 16px; }

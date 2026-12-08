@@ -60,3 +60,18 @@ export function deskLayout(project: Project, anchor: Anchor): { footprint: { wid
   const depth = (project.gridZ[project.gridZ.length - 1] ?? 0) * k;
   return { footprint: { width, depth }, gapMm: 20 };
 }
+
+/** Whether the page's own address is this computer's: the codes it prints then lead nowhere from a phone. */
+export function isLocalHost(host: string): boolean {
+  return /^(localhost|127\.|\[::1\])/.test(host);
+}
+
+/** "5 sheets" and its Hindi; "1 sheet" for one. */
+export function countSheets(n: number): Two {
+  return n === 1 ? ['1 sheet', '1 शीट'] : [`${n} sheets`, `${n} शीट`];
+}
+
+/** The sheet the address asks for, else the first. */
+export function pageOf(anchors: readonly Anchor[], wanted: string | null): Anchor | undefined {
+  return anchors.find((a) => a.id === wanted) ?? anchors[0];
+}
