@@ -32,3 +32,10 @@
 .sh-ask { margin-top: 16px; }
 .sh-ans { margin-top: 10px; line-height: var(--lh-run); }
 .sh-ans .q { display: block; }
+
+/* The settings part of the shell sheet: language, what is kept, and erasing. */
+.sh-h { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }
+.sh-sec { margin-top: 28px; }
+.sh-sec > .q { display: block; margin-bottom: 6px; }
+.sh-kept li { line-height: var(--lh-run); padding: 4px 0; }
+.sh-apart { margin-top: 44px; }
