@@ -3,6 +3,7 @@ import type { BuildingElement, Project } from '../../../shared/types';
 import { buildElements, designLights, designMaterials, gridLines, idMaterials } from '../scene/build';
 import { type ChosenMark, MIN_AREA, type Scope, chooseMarks, convexHull, MIN_VISIBLE } from '../../../shared/check/marks';
 import { readIds } from '../../../shared/check/visible';
+import { EncodeError } from './problem';
 
 /** What one check is made from: the site photo, the design from the same position, and the elements to judge. */
 export interface Capture {
@@ -160,6 +161,6 @@ export function capture(options: CaptureOptions): Capture {
 
 export function toJpeg(canvas: HTMLCanvasElement, quality = 0.88): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('This browser could not encode the picture.'))), 'image/jpeg', quality);
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new EncodeError())), 'image/jpeg', quality);
   });
 }

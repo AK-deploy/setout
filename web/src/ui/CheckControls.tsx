@@ -89,7 +89,7 @@ export function Progress({ stage, marks }: { stage: Stage; marks: number }) {
   }, []);
   const steps: [Stage, string][] = [
     ['pictures', t(`Found ${marks} elements of the drawing in this view`, `इस दृश्य में ड्रॉइंग के ${marks} हिस्से मिले`)],
-    ['upload', t('The model is judging each element on its own close-up, then looking again, wider, at anything it flagged', 'मॉडल हर हिस्से को उसकी अपनी क़रीबी तस्वीर पर जाँच रहा है, फिर संदिग्ध हिस्सों को चौड़े दृश्य में दोबारा देखेगा')],
+    ['upload', t('The model is judging each element on its own close-up, then looking again, wider, at what it flagged, up to 16', 'मॉडल हर हिस्से को उसकी अपनी क़रीबी तस्वीर पर जाँच रहा है, फिर चेतावनी वाले हिस्सों को चौड़े दृश्य में दोबारा देखेगा, 16 तक')],
   ];
   const at = stage === 'pictures' ? 0 : 1;
   return (

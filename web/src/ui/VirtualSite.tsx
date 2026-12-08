@@ -198,7 +198,7 @@ export function VirtualSite() {
       setMarksCount(cap.marks.length);
       setLeftOut(cap.leftOut);
       setHidden(cap.hidden);
-      const result = await sendCheck(cap, { projectId: project.id, anchorId: spot, source: 'virtual' }, setStage);
+      const result = await sendCheck(cap, { projectId: project.id, anchorId: spot, source: 'virtual' }, undefined, setStage);
       setRun(result);
       setScore(scoreCheck(result.findings, DEMO_DEFECTS, new Set(cap.inView)));
     } catch (e) {

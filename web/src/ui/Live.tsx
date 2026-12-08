@@ -433,7 +433,7 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
       }
       setMarks(cap.marks.length);
       setSheet('results');
-      setRun(await sendCheck(cap, { projectId: project.id, anchorId: anchor.id, source: 'live' }, setStage));
+      setRun(await sendCheck(cap, { projectId: project.id, anchorId: anchor.id, source: 'live' }, undefined, setStage));
     } catch (e) {
       setCheckError(e instanceof ApiFailure ? e.message : e instanceof Error ? e.message : t('The check failed.', 'जाँच विफल रही।'));
     } finally {
