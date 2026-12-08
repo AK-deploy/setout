@@ -19,7 +19,7 @@ import { WORDS } from './words.js';
 describe('STATUS_LABEL', () => {
   it('holds the six outcome words exactly', () => {
     expect(STATUS_LABEL).toEqual({
-      as_designed: 'No difference seen',
+      as_designed: 'Seen built',
       missing: 'Not built',
       shifted: 'Out of position',
       different: 'Differs from the drawing',

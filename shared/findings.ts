@@ -139,7 +139,7 @@ export function shownRun<T extends { mode: 'live' | 'standin'; findings: Finding
 }
 
 export const STATUS_LABEL: Record<FindingStatus, string> = {
-  as_designed: 'No difference seen',
+  as_designed: 'Seen built',
   missing: 'Not built',
   shifted: 'Out of position',
   different: 'Differs from the drawing',
@@ -183,7 +183,7 @@ export function reviewOrder(findings: Finding[]): Finding[] {
 /**
  * Whether a finding is one the check hands to a person. Decided from the status and the confidence alone, never from a stored
  * `handoff`, which may be stale and is set for the not assessed too. A deviation, a finding that cannot be judged and a pass at
- * low confidence need a person; the not assessed are counted on their own; a pass at medium or high confidence shows no difference.
+ * low confidence need a person; the not assessed are counted on their own; a pass at medium or high confidence is seen built.
  */
 export function needsPerson(f: Pick<Finding, 'status' | 'confidence'>): boolean {
   if (f.status === 'not_assessed') return false;

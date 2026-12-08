@@ -140,7 +140,7 @@ describe('the groups', () => {
       ['Out of position', 1],
       ['Differs from the drawing', 1],
       ['Cannot judge', 3],
-      ['No difference seen', 1],
+      ['Seen built', 1],
     ]);
     expect(heads.reduce((s, m) => s + Number(m[2]), 0)).toBe(11);
   });

@@ -473,7 +473,8 @@ describe('list_checks and get_check', () => {
     // The photo a source names is the photo the API serves to this session.
     const photo = await app.inject({ url: data.sources[1].image, headers: { 'x-session': SESSION } });
     expect(photo.statusCode).toBe(200);
-    expect(summary).toMatch(/2 of 3 need a person\. 0 not assessed\. 1 show no difference\. That is not a sign-off\./);
+    expect(summary).toMatch(/2 of 3 need a person\. 0 not assessed\. 1 seen built\. Position and size were not checked\. That is not a sign-off\./);
+    expect(summary).not.toMatch(/no difference/i);
   });
 
   it('passes model-written notes through as plain data and keeps them out of the summary', async () => {
@@ -670,7 +671,7 @@ describe('site_status', () => {
     expect(data.notice).toBe(`${demo.elements.length - 6} of ${demo.elements.length} elements on the drawings are in no check. Their state is unknown.`);
     expect(data.sources[0]).toEqual({ type: 'project_record', project_id: 'shanti-a', origin: 'built_in', record: '/api/projects/shanti-a' });
     expect(data.sources.slice(1).map((s: { check_id: string }) => s.check_id)).toEqual([second.id, first.id]);
-    expect(summary).toMatch(/2 checks covered 6 of \d+ elements on the drawings\. 5 need a person, 0 not assessed, 1 show no difference, 0 dismissed by a person, \d+ not checked\./);
+    expect(summary).toMatch(/2 checks covered 6 of \d+ elements on the drawings\. 5 need a person, 0 not assessed, 1 seen built, 0 dismissed by a person, \d+ not checked\./);
     expect(summary).toMatch(/Open safety items: Slab bay/);
   });
 

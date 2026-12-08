@@ -195,9 +195,9 @@ describe('a pass', () => {
   const pass = finding(18, 'as_designed', { confidence: 0.95 });
   const r = run([flagged(), pass]);
 
-  it('says no difference was seen, the outline sentence, and is not in the strip', () => {
+  it('says seen built, the outline sentence, and is not in the strip', () => {
     const markup = page(r, 18);
-    expect(markup).toContain('No difference seen');
+    expect(markup).toContain('Seen built');
     expect(markup).toContain('Confidence high, 0.95');
     expect(markup).toContain('The outline is placed within about 17 cm, so a smaller shift cannot be seen here even by eye.');
     expect(count(markup, '<p class="f-line gut"')).toBe(1);

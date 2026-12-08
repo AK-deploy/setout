@@ -3,7 +3,7 @@ import { useT } from '../lib/i18n';
 
 /** The Hindi word of each status. The English words are STATUS_LABEL in shared/findings.ts. */
 export const STATUS_HI: Record<FindingStatus, string> = {
-  as_designed: 'कोई अंतर नहीं दिखा',
+  as_designed: 'बना दिखा',
   missing: 'नहीं बना',
   shifted: 'जगह से हटा',
   different: 'ड्रॉइंग से अलग',

@@ -159,7 +159,7 @@ export function checkSummary(check: CheckView): string {
   const c = check.counts;
   const head = `Check ${check.check_id} of ${check.project_name}, ${check.created_at}:`;
   if (!check.model_looked_at_photo) return `${head} ${NO_MODEL_NOTICE}`;
-  return `${head} ${c.need_a_person} of ${c.findings} need a person. ${c.not_assessed} not assessed. ${c.no_difference} show no difference. That is not a sign-off.`;
+  return `${head} ${c.need_a_person} of ${c.findings} need a person. ${c.not_assessed} not assessed. ${c.no_difference} seen built. Position and size were not checked. That is not a sign-off.`;
 }
 
 export function projectView(project: Project, links: Links): Omit<Result<'get_project'>, 'sources'> {
@@ -321,7 +321,7 @@ export function statusSummary(s: Result<'site_status'>): string {
   if (s.checks.count === 0) return s.notice ?? 'No checks.';
   const lines = [
     `${s.project_name}${s.day ? ` on ${s.day}` : ''}: ${plural(s.checks.count, 'check')} covered ${c.elements_checked} of ${plural(c.elements_in_drawings, 'element')} on the drawings.`,
-    `${c.need_a_person} need a person, ${c.not_assessed} not assessed, ${c.no_difference} show no difference, ${c.dismissed_by_person} dismissed by a person, ${c.not_checked} not checked.`,
+    `${c.need_a_person} need a person, ${c.not_assessed} not assessed, ${c.no_difference} seen built, ${c.dismissed_by_person} dismissed by a person, ${c.not_checked} not checked.`,
   ];
   if (s.safety.length > 0) lines.push(`Open safety items: ${s.safety.map((f) => `${f.label} (${f.status_label.toLowerCase()})`).join('; ')}.`);
   if (s.deviations.length > 0) lines.push(`Open deviations: ${s.deviations.map((f) => `${f.label} (${f.status_label.toLowerCase()})`).join('; ')}.`);

@@ -80,8 +80,8 @@ describe('what the last check says', () => {
 
   it('says the outcome, the confidence and, for a pass, what was not measured', () => {
     expect(words(run([finding('as_designed', 0.95)]))).toEqual([
-      'No difference seen, confidence high 0.95. Position and size not measured.',
-      'कोई अंतर नहीं दिखा, भरोसा ऊँचा 0.95। जगह और साइज़ नापे नहीं गए।',
+      'Seen built, confidence high 0.95. Position and size not measured.',
+      'बना दिखा, भरोसा ऊँचा 0.95। जगह और साइज़ नापे नहीं गए।',
     ]);
     expect(words(run([finding('missing', 0.96)]))).toEqual(['Not built, confidence high 0.96.', 'नहीं बना, भरोसा ऊँचा 0.96।']);
     expect(words(run([finding('not_assessed', 0)]))).toEqual(['Not assessed.', 'जाँचा नहीं गया।']);

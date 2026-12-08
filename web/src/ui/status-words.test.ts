@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { HANDOFF_REASON, type FindingStatus, type SecondLook } from '../../../shared/findings';
+import { WORDS } from '../../../shared/words';
 import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, STATUS_HI } from './status-words';
 
 describe('STATUS_HI', () => {
   it('holds the six Hindi outcome words exactly', () => {
     expect(STATUS_HI).toEqual({
-      as_designed: 'कोई अंतर नहीं दिखा',
+      as_designed: 'बना दिखा',
       missing: 'नहीं बना',
       shifted: 'जगह से हटा',
       different: 'ड्रॉइंग से अलग',
       cannot_judge: 'तय नहीं हो सका',
       not_assessed: 'जाँचा नहीं गया',
     });
+  });
+
+  it('keeps the pass word equal to the vocabulary', () => {
+    expect(STATUS_HI.as_designed).toBe(WORDS.seenBuilt.hi);
   });
 });
 
