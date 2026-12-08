@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { type CheckMeta, CheckMetaSchema, type CheckRun, type Mark } from '../../shared/api.js';
+import { type CheckMeta, CheckMetaSchema, type CheckRun, type Mark, type RunView } from '../../shared/api.js';
 import { SCOPES, type Scope, chooseMarks, convexHull } from '../../shared/check/marks.js';
 import type { V3 } from '../../shared/pose/linalg.js';
 import type { BuildingElement, Project } from '../../shared/types.js';
@@ -174,14 +174,16 @@ export async function prepareSitePhoto(deps: Pick<PhotoCheckDeps, 'store'>, inpu
     );
   }
 
+  const eye = cameraPosition(camera);
   const marks: Mark[] = chosen.marks.map((m) => {
     // An element with a corner behind the camera has no clean outline: fall back to its visible box.
     const hull: [number, number][] = elementOutline(m.element, camera) ?? [[m.box[0], m.box[1]], [m.box[2], m.box[1]], [m.box[2], m.box[3]], [m.box[0], m.box[3]]];
-    return { n: m.n, elementId: m.element.id, box: m.box, hull, area: m.area };
+    const centre = m.element.center as V3;
+    const depth = Math.round(Math.hypot(centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]) * 100) / 100;
+    return { n: m.n, elementId: m.element.id, box: m.box, hull, area: m.area, depth };
   });
 
   // How far off the outlines of these elements are expected to be, given how well a code can be located.
-  const eye = cameraPosition(camera);
   const centres = chosen.marks.map((m) => m.element.center as V3);
   const cornerNoise = located.cornersRefined ? ASSUMED_CORNER_NOISE : UNREFINED_CORNER_NOISE;
   const spreadPx = outlineSpread(pose, k, corners, anchor.codeSize, centres.map((c) => toCodeFrame(anchor, c)), cornerNoise);
@@ -216,7 +218,22 @@ export async function prepareSitePhoto(deps: Pick<PhotoCheckDeps, 'store'>, inpu
     outlineErrorCm: Math.round(outlineErrorM * 1000) / 10,
     outlineErrorAtM: Math.round(outlineErrorAtM * 10) / 10,
   };
-  const meta = CheckMetaSchema.parse({ projectId: project.id, anchorId: anchor.id, source: 'upload', marks, width, height } satisfies CheckMeta);
+  // Where the camera looks, on plan. A camera looking straight down has no direction to state, so the view is left out.
+  const aheadX = camera.r[6];
+  const aheadZ = camera.r[8];
+  const aheadLength = Math.hypot(aheadX, aheadZ);
+  const view: RunView | undefined =
+    aheadLength < 1e-9
+      ? undefined
+      : {
+          focalPx: camera.f,
+          atM: Math.round(outlineErrorAtM * 100) / 100,
+          eye: [eye[0], eye[2]],
+          towards: [round5(aheadX / aheadLength), round5(aheadZ / aheadLength)],
+          outlineErrorCm: report.outlineErrorCm,
+          codeDistanceM: report.distanceM,
+        };
+  const meta = CheckMetaSchema.parse({ projectId: project.id, anchorId: anchor.id, source: 'upload', marks, width, height, ...(view ? { view } : {}) } satisfies CheckMeta);
   return {
     ok: true,
     prepared: { project, meta, pictures: { photo, design }, pose: { ...report, note: poseNote(report, Math.round(anchor.codeSize * 1000)) }, camera, leftOut: chosen.leftOut },

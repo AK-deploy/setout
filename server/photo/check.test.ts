@@ -225,6 +225,30 @@ describe('the elements chosen and their outlines', () => {
     }
   });
 
+  it('tells the drawing code how far each element is and where the camera stood', async () => {
+    const photo = photoAt('P1');
+    const p = await prepared(photo.jpeg);
+    const eye = cameraPosition(p.camera);
+    for (const mark of p.meta.marks) {
+      const c = byId.get(mark.elementId)?.center as [number, number, number];
+      expect(mark.depth, `${mark.elementId} depth`).toBeDefined();
+      expect(Math.abs((mark.depth as number) - Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2])), `${mark.elementId} depth`).toBeLessThan(0.01);
+    }
+    const view = p.meta.view;
+    if (!view) throw new Error('the photo of P1 gave no view');
+    const truth = cameraPosition(photo.camera);
+    expect(Math.abs(view.eye[0] - truth[0])).toBeLessThan(0.02);
+    expect(Math.abs(view.eye[1] - truth[2])).toBeLessThan(0.02);
+    expect(Math.hypot(view.towards[0], view.towards[1])).toBeCloseTo(1, 4);
+    const ahead = Math.hypot(photo.camera.r[6], photo.camera.r[8]);
+    const cos = (view.towards[0] * photo.camera.r[6] + view.towards[1] * photo.camera.r[8]) / ahead;
+    expect((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toBeLessThan(0.5);
+    expect(Math.abs(view.focalPx - p.pose.focalPx)).toBeLessThan(0.1);
+    expect(view.outlineErrorCm).toBe(p.pose.outlineErrorCm);
+    expect(view.codeDistanceM).toBe(p.pose.distanceM);
+    expect(view.atM).toBeGreaterThan(0);
+  });
+
   it('keeps to the scope and storey asked for', async () => {
     const p = await prepared(photoAt('P1').jpeg, { scope: 'safety', storey: 1 });
     const kinds = new Set(p.meta.marks.map((m) => byId.get(m.elementId)?.kind));
