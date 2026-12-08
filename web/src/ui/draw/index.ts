@@ -26,3 +26,7 @@ export { limitLines, ringCaption } from './limits';
 export type { LimitInput, LimitSource } from './limits';
 export { PictureCaption, LineSwatch } from './PictureCaption';
 export type { PictureCaptionProps } from './PictureCaption';
+export { RunPicture } from './RunPicture';
+export type { RunPictureProps } from './RunPicture';
+export { RingThumb } from './RingThumb';
+export type { RingThumbProps } from './RingThumb';

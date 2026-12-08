@@ -24,3 +24,7 @@
 .kp-mark-plain { fill: var(--ink); }
 .kp-mark-edge { fill: var(--paper); }
 .kp-arrow { fill: var(--ink); }
+
+/* the check's small picture: the photograph with the rings of what needs a person, no plates */
+.draw-thumb { position: relative; display: block; flex: none; overflow: hidden; background: var(--ink); }
+.draw-thumb img, .draw-thumb svg { position: absolute; left: 0; top: 0; display: block; }
