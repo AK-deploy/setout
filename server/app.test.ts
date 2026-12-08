@@ -221,6 +221,27 @@ describe('API', () => {
     expect((await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict: 'maybe' } })).statusCode).toBe(400);
   });
 
+  it('clears a person’s decision, and a new one can be recorded after', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const url = `/api/checks/${run.id}/findings/1/decision`;
+    const h = { 'x-session': SESSION };
+    await app.inject({ method: 'POST', url, headers: h, payload: { verdict: 'confirmed' } });
+    const cleared = await app.inject({ method: 'DELETE', url, headers: h });
+    expect(cleared.statusCode).toBe(200);
+    expect((cleared.json() as CheckRun).findings[0]?.decision).toBeUndefined();
+    expect(((await app.inject({ url: `/api/checks/${run.id}`, headers: h })).json() as CheckRun).findings[0]?.decision).toBeUndefined();
+    const again = await app.inject({ method: 'DELETE', url, headers: h });
+    expect(again.statusCode).toBe(200);
+    expect((again.json() as CheckRun).findings[0]?.decision).toBeUndefined();
+    expect((await app.inject({ method: 'DELETE', url, headers: { 'x-session': OTHER } })).json().error).toBe('no_check');
+    expect((await app.inject({ method: 'DELETE', url, headers: { 'x-session': OTHER } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: `/api/checks/${run.id}/findings/abc/decision`, headers: h })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'DELETE', url: '/api/checks/nope/findings/1/decision', headers: h })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(401);
+    const next = await app.inject({ method: 'POST', url, headers: h, payload: { verdict: 'dismissed' } });
+    expect((next.json() as CheckRun).findings[0]?.decision).toMatchObject({ verdict: 'dismissed' });
+  });
+
   it('drafts, saves and lists an issue', async () => {
     const run = (await postCheck(app)).json() as CheckRun;
     const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'hi' } });

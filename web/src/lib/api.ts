@@ -58,6 +58,13 @@ export const api = {
   run: (id: string) => call<CheckRun>(`/api/checks/${encodeURIComponent(id)}`),
   decide: (id: string, n: number, verdict: Decision['verdict'], note?: string) =>
     call<CheckRun>(`/api/checks/${encodeURIComponent(id)}/findings/${n}/decision`, json({ verdict, ...(note ? { note } : {}) })),
+  undoDecision: (id: string, n: number) => call<CheckRun>(`/api/checks/${encodeURIComponent(id)}/findings/${n}/decision`, { method: 'DELETE' }),
+  photoCheck(meta: { projectId: string; anchorId?: string; scope?: string; storey?: number | 'all'; horizontalFovDeg?: number }, photo: Blob, signal?: AbortSignal) {
+    const form = new FormData();
+    form.set('meta', JSON.stringify(meta));
+    form.set('photo', photo, 'photo.jpg');
+    return call<{ run: CheckRun }>('/api/photo-checks', { method: 'POST', body: form, ...(signal ? { signal } : {}) });
+  },
   draftIssue: (runId: string, n: number, language: string) =>
     call<{ draft: IssueFields; by: 'model' | 'template'; model: string; language: string }>('/api/issues/draft', json({ runId, n, language })),
   saveIssue: (body: IssueFields & { runId: string; n: number; language: string; assignee?: string }) => call<Issue>('/api/issues', json(body)),

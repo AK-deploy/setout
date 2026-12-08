@@ -249,6 +249,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return run;
   });
 
+  app.delete<{ Params: { id: string; n: string } }>('/api/checks/:id/findings/:n/decision', async (req) => {
+    const session = sessionOf(req);
+    const n = Number(req.params.n);
+    if (!Number.isInteger(n)) throw new HttpError(400, 'bad_request', 'The finding number is not valid.');
+    const run = await store.clearDecision(session, req.params.id, n).catch(() => undefined);
+    if (!run) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
+    return run;
+  });
+
   app.post('/api/issues/draft', async (req) => {
     const session = sessionOf(req);
     const body = IssueDraftRequestSchema.parse(req.body);
