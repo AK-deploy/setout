@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { FrameSpecSchema } from '../api.js';
+import { floorSheetAnchors } from '../anchors.js';
 import type { FrameSpec } from '../frame.js';
+import { frameGrids, frameLevels, generateFrame } from '../frame.js';
 import type { Equipment, FloorSheetPlacement } from '../equipment.js';
-import { EquipmentError, EquipmentSchema, FloorSheetPlacementSchema, validateEquipment } from '../equipment.js';
+import { EquipmentError, EquipmentSchema, FloorSheetPlacementSchema, equipmentElements, validateEquipment } from '../equipment.js';
+import type { Project } from '../types.js';
 import type { BuyerRecords, RecordProblem } from '../records.js';
 import { BuyerRecordsSchema, validateRecords } from '../records.js';
 
@@ -80,4 +83,28 @@ export function parseJobFile(input: unknown): { ok: true; job: JobFile } | { ok:
     throw error;
   }
   return { ok: true, job };
+}
+
+/**
+ * The job as a project: the frame first, so its numbering in the ID pass does not move, then
+ * the pads and units. A job has no upright sheets and no D1: its anchors are its floor sheets.
+ */
+export function jobProject(job: JobFile): Project {
+  validateEquipment(job.spec, job.equipment);
+  const { gridX, gridZ } = frameGrids(job.spec);
+  const storeys = job.spec.storeyHeights.length;
+  const summary = `${job.sample ? 'Sample job. ' : ''}G+${storeys - 1} RCC frame, ${job.spec.baysX.length} × ${job.spec.baysZ.length} bays. ${job.equipment.pads.length} pads and ${job.equipment.units.length} planned units.`;
+  return {
+    id: job.id,
+    name: job.name,
+    place: job.place,
+    summary,
+    gridX,
+    gridZ,
+    levels: frameLevels(job.spec),
+    elements: [...generateFrame(job.spec), ...equipmentElements(job.spec, job.equipment)],
+    anchors: floorSheetAnchors(job.spec, job.equipment, job.floorSheets),
+    equipment: job.equipment,
+    sample: job.sample,
+  };
 }
