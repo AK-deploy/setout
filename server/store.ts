@@ -43,8 +43,8 @@ export interface Store {
   /** Count one use against a daily cap. False when the cap is already reached. */
   take(counter: string, day: string, limit: number): Promise<boolean>;
   used(counter: string, day: string): Promise<number>;
-  /** Erase everything a session owns. Returns how many records went. */
-  eraseSession(session: string): Promise<number>;
+  /** Erase everything a session owns. `checks` and `issues` are how many of each went; `erased` is their sum. */
+  eraseSession(session: string): Promise<{ erased: number; checks: number; issues: number }>;
   /** Delete runs, photos and issues older than the cut-off. */
   purge(olderThan: Date): Promise<number>;
 }
@@ -120,11 +120,12 @@ export class MemoryStore implements Store {
     return this.counters.get(`${counter}/${day}`) ?? 0;
   }
   async eraseSession(session: string) {
-    const n = (this.runs.get(session)?.size ?? 0) + (this.issues.get(session)?.length ?? 0);
+    const checks = this.runs.get(session)?.size ?? 0;
+    const issues = this.issues.get(session)?.length ?? 0;
     for (const id of this.runs.get(session)?.keys() ?? []) this.images.delete(`${session}/${id}`);
     this.runs.delete(session);
     this.issues.delete(session);
-    return n;
+    return { erased: checks + issues, checks, issues };
   }
   async purge(olderThan: Date) {
     let n = 0;
@@ -302,13 +303,13 @@ export class FileStore implements Store {
 
   eraseSession(session: string) {
     return this.serial(async () => {
-      let n = 0;
-      for (const kind of ['runs', 'issues']) {
+      const counts = { runs: 0, issues: 0 };
+      for (const kind of ['runs', 'issues'] as const) {
         const dir = this.dir(kind, session);
-        n += (await this.list(dir)).filter((f) => f.endsWith('.json')).length;
+        counts[kind] = (await this.list(dir)).filter((f) => f.endsWith('.json')).length;
         await rm(dir, { recursive: true, force: true });
       }
-      return n;
+      return { erased: counts.runs + counts.issues, checks: counts.runs, issues: counts.issues };
     });
   }
 

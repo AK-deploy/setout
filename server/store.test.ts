@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { CheckRun } from '../shared/api.js';
+import type { CheckRun, Issue } from '../shared/api.js';
 import type { Finding } from '../shared/findings.js';
 import { FileStore, MemoryStore, type Store } from './store.js';
 
@@ -22,9 +22,9 @@ function finding(n: number): Finding {
   } as unknown as Finding;
 }
 
-function run(): CheckRun {
+function run(id = 'run1'): CheckRun {
   return {
-    id: 'run1',
+    id,
     createdAt: '2026-12-09T00:00:00.000Z',
     projectId: 'demo',
     projectName: 'Demo',
@@ -123,4 +123,29 @@ describe.each(stores)('clearDecision, $name', ({ make, name }) => {
       expect((await readdir(runs)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
     });
   }
+});
+
+describe.each(stores)('eraseSession, $name', ({ make }) => {
+  const issue = { id: 'i1', createdAt: '2026-12-09T00:00:00.000Z', runId: 'run1', n: 1, title: 't' } as unknown as Issue;
+
+  it('says how many checks and issues went, and a second erase gives zeros', async () => {
+    const { store } = await make();
+    await store.saveRun('s1', run('run1'), images);
+    await store.saveRun('s1', run('run2'), images);
+    await store.saveIssue('s1', issue);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 3, checks: 2, issues: 1 });
+    expect(await store.listRuns('s1')).toEqual([]);
+    expect(await store.listIssues('s1')).toEqual([]);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 0, checks: 0, issues: 0 });
+  });
+
+  it("leaves another session's data untouched", async () => {
+    const { store } = await make();
+    await store.saveRun('s1', run('run1'), images);
+    await store.saveRun('s2', run('run1'), images);
+    await store.saveIssue('s2', issue);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 1, checks: 1, issues: 0 });
+    expect(await store.listRuns('s2')).toHaveLength(1);
+    expect(await store.listIssues('s2')).toHaveLength(1);
+  });
 });

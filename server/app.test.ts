@@ -341,8 +341,17 @@ describe('API', () => {
   it('erases a session’s data on request', async () => {
     await postCheck(app);
     const res = await app.inject({ method: 'DELETE', url: '/api/session', headers: { 'x-session': SESSION } });
-    expect(res.json().erased).toBe(1);
+    expect(res.json()).toEqual({ erased: 1, checks: 1, issues: 0 });
     expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(0);
+  });
+
+  it('says how many checks and issues an erase removed', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    await postCheck(app);
+    const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'en' } });
+    await app.inject({ method: 'POST', url: '/api/issues', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'en', ...draft.json().draft } });
+    const res = await app.inject({ method: 'DELETE', url: '/api/session', headers: { 'x-session': SESSION } });
+    expect(res.json()).toEqual({ erased: 3, checks: 2, issues: 1 });
   });
 
   it('runs end to end on the offline stand-in', async () => {

@@ -327,7 +327,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return { ...reply.value, by: reply.by, model: reply.model };
   });
 
-  app.delete('/api/session', async (req) => ({ erased: await store.eraseSession(sessionOf(req)) }));
+  app.delete('/api/session', async (req) => store.eraseSession(sessionOf(req)));
   await app.register(mcpHttp, deps);
 
   await app.register(photoChecks, { config, store, provider, now, checkLimiter });

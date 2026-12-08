@@ -76,7 +76,7 @@ export const api = {
     ),
   ask: (projectId: string, elementId: string, question: string, language: string) =>
     call<Answer & { by: string; model: string }>('/api/ask', json({ projectId, elementId, question, language })),
-  erase: () => call<{ erased: number }>('/api/session', { method: 'DELETE' }),
+  erase: () => call<{ erased: number; checks: number; issues: number }>('/api/session', { method: 'DELETE' }),
   /** A stored picture, fetched with the session header and handed back as an object URL. */
   async image(path: string): Promise<string> {
     const res = await fetch(path, { headers: { 'x-session': sessionId() } });
