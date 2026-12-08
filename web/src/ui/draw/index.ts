@@ -4,3 +4,8 @@ export { PictureFrame } from './PictureFrame';
 export type { PictureFrameProps } from './PictureFrame';
 export { useRunImage } from './useRunImage';
 export type { RunImage } from './useRunImage';
+export { perMetre, ringGrowPx, ringStrokes, placePlates, plateWidth, PLATE_H } from './rings';
+export type { RingItem, RingSource, PlatePlace, PlateOptions } from './rings';
+export { Rings } from './RingLayer';
+export type { RingsProps } from './RingLayer';
+export { AimMark } from './AimMark';

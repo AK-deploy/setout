@@ -1,2 +1,10 @@
 /* Drawn parts: pictures with lines over them. Tokens only, no hex. The .pic ground is foundation's (var(--paper)). */
 .pic--failed { display: grid; place-items: center; background: var(--paper); color: var(--ink); padding: var(--side); }
+
+/* rings, plates and the aim cross: the SVG shapes carry these classes, the colours come from the tokens */
+.pu-ink { stroke: var(--ink); }
+.pu-paper { stroke: var(--paper); }
+.pu-f-ink { fill: var(--ink); }
+.pu-f-paper { fill: var(--paper); }
+.pu-f-pen { fill: var(--pen); }
+.pu-hit { fill: transparent; }
