@@ -7,6 +7,7 @@ export { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGr
 export { FindingBody } from './FindingBody';
 export { ResultPhone } from './ResultPhone';
 export { ResultWide } from './ResultWide';
+export { OpenFinding } from './OpenFinding';
 export { ScorePhone, ScoreTable } from './Scorecard';
 export { footPlan } from './decide';
 export type { Act, FootPlan } from './decide';

@@ -48,3 +48,27 @@
 .wx-score .tbl tr.note li + li { margin-top: 3px; }
 .wx-score .tbl tr.note b { font-weight: 600; }
 .wide.wx .wide-act .q { margin-left: 4px; }
+
+/* the open finding: outcome, confidence and second look on one line, the key plan and the two crops side by side, then the words */
+.wx-find { padding: 4px var(--side) 0; display: flex; flex-direction: column; }
+.wx-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.wx-top .outcome { display: inline-flex; align-items: center; gap: 8px; }
+.wx-top .btn-text { margin-left: auto; }
+.wx-ev { display: flex; align-items: flex-start; gap: 12px; padding-top: 4px; }
+.wx-ev .keyplan { flex: none; display: block; }
+.wide.wx .said { line-height: 1.2; padding-top: 3px; }
+.wide.wx .said-who { display: inline; margin-right: 6px; }
+.wide.wx:lang(hi) .wx-find { line-height: 1.25; }
+
+/* the sentence for a person and the two decisions, at the foot of the right column */
+.wx-act { margin-top: auto; padding: 4px var(--side) 0; }
+.wx-ask { line-height: 1.25; text-wrap: balance; }
+.wx-two { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: stretch; margin-top: 4px; }
+.wide .wx-two .btn { width: auto; min-width: 128px; padding: 2px 16px; }
+.wide.wx:lang(hi) .wx-two .btn { min-height: 44px; }
+.wx-two .q { line-height: 1.2; }
+.wx-two .btn2 { order: 1; }                       /* settled point 4: the outlined decision on the left, the ink one on the right */
+.wx-two .btn { order: 2; }
+.wx-two .q { order: 3; flex: 0 0 100%; }          /* what happens next stands under both */
+.wide .wx-two .btn2 { min-width: 128px; }
+.wx-decided { display: flex; align-items: center; gap: 16px; font-weight: 600; }

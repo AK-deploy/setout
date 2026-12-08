@@ -1,11 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
+import type { Finding } from '../../../../shared/findings';
+import type { Project } from '../../../../shared/types';
 import { useQuery } from '../../lib/router';
 import { useProject } from '../../lib/project';
 import { NotFoundState, Notice, StatePage, useFrame } from '../kit';
 import { FindingPhone } from './FindingPhone';
+import { OpenFinding } from './OpenFinding';
 import type { JustMade } from './just-made';
-import { resultOf } from './model';
+import { resultOf, type ResultView } from './model';
 import { ResultPhone } from './ResultPhone';
 import { ResultWide } from './ResultWide';
 
@@ -36,7 +39,11 @@ export function CheckResult(props: { run: CheckRun; onRun: (run: CheckRun) => vo
   }, [raw]);
 
   if (raw === null) {
-    if (frame === 'wide') return <ResultWide run={run} project={project} view={view} base={base} made={made} notice={notice} />;
+    if (frame === 'wide') {
+      // No finding named: the scorecard stands in its place when there is one, else the worst finding is open.
+      const first = made?.score || view.state === 'no_model' ? undefined : view.need[0];
+      return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={first} onRun={onRun} />;
+    }
     return <ResultPhone run={run} project={project} base={base} made={made} notice={notice} />;
   }
 
@@ -49,6 +56,26 @@ export function CheckResult(props: { run: CheckRun; onRun: (run: CheckRun) => vo
       </StatePage>
     );
   }
-  if (frame === 'wide') return <ResultWide run={run} project={project} view={view} base={base} made={made} notice={notice} open={finding} />;
+  if (frame === 'wide') return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={finding} onRun={onRun} />;
   return <FindingPhone run={run} finding={finding} project={project} view={view} base={base} onRun={onRun} notice={notice} />;
+}
+
+/** The laptop's frame with the open finding and its decisions under the list. */
+function Wide(props: {
+  run: CheckRun;
+  project?: Project;
+  view: ResultView;
+  base: string;
+  made?: JustMade;
+  notice?: ReactNode;
+  open?: Finding;
+  onRun: (run: CheckRun) => void;
+}) {
+  const { run, project, view, base, made, notice, open, onRun } = props;
+  const projectProp = project ? { project } : {};
+  return (
+    <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})}>
+      {open ? <OpenFinding run={run} finding={open} view={view} base={base} onRun={onRun} {...projectProp} /> : null}
+    </ResultWide>
+  );
 }
