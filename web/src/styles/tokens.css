@@ -1,0 +1,24 @@
+/* Setout tokens: five colours with one job each, the type sizes and the spacing. Ported from final/ui/system.css. */
+:root {
+  /* colour: one job each */
+  --paper: #ffffff;      /* ground of every reading surface; light part of a ring */
+  --ink: #111111;        /* text, drawing lines on paper, casing on a picture, the band where a person acts */
+  --ink2: #3a3a3a;       /* words that qualify another word */
+  --pen: #a50e1a;        /* a person must look here */
+  --magenta: #e6007e;    /* the design line on a picture and its swatch, always inside ink */
+
+  --face: "Anek Latin Variable", "Anek Devanagari Variable", sans-serif;
+
+  /* type, phone Latin */
+  --fs-answer: 30px;  --fs-name: 22px;  --fs-body: 19px;  --fs-q: 17px;  --fs-btn: 21px;
+  --lh-head: 1.2;  --lh-label: 1.4;  --lh-run: 1.5;
+
+  /* space */
+  --side: 16px;  --s1: 4px;  --s2: 8px;  --s3: 12px;  --s4: 16px;  --s5: 24px;
+  --touch: 48px;  --btn-h: 64px;  --radius: 8px;
+  --pic-h: 300px;        /* a page may lower it; never above 300 on the phone result */
+
+  color-scheme: light;
+}
+:lang(hi):not(.wide *) { --fs-answer: 32px; --fs-body: 20px; --fs-q: 18px; --lh-head: 1.4; --lh-run: 1.6; }   /* phone Devanagari; not inside .wide, which sets its own */
+.wide, .wide:lang(hi) { font-size: var(--fs-body); --fs-answer: 28px; --fs-name: 20px; --fs-body: 17px; --fs-q: 16px; --fs-btn: 17px; --side: 24px; --btn-h: 48px; }
