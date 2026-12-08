@@ -3,7 +3,6 @@ import { useT } from '../lib/i18n';
 import { Link, useRoute } from '../lib/router';
 import { BrandMark } from './BrandMark';
 import { SegmentedControl } from './SegmentedControl';
-import { SunSwitch } from './SunSwitch';
 
 /**
  * Top bar (docs/DESIGN.md 4.13): 56 px on a phone and 64 px on a laptop, card ground, 2 px ink rule below. On a phone
@@ -38,7 +37,6 @@ export function TopBar() {
         </Link>
       </nav>
       <div className="topbar-tools">
-        <SunSwitch />
         <SegmentedControl
           className="lang"
           size="toggle"

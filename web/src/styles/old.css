@@ -5207,94 +5207,11 @@ input[aria-invalid='true'] {
   }
 }
 
-/* Sun mode (K33, docs/DESIGN.md 6.9). `data-contrast="high"` on <html>, set only by the Sun switch. It overrides token
-   values and nothing else, with the same names: paper and card become white, ink-2 and ink-3 become ink, rule and edge
-   collapse into one ink value, control edges are 3 px, and the status tints go: a status is a white ground, a 2 px
-   border in its own ink and the word. Every other rule reads these tokens, so no component has a Sun rule of its own. */
-:root[data-contrast='high'] {
-  --paper: var(--white);
-  --card: var(--white);
-  --ink-2: var(--ink);
-  --ink-3: var(--ink);
-  --rule: var(--ink);
-  --edge: var(--ink);
-  --ok-bg: var(--white);
-  --bad-bg: var(--white);
-  --warn-bg: var(--white);
-  --diff-bg: var(--white);
-  --unsure-bg: var(--white);
-  --w-2e: 3px solid var(--edge);
-}
-:root[data-contrast='high'] body {
-  font-weight: 500;
-}
-:root[data-contrast='high'] body:lang(hi),
-:root[data-contrast='high'] body:lang(mr) {
-  font-weight: 600;
-}
-
-/* The Sun switch in the top bar: a 48 px toggle, the sun glyph over the word on a phone and beside it on a laptop. Pressed
-   is drawn like a selected segment, an ink fill and a triangle at the bottom edge, so it survives greyscale. */
 .topbar-tools {
   grid-area: lang;
   display: flex;
   align-items: center;
   gap: var(--s-2);
-}
-.sun-switch {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  min-width: 56px;
-  min-height: var(--target);
-  margin: 0;
-  padding: 2px 6px 10px;
-  border: var(--w-2);
-  border-radius: var(--r-4);
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background-color var(--dur-1), transform var(--dur-1);
-}
-.sun-switch .glyph {
-  flex: none;
-}
-.sun-word {
-  display: block;
-}
-@media (hover: hover) {
-  .sun-switch:hover {
-    background: var(--paper-2);
-  }
-}
-.sun-switch:active {
-  background: var(--paper-2);
-  transform: translateY(1px);
-}
-.sun-switch[aria-pressed='true'],
-.sun-switch[aria-pressed='true']:hover,
-.sun-switch[aria-pressed='true']:active {
-  background: var(--ink);
-  color: var(--white);
-}
-.sun-switch[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 0;
-  height: 0;
-  margin-left: -5px;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-bottom: 7px solid var(--card);
 }
 @media (max-width: 380px) {
   .topbar-tools {
@@ -5307,35 +5224,6 @@ input[aria-invalid='true'] {
 @media (min-width: 641px) {
   .topbar-tools {
     gap: var(--s-3);
-  }
-  .sun-switch {
-    flex-direction: row;
-    gap: var(--s-2);
-    padding: 0 12px 6px;
-    font-size: var(--fs-body);
-  }
-}
-
-/* The suggestion `prefers-contrast: more` shows. A ruled strip under the bar with two 48 px buttons. It never switches
-   the mode and it stays until the person answers. */
-.sun-hint {
-  padding: var(--s-3) var(--gutter);
-  border-bottom: var(--w-2);
-  background: var(--paper-2);
-  color: var(--ink);
-}
-.sun-hint p {
-  max-width: 62ch;
-  margin: 0 0 var(--s-3);
-}
-.sun-hint-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-@media (max-width: 640px) {
-  .sun-hint-actions .btn {
-    flex: 1 1 100%;
   }
 }
 

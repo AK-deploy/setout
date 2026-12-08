@@ -1,10 +1,8 @@
 import { Suspense, lazy } from 'react';
 import { useT } from './lib/i18n';
 import { Link, useRoute } from './lib/router';
-import './lib/sun';
 import { Footer } from './ui/Footer';
 import { Home } from './ui/Home';
-import { SunHint } from './ui/SunSwitch';
 import { LoadingSheet } from './ui/States';
 import { TopBar } from './ui/TopBar';
 
@@ -69,7 +67,6 @@ export function App() {
         {t('Skip to content', 'सीधे सामग्री पर जाएँ')}
       </a>
       <TopBar />
-      <SunHint />
       <div id="main">
         <Suspense
           fallback={
