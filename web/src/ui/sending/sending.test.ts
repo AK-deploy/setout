@@ -1,11 +1,14 @@
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MESSAGE_WORDS, limitsLine, simulatedLine } from '../../../../shared/messages';
+import type { CheckRun } from '../../../../shared/api';
+import type { Finding } from '../../../../shared/findings';
+import { MESSAGE_WORDS, issueMessage, limitsLine, messageDate, simulatedLine } from '../../../../shared/messages';
 import { WORDS } from '../../../../shared/words';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { SEVERITY_SENTENCE, STATUS_HI } from '../status-words';
 import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy } from './Draft';
+import { IssuePage, composeIssue, type IssueReply } from './IssuePage';
 import { checkSending, reportAsked, sendingLinks } from './links';
 import { markSent, recordOpened, sentRecord } from './sent';
 import { clockOf, localDay } from './when';
@@ -188,5 +191,189 @@ describe('send and copy', () => {
     expect(markup).toContain('<p class="sd-live" aria-live="polite"></p>');
     expect(markup).not.toContain('Sent');
     expect(markup).not.toContain('Copied');
+  });
+});
+
+const F19: Finding = {
+  n: 19,
+  elementId: 'B3',
+  kind: 'column',
+  label: 'Column B3 · second floor',
+  status: 'missing',
+  confidence: 0.96,
+  note: '',
+  severity: 'high',
+  why: '',
+  reference: 'IS 456:2000 (plain and reinforced concrete); IS 13920:2016 (ductile detailing)',
+  secondLook: 'agreed',
+  decision: { verdict: 'confirmed', at: new Date(2026, 11, 8, 15, 41).toISOString() },
+};
+const F68: Finding = {
+  n: 68,
+  elementId: 'C2',
+  kind: 'chajja',
+  label: 'Chajja over window C2-C3 · ground floor',
+  status: 'missing',
+  confidence: 0.9,
+  note: '',
+  severity: 'medium',
+  why: '',
+  reference: '',
+  secondLook: 'agreed',
+};
+const RUN = {
+  id: 'k3f9a2c71d0e4b86a5c1',
+  createdAt: '2026-12-08T06:00:00.000Z',
+  projectId: 'shanti-a',
+  projectName: 'Shanti Residency · Block A',
+  anchorId: 'P1',
+  source: 'virtual',
+  mode: 'live',
+  findings: [F19, F68],
+} as unknown as CheckRun;
+const REPLY: IssueReply = {
+  draft: {
+    title: 'Column B3, second floor: Not built',
+    location: 'Column B3 · second floor',
+    description: 'A photo check flagged this element as not built.',
+    action: 'Inspect on site today and report to the structural engineer or safety officer before work continues here.',
+  },
+  by: 'template',
+  model: 'none',
+  language: 'en',
+};
+
+const decode = (markup: string) =>
+  markup
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'");
+const messageOf = (markup: string) => decode(/<p class="msg-text sd-text" lang="[^"]*">([\s\S]*?)<\/p>/.exec(markup)?.[1] ?? '');
+const issue = (reply: IssueReply, lang: UiLanguage = 'en', extra: Partial<Parameters<typeof IssuePage>[0]> = {}) =>
+  render(h(IssuePage, { run: RUN, n: 19, place: 'P1 front, left corner', initial: reply, ...extra }), lang);
+
+describe('the text of an issue', () => {
+  it('is the message of messages.md with nine lines', () => {
+    const text = composeIssue(RUN, F19, REPLY, '');
+    expect(text).toBe(
+      issueMessage({
+        language: 'en',
+        project: RUN.projectName,
+        day: localDay(new Date(RUN.createdAt)),
+        finding: F19,
+        title: REPLY.draft.title,
+        seen: REPLY.draft.description,
+        action: REPLY.draft.action,
+        assignee: '',
+        simulated: true,
+        checkId: RUN.id,
+      }),
+    );
+    const lines = text.split('\n');
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toBe('Setout site check. Shanti Residency Block A, ' + messageDate(localDay(new Date(RUN.createdAt)), 'en') + '.');
+    expect(lines[1]).toBe('Column B3, second floor: Not built.');
+    expect(lines[4]).toBe('Confirmed by a person.');
+    expect(lines[6]).toBe('Simulated site, drawn by code, not a photo.');
+    expect(lines[8]).toBe('Check k3f9a2c7');
+  });
+  it('adds the assignee after the to-do line', () => {
+    const lines = composeIssue(RUN, F19, REPLY, 'Ravi').split('\n');
+    expect(lines).toHaveLength(10);
+    expect(lines[6]).toBe(MESSAGE_WORDS.en.assign + 'Ravi');
+  });
+});
+
+describe('the issue page, ready', () => {
+  it('lays out header, top, one message field, who wrote it, two fields and the foot band', () => {
+    const markup = issue(REPLY);
+    const order = ['<div class="phone"', '<header class="hdr"', 'class="sd-top"', 'class="plate">19<', '<h1>Issue for the crew</h1>', 'class="btn-text"', 'class="msg msg--field"', 'class="sd-under"', 'class="sd-fields"', '<select name="crew"', 'name="assign"', '<footer class="foot sd-foot"'];
+    let at = -1;
+    for (const part of order) {
+      const next = markup.indexOf(part, at + 1);
+      expect(next, part).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(markup).toContain('Shanti Residency Block A');
+    expect(markup).toContain('P1 front, left corner');
+    expect(markup).toContain('>Edit<');
+    expect(markup.match(/class="msg msg--field"/g)).toHaveLength(1);
+    expect(markup).toContain('<p class="msg-text sd-text" lang="en">');
+    const text = composeIssue(RUN, F19, REPLY, '');
+    expect(messageOf(markup)).toBe(text);
+    expect(markup).toContain('Fixed template, not written by a model.');
+    expect(markup).toContain('placeholder="Optional"');
+    const href = /<a [^>]*href="([^"]*)"/.exec(markup.slice(markup.indexOf('<footer')))?.[1] ?? '';
+    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(text);
+  });
+  it('marks a cannot-judge finding with the dashed plate', () => {
+    const run = { ...RUN, findings: [{ ...F19, status: 'cannot_judge' as const }, F68] } as CheckRun;
+    expect(render(h(IssuePage, { run, n: 19, initial: REPLY }))).toContain('plate plate--cannot');
+  });
+});
+
+describe('the interface follows the page, the message the crew', () => {
+  it('reads the page in Hindi and the message in English', () => {
+    const markup = issue(REPLY, 'hi');
+    for (const word of ['क्रू के लिए इश्यू', 'एडिट करें', 'क्रू की भाषा', 'किसे सौंपें', 'ज़रूरी नहीं', 'WhatsApp पर भेजें', 'कॉपी करें']) expect(markup).toContain(word);
+    expect(markup).toContain('<p class="msg-text sd-text" lang="en">');
+    expect(messageOf(markup)).toBe(composeIssue(RUN, F19, REPLY, ''));
+  });
+  it('reads the message in Hindi on an English page', () => {
+    const reply: IssueReply = { ...REPLY, language: 'hi', draft: { ...REPLY.draft, title: 'कॉलम B3, दूसरी मंज़िल: नहीं बना' } };
+    const markup = issue(reply, 'en');
+    expect(markup).toContain('<p class="msg-text sd-text" lang="hi">Setout साइट जाँच।');
+    expect(markup).toContain('>Edit<');
+  });
+});
+
+describe('a template in a language with no wording is marked as English', () => {
+  it('marks the template English and the model text in its own language', () => {
+    expect(issue({ ...REPLY, language: 'ta', by: 'template' })).toContain('<p class="msg-text sd-text" lang="en">');
+    expect(issue({ ...REPLY, language: 'ta', by: 'model', model: 'claude-opus-5-5' })).toContain('<p class="msg-text sd-text" lang="ta">');
+  });
+});
+
+describe("a model's draft names the model", () => {
+  it('shows the model id and not the template sentence', () => {
+    const markup = issue({ ...REPLY, by: 'model', model: 'claude-opus-5-5' });
+    expect(markup).toContain('claude-opus-5-5');
+    expect(markup).not.toContain('Fixed template');
+  });
+});
+
+describe('a failed call says why', () => {
+  it('shows the template sentence and the reason', () => {
+    const markup = issue({ ...REPLY, failure: { outcome: 'timeout', message: 'The model did not answer in time.' } });
+    expect(markup).toContain('Fixed template, not written by a model.');
+    expect(markup).toContain('<p lang="en">The model did not answer in time.</p>');
+  });
+});
+
+describe('no picture is claimed', () => {
+  it('has no image or drawing in the message', () => {
+    const markup = issue(REPLY);
+    expect(markup).not.toContain('<img');
+    expect(markup).not.toContain('<svg');
+  });
+});
+
+describe('an unknown finding', () => {
+  it('gives the not-found state and no message', () => {
+    const markup = render(h(IssuePage, { run: RUN, n: 7, initial: REPLY }));
+    expect(markup).toContain('Page not found');
+    expect(markup).not.toContain('class="msg');
+  });
+});
+
+describe('before the draft arrives', () => {
+  it('shows the top, the loading state and the two fields, and no foot band', () => {
+    const markup = render(h(IssuePage, { run: RUN, n: 19 }));
+    expect(markup).toContain('class="sd-top"');
+    expect(markup).not.toContain('btn-text');
+    expect(markup).toContain('class="state"');
+    expect(markup).toContain('<select name="crew"');
+    expect(markup).toContain('name="assign"');
+    expect(markup).not.toContain('<footer');
   });
 });
