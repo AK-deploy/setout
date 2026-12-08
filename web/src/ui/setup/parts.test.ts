@@ -37,6 +37,43 @@ describe('the parts page', () => {
     expect(hi).toContain('सैंपल डेटा');
   });
 
+  it('the drawn parts are on the page', () => {
+    const en = render(createElement(Design), 'en');
+    // The key plan's own section holds the plan at both sizes; the list rows hold the small one again.
+    const plans = en.slice(en.indexOf('pt-plans'), en.indexOf('</section>', en.indexOf('pt-plans')));
+    expect(plans.match(/<svg class="keyplan"/g)).toHaveLength(1);
+    expect(plans.match(/<svg class="keyplan keyplan--small"/g)).toHaveLength(1);
+    expect(en.match(/<svg class="chain"/g)).toHaveLength(2);
+    expect(en).toContain('data-state="closed"');
+    expect(en).toContain('data-state="short"');
+    expect(en).toContain('class="scalebar scalebar--flow');
+    expect(en).toContain('class="swatch"');
+    expect(en).toContain('class="swatch swatch--ring"');
+  });
+
+  it('no check, no made-up picture', () => {
+    const en = render(createElement(Design), 'en');
+    const start = en.indexOf('(the last check of this browser)');
+    expect(start).toBeGreaterThan(0);
+    const section = en.slice(start, en.indexOf('</section>', start));
+    expect(section).toContain('No checks yet');
+    expect(section).not.toContain('pu-plate');
+  });
+
+  it('the live band, the wait, a refused photo and the scorecard are on the page', () => {
+    const en = render(createElement(Design), 'en');
+    for (const part of ['cap-band', 'cap-word', 'cap-pickers', 'cap-prog', 'cap-page', 'rg-score', 'wx-score']) expect(en, part).toContain(part);
+  });
+
+  it('the list says "Second look", and the page shows no confidence number', () => {
+    const en = render(createElement(Design), 'en');
+    expect(en).toMatch(/class="list-head"><span>[^<]*<\/span><span>Second look<\/span>/);
+    expect(en).toContain('Confidence high: seen by eye, two looks agree.');
+    for (const number of ['0.96', '0.93', '0.90']) expect(en, number).not.toContain(number);
+    const hi = render(createElement(Design), 'hi');
+    expect(hi).toContain('दूसरी जाँच');
+  });
+
   it('lets the code table speak for itself', () => {
     for (const f of sampleFindings()) {
       const { why, reference } = assess(f.kind, f.status);
