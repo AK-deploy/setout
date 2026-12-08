@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CheckRun } from '../../../shared/api';
-import { type Box, type Finding, isDeviation, reviewOrder } from '../../../shared/findings';
+import { type Box, type Finding, isDeviation, reviewList, reviewOrder } from '../../../shared/findings';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { IssueDialog } from './IssueDialog';
@@ -9,6 +9,7 @@ import { Provenance } from './Provenance';
 import { NotASurveyRow, StampBox } from './Stamp';
 import { SeverityBox, Status } from './Status';
 import { Confidence, Notice, offsetText } from './bits';
+import { secondLookWords } from './status-words';
 
 /**
  * The findings of one check as ledger rows (docs/DESIGN.md 4.5), the one inverted "For a person" block (4.8) and the
@@ -28,7 +29,7 @@ const SECOND_LOOK: Record<Finding['secondLook'], [string, string] | undefined> =
   none: undefined,
   agreed: ['Two looks agree', 'दोनों जाँच सहमत'],
   cleared: ['Settled on the second look', 'दूसरी जाँच में तय हुआ'],
-  unsure: ['The two looks disagree', 'दोनों जाँच सहमत नहीं'],
+  unsure: ['Two looks disagree', 'दोनों जाँच सहमत नहीं'],
   raised: ['Raised on the second look', 'दूसरी जाँच में मिला'],
 };
 
@@ -111,7 +112,7 @@ const LISTED = 4;
 export function HandoffBlock({ findings, onJump }: { findings: Finding[]; onJump?: (n: number) => void }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
-  const waiting = reviewOrder(findings).filter((f) => f.handoff && !f.decision);
+  const waiting = reviewList(findings).filter((f) => !f.decision);
   const first = waiting[0];
   if (!first?.handoff) return null;
   return (
@@ -208,13 +209,14 @@ export function Findings({ run, onRun, active, onActive, onlyOpen = false }: Pro
   return (
     <div className="findings">
       {error && <Notice tone="error">{error}</Notice>}
-      {shown.length === 0 && <Notice tone="ok">{t('Every numbered element matches the drawing.', 'हर चिह्नित हिस्सा ड्रॉइंग के अनुसार है।')}</Notice>}
+      {shown.length === 0 && <Notice>{t('No difference seen in any numbered element. That is not a sign‑off.', 'किसी भी नंबर वाले हिस्से में कोई अंतर नहीं दिखा। यह मंज़ूरी नहीं है।')}</Notice>}
       <HandoffBlock findings={shown} {...(onActive ? { onJump: onActive } : {})} />
       <ol className="finding-list">
         {shown.map((f) => {
           const offset = offsetText(f, t);
           const actionable = isDeviation(f.status) || f.status === 'cannot_judge';
           const isActive = active === f.n;
+          const looks = secondLookWords(f);
           return (
             <li key={f.n} id={`finding-${f.n}`} className={`finding sev-${f.severity}${isActive ? ' active' : ''} status-${f.status}`}>
               <button type="button" className="finding-head" onClick={() => pick(f.n)} aria-current={isActive || undefined}>
@@ -230,7 +232,11 @@ export function Findings({ run, onRun, active, onActive, onlyOpen = false }: Pro
                 {f.box ? `${whereWords(f.box, t)}, ` : ''}
                 {t('element', 'हिस्सा')} <span className="mono">{f.elementId}</span>
               </Provenance>
-              <TwoLooks look={f.secondLook} />
+              {looks && (
+                <p className="looks">
+                  <span className="looks-word">{t(looks[0], looks[1])}</span>
+                </p>
+              )}
               {f.status !== 'not_assessed' && (
                 <div className="finding-meter">
                   <Confidence value={f.confidence} />
@@ -248,7 +254,7 @@ export function Findings({ run, onRun, active, onActive, onlyOpen = false }: Pro
               )}
               {f.decision ? (
                 <p className={`decided ${f.decision.verdict}`}>
-                  <span className="decided-word">{f.decision.verdict === 'confirmed' ? t('Confirmed by you', 'आपने पुष्टि की') : t('Dismissed as a false alarm', 'ग़लत चेतावनी मानकर हटाया')}</span>{' '}
+                  <span className="decided-word">{f.decision.verdict === 'confirmed' ? t('Confirmed in this browser', 'इस ब्राउज़र से पुष्टि हुई') : t('False alarm, off the day report', 'ग़लत चेतावनी, रिपोर्ट से बाहर')}</span>{' '}
                   <span className="mono">{new Date(f.decision.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 </p>
               ) : null}
@@ -271,7 +277,7 @@ export function Findings({ run, onRun, active, onActive, onlyOpen = false }: Pro
       </ol>
       {onlyOpen && passed > 0 && (
         <button type="button" className="btn ghost show-matches" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-          {showAll ? t('Hide the elements that match', 'मेल खाने वाले हिस्से छिपाएँ') : t(`Show ${passed} that match the drawing`, `ड्रॉइंग से मेल खाने वाले ${passed} दिखाएँ`)}
+          {showAll ? t('Hide them', 'इन्हें छिपाएँ') : t(`Show the ${passed} with no difference seen`, `बिना अंतर वाले ${passed} दिखाएँ`)}
         </button>
       )}
       <StampBox className="not-a-survey">

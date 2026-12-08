@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { CheckRun, Issue } from '../../../shared/api';
-import { CONFIDENCE, type Finding, confidenceBand, confidenceText } from '../../../shared/findings';
+import { BRAND } from '../../../shared/brand';
+import { type Finding, confidenceBand, countFindings } from '../../../shared/findings';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { Link } from '../lib/router';
@@ -17,6 +18,7 @@ import { NotASurveyRow, SimulatedRow, StampBox, StandInResultRow } from './Stamp
 import { type StatusKind, StatusGlyph } from './Status';
 import { Disclosure, Panel, Section } from './Surface';
 import { Provenance } from './Provenance';
+import { CONFIDENCE_BAND_TEXT } from './status-words';
 import { Notice, SeverityChip, copyText, whatsappLink } from './bits';
 
 const SOURCE: Record<CheckRun['source'], [string, string]> = {
@@ -60,9 +62,10 @@ function FactGlyph({ kind }: { kind: FactKind }) {
   );
 }
 
-/** What a person still has to look at in one check: findings with an ask and no decision yet. */
+/** What a person still has to look at in one check: the findings that need a person and carry no decision yet. */
 function forAPerson(run: CheckRun): number {
-  return run.findings.filter((f) => f.handoff && !f.decision).length;
+  const c = countFindings(run.findings);
+  return c.needPerson - c.decided;
 }
 
 function Chevron() {
@@ -83,7 +86,7 @@ function Tally({ run }: { run: CheckRun }) {
     { kind: 'missing', n: by('missing'), text: t('not built', 'नहीं बना') },
     { kind: 'shifted', n: by('shifted'), text: t('out of position', 'जगह से हटा') },
     { kind: 'different', n: differs, text: differs === 1 ? t('differs', 'अलग') : t('differ', 'अलग') },
-    { kind: 'cannot_judge', n: by('cannot_judge'), text: t('can’t judge', 'तय नहीं') },
+    { kind: 'cannot_judge', n: by('cannot_judge'), text: t('cannot judge', 'तय नहीं हो सका') },
     { kind: 'person', n: person, text: t('for a person', 'इंसान के लिए') },
   ];
   const shown = rows.filter((r) => r.n > 0);
@@ -92,7 +95,7 @@ function Tally({ run }: { run: CheckRun }) {
       <span className="tally">
         <span className="tally-item quiet">
           <StatusGlyph kind="as_designed" />
-          <span>{t(`All ${run.findings.length} match the drawing`, `सभी ${run.findings.length} ड्रॉइंग से मेल खाते हैं`)}</span>
+          <span>{t(`All ${run.findings.length} show no difference`, `सभी ${run.findings.length} में कोई अंतर नहीं दिखा`)}</span>
         </span>
       </span>
     );
@@ -292,10 +295,12 @@ export function Checks() {
                         </span>
                         <span className="ledger-when">
                           {when(run.createdAt)}, {t(...SOURCE[run.source])}
-                          {run.mode === 'standin' && <span className="tag-sample">{t('Offline stand-in', 'ऑफ़लाइन नमूना')}</span>}
+                          {run.mode === 'standin' && <span className="tag-sample">{t('No model: nothing was checked.', 'मॉडल नहीं: कुछ जाँचा नहीं गया।')}</span>}
                         </span>
-                        <Tally run={run} />
-                        <span className={`ledger-state${c.needDecision > 0 ? ' need' : ''}`}>{c.needDecision > 0 ? t(`${c.needDecision} to decide`, `${c.needDecision} पर फ़ैसला बाक़ी`) : t('All reviewed', 'सबकी समीक्षा हो चुकी')}</span>
+                        {run.mode !== 'standin' && <Tally run={run} />}
+                        {run.mode !== 'standin' && (
+                          <span className={`ledger-state${c.needDecision > 0 ? ' need' : ''}`}>{c.needDecision > 0 ? t(`${c.needDecision} to decide`, `${c.needDecision} पर फ़ैसला बाक़ी`) : t('All reviewed', 'सबकी समीक्षा हो चुकी')}</span>
+                        )}
                       </span>
                       <span className="ledger-chevron" aria-hidden="true">
                         <Chevron />
@@ -348,7 +353,7 @@ export function FactsPanel({ run }: { run: CheckRun }) {
   const agree = run.findings.filter((f) => f.secondLook === 'agreed').length;
   const disagree = run.findings.filter((f) => f.secondLook === 'unsure').length;
   const bands = (['high', 'medium', 'low'] as const).map((b) => ({ b, n: run.findings.filter((f) => f.status !== 'not_assessed' && confidenceBand(f.confidence) === b).length }));
-  const word = (b: 'high' | 'medium' | 'low') => confidenceText(b === 'high' ? CONFIDENCE.high : b === 'medium' ? CONFIDENCE.medium : 0).split(' · ')[0];
+  const word = (b: 'high' | 'medium' | 'low') => t(CONFIDENCE_BAND_TEXT[b][0], CONFIDENCE_BAND_TEXT[b][1]);
   return (
     <Panel className="facts-panel">
       <h2 className="facts-title">{t('This check in numbers', 'इस जाँच के आँकड़े')}</h2>
@@ -356,7 +361,7 @@ export function FactsPanel({ run }: { run: CheckRun }) {
         <Fact kind="elements" label={t('Elements checked', 'जाँचे गए हिस्से')}>
           <span className="mono">{c.total}</span>
         </Fact>
-        <Fact kind="as_designed" label={t('Matched', 'मेल खाए')}>
+        <Fact kind="as_designed" label={t('No difference', 'अंतर नहीं')}>
           <span className="mono">{c.matched}</span>
         </Fact>
       </dl>
@@ -364,7 +369,7 @@ export function FactsPanel({ run }: { run: CheckRun }) {
         <Fact kind="different" label={t('Differences', 'अंतर')}>
           <span className="mono">{c.flagged}</span>
         </Fact>
-        <Fact kind="cannot_judge" label={t('Can’t judge', 'तय नहीं')}>
+        <Fact kind="cannot_judge" label={t('Cannot judge', 'तय नहीं हो सका')}>
           <span className="mono">{c.unsure}</span>
         </Fact>
         <Fact kind="person" label={t('For a person', 'इंसान के लिए')}>
@@ -375,7 +380,7 @@ export function FactsPanel({ run }: { run: CheckRun }) {
         <Fact kind="looks" label={t('Two looks agree', 'दोनों जाँच सहमत')}>
           <span className="mono">{agree}</span>
         </Fact>
-        <Fact kind="looks" label={t('The two looks disagree', 'दोनों जाँच सहमत नहीं')}>
+        <Fact kind="looks" label={t('Two looks disagree', 'दोनों जाँच सहमत नहीं')}>
           <span className="mono">{disagree}</span>
         </Fact>
         <Fact kind="band" label={t('Confidence band', 'भरोसे का स्तर')}>
@@ -422,7 +427,7 @@ function DecisionLog({ run }: { run: CheckRun }) {
               <span className="decision-label">{f.label}</span>
             </a>
             <span className={`decided ${f.decision?.verdict}`}>
-              <span className="decided-word">{f.decision?.verdict === 'confirmed' ? t('Confirmed by you', 'आपने पुष्टि की') : t('Dismissed as a false alarm', 'ग़लत चेतावनी मानकर हटाया')}</span>{' '}
+              <span className="decided-word">{f.decision?.verdict === 'confirmed' ? t('Confirmed in this browser', 'इस ब्राउज़र से पुष्टि हुई') : t('False alarm, off the day report', 'ग़लत चेतावनी, रिपोर्ट से बाहर')}</span>{' '}
               <span className="mono">{f.decision ? new Date(f.decision.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
             </span>
           </li>
@@ -469,7 +474,7 @@ export function CheckPage({ id }: { id: string }) {
 
   return (
     <main className="page check-page">
-      <p className="print-title">{t('Pramaan check report', 'प्रमाण जाँच रिपोर्ट')}</p>
+      <p className="print-title">{t(`${BRAND.name} check report`, `${BRAND.name} जाँच रिपोर्ट`)}</p>
       <header className="page-head">
         <div>
           <p className="fine crumb">

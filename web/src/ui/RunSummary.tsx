@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { CheckRun } from '../../../shared/api';
-import { type Finding, isDeviation, reviewOrder } from '../../../shared/findings';
+import { type Finding, countFindings, reviewList } from '../../../shared/findings';
+import { WORDS } from '../../../shared/words';
 import { useT } from '../lib/i18n';
 import { jumpToFinding } from './Findings';
 import { MarkerDisc } from './Marker';
@@ -12,15 +13,13 @@ import { useStatusText } from './status-words';
 import { rupees } from './bits';
 
 export function counts(run: CheckRun) {
-  const flagged = run.findings.filter((f) => isDeviation(f.status));
-  const unsure = run.findings.filter((f) => f.status === 'cannot_judge' || f.status === 'not_assessed');
-  const needDecision = [...flagged, ...unsure.filter((f) => f.status === 'cannot_judge')].filter((f) => !f.decision).length;
-  return { total: run.findings.length, matched: run.findings.filter((f) => f.status === 'as_designed').length, flagged: flagged.length, unsure: unsure.length, needDecision };
+  const c = countFindings(run.findings);
+  return { total: c.total, matched: c.noDifference, flagged: c.differ, unsure: c.cannotJudge, needDecision: c.needPerson - c.decided, notAssessed: c.notAssessed };
 }
 
-/** What still needs a look: anything that is not a clean match, and a match the model was barely sure of, until a person decides. */
+/** What still needs a look: the findings that need a person, until a person decides. */
 function toLookAt(run: CheckRun): Finding[] {
-  return reviewOrder(run.findings).filter((f) => (f.status !== 'as_designed' || f.handoff) && !f.decision);
+  return reviewList(run.findings).filter((f) => !f.decision);
 }
 
 /**
@@ -38,13 +37,13 @@ export function SummaryBlock({ run, onJump, links = true }: { run: CheckRun; onJ
   const statusText = useStatusText();
   const ref = useRef<HTMLDivElement>(null);
   const items = toLookAt(run);
-  const anyOpen = run.findings.some((f) => f.status !== 'as_designed');
+  const anyOpen = countFindings(run.findings).needPerson > 0;
   const heading =
     items.length > 0
       ? t(`${items.length} to look at`, `${items.length} को देखना है`)
       : anyOpen
         ? t('Every finding has a decision', 'हर नतीजे पर निर्णय हो चुका है')
-        : t('No differences found in what was checked', 'जो जाँचा गया उसमें कोई अंतर नहीं मिला');
+        : t('No difference seen in what was checked. That is not a sign‑off.', 'जो जाँचा गया उसमें कोई अंतर नहीं दिखा। यह मंज़ूरी नहीं है।');
 
   useEffect(() => {
     ref.current?.focus();
@@ -114,26 +113,27 @@ function Cell({ kind, label, unit, value, children }: { kind: StatusKind | 'pers
 
 /**
  * The stat strip (docs/DESIGN.md 4.10): four cells in one shared 2 px ink border. The first is a pair read as one
- * number, `6 of 9`, with the line `match the drawing`; the others are single counts. 2 by 2 at 360 px. A zero is
+ * number, `6 of 9`, with the line `show no difference`; the others are single counts. 2 by 2 at 360 px. A zero is
  * shown as 0 with an empty-outline glyph, never hidden. A provenance line says what was compared, with a Sample tag
  * when the pictures are simulated.
  */
 export function StatStrip({ run }: { run: CheckRun }) {
-  const { t, lang } = useT();
+  const { t, lang, w } = useT();
   const c = counts(run);
   const simulated = run.source === 'virtual';
   return (
     <div className="stats-wrap">
       <dl className="stats">
-        <Cell kind="as_designed" label={t('Match', 'सही')} unit={t('match the drawing', 'ड्रॉइंग से मेल खाते हैं')} value={c.matched}>
+        <Cell kind="as_designed" label={t('No difference', 'अंतर नहीं')} unit={t('show no difference', 'में कोई अंतर नहीं दिखा')} value={c.matched}>
           {lang === 'hi' ? <span className="stat-of">{`${c.total} में से `}</span> : null}
           <span className="stat-num">{c.matched}</span>
           {lang === 'hi' ? null : <span className="stat-of">{` of ${c.total}`}</span>}
         </Cell>
         <Cell kind="different" label={t('Differ', 'अलग')} unit={t('differ from the drawing', 'ड्रॉइंग से अलग')} value={c.flagged} />
-        <Cell kind="cannot_judge" label={t('Can’t judge', 'तय नहीं')} unit={t('from this photo', 'इस फ़ोटो से')} value={c.unsure} />
+        <Cell kind="cannot_judge" label={t('Cannot judge', 'तय नहीं हो सका')} unit={t('from this photo', 'इस फ़ोटो से')} value={c.unsure} />
         <Cell kind="person" label={t('Need a person', 'इंसान की ज़रूरत')} unit={t('to confirm on site', 'साइट पर पुष्टि के लिए')} value={c.needDecision} />
       </dl>
+      {c.notAssessed > 0 && <p className="fine">{w(WORDS.notAssessed, { n: c.notAssessed })}</p>}
       <div className="stats-prov">
         <Provenance label={t('Compared', 'मिलान किया')}>
           {simulated ? t('the simulated site view with the drawing from the same spot', 'नक़ली साइट के दृश्य को उसी जगह के ड्रॉइंग से') : t('the site photo with the drawing from the same spot', 'साइट की फ़ोटो को उसी जगह के ड्रॉइंग से')}
