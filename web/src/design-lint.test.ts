@@ -518,7 +518,7 @@ describe('components', () => {
   /** The one file that may name colours: the kit's colours module. */
   const COLOUR_MODULE = 'web/src/ui/kit/colours.ts';
   /** The old files that still hold a hex colour. Never grown; a file leaves it when it is clean. */
-  const HEX_BASELINE = new Set(['web/src/ui/bits.tsx', 'web/src/ui/ModelView.tsx']);
+  const HEX_BASELINE = new Set(['web/src/ui/bits.tsx']);
   const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_])|\brgba?\(/;
 
   it('writes no colour in a component', () => {

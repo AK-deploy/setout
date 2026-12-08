@@ -2,22 +2,17 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { BuildingElement, Project } from '../../../shared/types';
-import { buildElements, designLights, designMaterials, disposeTree, gridLines } from '../scene/build';
-import { type LayerId, layerOf } from '../../../shared/scene/palette';
+import { type PaperModel, paperModel, tokenColours } from '../scene/lines';
 
 interface Props {
   project: Project;
-  /** Layers to draw. All when omitted. */
-  layers?: ReadonlySet<LayerId>;
-  /** Elements to paint in a given colour, by id: check findings pinned on the model. */
-  paint?: ReadonlyMap<string, string>;
+  /** Which elements are drawn. All when omitted. */
+  shown?: (el: BuildingElement) => boolean;
+  /** The element drawn filled ink. */
   selected?: string | undefined;
   onPick?: (element: BuildingElement | undefined) => void;
-  autoRotate?: boolean;
-  /** Called when the person grabs the model, which stops the turning, so a pause control can follow it. */
-  onAutoRotateStop?: () => void;
   /** Shown instead of the model when this browser has no WebGL. */
-  unsupported?: string;
+  unsupported: string;
   label: string;
 }
 
@@ -26,31 +21,12 @@ const HIT_PX = 48;
 /** Parts that sit against a column. A tap that lands on one of these is meant for it, not for the column behind it. */
 const FRAME_KINDS: ReadonlySet<string> = new Set(['beam', 'plinth_beam', 'slab', 'chajja']);
 
-/** An orbiting view of the design model. Drag to turn, pinch or scroll to zoom, tap an element. */
-export function ModelView({
-  project,
-  layers,
-  paint,
-  selected,
-  onPick,
-  autoRotate = false,
-  onAutoRotateStop,
-  unsupported = 'This browser cannot show 3D graphics.',
-  label,
-}: Props) {
+/** The design model drawn plain, as ink lines on paper. Drag to turn, pinch or scroll to zoom, tap an element. */
+export function ModelView({ project, shown, selected, onPick, unsupported, label }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const state = useRef<{
-    root?: THREE.Group;
-    render?: () => void;
-    controls?: OrbitControls;
-    originals: Map<THREE.Mesh, THREE.Material>;
-  }>({ originals: new Map() });
+  const state = useRef<{ model?: PaperModel; render?: () => void }>({});
   const pick = useRef(onPick);
   pick.current = onPick;
-  const stopped = useRef(onAutoRotateStop);
-  stopped.current = onAutoRotateStop;
-  const spin = useRef(autoRotate);
-  spin.current = autoRotate;
   const unsupportedText = useRef(unsupported);
   unsupportedText.current = unsupported;
 
@@ -59,19 +35,19 @@ export function ModelView({
     if (!el) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
       el.textContent = unsupportedText.current;
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     el.appendChild(renderer.domElement);
+    const colours = tokenColours();
+    renderer.setClearColor(colours.paper, 1);
     const scene = new THREE.Scene();
-    scene.add(...designLights());
-    const root = buildElements(project.elements, designMaterials());
-    scene.add(root, gridLines(project.gridX, project.gridZ));
-    state.current.root = root;
-    state.current.originals = new Map();
+    const model = paperModel(project.elements, colours);
+    scene.add(model.object);
+    state.current.model = model;
 
     const w = project.gridX[project.gridX.length - 1] ?? 10;
     const d = project.gridZ[project.gridZ.length - 1] ?? 8;
@@ -85,9 +61,6 @@ export function ModelView({
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
     controls.minDistance = 2;
     controls.maxDistance = span * 6;
-    controls.autoRotate = spin.current;
-    controls.autoRotateSpeed = 0.6;
-    state.current.controls = controls;
 
     let frame = 0;
     let dirty = true;
@@ -100,6 +73,8 @@ export function ModelView({
       const { clientWidth, clientHeight } = el;
       if (clientWidth === 0 || clientHeight === 0) return;
       renderer.setSize(clientWidth, clientHeight, false);
+      const ratio = renderer.getPixelRatio();
+      model.setResolution(clientWidth * ratio, clientHeight * ratio, ratio);
       camera.aspect = clientWidth / clientHeight;
       camera.updateProjectionMatrix();
       dirty = true;
@@ -112,6 +87,7 @@ export function ModelView({
       const moved = controls.update();
       if (dirty || moved) {
         dirty = false;
+        model.update(camera);
         renderer.render(scene, camera);
       }
     };
@@ -122,10 +98,6 @@ export function ModelView({
     const ray = new THREE.Raycaster();
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY };
-      if (controls.autoRotate) {
-        controls.autoRotate = false;
-        stopped.current?.();
-      }
     };
     const onUp = (e: PointerEvent) => {
       if (!down || !pick.current) return;
@@ -133,7 +105,7 @@ export function ModelView({
       const rect = renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects(root.children, true).find((i) => i.object.visible && i.object.parent?.visible);
+      const hit = ray.intersectObjects(model.pickRoot.children, true).find((i) => i.object.visible && i.object.parent?.visible);
       const direct = hit?.object.parent?.userData.element as BuildingElement | undefined;
       // A column is a few pixels wide on a phone. A tap inside a 48 px square around one picks it, as long as nothing
       // of the frame (a beam, a slab) was hit and the column is nearer than what was.
@@ -145,7 +117,7 @@ export function ModelView({
     const columnNear = (x: number, y: number, rect: DOMRect, hitDistance: number | undefined): BuildingElement | undefined => {
       camera.updateMatrixWorld();
       let best: { element: BuildingElement; away: number } | undefined;
-      for (const group of root.children) {
+      for (const group of model.pickRoot.children) {
         const element = group.userData.element as BuildingElement;
         if (element.kind !== 'column' || !group.visible) continue;
         box.setFromObject(group);
@@ -183,49 +155,21 @@ export function ModelView({
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointerup', onUp);
-      for (const m of state.current.originals.keys()) (m.material as THREE.Material).dispose();
-      disposeTree(scene);
+      model.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-      state.current = { originals: new Map() };
+      state.current = {};
     };
   }, [project]);
 
-  // Turning is switched on and off without rebuilding the model.
+  // Which elements are drawn, and the one picked, are applied to the built model without rebuilding it.
   useEffect(() => {
-    const { controls, render } = state.current;
-    if (controls) controls.autoRotate = autoRotate;
+    const { model, render } = state.current;
+    if (!model) return;
+    model.setShown(shown ?? (() => true));
+    model.setSelected(selected);
     render?.();
-  }, [autoRotate, project]);
+  }, [shown, selected, project]);
 
-  // Layers, findings and the selection are applied to the built model without rebuilding it.
-  useEffect(() => {
-    const { root, originals, render } = state.current;
-    if (!root) return;
-    for (const group of root.children) {
-      const element = group.userData.element as BuildingElement;
-      group.visible = !layers || layers.has(layerOf(element.kind));
-      const colour = element.id === selected ? '#111827' : paint?.get(element.id);
-      for (const child of group.children) {
-        const mesh = child as THREE.Mesh;
-        const original = originals.get(mesh);
-        if (colour) {
-          if (!original) originals.set(mesh, mesh.material as THREE.Material);
-          else (mesh.material as THREE.Material).dispose();
-          mesh.material = new THREE.MeshLambertMaterial({
-            color: colour,
-            emissive: colour,
-            emissiveIntensity: element.id === selected ? 0.15 : 0.35,
-          });
-        } else if (original) {
-          (mesh.material as THREE.Material).dispose();
-          mesh.material = original;
-          originals.delete(mesh);
-        }
-      }
-    }
-    render?.();
-  }, [layers, paint, selected, project]);
-
-  return <div ref={host} className="model-view" role="img" aria-label={label} />;
+  return <div ref={host} className="mv-view" role="img" aria-label={label} />;
 }

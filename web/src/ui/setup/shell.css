@@ -39,3 +39,9 @@
 .sh-sec > .q { display: block; margin-bottom: 6px; }
 .sh-kept li { line-height: var(--lh-run); padding: 4px 0; }
 .sh-apart { margin-top: 44px; }
+.mv-view { width: 100%; height: 100%; }
+.mv-view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.sh-panel { padding-bottom: 16px; }
+.sh-nomodel { margin: 8px var(--side); }
+.sh-fig { display: flex; flex-direction: column; }
+.wide .sh-fig { flex: 1; min-height: 0; }
