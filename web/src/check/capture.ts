@@ -3,7 +3,15 @@ import type { BuildingElement, Project } from '../../../shared/types';
 import { buildElements, designLights, designMaterials, gridLines, idMaterials } from '../scene/build';
 import { type ChosenMark, MIN_AREA, type Scope, chooseMarks, convexHull, MIN_VISIBLE } from '../../../shared/check/marks';
 import { readIds } from '../../../shared/check/visible';
+import type { RunView } from '../../../shared/api';
 import { EncodeError } from './problem';
+import { captureView } from './view';
+
+/** A chosen element with its distance from the camera. */
+export interface CapturedMark extends ChosenMark {
+  /** Metres from the camera to the centre of the element, in model metres. */
+  depth: number;
+}
 
 /** What one check is made from: the site photo, the design from the same position, and the elements to judge. */
 export interface Capture {
@@ -11,7 +19,9 @@ export interface Capture {
   height: number;
   photo: HTMLCanvasElement;
   design: HTMLCanvasElement;
-  marks: ChosenMark[];
+  marks: CapturedMark[];
+  /** The camera of this picture, for drawing on it later. Absent when nothing was chosen. */
+  view?: RunView;
   /** Elements in view and in scope that did not fit in this check. */
   leftOut: number;
   /** Elements in scope that are in view but mostly hidden behind others from here. */
@@ -140,23 +150,30 @@ export function capture(options: CaptureOptions): Capture {
   const width = photo.width;
   const height = photo.height;
   camera.updateMatrixWorld();
+  const eye = camera.getWorldPosition(new THREE.Vector3());
+  const forward = camera.getWorldDirection(new THREE.Vector3());
   const seen = designs.see(renderer, camera, width, height);
   const chosen = chooseMarks(designs.project.elements, seen, scope, storey);
   const design = renderToCanvas(renderer, designs.shown, camera, width, height);
-  const marks: ChosenMark[] = chosen.marks.map((m) => {
+  const marks: CapturedMark[] = chosen.marks.map((m) => {
     const corners = projectBox(m.element, camera, width, height);
     // An element with a corner behind the camera has no clean outline: fall back to its visible box.
     const hull = corners
       ? convexHull(corners).map(([x, y]) => [x / width, y / height] as [number, number])
       : ([[m.box[0], m.box[1]], [m.box[2], m.box[1]], [m.box[2], m.box[3]], [m.box[0], m.box[3]]] as [number, number][]);
-    return { ...m, hull };
+    const depth = Math.round(eye.distanceTo(new THREE.Vector3(...m.element.center)) * 1000) / 1000;
+    return { ...m, hull, depth };
   });
   const judgeable = (i: number) => {
     const s = seen.get(i + 1);
     return s !== undefined && s.area >= MIN_AREA && (s.whole === undefined || s.pixels / s.whole >= MIN_VISIBLE);
   };
   const inView = designs.project.elements.filter((_, i) => judgeable(i)).map((e) => e.id);
-  return { width, height, photo, design, marks, leftOut: chosen.leftOut, hidden: chosen.hidden, inView };
+  const view =
+    marks.length > 0
+      ? captureView({ fovDeg: camera.fov, height, eye: [eye.x, eye.y, eye.z], forward: [forward.x, forward.y, forward.z], depths: marks.map((m) => m.depth) })
+      : undefined;
+  return { width, height, photo, design, marks, ...(view ? { view } : {}), leftOut: chosen.leftOut, hidden: chosen.hidden, inView };
 }
 
 export function toJpeg(canvas: HTMLCanvasElement, quality = 0.88): Promise<Blob> {

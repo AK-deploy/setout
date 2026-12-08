@@ -250,7 +250,11 @@ async function startSession(project: Project, anchor: Anchor, video: HTMLVideoEl
       photo.getContext('2d')?.drawImage(video, 0, 0, photo.width, photo.height);
       const shot = camera.clone();
       shot.updateMatrixWorld(true);
-      return { capture: capture({ renderer, designs, camera: shot, photo, scope, storey }), still };
+      const cap = capture({ renderer, designs, camera: shot, photo, scope, storey });
+      // With a desk sheet the scene is in model metres, so `atM` and each depth are model metres,
+      // while `codeDistanceM` is the real distance to the paper.
+      if (cap.view && lastDistance !== undefined) cap.view = { ...cap.view, codeDistanceM: Math.round(lastDistance * 1000) / 1000 };
+      return { capture: cap, still };
     },
   };
 }

@@ -20,7 +20,8 @@ export async function sendCheck(
     ...about,
     width: capture.width,
     height: capture.height,
-    marks: capture.marks.map((m) => ({ n: m.n, elementId: m.element.id, box: m.box, area: m.area, hull: m.hull.map(([x, y]) => [Math.min(2, Math.max(-1, x)), Math.min(2, Math.max(-1, y))] as [number, number]) })),
+    marks: capture.marks.map((m) => ({ n: m.n, elementId: m.element.id, box: m.box, area: m.area, depth: m.depth, hull: m.hull.map(([x, y]) => [Math.min(2, Math.max(-1, x)), Math.min(2, Math.max(-1, y))] as [number, number]) })),
+    ...(capture.view ? { view: capture.view } : {}),
   };
   let run: CheckRun;
   try {
