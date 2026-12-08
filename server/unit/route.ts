@@ -11,6 +11,7 @@ import { MAX_PHOTO_BYTES } from '../photo/check.js';
 import type { RefusalReason } from '../photo/locate.js';
 import type { Store } from '../store.js';
 import { decideProposal, settled, startUnitCheck } from './check.js';
+import { unitCheckView } from './view.js';
 
 /**
  * `POST /api/unit-checks`: the check of one unit from one photograph of a floor sheet lying on a
@@ -30,6 +31,7 @@ import { decideProposal, settled, startUnitCheck } from './check.js';
  *   GET    /api/unit-checks                       the session's checks, newest first
  *   GET    /api/unit-checks/:id                   one check
  *   GET    /api/unit-checks/:id/image/:name       'photo' or 'plate', as image/jpeg
+ *   GET    /api/unit-checks/:id/tool-result       the answer exactly as the tool `check_unit_here` returns it
  *   POST   /api/unit-checks/:id/decision          { verdict: 'confirmed' | 'dismissed', about?: 'answer' | 'drop_off_not_free' }
  *   DELETE /api/unit-checks/:id/decision?about=…  takes the decision off
  */
@@ -215,6 +217,15 @@ export const unitChecks: FastifyPluginAsync<UnitRouteOptions> = async (app, opti
     const bytes = name === 'photo' || name === 'plate' ? await store.getUnitImage(session, id, name) : undefined;
     if (!bytes) return reply.status(404).send({ error: 'no_image', message: 'No such picture.' } satisfies ApiError);
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=3600').send(bytes);
+  });
+
+  // The answer as an agent receives it, for the screen that shows what an agent gets.
+  app.get<{ Params: { id: string } }>('/api/unit-checks/:id/tool-result', async (req, reply) => {
+    const session = sessionOf(req);
+    const stored = await store.getUnitCheck(session, req.params.id);
+    const check = stored ? await settled(deps, session, stored) : undefined;
+    if (!check) return reply.status(404).send(NO_CHECK);
+    return unitCheckView(check, { publicUrl: config.publicUrl });
   });
 
   /** A person's decision on a proposal of a check, or its undoing. A check that is not the session's is not there. */

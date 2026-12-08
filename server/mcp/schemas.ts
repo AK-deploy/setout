@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { DIRECTIONS, FINDING_STATUSES } from '../../shared/findings.js';
+import { MODEL_OUTCOMES } from '../../shared/api.js';
 import { LANGUAGE_CODES } from '../../shared/languages.js';
+import { CANNOT_PLACE_REASONS } from '../../shared/place/place.js';
 import { ELEMENT_KINDS } from '../../shared/types.js';
+import { CANNOT_READ_REASONS, SIDE_ANSWERS, UNIT_OUTCOMES } from '../../shared/unit/types.js';
 
 /**
  * The shape of everything the tools return. Each tool has one schema; the server checks its own
@@ -80,7 +83,33 @@ const DrawingFileSource = z.object({
   bytes: z.number().int(),
 });
 
-export const SourceSchema = z.discriminatedUnion('type', [ProjectRecordSource, DrawingScheduleSource, SitePhotoSource, DesignViewSource, CheckSource, DrawingFileSource]).meta({ id: 'Source' });
+const UnitPhotoSource = z.object({
+  type: z.literal('unit_photo'),
+  check_id: z.string(),
+  image: z.string().describe('The stored photo: a path on this server, or a full URL when the server knows its public address. Fetch it with the session id in an `x-session` header.'),
+  plate_image: z.string().nullable().describe('The plate cut out of the photo, fetched the same way. null when no plate was found.'),
+  sha256: z.string().describe('SHA-256 of the stored photo.'),
+  text: z.string().describe('For a person: the photo this answer rests on.'),
+});
+
+const FloorSheetSource = z.object({
+  type: z.literal('floor_sheet'),
+  project_id: z.string(),
+  anchor_id: z.string().describe('The floor sheet the photo was placed from.'),
+  level: z.number().int(),
+  scale: z.string().describe('The scale the sheet is printed at, 1:50.'),
+  text: z.string().describe('For a person: which sheet this is.'),
+});
+
+const BuyerRecordsSource = z.object({
+  type: z.literal('buyer_records'),
+  sample: z.boolean().describe('true when the records are sample data.'),
+  origin: z.enum(['sample_job', 'inline']).describe('sample_job is the records the server holds for the sample job; inline were sent with the call.'),
+  ids: z.array(z.string()).describe('The order lines, deliveries, submittals and activities the answer cites.'),
+  text: z.string().describe('For a person: the records this answer cites.'),
+});
+
+export const SourceSchema = z.discriminatedUnion('type', [ProjectRecordSource, DrawingScheduleSource, SitePhotoSource, DesignViewSource, CheckSource, DrawingFileSource, UnitPhotoSource, FloorSheetSource, BuyerRecordsSource]).meta({ id: 'Source' });
 export type Source = z.infer<typeof SourceSchema>;
 
 const sources = () => z.array(SourceSchema).describe('The records this rests on.');
@@ -175,6 +204,29 @@ const StatusItemSchema = FindingSchema.extend({
 export type StatusItem = z.infer<typeof StatusItemSchema>;
 
 const language = z.enum(LANGUAGE_CODES);
+
+const PLATE_REASONS = [...CANNOT_READ_REASONS, ...MODEL_OUTCOMES, 'no_model', 'server_error'] as const;
+
+const UnitRefSchema = z.object({
+  tag: z.string(),
+  planned_pad: z.string().nullable(),
+  planned_level: z.number().int().nullable(),
+});
+
+const ProposalSchema = z.object({
+  kind: z.enum(['delivery_issue', 'drop_off_confirmed', 'drop_off_not_free']),
+  delivery: z.string(),
+  issue: z.literal('wrong_location').nullable(),
+  pad: z.string().nullable(),
+  standing_unit: z.string().nullable(),
+  booked_delivery: z.string().nullable(),
+  booked_unit: z.string().nullable(),
+  booked_date: z.string().nullable(),
+  approved: z.boolean(),
+  dismissed: z.boolean(),
+  withdrawn: z.boolean(),
+  same_as_check: z.string().nullable().describe('The earlier check that raised the same proposal. This one only points at it.'),
+});
 
 /**
  * A tool's result. Every tool answers with either its own fields or `error`, and always with
@@ -364,6 +416,92 @@ export const OUTPUTS = {
     confidence_basis: z.string(),
     handoff: HandoffSchema.nullable(),
     notice: z.string().nullable(),
+  }),
+
+  check_unit_here: output({
+    check_id: z.string(),
+    created_at: z.string(),
+    outcome: z.enum([...UNIT_OUTCOMES, ...SIDE_ANSWERS]).nullable().describe('One of the five answers about a unit; model_only or no_planned_pad when the records cannot support one of the five; null when the plate was not assessed or only a pad was asked about.'),
+    outcome_text: z.string().nullable().describe('The outcome in words. null when there is no outcome, or for a side answer.'),
+    sentence: z.string().nullable().describe('The sentence after the outcome. For a plate that was not assessed, the reason; for a pad asked about, where the pad is.'),
+    project: z.string(),
+    sample: z.boolean().describe('true when the records and plates of this project are sample data.'),
+    notice: z.string().nullable().describe('Anything the reader must know before using this answer. Set for the sample job.'),
+    place: z.object({
+      status: z.enum(['placed', 'cannot_place']),
+      pad: z.string().nullable().describe('The planned pad the aim point is on. null when it is on none, or the place could not be stated.'),
+      level: z.number().int().nullable(),
+      room: z.string().nullable(),
+      sheet: z.string().nullable().describe('The floor sheet the place was worked out from.'),
+      reason: z.enum(CANNOT_PLACE_REASONS).nullable().describe('Set when status is cannot_place.'),
+      next_step: z.string().nullable(),
+      margin_m: z.number().nullable().describe('What this photo’s own error model gives, in metres in the room. Not a measured accuracy.'),
+      margin_on_sheet_mm: z.number().nullable().describe('The same margin on the printed sheet, millimetres.'),
+      basis: z.enum(['placed_by_geometry', 'placed_from_photo_before']).nullable(),
+      basis_text: z.string().nullable(),
+      model_calls: z.literal(0).describe('The place is worked out by geometry. No model is asked.'),
+      carried_seconds: z.number().nullable().describe('How old the photo the place was carried from is. null unless the place came from an earlier photo.'),
+    }),
+    plate: z.object({
+      status: z.enum(['read', 'cannot_read', 'not_assessed', 'not_asked', 'reading']),
+      model_text: z.string().nullable().describe('The model text as printed on the plate. Read by a model; compared in code.'),
+      serial_text: z.string().nullable().describe('The serial as printed on the plate. null when the plate carries none.'),
+      box_px: z.array(z.number().int()).length(4).nullable().describe('Left, top, width, height of the plate in the stored photo, pixels.'),
+      reason: z.enum(PLATE_REASONS).nullable().describe('Why the plate is not read: a reason to retake the photo, or the typed outcome of the model call.'),
+      hidden: z.enum(['first', 'last', 'some']).nullable().describe('With characters_hidden: which characters.'),
+      next_step: z.string().nullable(),
+      basis: z.literal('text_matched_exactly').nullable().describe('Set when the plate text was compared with a record.'),
+      basis_text: z.string().nullable(),
+    }),
+    unit: UnitRefSchema.nullable().describe('The unit the plate is the plate of, when the records name one.'),
+    candidates: z.array(UnitRefSchema).describe('Units the plate could be, when the records do not tell them apart.'),
+    compared: z.array(z.object({
+      record: z.literal('order_line'),
+      id: z.string(),
+      unit: z.string().nullable(),
+      field: z.enum(['model', 'serial']),
+      record_text: z.string(),
+      plate_text: z.string(),
+      match: z.boolean(),
+      differs_at: z.number().int().nullable().describe('The first character, counted from 1, at which the two differ.'),
+    })).describe('Every comparison made, character for character.'),
+    nearest: z.array(z.object({
+      id: z.string(),
+      unit: z.string().nullable(),
+      field: z.enum(['model', 'serial']),
+      record_text: z.string(),
+      plate_text: z.string(),
+      differs_at: z.number().int(),
+      text: z.string(),
+    })).describe('For an answer on no order: the nearest order lines and where each differs.'),
+    records: z.object({
+      order_line: z.string().nullable(),
+      submittal: z.string().nullable(),
+      submittal_approved: z.boolean().nullable(),
+      delivery: z.string().nullable(),
+      needed_by: z.string().nullable(),
+    }).nullable().describe('The records of the unit the plate is the plate of.'),
+    planned_here: z.object({
+      unit: z.string(),
+      order_line: z.string().nullable(),
+      delivery: z.string().nullable(),
+      submittal: z.string().nullable(),
+    }).nullable().describe('What the records plan at the pad the aim point is on. null when the pad is free or no pad is stated.'),
+    handoffs: z.array(z.object({
+      to: z.literal('a person'),
+      text: z.string(),
+      proposal: ProposalSchema,
+    })).describe('Proposals for the buyer’s system. Each is a draft: approved is false until a person approves it in the web app. Nothing is sent.'),
+    withdrawn: z.array(z.object({
+      check_id: z.string().describe('The earlier check whose proposal this photo withdraws.'),
+      pad: z.string(),
+      at: z.string(),
+      text: z.string(),
+    })),
+    model: z.string().nullable(),
+    model_calls: count().describe('Calls to a model for this answer: the plate read. The place makes none.'),
+    seconds: z.number().describe('How long this check took on the server.'),
+    cost_inr: z.number().nullable().describe('The estimated cost of the model calls in rupees. null when none is known.'),
   }),
 
   draft_issue: output({

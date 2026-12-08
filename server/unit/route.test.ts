@@ -11,7 +11,9 @@ import { CheckError } from '../check.js';
 import { HourlyLimiter, indiaDay } from '../limits.js';
 import { MemoryStore } from '../store.js';
 import { ScriptedProvider, testConfig } from '../testing.js';
+import { OUTPUTS } from '../mcp/schemas.js';
 import { unitChecks } from './route.js';
+import { unitCheckView } from './view.js';
 import { type TablePhoto, type TablePhotoName, noModel, plateProvider, tablePhoto } from './testing.js';
 
 process.env.NODE_ENV = 'test';
@@ -218,6 +220,33 @@ describe('the pictures of a unit check', () => {
     expect(record.images.plate).toBeUndefined();
     expect((await get(app, `/api/unit-checks/${record.id}/image/photo`)).statusCode).toBe(200);
     expect((await get(app, `/api/unit-checks/${record.id}/image/plate`)).statusCode).toBe(404);
+  });
+});
+
+describe('what an agent receives, over HTTP', () => {
+  it('is the view of the stored record and parses with the schema of the tool', async () => {
+    const { app, store, config } = await build(plateProvider(REPLY_CH02));
+    const record = (await post(app, 'ch02-on-p1')).json<UnitCheck>();
+    const stored = await store.getUnitCheck(SESSION, record.id);
+    expect(stored).toBeDefined();
+
+    const answer = await get(app, `/api/unit-checks/${record.id}/tool-result`);
+    expect(answer.statusCode).toBe(200);
+    const body = answer.json();
+    expect(body).toEqual(JSON.parse(JSON.stringify(unitCheckView(stored as UnitCheck, { publicUrl: config.publicUrl }))));
+    expect(() => OUTPUTS.check_unit_here.result.parse(body)).not.toThrow();
+    expect(body).toMatchObject({ check_id: record.id, outcome: 'right_model_planned_elsewhere', place: { pad: 'P-1', model_calls: 0 }, plate: { status: 'read' } });
+  });
+
+  it('is not there for another session or an unknown check', async () => {
+    const { app } = await build(plateProvider(REPLY_CH02));
+    const record = (await post(app, 'ch02-on-p1')).json<UnitCheck>();
+    for (const [id, session] of [[record.id, OTHER], ['no-such-check', SESSION]] as const) {
+      const refused = await get(app, `/api/unit-checks/${id}/tool-result`, session);
+      expect(refused.statusCode).toBe(404);
+      expect(refused.json()).toEqual({ error: 'no_check', message: 'No check with this id in this browser’s session.' });
+    }
+    expect((await get(app, `/api/unit-checks/${record.id}/tool-result`, null)).statusCode).toBe(401);
   });
 });
 
