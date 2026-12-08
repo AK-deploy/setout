@@ -202,6 +202,15 @@ describe('API', () => {
     expect((await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } })).json().checks).toHaveLength(1);
   });
 
+  it('serves the unit-check routes', async () => {
+    const listed = await app.inject({ url: '/api/unit-checks', headers: { 'x-session': SESSION } });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json()).toEqual({ checks: [] });
+    const bare = await app.inject({ url: '/api/unit-checks' });
+    expect(bare.statusCode).toBe(401);
+    expect(bare.json().error).toBe('no_session');
+  });
+
   it('keeps each session’s checks to itself', async () => {
     const run = (await postCheck(app)).json() as CheckRun;
     const mine = await app.inject({ url: '/api/checks', headers: { 'x-session': SESSION } });
@@ -429,7 +438,7 @@ describe('API', () => {
   async function saveStandInCopy(run: CheckRun, id = 'standin000000001'): Promise<CheckRun> {
     const photo = await store.getImage(SESSION, run.id, 'photo');
     const design = await store.getImage(SESSION, run.id, 'design');
-    const copy: CheckRun = { ...run, id, mode: 'standin', model: 'offline-stand-in', images: { photo: `/api/checks/${id}/image/photo`, design: `/api/checks/${id}/image/design` } };
+    const copy: CheckRun = { ...run, id, mode: 'standin', model: 'none', images: { photo: `/api/checks/${id}/image/photo`, design: `/api/checks/${id}/image/design` } };
     await store.saveRun(SESSION, copy, { photo: photo as Buffer, design: design as Buffer });
     return copy;
   }

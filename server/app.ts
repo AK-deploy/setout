@@ -37,6 +37,7 @@ import { photoChecks } from './photo/route.js';
 import { createProject, loadProject } from './projects.js';
 import { IMAGE_NAME, type Store } from './store.js';
 import { ask, draftIssue, draftReport } from './text.js';
+import { unitChecks } from './unit/route.js';
 
 export interface AppDeps {
   config: Config;
@@ -389,6 +390,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(mcpHttp, deps);
 
   await app.register(photoChecks, { config, store, provider, now, checkLimiter });
+  await app.register(unitChecks, { config, store, provider, now, checkLimiter });
   app.all('/api/*', async () => {
     throw new HttpError(404, 'not_found', 'No such API route.');
   });
