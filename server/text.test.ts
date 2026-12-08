@@ -83,15 +83,31 @@ function fiveMissing() {
 describe('seenSentence', () => {
   it('an issue says flagged, never found', () => {
     expect(seenSentence(finding({ status: 'missing' }))).toBe('A photo check flagged this element as not built.');
-    expect(seenSentence(finding({ status: 'shifted', offsetCm: 40, direction: 'right' }))).toBe(
-      'A photo check flagged this element as out of position, about 40 cm right of its design position, as seen in the photo.',
-    );
     expect(seenSentence(finding({ status: 'different' }))).toBe('A photo check flagged this element as different from the drawing.');
     for (const status of ['missing', 'shifted', 'different', 'cannot_judge', 'not_assessed', 'as_designed'] as const) {
       const f = finding({ status });
       expect(seenSentence(f)).not.toContain('found this element');
       expect(issueTemplate(f).description).not.toContain('found this element');
     }
+  });
+});
+
+describe('no position verdict in an issue', () => {
+  it('gives a stored shifted finding the general sentence, with no offset', () => {
+    const shifted = finding({ status: 'shifted', offsetCm: 40, direction: 'right' });
+    expect(seenSentence(shifted)).toBe('A photo check flagged this element.');
+    for (const language of ['en', 'hi', 'ta']) {
+      const template = issueTemplate(shifted, language);
+      for (const sentence of Object.values(template)) expect(sentence).not.toMatch(/out of position| cm/);
+    }
+  });
+
+  it('passes no offset to the model', async () => {
+    const { provider, tasks } = model(() => issueAnswer);
+    await draftIssue(provider, finding({ status: 'shifted', offsetCm: 40, direction: 'right' }), 'en', signal);
+    await draftReport(provider, [run([own({ status: 'shifted', offsetCm: 40, direction: 'right' })])], options, signal);
+    expect(tasks).toHaveLength(2);
+    for (const task of tasks) expect(task.user).not.toMatch(/offset|40 cm|design position/);
   });
 });
 
@@ -164,7 +180,7 @@ describe('the report template', () => {
     const line = report.deviations.find((l) => l.endsWith('Confirmed by a person.'));
     expect(line).toMatch(/Not built\. Confirmed by a person\.$/);
     expect(confirmed.decision?.verdict).toBe('confirmed');
-    expect(report.progress).toEqual(['No difference seen: 70. That is not a sign‑off.']);
+    expect(report.progress).toEqual(['Seen built: 70. Position and size not checked.']);
     for (const l of [report.headline, ...report.safety, ...report.deviations, ...report.progress, ...report.actions]) {
       expect(l).not.toMatch(/match|\(|as-built/);
     }
@@ -176,16 +192,27 @@ describe('the report template', () => {
     expect(report.headline).toBe('75 एलिमेंट जाँचे गए। 75 में से 5 को इंसान देखे।');
     expect(report.deviations.some((l) => /^कॉलम B\d+, दूसरी मंज़िल: नहीं बना। इंसान ने अभी पुष्टि नहीं की।$/.test(l))).toBe(true);
     expect(findingLine(finding({}), 'hi')).toBe('कॉलम B3, दूसरी मंज़िल: नहीं बना। इंसान ने अभी पुष्टि नहीं की।');
-    expect(report.progress).toEqual(['कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।']);
+    expect(report.progress).toEqual(['बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।']);
     expect(report.actions).toContain('स्ट्रक्चर के अंतर स्ट्रक्चरल इंजीनियर को भेजें और उन बे में अगली ढलाई रोकें।');
     expect(report.actions).toContain('Barricade and make safe every fall hazard listed under Safety before work resumes near it.');
+  });
+
+  it('says "Seen built" of every pass, never "No difference seen", in both languages', () => {
+    const { facts } = fiveMissing();
+    for (const language of ['en', 'hi', 'ta']) {
+      const progress = reportTemplate(facts, language).progress;
+      expect(progress).toHaveLength(1);
+      expect(progress[0]).toBe(language === 'hi' ? 'बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।' : 'Seen built: 70. Position and size not checked.');
+      expect(progress.join(' ')).not.toMatch(/No difference seen|कोई अंतर नहीं दिखा/);
+    }
+    expect(facts.needPerson + facts.notAssessed + facts.noDifference).toBe(facts.elements);
   });
 
   it('gives cannot judge and not assessed their own line', () => {
     const facts = dayFacts([run(hardCase())]);
     expect(reportTemplate(facts).progress[0]).toBe('Cannot judge: 3. Not assessed: 39.');
     const clean = dayFacts([run([own({ status: 'as_designed', confidence: 0.95 })])]);
-    expect(reportTemplate(clean).progress).toEqual(['No difference seen: 1. That is not a sign‑off.']);
+    expect(reportTemplate(clean).progress).toEqual(['Seen built: 1. Position and size not checked.']);
   });
 
   it('for a day with no check is the count line alone', () => {

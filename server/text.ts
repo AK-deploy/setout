@@ -3,6 +3,7 @@ import { IssueFieldsSchema, ReportSchema } from '../shared/api.js';
 import { type Finding, STATUS_LABEL, countFindings, isDeviation, reviewOrder } from '../shared/findings.js';
 import { hasWording, languageName, wordedLanguage } from '../shared/languages.js';
 import { countLine, findingLine, findingTitle, passLine, unsureLine } from '../shared/messages.js';
+import { REPAIRED } from '../shared/repair.js';
 import { KIND_LABEL } from '../shared/severity.js';
 import type { BuildingElement } from '../shared/types.js';
 import { TEXT_SCHEMAS } from './ai/schemas.js';
@@ -28,19 +29,11 @@ export interface Drafted<T> {
 
 const UNUSABLE: ModelFailure = { outcome: 'invalid', message: 'The model’s answer could not be used.' };
 
-function offsetWords(f: Finding): string {
-  if (f.status !== 'shifted' || !f.offsetCm) return '';
-  return `about ${f.offsetCm} cm${f.direction ? ` ${f.direction} of its design position, as seen in the photo` : ' from its design position'}`;
-}
-
 /** What the check saw, as one fixed sentence for each outcome (truth-fixes.md item 4: a check flags, it does not find). English: no other wording exists. */
 export function seenSentence(f: Finding): string {
-  const offset = offsetWords(f);
   switch (f.status) {
     case 'missing':
       return 'A photo check flagged this element as not built.';
-    case 'shifted':
-      return `A photo check flagged this element as out of position${offset ? `, ${offset}` : ''}.`;
     case 'different':
       return 'A photo check flagged this element as different from the drawing.';
     case 'cannot_judge':
@@ -87,7 +80,6 @@ export async function draftIssue(provider: Provider, f: Finding, language: strin
     element: f.label,
     element_type: KIND_LABEL[f.kind],
     finding: STATUS_LABEL[f.status],
-    offset: offsetWords(f) || undefined,
     severity: f.severity,
     why_it_matters: f.why,
     reference: f.reference,
@@ -176,7 +168,7 @@ export function reportTemplate(facts: DayFacts, language = 'en'): Report {
   if (facts.deviations.some((f) => f.severity === 'high')) actions.push(worded(ACT_STRUCTURAL, lang));
   if (facts.deviations.some((f) => f.severity !== 'high')) actions.push(worded(ACT_REMAINING, lang));
   if (facts.unsure) actions.push(worded(`Re-check ${facts.unsure} element${facts.unsure === 1 ? '' : 's'} the photos could not settle, from closer or another angle.`, lang));
-  const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang)].filter((l): l is string => l !== undefined);
+  const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang, REPAIRED)].filter((l): l is string => l !== undefined);
   return {
     headline: countLine(facts.elements, facts.needPerson, lang),
     safety: facts.safety.map((f) => findingLine(f, lang)),
@@ -199,7 +191,6 @@ export async function draftReport(
     element: f.label,
     type: KIND_LABEL[f.kind],
     finding: STATUS_LABEL[f.status],
-    offset: offsetWords(f) || undefined,
     severity: f.severity,
     review: f.decision?.verdict ?? 'not reviewed',
     observed: f.note,
