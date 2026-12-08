@@ -1,0 +1,3 @@
+# Case pictures and the sealed half never go into git (measurement.md, section 2).
+cases/
+sealed/
