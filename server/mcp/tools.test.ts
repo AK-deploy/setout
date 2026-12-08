@@ -834,9 +834,11 @@ describe('the shared daily cap', () => {
 
 describe('a check that ran without a model', () => {
   it('says plainly that no model looked at the photo, and passes on no placeholder answer', async () => {
-    const { client, app } = await start({ provider: new StandInProvider() });
-    const run = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
-    // The stand-in invents statuses from a hash of the element id; the stored check holds them.
+    const { client, app, store } = await start({ provider: new StandInProvider() });
+    const posted = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
+    // The HTTP reply carries no finding when no model looked. The stand-in's statuses (from a hash of the element id) are in the stored check.
+    expect(posted.findings).toEqual([]);
+    const run = await store.getRun(SESSION, posted.id);
     expect(new Set(run.findings.map((f) => f.status)).size).toBeGreaterThan(1);
     expect(run.findings.some((f) => f.confidence > 0.6)).toBe(true);
 
@@ -890,7 +892,8 @@ describe('a check that ran without a model', () => {
 
   it('keeps a flag a person confirmed, resting on that person alone', async () => {
     const { client, app, store } = await start({ provider: new StandInProvider() });
-    const run = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
+    const posted = await postCheck(app, SESSION, { ...META, marks: marksFor(demo.elements.slice(0, 40).map((e) => e.id)) });
+    const run = await store.getRun(SESSION, posted.id);
     const flagged = run.findings.find((f) => f.status === 'missing' || f.status === 'shifted');
     if (!flagged) throw new Error('The stand-in flagged nothing among forty elements');
     await store.setDecision(SESSION, run.id, flagged.n, { verdict: 'confirmed', at: new Date().toISOString(), note: 'Seen on site.' });

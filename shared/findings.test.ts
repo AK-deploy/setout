@@ -6,12 +6,15 @@ import {
   handoffFor,
   handoffReasonKey,
   needsPerson,
+  NO_MODEL,
   reviewList,
+  shownRun,
   STATUS_LABEL,
   withHandoff,
   type Finding,
   type HandoffReasonKey,
 } from './findings';
+import { WORDS } from './words.js';
 
 describe('STATUS_LABEL', () => {
   it('holds the six outcome words exactly', () => {
@@ -181,5 +184,36 @@ describe('the counting rule', () => {
     expect(list.slice(0, 7).every((f) => ['missing', 'shifted', 'different'].includes(f.status))).toBe(true);
     expect(list.slice(7, 10).every((f) => f.status === 'cannot_judge')).toBe(true);
     expect(list[10]?.status).toBe('as_designed');
+  });
+});
+
+describe('NO_MODEL', () => {
+  it('is the same two sentences as the words module', () => {
+    expect(NO_MODEL.head).toBe(WORDS.noModelHead.en);
+    expect(NO_MODEL.rest).toBe(WORDS.noModelRest.en);
+  });
+});
+
+describe('shownRun', () => {
+  const base = { n: 1, elementId: 'COL-1', kind: 'column', label: 'Column C2', severity: 'high', why: '', reference: '', note: '', status: 'shifted', confidence: 0.9, secondLook: 'none' } as const;
+  const finding = (over: Partial<Finding> = {}): Finding => ({ ...base, ...over }) as Finding;
+
+  it('gives a run with no model no findings and no warnings, whatever the file holds', () => {
+    const run = { mode: 'standin' as const, findings: [finding({ n: 1 }), finding({ n: 2 }), finding({ n: 3 })], warnings: ['one', 'two'] };
+    expect(shownRun(run)).toEqual({ mode: 'standin', findings: [], warnings: [] });
+    expect(run.findings).toHaveLength(3);
+  });
+
+  it('keeps the warning of a run with no model and no findings', () => {
+    const run = { mode: 'standin' as const, findings: [], warnings: ['The photo was placed by its position.'] };
+    expect(shownRun(run)).toBe(run);
+  });
+
+  it('keeps the findings of a live run and works their handoff out again', () => {
+    const stale = finding({ handoff: { reason: 'old words', ask: 'old ask' } });
+    const shown = shownRun({ mode: 'live' as const, findings: [stale], warnings: ['kept'] });
+    expect(shown.warnings).toEqual(['kept']);
+    expect(shown.findings).toHaveLength(1);
+    expect(shown.findings[0]?.handoff?.reason).toBe(HANDOFF_REASON.one_look_sure);
   });
 });

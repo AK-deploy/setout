@@ -20,7 +20,7 @@ import {
   ProjectCreateSchema,
   ReportRequestSchema,
 } from '../shared/api.js';
-import { isDeviation } from '../shared/findings.js';
+import { NO_MODEL, isDeviation, shownRun } from '../shared/findings.js';
 import { SpecError } from '../shared/frame.js';
 import { type Provider, ProviderBusyError } from './ai/provider.js';
 import { CheckError, type Pictures, costUsd, matchMarks, runCheck } from './check.js';
@@ -171,7 +171,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!bytes) throw new HttpError(400, 'bad_request', 'Attach the drawing as a PDF or a picture.');
     await prepareDrawing(bytes);
     if (provider.mode !== 'live') {
-      throw new HttpError(503, 'no_model', 'Reading a drawing needs an AI model, and none is connected to this server. Type the grid in from the drawing.');
+      throw new HttpError(503, 'no_model', 'No AI model is connected: type the values in.');
     }
     await spendText(req);
     const result = await readDrawingFile(provider, bytes, AbortSignal.timeout(100000));
@@ -219,15 +219,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
     const run = await runCheck({ provider, config, now }, project, meta, pictures);
     await store.saveRun(session, run, { photo: pictures.photo.jpeg, design: pictures.design.jpeg });
-    return reply.status(201).send(run);
+    return reply.status(201).send(shownRun(run));
   });
 
-  app.get('/api/checks', async (req) => ({ checks: await store.listRuns(sessionOf(req)) }));
+  app.get('/api/checks', async (req) => ({ checks: (await store.listRuns(sessionOf(req))).map(shownRun) }));
 
   app.get<{ Params: { id: string } }>('/api/checks/:id', async (req) => {
     const run = await store.getRun(sessionOf(req), req.params.id).catch(() => undefined);
     if (!run) throw new HttpError(404, 'no_check', 'No check with this id in this browser’s session.');
-    return run;
+    return shownRun(run);
   });
 
   app.get<{ Params: { id: string; name: string } }>('/api/checks/:id/image/:name', async (req, reply) => {
@@ -244,30 +244,38 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const body = DecisionSchema.parse(req.body);
     if (!Number.isInteger(n)) throw new HttpError(400, 'bad_request', 'The finding number is not valid.');
     const decision = { verdict: body.verdict, at: now().toISOString(), ...(body.note ? { note: body.note } : {}) };
+    const stored = await store.getRun(session, req.params.id).catch(() => undefined);
+    if (!stored || !shownRun(stored).findings.some((f) => f.n === n)) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
     const run = await store.setDecision(session, req.params.id, n, decision).catch(() => undefined);
     if (!run) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
-    return run;
+    return shownRun(run);
   });
 
   app.delete<{ Params: { id: string; n: string } }>('/api/checks/:id/findings/:n/decision', async (req) => {
     const session = sessionOf(req);
     const n = Number(req.params.n);
     if (!Number.isInteger(n)) throw new HttpError(400, 'bad_request', 'The finding number is not valid.');
+    const stored = await store.getRun(session, req.params.id).catch(() => undefined);
+    if (!stored || !shownRun(stored).findings.some((f) => f.n === n)) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
     const run = await store.clearDecision(session, req.params.id, n).catch(() => undefined);
     if (!run) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
-    return run;
+    return shownRun(run);
   });
 
   app.post('/api/issues/draft', async (req) => {
     const session = sessionOf(req);
     const body = IssueDraftRequestSchema.parse(req.body);
-    const run = await store.getRun(session, body.runId).catch(() => undefined);
+    const stored = await store.getRun(session, body.runId).catch(() => undefined);
+    const run = stored ? shownRun(stored) : undefined;
     const finding = run?.findings.find((f) => f.n === body.n);
     if (!run || !finding) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
-    if (!isDeviation(finding.status) && finding.status !== 'cannot_judge') {
-      throw new HttpError(400, 'nothing_to_report', 'This element matches the drawing, so there is no issue to draft.');
+    if (finding.status === 'not_assessed') {
+      throw new HttpError(400, 'nothing_to_report', 'No model assessed this element, so there is nothing to draft an issue from. Look at it on site, or run the check again.');
     }
-    await spendText(req);
+    if (!isDeviation(finding.status) && finding.status !== 'cannot_judge') {
+      throw new HttpError(400, 'nothing_to_report', 'No difference was seen on this element, so there is no issue to draft.');
+    }
+    if (provider.mode === 'live') await spendText(req);
     const draft = await draftIssue(provider, finding, body.language, AbortSignal.timeout(30000));
     return { draft: draft.value, by: draft.by, model: draft.model, language: body.language };
   });
@@ -275,7 +283,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post('/api/issues', async (req, reply) => {
     const session = sessionOf(req);
     const body = IssueSaveSchema.parse(req.body);
-    const run = await store.getRun(session, body.runId).catch(() => undefined);
+    const stored = await store.getRun(session, body.runId).catch(() => undefined);
+    const run = stored ? shownRun(stored) : undefined;
     const finding = run?.findings.find((f) => f.n === body.n);
     if (!run || !finding) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
     const issue: Issue = {
@@ -305,15 +314,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const body = ReportRequestSchema.parse(req.body);
     const project = await projectOr404(body.projectId);
     const localDay = (iso: string) => new Date(Date.parse(iso) - body.tzOffsetMinutes * 60000).toISOString().slice(0, 10);
-    const runs = (await store.listRuns(session)).filter((r) => r.projectId === project.id && localDay(r.createdAt) === body.day);
-    if (runs.length > 0) await spendText(req);
+    const all = (await store.listRuns(session)).filter((r) => r.projectId === project.id && localDay(r.createdAt) === body.day);
+    const runs = all.filter((r) => r.mode === 'live').map(shownRun);
+    const withoutModel = all.length - runs.length;
+    if (runs.length > 0 && provider.mode === 'live') await spendText(req);
     const draft = await draftReport(
       provider,
       runs,
       { language: body.language, project: project.name, day: body.day, ...(body.weather ? { weather: body.weather } : {}), ...(body.labour ? { labour: body.labour } : {}) },
       AbortSignal.timeout(45000),
     );
-    return { report: draft.value, by: draft.by, model: draft.model, facts: { checks: draft.facts.checks, elements: draft.facts.elements, matched: draft.facts.matched, unsure: draft.facts.unsure }, project: project.name, day: body.day, language: body.language };
+    return { report: draft.value, by: draft.by, model: draft.model, facts: { checks: draft.facts.checks, elements: draft.facts.elements, matched: draft.facts.matched, unsure: draft.facts.unsure }, project: project.name, day: body.day, language: body.language, withoutModel };
   });
 
   app.post('/api/ask', async (req) => {
@@ -322,6 +333,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const project = await projectOr404(body.projectId);
     const element = project.elements.find((e) => e.id === body.elementId);
     if (!element) throw new HttpError(404, 'no_element', 'This project has no such element.');
+    if (provider.mode !== 'live') throw new HttpError(503, 'no_model', NO_MODEL.head);
     await spendText(req);
     const reply = await ask(provider, element, body.question, body.language, AbortSignal.timeout(30000));
     return { ...reply.value, by: reply.by, model: reply.model };

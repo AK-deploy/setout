@@ -121,6 +121,20 @@ export function withHandoff(f: Finding): Finding {
   return handoff ? { ...rest, handoff } : rest;
 }
 
+/** What a screen or a tool says when no AI model is connected. The same two sentences are in WORDS.noModelHead and WORDS.noModelRest. */
+export const NO_MODEL = { head: 'No AI model is connected.', rest: 'Nothing looked at this picture.' } as const;
+
+/**
+ * A check as it leaves the server. With no model (`mode` 'standin') no finding leaves, whatever the stored file holds: a check
+ * stored by an earlier build may hold placeholder answers, and those and the repairs made to them are not shown. A run with no
+ * model and no findings is as it is: its warnings may hold the placement note of an uploaded photo. A live run's findings have
+ * their handoff worked out again from their stored facts.
+ */
+export function shownRun<T extends { mode: 'live' | 'standin'; findings: Finding[]; warnings: string[] }>(run: T): T {
+  if (run.mode === 'standin') return run.findings.length === 0 ? run : { ...run, findings: [], warnings: [] };
+  return { ...run, findings: run.findings.map(withHandoff) };
+}
+
 export const STATUS_LABEL: Record<FindingStatus, string> = {
   as_designed: 'No difference seen',
   missing: 'Not built',

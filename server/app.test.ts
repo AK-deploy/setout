@@ -39,6 +39,21 @@ async function postCheck(app: FastifyInstance, session = SESSION, overrides: Par
   return app.inject({ method: 'POST', url: '/api/checks', payload, headers: { ...headers, 'x-session': session } });
 }
 
+/** No model is connected: every call fails, so a test that reaches the model shows it. */
+const noModel: Provider = {
+  mode: 'standin',
+  model: 'none',
+  look: async () => {
+    throw new Error('no model');
+  },
+  text: async () => {
+    throw new Error('no model');
+  },
+  read: async () => {
+    throw new Error('no model');
+  },
+};
+
 /** First look: 1 shifted, 2 missing, 3 fine. Second look: agrees on 1, is unsure about 2. */
 function scripted() {
   return new ScriptedProvider({
@@ -56,7 +71,7 @@ function scripted() {
         { mark: 77, status: 'missing', confidence: 1, note: 'Not asked.' },
       ],
     }),
-    text: (task) => task.standin,
+    text: () => ({ title: 'Column C2 · ground floor: out of position', location: 'Column C2 · ground floor', description: 'Scripted description.', action: 'Scripted action.' }),
   });
 }
 
@@ -249,6 +264,7 @@ describe('API', () => {
     expect(draft.json().draft.title).toMatch(/Column C2/);
     const none = await app.inject({ method: 'POST', url: '/api/issues/draft', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 3 } });
     expect(none.json().error).toBe('nothing_to_report');
+    expect(none.json().message).toBe('No difference was seen on this element, so there is no issue to draft.');
     const saved = await app.inject({ method: 'POST', url: '/api/issues', headers: { 'x-session': SESSION }, payload: { runId: run.id, n: 1, language: 'hi', ...draft.json().draft, assignee: 'Ramesh' } });
     expect(saved.statusCode).toBe(201);
     expect(saved.json() as Issue).toMatchObject({ elementId: 'COL-S0-C2', severity: 'high', assignee: 'Ramesh' });
@@ -315,10 +331,11 @@ describe('API', () => {
     expect(p.documents[1]?.file.mimeType).toBe('application/pdf');
     expect((await post(Buffer.from('not a drawing'))).statusCode).toBe(400);
     expect((await post(Buffer.from('%PDF-1.7'), 'other')).json().message).toMatch(/Attach the drawing/);
-    await build(new StandInProvider());
+    await build(noModel);
     const none = await post(Buffer.from('%PDF-1.7 pretend'));
     expect(none.statusCode).toBe(503);
     expect(none.json().error).toBe('no_model');
+    expect(none.json().message).toBe('No AI model is connected: type the values in.');
   });
 
   it('creates a project from a grid and places its sheets on columns', async () => {
@@ -360,6 +377,51 @@ describe('API', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ mode: 'standin', costUsd: 0 });
     expect((await app.inject({ url: '/api/health' })).json().mode).toBe('standin');
+  });
+
+  /** A copy of a live check, saved as an earlier build stored a check made with no model: placeholder findings, mode 'standin'. */
+  async function saveStandInCopy(run: CheckRun, id = 'standin000000001'): Promise<CheckRun> {
+    const photo = await store.getImage(SESSION, run.id, 'photo');
+    const design = await store.getImage(SESSION, run.id, 'design');
+    const copy: CheckRun = { ...run, id, mode: 'standin', model: 'offline-stand-in', images: { photo: `/api/checks/${id}/image/photo`, design: `/api/checks/${id}/image/design` } };
+    await store.saveRun(SESSION, copy, { photo: photo as Buffer, design: design as Buffer });
+    return copy;
+  }
+
+  it('never shows the placeholder findings of a check stored by an earlier build', async () => {
+    const live = (await postCheck(app)).json() as CheckRun;
+    expect(live.warnings.length).toBeGreaterThan(0);
+    const copy = await saveStandInCopy(live);
+    const h = { 'x-session': SESSION };
+    const got = (await app.inject({ url: `/api/checks/${copy.id}`, headers: h })).json() as CheckRun;
+    expect(got).toMatchObject({ mode: 'standin', findings: [], warnings: [] });
+    const listed = ((await app.inject({ url: '/api/checks', headers: h })).json() as { checks: CheckRun[] }).checks.find((c) => c.id === copy.id);
+    expect(listed).toMatchObject({ findings: [], warnings: [] });
+    expect((await app.inject({ method: 'POST', url: `/api/checks/${copy.id}/findings/1/decision`, headers: h, payload: { verdict: 'confirmed' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: `/api/checks/${copy.id}/findings/1/decision`, headers: h })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/issues/draft', headers: h, payload: { runId: copy.id, n: 1, language: 'en' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/issues', headers: h, payload: { runId: copy.id, n: 1, language: 'en', title: 'T', location: 'L', description: 'D', action: 'A' } })).statusCode).toBe(404);
+    for (const name of ['photo', 'design']) expect((await app.inject({ url: `/api/checks/${copy.id}/image/${name}`, headers: h })).statusCode).toBe(200);
+    // The stored file is not rewritten.
+    expect((await store.getRun(SESSION, copy.id))?.findings.length).toBe(live.findings.length);
+  });
+
+  it('refuses a question when no model is connected and spends nothing', async () => {
+    await build(noModel);
+    const res = await app.inject({ method: 'POST', url: '/api/ask', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', elementId: 'COL-S0-C2', question: 'What concrete grade?' } });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ error: 'no_model', message: 'No AI model is connected.' });
+    expect(await store.used('text', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))).toBe(0);
+  });
+
+  it('leaves a check with no model out of the day report and says how many', async () => {
+    const live = (await postCheck(app)).json() as CheckRun;
+    await saveStandInCopy(live);
+    const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const res = await app.inject({ method: 'POST', url: '/api/report', headers: { 'x-session': SESSION }, payload: { projectId: 'shanti-a', day, tzOffsetMinutes: -330 } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().facts.checks).toBe(1);
+    expect(res.json().withoutModel).toBe(1);
   });
 
   it('returns JSON 404s for unknown API routes', async () => {
