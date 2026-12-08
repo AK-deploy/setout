@@ -58,7 +58,7 @@ function provider(
   return { p, calls, counts };
 }
 
-const task = { system: 'Judge the work.', user: 'Question?', schema: { type: 'object' as const, properties: {}, required: [] }, standin: {} };
+const task = { system: 'Judge the work.', user: 'Question?', schema: { type: 'object' as const, properties: {}, required: [] } };
 const live = () => AbortSignal.timeout(5000);
 
 describe('AnthropicProvider requests', () => {

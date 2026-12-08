@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ModelCallError, ProviderBusyError, addUsage, failureOf } from './provider.js';
+import { StandInProvider } from './standin.js';
 
 describe('addUsage', () => {
   it('leaves out the extra fields when neither side has them', () => {
@@ -38,5 +39,23 @@ describe('typed failures', () => {
 
   it('has no failure for any other error', () => {
     expect(failureOf(new Error('x'))).toBeUndefined();
+  });
+});
+
+describe('the provider used when no model is connected', () => {
+  const provider = new StandInProvider();
+  const signal = new AbortController().signal;
+  const schema = { type: 'object' as const, properties: {}, required: [] };
+  const task = { system: 's', user: 'u', schema };
+
+  it('has mode standin and model none', () => {
+    expect(provider.mode).toBe('standin');
+    expect(provider.model).toBe('none');
+  });
+
+  it('cannot look, write or read', async () => {
+    await expect(provider.look([], signal)).rejects.toThrow('No AI model is connected.');
+    await expect(provider.text(task, signal)).rejects.toThrow('No AI model is connected.');
+    await expect(provider.read({ ...task, file: { mimeType: 'application/pdf', data: Buffer.from('x') } }, signal)).rejects.toThrow('No AI model is connected.');
   });
 });

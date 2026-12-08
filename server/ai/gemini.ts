@@ -151,5 +151,3 @@ export class GeminiProvider implements Provider {
     return this.generate('read', task.system, [{ text: task.user }, file], task.schema, signal);
   }
 }
-
-export { TEXT_SCHEMAS } from './schemas.js';

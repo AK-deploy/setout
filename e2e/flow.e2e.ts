@@ -121,7 +121,7 @@ test('the Checks page lists the check, what needs a decision, and the saved issu
   await expect(page.locator('.run-pictures')).toHaveCount(2);
   await page.getByText('The record of this check').click();
   await expect(page.locator('.audit .hash')).toHaveCount(2);
-  await expect(page.locator('.audit')).toContainText('offline-stand-in');
+  await expect(page.locator('.audit')).toContainText('none');
 
   const url = page.url();
   await page.goto('/checks');

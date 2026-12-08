@@ -51,8 +51,6 @@ export interface TextTask {
   user: string;
   /** The shape of the answer, in the neutral form of schemas.ts */
   schema: Schema;
-  /** What the stand-in should answer when no model is available. */
-  standin?: unknown;
   purpose?: CallPurpose;
 }
 
