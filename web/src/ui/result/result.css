@@ -1,0 +1,52 @@
+/* the result of a check: page-only parts, from the shared tokens */
+.rg-page { --pic-h: 204px; }
+.rg-page:lang(hi) { --pic-h: 217px; }
+.rg-page--none { --pic-h: 260px; }
+.rg-page--no-model { --pic-h: 300px; }
+.rg-page .answer { margin-top: 2px; }
+.rg-page .rest { margin-bottom: 4px; }
+.rg-page .quiet { padding-top: 2px; }
+.rg-after { padding-top: 6px; }                       /* the model, time and cost line sits under the list */
+.rg-q { padding-top: 4px; line-height: 1.4; }          /* a qualifier under a picture's caption band */
+
+/* a plain line that says what was not assessed, and why */
+.rg-nas { font-weight: 600; line-height: var(--lh-run); }
+
+/* not assessed: one line that says how many and why, with the way forward under it */
+.rg-line { padding-top: 6px; padding-bottom: 8px; }
+.rg-line > p:first-child { font-weight: 600; line-height: var(--lh-run); }
+.rg-line .q { margin-bottom: 8px; }
+
+/* one outcome of a check with several: its name at the left, its count at the right */
+.rg-group { display: flex; justify-content: space-between; align-items: baseline; padding: 14px var(--side) 2px; font-size: var(--fs-q); font-weight: 600; line-height: 1.4; }
+
+/* not assessed: one line that opens the list, with the way forward at its right */
+.rg-naw { position: relative; }
+.rg-naw .more summary { padding-right: 148px; }
+.rg-naw .rg-again { position: absolute; top: 0; right: var(--side); width: auto; min-height: 48px; padding: 4px 14px; }
+.rg-na ul { padding: 0 0 8px 19px; color: var(--ink); font-size: var(--fs-body); }
+.rg-na li a { display: flex; flex-direction: column; justify-content: center; min-height: 52px; text-decoration: none; line-height: 1.25; }
+.rg-na li a span { color: var(--ink2); font-size: var(--fs-q); }
+.rg-kind summary { font-weight: 400; }
+
+/* a row whose outcome is too long for its line keeps the confidence on the line of its place instead of growing */
+.rg-tight .row-main { display: grid; grid-template-columns: 1fr auto; }
+.rg-tight .row-what, .rg-tight .row-out b { grid-column: 1 / -1; }
+.rg-tight .row-out { display: contents; }
+.rg-tight .row-where { grid-row: 2; grid-column: 1; }
+.rg-tight .row-conf { grid-row: 2; grid-column: 2; align-self: baseline; }
+.rg-tight .row-out b { grid-row: 3; }
+
+/* scorecard: one statement, then what passed wrongly and what was caught, at the same weight */
+.rg-score { padding-top: 10px; }
+.rg-score > p { font-weight: 600; line-height: var(--lh-run); text-wrap: balance; }
+.rg-score .more ul { color: var(--ink); font-size: var(--fs-body); line-height: 1.35; }
+.rg-score .more li { padding: 4px 0 6px; }
+.rg-score .more li b { display: block; font-weight: 600; }
+.rg-score .more li span { color: var(--ink2); font-size: var(--fs-q); }
+
+/* legend under a picture that carries the design line */
+.rg-legend { padding-top: 8px; font-size: var(--fs-q); line-height: 1.4; }
+.rg-act { padding-top: 14px; padding-bottom: 16px; }
+.rg-note { padding-top: 6px; line-height: 1.4; }
+.rg-main { padding-bottom: 12px; }
