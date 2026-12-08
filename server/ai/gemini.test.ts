@@ -22,7 +22,7 @@ function provider(models: string[], handler: Handler, options: ConstructorParame
 }
 
 const ok = (text: string, usage = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 }) => ({ text, usageMetadata: usage });
-const task = { system: 's', user: 'u', schema: {}, standin: {} };
+const task = { system: 's', user: 'u', schema: { type: 'object' as const, properties: {}, required: [] }, standin: {} };
 const never = (signal: AbortSignal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
 
 describe('parseJson', () => {

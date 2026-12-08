@@ -1,31 +1,10 @@
-import { ApiError, GoogleGenAI, Type } from '@google/genai';
+import { ApiError, GoogleGenAI } from '@google/genai';
 import type { Usage } from '../../shared/api.js';
-import { DIRECTIONS, MODEL_STATUSES } from '../../shared/findings.js';
 import { LOOK_SYSTEM, lookLine } from '../prompts.js';
 import { ATTEMPT_MS, type CallLog, type DocumentTask, type LookItem, type ModelReply, type Provider, ProviderBusyError, type TextTask } from './provider.js';
+import { FINDINGS_SCHEMA, type Schema, toGemini } from './schemas.js';
 
 export type { CallLog };
-
-const FINDING_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    mark: { type: Type.INTEGER },
-    design_shows: { type: Type.STRING },
-    site_shows: { type: Type.STRING },
-    status: { type: Type.STRING, enum: [...MODEL_STATUSES] },
-    confidence: { type: Type.NUMBER },
-    offset_cm: { type: Type.NUMBER },
-    direction: { type: Type.STRING, enum: [...DIRECTIONS] },
-  },
-  required: ['mark', 'design_shows', 'site_shows', 'status', 'confidence'],
-  propertyOrdering: ['mark', 'design_shows', 'site_shows', 'status', 'confidence', 'offset_cm', 'direction'],
-};
-
-const FINDINGS_SCHEMA = {
-  type: Type.OBJECT,
-  properties: { findings: { type: Type.ARRAY, items: FINDING_SCHEMA } },
-  required: ['findings'],
-};
 
 /** Statuses worth trying the next model for: busy, overloaded, or timed out upstream. */
 const RETRY_STATUS = new Set([408, 429, 500, 503, 504]);
@@ -107,7 +86,7 @@ export class GeminiProvider implements Provider {
     this.log = options.log ?? (() => undefined);
   }
 
-  private async attempt(model: string, system: string, parts: Part[], schema: unknown, signal: AbortSignal): Promise<ModelReply> {
+  private async attempt(model: string, system: string, parts: Part[], schema: Schema, signal: AbortSignal): Promise<ModelReply> {
     const withThinking = this.thinking !== 'off' && !this.plain.has(model);
     try {
       const response = await this.client.models.generateContent({
@@ -116,7 +95,7 @@ export class GeminiProvider implements Provider {
         config: {
           systemInstruction: system,
           responseMimeType: 'application/json',
-          responseSchema: schema as never,
+          responseSchema: toGemini(schema) as never,
           temperature: 0,
           abortSignal: signal,
           ...(withThinking ? { thinkingConfig: { thinkingLevel: this.thinking.toUpperCase() as never } } : {}),
@@ -140,7 +119,7 @@ export class GeminiProvider implements Provider {
     }
   }
 
-  private generate(kind: CallLog['kind'], system: string, parts: Part[], schema: unknown, budget: AbortSignal): Promise<ModelReply> {
+  private generate(kind: CallLog['kind'], system: string, parts: Part[], schema: Schema, budget: AbortSignal): Promise<ModelReply> {
     return this.gate.run(async () => {
       let last: unknown;
       for (const model of this.models) {
@@ -192,93 +171,4 @@ export class GeminiProvider implements Provider {
   }
 }
 
-export const TEXT_SCHEMAS = {
-  issue: {
-    type: Type.OBJECT,
-    properties: {
-      title: { type: Type.STRING },
-      location: { type: Type.STRING },
-      description: { type: Type.STRING },
-      action: { type: Type.STRING },
-    },
-    required: ['title', 'location', 'description', 'action'],
-  },
-  report: {
-    type: Type.OBJECT,
-    properties: {
-      headline: { type: Type.STRING },
-      safety: { type: Type.ARRAY, items: { type: Type.STRING } },
-      deviations: { type: Type.ARRAY, items: { type: Type.STRING } },
-      progress: { type: Type.ARRAY, items: { type: Type.STRING } },
-      actions: { type: Type.ARRAY, items: { type: Type.STRING } },
-    },
-    required: ['headline', 'safety', 'deviations', 'progress', 'actions'],
-  },
-  drawing: (() => {
-    const length = { type: Type.OBJECT, properties: { value: { type: Type.NUMBER }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['value', 'read_as', 'confidence'] };
-    const words = { type: Type.OBJECT, properties: { value: { type: Type.STRING }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['value', 'read_as', 'confidence'] };
-    const bay = { type: Type.OBJECT, properties: { between: { type: Type.STRING }, value: { type: Type.NUMBER }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['between', 'value', 'read_as', 'confidence'] };
-    return {
-      type: Type.OBJECT,
-      properties: {
-        title: { type: Type.STRING },
-        units: { type: Type.STRING, enum: ['mm', 'm', 'cm', 'ft-in', 'unknown'] },
-        bays_along_numbers: { type: Type.ARRAY, items: bay },
-        bays_along_letters: { type: Type.ARRAY, items: bay },
-        overall_along_numbers: { ...length, nullable: true },
-        overall_along_letters: { ...length, nullable: true },
-        storeys: { ...length, nullable: true },
-        storey_height: { ...length, nullable: true },
-        plinth: { ...length, nullable: true },
-        column_width: { ...length, nullable: true },
-        column_depth: { ...length, nullable: true },
-        beam_width: { ...length, nullable: true },
-        beam_depth: { ...length, nullable: true },
-        slab_thickness: { ...length, nullable: true },
-        concrete_grade: { ...words, nullable: true },
-        steel_grade: { ...words, nullable: true },
-        column_bars: { ...words, nullable: true },
-        could_not_read: { type: Type.ARRAY, items: { type: Type.STRING } },
-      },
-      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'could_not_read'],
-    };
-  })(),
-  answer: {
-    type: Type.OBJECT,
-    properties: {
-      drawing: (() => {
-    const length = { type: Type.OBJECT, properties: { value: { type: Type.NUMBER }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['value', 'read_as', 'confidence'] };
-    const words = { type: Type.OBJECT, properties: { value: { type: Type.STRING }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['value', 'read_as', 'confidence'] };
-    const bay = { type: Type.OBJECT, properties: { between: { type: Type.STRING }, value: { type: Type.NUMBER }, read_as: { type: Type.STRING }, confidence: { type: Type.NUMBER } }, required: ['between', 'value', 'read_as', 'confidence'] };
-    return {
-      type: Type.OBJECT,
-      properties: {
-        title: { type: Type.STRING },
-        units: { type: Type.STRING, enum: ['mm', 'm', 'cm', 'ft-in', 'unknown'] },
-        bays_along_numbers: { type: Type.ARRAY, items: bay },
-        bays_along_letters: { type: Type.ARRAY, items: bay },
-        overall_along_numbers: { ...length, nullable: true },
-        overall_along_letters: { ...length, nullable: true },
-        storeys: { ...length, nullable: true },
-        storey_height: { ...length, nullable: true },
-        plinth: { ...length, nullable: true },
-        column_width: { ...length, nullable: true },
-        column_depth: { ...length, nullable: true },
-        beam_width: { ...length, nullable: true },
-        beam_depth: { ...length, nullable: true },
-        slab_thickness: { ...length, nullable: true },
-        concrete_grade: { ...words, nullable: true },
-        steel_grade: { ...words, nullable: true },
-        column_bars: { ...words, nullable: true },
-        could_not_read: { type: Type.ARRAY, items: { type: Type.STRING } },
-      },
-      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'could_not_read'],
-    };
-  })(),
-  answer: { type: Type.STRING },
-      cited: { type: Type.ARRAY, items: { type: Type.STRING } },
-      unknown: { type: Type.BOOLEAN },
-    },
-    required: ['answer', 'cited', 'unknown'],
-  },
-};
+export { TEXT_SCHEMAS } from './schemas.js';

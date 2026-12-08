@@ -1,5 +1,6 @@
 import type { ModelFailure, ModelOutcome, Usage } from '../../shared/api.js';
 import type { MarkedElement } from '../../shared/repair.js';
+import type { Schema } from './schemas.js';
 
 /** One element to judge, with its comparison strip (site, design with outline, site with outline). */
 export interface LookItem {
@@ -48,8 +49,8 @@ export interface CallLog {
 export interface TextTask {
   system: string;
   user: string;
-  /** A JSON schema in the provider's dialect. */
-  schema: unknown;
+  /** The shape of the answer, in the neutral form of schemas.ts */
+  schema: Schema;
   /** What the stand-in should answer when no model is available. */
   standin?: unknown;
   purpose?: CallPurpose;
