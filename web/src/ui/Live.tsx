@@ -295,6 +295,11 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     };
   }, []);
 
+  // A floor sheet lies on a table at 1:50: its code opens the planned units, never the structure check.
+  useEffect(() => {
+    if (project && anchor?.floor) navigate(paths.units(project.id, anchor.id), true);
+  }, [project, anchor]);
+
   const stop = useCallback(() => {
     session.current?.stop();
     session.current = undefined;
@@ -380,6 +385,14 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     return (
       <StatePage project={project.name}>
         <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Button kind="paper" to={paths.sheets(project.id)}>{tell(t, CAP.seeSheets)}</Button>} />
+      </StatePage>
+    );
+  }
+
+  if (anchor.floor) {
+    return (
+      <StatePage project={project.name}>
+        <LoadingState />
       </StatePage>
     );
   }
