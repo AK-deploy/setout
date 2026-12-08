@@ -1,0 +1,10 @@
+.pt-main { padding-bottom: 40px; }
+.pt-sample { margin: 12px var(--side) 0; }
+.pt-part { margin-top: 28px; }
+.pt-name { display: block; padding: 0 var(--side) 6px; font-family: var(--face); font-size: 17px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.pt-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.pt-page .foot { position: static; }
+.pt-draft { display: block; width: 100%; min-height: 48px; border: 0; padding: 0; background: transparent; resize: none; line-height: 1.4; }
+.pt-mini-wrap { width: 360px; height: 203px; overflow: hidden; margin: 0 auto; }
+.wide.pt-mini { width: 1280px; height: 720px; transform: scale(0.28125); transform-origin: 0 0; }
+.pt-blank { height: 100%; }
