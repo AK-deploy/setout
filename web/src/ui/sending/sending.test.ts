@@ -10,6 +10,7 @@ import { SEVERITY_SENTENCE, STATUS_HI } from '../status-words';
 import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy } from './Draft';
 import { IssuePage, composeIssue, type IssueReply } from './IssuePage';
 import { checkSending, reportAsked, sendingLinks } from './links';
+import { ReportPage, composeReport, type ReportReply } from './ReportPage';
 import { markSent, recordOpened, sentRecord } from './sent';
 import { clockOf, localDay } from './when';
 
@@ -374,6 +375,132 @@ describe('before the draft arrives', () => {
     expect(markup).toContain('class="state"');
     expect(markup).toContain('<select name="crew"');
     expect(markup).toContain('name="assign"');
+    expect(markup).not.toContain('<footer');
+  });
+});
+
+const REPORT: ReportReply = {
+  report: {
+    headline: '75 elements checked. 5 of 75 need a person.',
+    safety: ['Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.'],
+    deviations: ['Column B3, second floor: Not built. Not yet confirmed by a person.'],
+    progress: ['No difference seen: 70. That is not a sign\u2011off.'],
+    actions: ['Send the structural deviations to the structural engineer and hold the next pour in those bays.'],
+  },
+  by: 'template',
+  model: 'none',
+  facts: { checks: 1, elements: 75, matched: 70, unsure: 0, needPerson: 5, notAssessed: 0, noDifference: 70, virtualChecks: 1 },
+  project: 'Shanti Residency \u00b7 Block A',
+  day: '2026-12-08',
+  language: 'en',
+  withoutModel: 0,
+};
+const EMPTY: ReportReply = {
+  ...REPORT,
+  report: { headline: '0 elements checked.', safety: [], deviations: [], progress: [], actions: [] },
+  facts: { checks: 0, elements: 0, matched: 0, unsure: 0, needPerson: 0, notAssessed: 0, noDifference: 0, virtualChecks: 0 },
+};
+const reportPage = (initial: ReportReply | undefined, lang: UiLanguage = 'en') => render(h(ReportPage, { projectId: 'shanti-a', day: '2026-12-08', ...(initial ? { initial } : {}) }), lang);
+
+describe('the text of a day report', () => {
+  it('is the message of messages.md with ten lines', () => {
+    const lines = composeReport(REPORT).split('\n');
+    expect(lines).toEqual([
+      'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
+      '75 elements checked. 5 of 75 need a person.',
+      'Safety: 1',
+      'Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.',
+      'Differences: 1',
+      'Column B3, second floor: Not built. Not yet confirmed by a person.',
+      'No difference seen: 70. That is not a sign\u2011off.',
+      'To do: Send the structural deviations to the structural engineer and hold the next pour in those bays.',
+      'Simulated site, drawn by code, not a photo.',
+      'Visual check, not a survey. Confirm on site.',
+    ]);
+  });
+  it('has no simulated line when no check was on the virtual site', () => {
+    const lines = composeReport({ ...REPORT, facts: { ...REPORT.facts, virtualChecks: 0 } }).split('\n');
+    expect(lines).toHaveLength(9);
+    expect(lines.some((l) => l.startsWith('Simulated site'))).toBe(false);
+  });
+});
+
+describe('the day report page, ready', () => {
+  it('lays out header, top, date and language, one message field, who wrote it and the foot band', () => {
+    const markup = reportPage(REPORT);
+    const order = ['<header class="hdr"', 'class="sd-top"', '<h1>Day report</h1>', 'class="btn-text"', 'class="sd-fields"', 'class="field sd-date"', '<b>8 Dec 2026</b>', 'name="day"', '<select name="crew"', 'class="msg msg--field"', 'class="sd-under"', '<footer class="foot sd-foot"'];
+    let at = -1;
+    for (const part of order) {
+      const next = markup.indexOf(part, at + 1);
+      expect(next, part).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(markup).toContain('Shanti Residency Block A');
+    expect(markup).toContain('>Edit<');
+    const dateInput = /<input [^>]*name="day"[^>]*>/.exec(markup)?.[0] ?? '';
+    expect(dateInput).toContain('type="date"');
+    expect(dateInput).toContain('value="2026-12-08"');
+    expect(dateInput).toContain(`max="${localDay()}"`);
+    expect(markup.match(/class="msg msg--field"/g)).toHaveLength(1);
+    const text = composeReport(REPORT);
+    expect(messageOf(markup)).toBe(text);
+    expect(text.split('\n')).toHaveLength(10);
+    expect(markup).toContain('Fixed template, not written by a model.');
+    expect(markup).not.toContain('class="notice"');
+    const href = /<a [^>]*href="([^"]*)"/.exec(markup.slice(markup.indexOf('<footer')))?.[1] ?? '';
+    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(text);
+  });
+});
+
+describe('the day report page, in Hindi', () => {
+  it('reads the heading, the date label and the date in Hindi', () => {
+    const markup = reportPage(REPORT, 'hi');
+    expect(markup).toContain('<h1>दिन की रिपोर्ट</h1>');
+    expect(markup).toContain('<span>तारीख</span>');
+    expect(markup).toContain('<b>8 दिसंबर 2026</b>');
+  });
+});
+
+describe('checks with no model are said', () => {
+  it('says how many in a notice and not in the message', () => {
+    const reply = { ...REPORT, withoutModel: 2 };
+    const markup = reportPage(reply);
+    expect(markup).toMatch(/<p class="notice">No model: 2<\/p>/);
+    expect(messageOf(markup)).not.toContain('No AI model');
+    expect(messageOf(markup)).not.toContain('No model');
+    expect(reportPage(reply, 'hi')).toMatch(/<p class="notice">मॉडल नहीं जुड़ा: 2<\/p>/);
+  });
+});
+
+describe('a day with no check', () => {
+  it('is a message of three lines with a foot band', () => {
+    const markup = reportPage(EMPTY);
+    expect(messageOf(markup).split('\n')).toEqual([
+      'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
+      '0 elements checked.',
+      'Visual check, not a survey. Confirm on site.',
+    ]);
+    expect(markup).toContain('<footer class="foot sd-foot"');
+  });
+});
+
+describe('no optional fields of the old dialog', () => {
+  it('asks for no weather or labour and has no Write button', () => {
+    const markup = reportPage(REPORT);
+    expect(markup).not.toContain('name="weather"');
+    expect(markup).not.toContain('name="labour"');
+    expect(markup).not.toMatch(/<button[^>]*>[^<]*Write/);
+  });
+});
+
+describe('before the report arrives', () => {
+  it('shows the heading, the two fields and the loading state, with no Edit and no foot band', () => {
+    const markup = reportPage(undefined);
+    expect(markup).toContain('<h1>Day report</h1>');
+    expect(markup).not.toContain('btn-text');
+    expect(markup).toContain('name="day"');
+    expect(markup).toContain('<select name="crew"');
+    expect(markup).toContain('class="state"');
     expect(markup).not.toContain('<footer');
   });
 });
