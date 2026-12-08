@@ -9,3 +9,7 @@ export type { RingItem, RingSource, PlatePlace, PlateOptions } from './rings';
 export { Rings } from './RingLayer';
 export type { RingsProps } from './RingLayer';
 export { AimMark } from './AimMark';
+export { SOLID_KINDS, designDrawing } from './design';
+export type { DesignDrawing, DesignLayer, OutlineMark } from './design';
+export { DesignLines } from './DesignLines';
+export type { DesignLinesProps } from './DesignLines';

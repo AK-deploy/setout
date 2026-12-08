@@ -8,3 +8,7 @@
 .pu-f-paper { fill: var(--paper); }
 .pu-f-pen { fill: var(--pen); }
 .pu-hit { fill: transparent; }
+
+/* the design as visible edges: a magenta core in an ink casing */
+.pu-casing { stroke: var(--ink); stroke-width: 3px; }
+.pu-core { stroke: var(--magenta); stroke-width: 1.25px; }
