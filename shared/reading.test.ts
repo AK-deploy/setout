@@ -60,19 +60,35 @@ describe('readDrawing', () => {
     expect(field(r, 'storeys')).toMatchObject({ value: '4', trust: 'read' });
     expect(field(r, 'columnZ')).toMatchObject({ value: '450', trust: 'read' });
     expect(field(r, 'concreteGrade')?.value).toBe('M25');
+    expect(field(r, 'baysX')?.overallMm).toBe(11400);
+    expect(field(r, 'baysZ')?.overallMm).toBe(8500);
+    expect(r.fields.filter((f) => f.said !== undefined)).toEqual([]);
   });
 
   it('flags a grid whose bays do not add up to the overall dimension', () => {
     const r = readDrawing({ ...good, bays_along_numbers: [v(3600, '3600'), v(4200, '4200')] });
     expect(field(r, 'baysX')).toMatchObject({ trust: 'unsure' });
     expect(field(r, 'baysX')?.note).toMatch(/add up to 7800 mm but the drawing gives 11400/);
+    expect(field(r, 'baysX')?.overallMm).toBe(11400);
     expect(r.needsReview).toBe(true);
+  });
+
+  it('keeps no overall when the sheet gives none, and the note stays', () => {
+    const r = readDrawing({ ...good, overall_along_numbers: null });
+    expect(field(r, 'baysX')?.overallMm).toBeUndefined();
+    expect(field(r, 'baysX')?.note).toBe('No overall dimension was found to check the bays against.');
   });
 
   it('believes the quoted text over the model’s number, and says so', () => {
     const r = readDrawing({ ...good, storey_height: v(3300, '3000') });
     expect(field(r, 'storeyHeight')).toMatchObject({ value: '3000', trust: 'unsure' });
     expect(field(r, 'storeyHeight')?.note).toMatch(/reported 3300 but the text it read says 3000/);
+    expect(field(r, 'storeyHeight')?.said).toBe(3300);
+  });
+
+  it('keeps the number the model gave for the storeys when the quote says another', () => {
+    const r = readDrawing({ ...good, storeys: v(5, 'G+3') });
+    expect(field(r, 'storeys')).toMatchObject({ value: '4', said: 5, trust: 'unsure' });
   });
 
   it('drops any value that comes with no text from the drawing', () => {

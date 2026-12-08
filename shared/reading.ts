@@ -55,6 +55,10 @@ export interface ReadField {
   /** `checked`: confirmed by arithmetic on the sheet. `read`: the quote parses to the value. `unsure`: ask a person. */
   trust: Trust;
   note?: string;
+  /** On the two bay fields: the overall dimension printed on the sheet, in millimetres, when one was read and believed. The bays are compared with it. */
+  overallMm?: number;
+  /** The number the model reported, when the characters it quoted say another one. `value` holds what the characters say. */
+  said?: number;
 }
 
 export const FIELD_KEYS = ['baysX', 'baysZ', 'storeys', 'storeyHeight', 'plinth', 'columnX', 'columnZ', 'beamWidth', 'beamDepth', 'slab', 'concreteGrade', 'steelGrade', 'columnBars'] as const;
@@ -132,6 +136,7 @@ interface Length {
   readAs: string;
   trust: Trust;
   note?: string;
+  said?: number;
 }
 
 /** A length is believed only if the model's number and its own quote agree. */
@@ -147,7 +152,7 @@ function readLength(raw: RawValue | null | undefined, units: Units): Length | un
     return { mm: Math.round(claimed), readAs, trust: 'unsure', note: 'The text read from the drawing is not a plain dimension. Check this value.' };
   }
   if (claimed !== undefined && Math.abs(claimed - quoted) > Math.max(1, quoted * 0.01)) {
-    return { mm: quoted, readAs, trust: 'unsure', note: `The model reported ${Math.round(claimed)} but the text it read says ${quoted}. The text is used; check it.` };
+    return { mm: quoted, readAs, trust: 'unsure', note: `The model reported ${Math.round(claimed)} but the text it read says ${quoted}. The text is used; check it.`, said: Math.round(claimed) };
   }
   return { mm: quoted, readAs, trust: confidence >= 0.6 ? 'read' : 'unsure', ...(confidence >= 0.6 ? {} : { note: 'The model was not sure of this reading.' }) };
 }
@@ -194,8 +199,17 @@ export function readDrawing(raw: unknown): DrawingReading {
   const units: Units = (['mm', 'm', 'cm', 'ft-in'] as const).find((u) => u === r.units) ?? 'unknown';
   const fields: ReadField[] = [];
   const notes: string[] = [];
-  const add = (key: FieldKey, value: string, readAs: string, trust: Trust, note?: string) =>
-    fields.push({ key, label: FIELD_LABEL[key], value, readAs, trust, ...(note ? { note } : {}) });
+  const add = (key: FieldKey, value: string, readAs: string, trust: Trust, note?: string, extra?: { overallMm?: number; said?: number }) =>
+    fields.push({
+      key,
+      label: FIELD_LABEL[key],
+      value,
+      readAs,
+      trust,
+      ...(note ? { note } : {}),
+      ...(extra?.overallMm !== undefined ? { overallMm: extra.overallMm } : {}),
+      ...(extra?.said !== undefined ? { said: extra.said } : {}),
+    });
 
   if (units === 'ft-in') notes.push('The drawing is in feet and inches. Every length was converted to millimetres.');
   if (units === 'unknown') notes.push('The drawing does not say what its units are. Lengths were read as millimetres unless written otherwise.');
@@ -228,7 +242,7 @@ export function readDrawing(raw: unknown): DrawingReading {
     } else if (trust === 'read') {
       note = 'No overall dimension was found to check the bays against.';
     }
-    add(key, bays.map((b) => String(b.mm)).join(', '), bays.map((b) => b.readAs).join(' · '), trust, note ?? bays.find((b) => b.note)?.note);
+    add(key, bays.map((b) => String(b.mm)).join(', '), bays.map((b) => b.readAs).join(' · '), trust, note ?? bays.find((b) => b.note)?.note, overall && overall.trust !== 'unsure' ? { overallMm: overall.mm } : undefined);
   }
 
   const lengths: [FieldKey, RawValue | null | undefined][] = [
@@ -245,8 +259,8 @@ export function readDrawing(raw: unknown): DrawingReading {
     if (!v) continue;
     const range = RANGE[key];
     if (range && (v.mm < range[0] || v.mm > range[1])) {
-      add(key, String(v.mm), v.readAs, 'unsure', `${v.mm} mm is outside the usual ${range[0]} to ${range[1]} mm. Check the reading.`);
-    } else add(key, String(v.mm), v.readAs, v.trust, v.note);
+      add(key, String(v.mm), v.readAs, 'unsure', `${v.mm} mm is outside the usual ${range[0]} to ${range[1]} mm. Check the reading.`, { said: v.said });
+    } else add(key, String(v.mm), v.readAs, v.trust, v.note, { said: v.said });
   }
 
   if (r.storeys) {
@@ -258,7 +272,7 @@ export function readDrawing(raw: unknown): DrawingReading {
     const n = quoted !== undefined ? Number(quoted) : undefined;
     if (readAs !== '' && n !== undefined && n >= 1 && n <= 8) {
       const agree = claimed === undefined || claimed === n;
-      add('storeys', String(n), readAs, agree && (num(r.storeys.confidence) ?? 0) >= 0.6 ? 'read' : 'unsure', agree ? undefined : `The model reported ${claimed} storeys but the text it read gives ${n}.`);
+      add('storeys', String(n), readAs, agree && (num(r.storeys.confidence) ?? 0) >= 0.6 ? 'read' : 'unsure', agree ? undefined : `The model reported ${claimed} storeys but the text it read gives ${n}.`, agree ? undefined : { said: claimed });
     } else if (readAs !== '' && claimed !== undefined && Number.isInteger(claimed) && claimed >= 1 && claimed <= 8) {
       add('storeys', String(claimed), readAs, 'unsure', 'The number of storeys could not be confirmed from the text read. Check it.');
     }
