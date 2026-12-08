@@ -30,7 +30,7 @@ beforeAll(async () => {
   good = (await syntheticPhoto({ project, built, camera })).jpeg;
   noSheet = (await syntheticPhoto({ project, built, camera, sheets: [] })).jpeg;
   const { out } = sheetAxes(p1);
-  const back = lookAt([p1.stand.eye[0] + out[0] * 1.5, p1.stand.eye[1], p1.stand.eye[2] + out[2] * 1.5], p1.stand.target, 1248, 1600, 1200);
+  const back = lookAt([p1.stand.eye[0] + out[0] * 1.6, p1.stand.eye[1], p1.stand.eye[2] + out[2] * 1.6], p1.stand.target, 1248, 1600, 1200);
   tooFar = (await syntheticPhoto({ project, built, camera: back })).jpeg;
 }, 60_000);
 

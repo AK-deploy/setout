@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import sharp from 'sharp';
+import { BRAND } from '../../shared/brand.js';
 import type { V3 } from '../../shared/pose/linalg.js';
 import { anchorLink } from '../../shared/qr/link.js';
 import type { Anchor, BuildingElement, Project } from '../../shared/types.js';
@@ -50,7 +51,7 @@ export interface SyntheticPhoto {
 }
 
 /** The address printed on synthetic sheets. `.test` never resolves, so no real site is named. */
-export const SYNTHETIC_ORIGIN = 'https://pramaan.test';
+export const SYNTHETIC_ORIGIN = `https://${BRAND.slug}.test`;
 
 const unit = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;

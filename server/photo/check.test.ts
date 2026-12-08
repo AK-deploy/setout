@@ -435,8 +435,8 @@ describe('photos that cannot be checked', () => {
     const eye = p1.stand?.eye ?? [0, 0, 0];
     const { out } = sheetAxes(p1);
     const from = (back: number) => lookAt([eye[0] + out[0] * back, eye[1], eye[2] + out[2] * back], p1.stand?.target ?? [0, 0, 0], 1248, 1600, 1200);
-    // 3 m from the sheet it is 67 px across: read, but good for nothing better than a metre at the building.
-    const three = await prepare((await shoot(from(1.5))).jpeg);
+    // About 3 m from the sheet it is some 65 px across: read, but good for nothing better than a metre at the building.
+    const three = await prepare((await shoot(from(1.6))).jpeg);
     expect(three).toMatchObject({ ok: false, reason: 'pose_unreliable', detail: 'too_uncertain' });
     expect(three.ok ? '' : three.message).toMatch(/outlines would be about \d+ cm off at the building.*Stand closer to the sheet/);
     // 4 m away it is 51 px across, under two pixels a module.
