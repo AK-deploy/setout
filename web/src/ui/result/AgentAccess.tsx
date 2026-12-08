@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { useT } from '../../lib/i18n';
+import { sessionId } from '../../lib/session';
+import { More, TextButton, copyText } from '../kit';
+import './checks.css';
+
+/** A value in mono with the quiet button that copies it; the button reads "Copied" once the browser has copied. */
+function CopyRow(props: { label: string; value: string; copyLabel: string }) {
+  const { label, value, copyLabel } = props;
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <dl>
+      <dt>{label}</dt>
+      <dd>
+        <code>{value}</code>{' '}
+        <TextButton onClick={async () => setCopied(await copyText(value))}>{copied ? t('Copied', 'कॉपी हो गया') : copyLabel}</TextButton>
+      </dd>
+    </dl>
+  );
+}
+
+/**
+ * What an agent needs to read this browser's checks over MCP, behind one closed line. The session id is the only thing
+ * that opens the checks, so it is not in the page until the person asks for it, and the warning about it stays whole.
+ */
+export function AgentAccess() {
+  const { t } = useT();
+  const [shown, setShown] = useState(false);
+  return (
+    <More className="cl-agent gut" summary={t('Let an agent read these checks', 'किसी एजेंट को ये जाँचें पढ़ने दें')}>
+      <p>
+        {t(
+          'An agent connected to this server’s MCP endpoint can list these checks, read the site’s status against the drawings, draft issues and write the report. It needs this browser’s session id. Anyone who has the id can read these checks, so share it only with an agent you run.',
+          'इस सर्वर के MCP एंडपॉइंट से जुड़ा एजेंट ये जाँचें देख सकता है, ड्रॉइंग के मुक़ाबले साइट की स्थिति पढ़ सकता है, इश्यू का मसौदा और रिपोर्ट बना सकता है। इसके लिए इस ब्राउज़र की सेशन आईडी चाहिए। जिसके पास यह आईडी है वह ये जाँचें पढ़ सकता है, इसलिए इसे सिर्फ़ अपने एजेंट को दें।',
+        )}
+      </p>
+      <CopyRow label={t('MCP endpoint', 'MCP एंडपॉइंट')} value={`${location.origin}/mcp`} copyLabel={t('Copy endpoint', 'एंडपॉइंट कॉपी करें')} />
+      {shown ? (
+        <CopyRow label={t('Session id', 'सेशन आईडी')} value={sessionId()} copyLabel={t('Copy session id', 'सेशन आईडी कॉपी करें')} />
+      ) : (
+        <TextButton onClick={() => setShown(true)}>{t('Show this browser’s session id', 'इस ब्राउज़र की सेशन आईडी दिखाएँ')}</TextButton>
+      )}
+    </More>
+  );
+}
