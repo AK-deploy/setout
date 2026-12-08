@@ -10,3 +10,4 @@ export { footPlan } from './decide';
 export type { Act, FootPlan } from './decide';
 export { useDecide } from './useDecide';
 export { FindingPhone } from './FindingPhone';
+export { CheckResult } from './CheckResult';

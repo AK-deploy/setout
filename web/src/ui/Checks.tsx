@@ -1,24 +1,18 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CheckRun, Issue } from '../../../shared/api';
-import { BRAND } from '../../../shared/brand';
-import { type Finding, confidenceBand, countFindings } from '../../../shared/findings';
+import { type Finding, countFindings } from '../../../shared/findings';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { Link } from '../lib/router';
+import { Link, paths } from '../lib/router';
 import { sessionId } from '../lib/session';
-import { ActionBar } from './ActionBar';
-import { Findings, jumpToFinding } from './Findings';
 import { issueText } from './IssueDialog';
-import { MarkerDisc, NumbersLegend } from './Marker';
 import { ReportDialog } from './ReportDialog';
-import { RunPictures } from './RunPictures';
-import { RunRecord, SummaryBlock, counts } from './RunSummary';
+import { counts } from './RunSummary';
 import { SegmentedControl } from './SegmentedControl';
-import { NotASurveyRow, SimulatedRow, StampBox, StandInResultRow } from './Stamp';
 import { type StatusKind, StatusGlyph } from './Status';
-import { Disclosure, Panel, Section } from './Surface';
-import { Provenance } from './Provenance';
-import { CONFIDENCE_BAND_TEXT } from './status-words';
+import { Disclosure, Section } from './Surface';
+import { Button, FailureState, LoadingState, StatePage } from './kit';
+import { CheckResult, justMade, onlyThisBrowser, allChecks } from './result';
 import { Notice, SeverityChip, copyText, whatsappLink } from './bits';
 
 const SOURCE: Record<CheckRun['source'], [string, string]> = {
@@ -328,210 +322,53 @@ export function Checks() {
   );
 }
 
-/** One fact: its glyph and label at the left, the bold value at the right. */
-function Fact({ kind, label, children }: { kind: FactKind; label: string; children: ReactNode }) {
-  return (
-    <div className="fact">
-      <dt>
-        <FactGlyph kind={kind} />
-        <span>{label}</span>
-      </dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 /**
- * The facts of a check (docs/DESIGN.md 4.10, K21): one panel with a 2 px ink border, label at the left and a bold value
- * at the right, a 2 px rule between groups, and last the row "Not covered" with the not-a-survey sentence. A zero shows
- * 0. The confidence band row counts findings by band with the thresholds of shared/findings.ts.
- */
-export function FactsPanel({ run }: { run: CheckRun }) {
-  const { t } = useT();
-  const c = counts(run);
-  const person = forAPerson(run);
-  const agree = run.findings.filter((f) => f.secondLook === 'agreed').length;
-  const disagree = run.findings.filter((f) => f.secondLook === 'disagreed' || f.secondLook === 'unsure').length;
-  const bands = (['high', 'medium', 'low'] as const).map((b) => ({ b, n: run.findings.filter((f) => f.status !== 'not_assessed' && confidenceBand(f.confidence) === b).length }));
-  const word = (b: 'high' | 'medium' | 'low') => t(CONFIDENCE_BAND_TEXT[b][0], CONFIDENCE_BAND_TEXT[b][1]);
-  return (
-    <Panel className="facts-panel">
-      <h2 className="facts-title">{t('This check in numbers', 'इस जाँच के आँकड़े')}</h2>
-      <dl className="facts-group">
-        <Fact kind="elements" label={t('Elements checked', 'जाँचे गए हिस्से')}>
-          <span className="mono">{c.total}</span>
-        </Fact>
-        <Fact kind="as_designed" label={t('No difference', 'अंतर नहीं')}>
-          <span className="mono">{c.matched}</span>
-        </Fact>
-      </dl>
-      <dl className="facts-group">
-        <Fact kind="different" label={t('Differences', 'अंतर')}>
-          <span className="mono">{c.flagged}</span>
-        </Fact>
-        <Fact kind="cannot_judge" label={t('Cannot judge', 'तय नहीं हो सका')}>
-          <span className="mono">{c.unsure}</span>
-        </Fact>
-        <Fact kind="person" label={t('For a person', 'इंसान के लिए')}>
-          <span className="mono">{person}</span>
-        </Fact>
-      </dl>
-      <dl className="facts-group">
-        <Fact kind="looks" label={t('Two looks agree', 'दोनों जाँच सहमत')}>
-          <span className="mono">{agree}</span>
-        </Fact>
-        <Fact kind="looks" label={t('Two looks disagree', 'दोनों जाँच सहमत नहीं')}>
-          <span className="mono">{disagree}</span>
-        </Fact>
-        <Fact kind="band" label={t('Confidence band', 'भरोसे का स्तर')}>
-          <span className="band-counts">
-            {bands.map(({ b, n }) => (
-              <span key={b} className="band-count">
-                {word(b)} <span className="mono">{n}</span>
-              </span>
-            ))}
-          </span>
-        </Fact>
-      </dl>
-      <dl className="facts-group facts-cover">
-        <div className="fact stacked">
-          <dt>
-            <FactGlyph kind="not_assessed" />
-            <span>{t('Not covered', 'जो शामिल नहीं')}</span>
-          </dt>
-          <dd className="cover-text">{t('Visual check, not a survey. Confirm on site before acting.', 'यह फ़ोटो से की गई जाँच है, सर्वे नहीं। कार्रवाई से पहले साइट पर पुष्टि करें।')}</dd>
-        </div>
-      </dl>
-    </Panel>
-  );
-}
-
-/** What was decided on this check, with the verdict and its time as recorded. Shown only when a decision exists. */
-function DecisionLog({ run }: { run: CheckRun }) {
-  const { t } = useT();
-  const decided = run.findings.filter((f) => f.decision).sort((a, b) => (a.decision?.at ?? '').localeCompare(b.decision?.at ?? ''));
-  if (decided.length === 0) return null;
-  return (
-    <Section title={t('Decisions on this check', 'इस जाँच पर लिए गए निर्णय')} className="decision-log">
-      <ol className="decision-list">
-        {decided.map((f) => (
-          <li key={f.n}>
-            <a
-              href={`#finding-${f.n}`}
-              onClick={(e) => {
-                e.preventDefault();
-                jumpToFinding(f.n);
-              }}
-            >
-              <MarkerDisc n={f.n} />
-              <span className="decision-label">{f.label}</span>
-            </a>
-            <span className={`decided ${f.decision?.verdict}`}>
-              <span className="decided-word">{f.decision?.verdict === 'confirmed' ? t('Confirmed in this browser', 'इस ब्राउज़र से पुष्टि हुई') : t('False alarm, off the day report', 'ग़लत चेतावनी, रिपोर्ट से बाहर')}</span>{' '}
-              <span className="mono">{f.decision ? new Date(f.decision.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
-}
-
-/**
- * One check (docs/DESIGN.md 5, K21, K38): the title with its id as text, the labels that apply in one box, the summary,
- * the facts panel (a 280 px rail on a laptop), FIG. 1 and FIG. 2, the findings with the one handoff block and the line
- * on what happens next, and the decision log. The same page prints: see the print rules under "Check page" in styles.css.
+ * One check: it is loaded here, and CheckResult shows the result or, with `?n=`, the finding. A check that cannot be
+ * loaded is a state with its reason and a way on, never a page made from anything but the server's answer.
  */
 export function CheckPage({ id }: { id: string }) {
   const { t } = useT();
   const [run, setRun] = useState<CheckRun>();
-  const [error, setError] = useState<string>();
-  const [active, setActive] = useState<number>();
-  const [all, setAll] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
+  const [turn, setTurn] = useState(0);
 
   useEffect(() => {
+    let alive = true;
+    setFailure(undefined);
     api
       .run(id)
-      .then(setRun)
-      .catch((e) => setError(e instanceof ApiFailure ? e.message : t('The check could not be loaded.', 'जाँच लोड नहीं हो सकी।')));
-  }, [id]);
+      .then((r) => alive && setRun(r))
+      .catch((e: unknown) => alive && setFailure(e));
+    return () => {
+      alive = false;
+    };
+  }, [id, turn]);
 
-  if (error) {
+  if (failure !== undefined) {
+    const notFound = failure instanceof ApiFailure && failure.status === 404;
     return (
-      <main className="page narrow">
-        <Notice tone="error">{error}</Notice>
-        <p>{t('Checks are visible only in the browser that made them.', 'जाँच सिर्फ़ उसी ब्राउज़र में दिखती है जिसने उसे बनाया।')}</p>
-        <Link className="btn" to="/checks">
-          {t('All checks', 'सभी जाँचें')}
-        </Link>
-      </main>
+      <StatePage>
+        <FailureState
+          failure={failure}
+          onRetry={() => setTurn((v) => v + 1)}
+          todo={notFound ? onlyThisBrowser(t) : undefined}
+          action={
+            notFound ? (
+              <Button kind="paper" to={paths.checks}>
+                {allChecks(t)}
+              </Button>
+            ) : undefined
+          }
+        />
+      </StatePage>
     );
   }
-  if (!run) return <p className="page narrow" aria-busy="true">{t('Loading the check…', 'जाँच लोड हो रही है…')}</p>;
-
-  const simulated = run.source === 'virtual';
-  const standIn = run.mode === 'standin';
-
-  return (
-    <main className="page check-page">
-      <p className="print-title">{t(`${BRAND.name} check report`, `${BRAND.name} जाँच रिपोर्ट`)}</p>
-      <header className="page-head">
-        <div>
-          <p className="fine crumb">
-            <Link to="/checks">{t('Checks', 'जाँचें')}</Link> ›
-          </p>
-          <h1>
-            {run.projectName} <span className="mono check-view">{run.anchorId}</span>
-          </h1>
-          <p className="fine">
-            {when(run.createdAt)}, {t(...SOURCE[run.source])}
-          </p>
-          <Provenance label={t('Check id', 'जाँच आईडी')} value={run.id} />
-        </div>
-        <Link className="btn ghost no-print" to={`/model/${run.projectId}`}>
-          {t('See on the model', 'मॉडल पर देखें')}
-        </Link>
-      </header>
-      {(simulated || standIn) && (
-        <StampBox className="check-stamps">
-          {simulated && <SimulatedRow />}
-          {standIn && <StandInResultRow />}
-        </StampBox>
-      )}
-      <div className="check-grid">
-        <div className="check-summary">
-          <SummaryBlock run={run} onJump={setActive} />
-        </div>
-        <section className="check-rail" aria-label={t('Facts of this check', 'इस जाँच के तथ्य')}>
-          <FactsPanel run={run} />
-          <ActionBar label={t('Print or save as PDF', 'छापें या PDF में सहेजें')} onClick={() => window.print()} />
-        </section>
-        <div className="check-main">
-          <div className="check-figs">
-            <label className="toggle compact no-print">
-              <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-              {t(`Show all ${run.marks.length} outlines`, `सभी ${run.marks.length} रूपरेखाएँ दिखाएँ`)}
-            </label>
-            <div className="pair">
-              <RunPictures run={run} kinds={['photo']} active={active} onActive={setActive} all={all} onAll={setAll} compact />
-              <RunPictures run={run} kinds={['design']} active={active} onActive={setActive} all={all} onAll={setAll} compact />
-            </div>
-            <NumbersLegend />
-            <p className="fine">{t('Each outline is where the drawing puts that element. Tap one to see its finding.', 'हर रूपरेखा वह जगह है जहाँ ड्रॉइंग उस हिस्से को रखती है। नतीजा देखने के लिए किसी पर टैप करें।')}</p>
-          </div>
-          <section className="check-findings" aria-labelledby="check-findings-h">
-            <h2 id="check-findings-h">{t('Findings, most serious first', 'नतीजे, सबसे गंभीर पहले')}</h2>
-            <div className="findings-flow">
-              <Findings run={run} onRun={setRun} active={active} onActive={setActive} />
-              <p className="next-line">{t('A person confirms each finding on site. This page is a record of the check, not an approval or a sign-off.', 'हर नतीजे की पुष्टि साइट पर कोई इंसान करेगा। यह पेज जाँच का रिकॉर्ड है, कोई मंज़ूरी या हस्ताक्षर नहीं।')}</p>
-            </div>
-          </section>
-          <DecisionLog run={run} />
-          <div className="no-print">
-            <RunRecord run={run} />
-          </div>
-        </div>
-      </div>
-    </main>
-  );
+  if (!run) {
+    return (
+      <StatePage>
+        <LoadingState />
+      </StatePage>
+    );
+  }
+  return <CheckResult run={run} onRun={setRun} base={paths.check(run.id)} made={justMade(run.id)} />;
 }
