@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BuildingElement } from '../../../shared/types';
-import { boxEdges, designOverlay, tokenColours } from './lines';
+import { boxEdges, designOverlay, paperModel, tokenColours } from './lines';
 
 const cube = { center: [0, 0, 0], size: [2, 2, 2] };
 
@@ -123,6 +123,66 @@ describe('designOverlay', () => {
     expect(overlay.occluders.children).toHaveLength(2);
     expect(overlay.update(corner())).toBe(12);
     overlay.dispose();
+  });
+});
+
+describe('paperModel', () => {
+  const columns = [
+    element('COL-1', 'column', [0, 1.5, 0], [0.3, 3, 0.3]),
+    element('COL-2', 'column', [4, 1.5, 0], [0.3, 3, 0.3]),
+  ];
+  const corner = () => {
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(30, 30, 30);
+    return camera;
+  };
+  const colourOf = (group: THREE.Object3D) => ((group.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex();
+
+  it("draws nine 'box' edges for each solid element seen from a corner", () => {
+    const model = paperModel(columns, colours);
+    expect(model.update(corner())).toBe(18);
+    model.dispose();
+  });
+
+  it("draws the 'outline' of a kind that is not solid, and lets it be picked", () => {
+    const rail = element('RAIL-1', 'guardrail', [2, 3.5, 3], [4, 1, 0.05]);
+    const model = paperModel([...columns, rail], colours);
+    expect(model.update(corner())).toBe(24);
+    expect(model.pickRoot.children.map((g) => g.name)).toEqual(['COL-1', 'COL-2', 'RAIL-1']);
+    expect(model.pickRoot.children[0]!.userData.element).toBe(columns[0]);
+    model.dispose();
+  });
+
+  it('fills the picked element ink and gives the paper back', () => {
+    const model = paperModel(columns, colours);
+    const [first, second] = model.pickRoot.children;
+    expect(colourOf(first!)).toBe(0xffffff);
+    model.setSelected('COL-1');
+    expect(colourOf(first!)).toBe(0x111111);
+    expect(colourOf(second!)).toBe(0xffffff);
+    model.setSelected('COL-2');
+    expect(colourOf(first!)).toBe(0xffffff);
+    expect(colourOf(second!)).toBe(0x111111);
+    model.setSelected(undefined);
+    expect(colourOf(second!)).toBe(0xffffff);
+    model.dispose();
+  });
+
+  it('has one ink line, 1.5 CSS pixels wide', () => {
+    const model = paperModel(columns, colours);
+    expect(model.object.children).toHaveLength(2);
+    model.setResolution(800, 600, 2);
+    const line = model.object.children[1] as THREE.Mesh;
+    expect((line.material as unknown as { linewidth: number }).linewidth).toBe(3);
+    model.dispose();
+  });
+
+  it('hides an element that is not shown, with its edges', () => {
+    const model = paperModel(columns, colours);
+    model.setShown((el) => el.id === 'COL-1');
+    expect(model.update(corner())).toBe(9);
+    expect(model.pickRoot.children.map((g) => g.visible)).toEqual([true, false]);
+    model.dispose();
   });
 });
 

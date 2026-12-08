@@ -138,16 +138,45 @@ export interface DesignOverlay {
 
 const CASING_WIDTH = 3;
 const CORE_WIDTH = 1.25;
+const PAPER_WIDTH = 1.5;
 const DASH = 0.3;
 const GAP = 0.2;
 
-export function designOverlay(elements: readonly OverlayElement[], colours: OverlayColours): DesignOverlay {
-  const object = new THREE.Group();
+/** One stroke of the line: its colour and its width in CSS pixels. */
+interface Stroke {
+  colour: THREE.ColorRepresentation;
+  width: number;
+}
 
-  // Occluders: a depth-only pass of the solid kinds.
-  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+interface BuilderSettings {
+  /** The material of the solid kinds' occluders: depth only, or paper white. */
+  occluder: 'depth' | 'paper';
+  /** The edge style of the solid kinds; every other kind is always 'outline'. */
+  solidEdges: 'outline' | 'box';
+  /** The strokes, drawn in order, the last on top: a casing and a core, or one ink line. */
+  strokes: readonly Stroke[];
+  /** Whether each stroke also gets a broken twin, for `setHeld`. */
+  dashable: boolean;
+}
+
+const offset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
+
+/** The one builder behind the overlay on the live camera and the plain paper drawing of the viewer. */
+function build(elements: readonly OverlayElement[], colours: OverlayColours, settings: BuilderSettings) {
+  const object = new THREE.Group();
+  const paper = settings.occluder === 'paper';
+
+  // Occluders: the solid kinds, hiding what is behind them. The paper drawing builds every element, so
+  // that every element can be picked; a kind that is not solid gets a material that draws and hides nothing.
+  const solidMaterial = paper
+    ? new THREE.MeshBasicMaterial({ color: colours.paper, ...offset })
+    : new THREE.MeshBasicMaterial({ colorWrite: false, ...offset });
+  const ghostMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   // partsOf draws pad and unit as the one box of their size, as it does a column.
-  const occluders = buildElements(elements.filter((el) => SOLID_KINDS.has(el.kind)), () => depthOnly);
+  const occluders = buildElements(
+    paper ? [...elements] : elements.filter((el) => SOLID_KINDS.has(el.kind)),
+    (el) => (SOLID_KINDS.has(el.kind) ? solidMaterial : ghostMaterial),
+  );
   occluders.renderOrder = 0;
   occluders.traverse((o) => {
     o.renderOrder = 0;
@@ -156,8 +185,9 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
   for (const group of occluders.children) occluderOf.set(group.name, group);
   object.add(occluders);
 
-  // Lines: one geometry, sized once, shared by the casing and the core.
-  const capacity = elements.length * 6;
+  // Lines: one geometry, sized once, shared by every stroke.
+  const edgesPerElement = settings.solidEdges === 'box' ? 9 : 6;
+  const capacity = elements.length * edgesPerElement;
   const geometry = new LineSegmentsGeometry();
   const positionBuffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * 6), 6, 1);
   geometry.setAttribute('instanceStart', new THREE.InterleavedBufferAttribute(positionBuffer, 3, 0));
@@ -169,27 +199,24 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
   const distanceArray = distances.array as Float32Array;
   geometry.instanceCount = 0;
 
-  const lineMaterial = (colour: THREE.ColorRepresentation, linewidth: number, dashed: boolean) =>
+  const lineMaterial = (stroke: Stroke, dashed: boolean) =>
     new LineMaterial({
-      color: colour,
-      linewidth,
+      color: stroke.colour,
+      linewidth: stroke.width,
       depthTest: true,
       depthWrite: false,
       alphaToCoverage: true,
       ...(dashed ? { dashed: true, dashSize: DASH, gapSize: GAP } : {}),
     });
-  const casingSolid = lineMaterial(colours.ink, CASING_WIDTH, false);
-  const coreSolid = lineMaterial(colours.magenta, CORE_WIDTH, false);
-  const casingDashed = lineMaterial(colours.ink, CASING_WIDTH, true);
-  const coreDashed = lineMaterial(colours.magenta, CORE_WIDTH, true);
-
-  const casing = new LineSegments2(geometry, casingSolid);
-  casing.renderOrder = 1;
-  casing.frustumCulled = false;
-  const core = new LineSegments2(geometry, coreSolid);
-  core.renderOrder = 2;
-  core.frustumCulled = false;
-  object.add(casing, core);
+  const solid = settings.strokes.map((stroke) => lineMaterial(stroke, false));
+  const dashed = settings.dashable ? settings.strokes.map((stroke) => lineMaterial(stroke, true)) : [];
+  const lines = solid.map((material, i) => {
+    const line = new LineSegments2(geometry, material);
+    line.renderOrder = i + 1;
+    line.frustumCulled = false;
+    return line;
+  });
+  object.add(...lines);
 
   const shown = new Uint8Array(elements.length).fill(1);
   const eyeAt = new THREE.Vector3();
@@ -198,7 +225,7 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
   return {
     object,
     occluders,
-    update(camera) {
+    update(camera: THREE.Camera): number {
       camera.getWorldPosition(eyeAt);
       eye[0] = eyeAt.x;
       eye[1] = eyeAt.y;
@@ -207,7 +234,8 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
       for (let i = 0; i < elements.length; i++) {
         if (!shown[i]) continue;
         const el = elements[i]!;
-        const count = boxEdges(el.center, el.size, eye, 'outline', positions, n * 6);
+        const style = SOLID_KINDS.has(el.kind) ? settings.solidEdges : 'outline';
+        const count = boxEdges(el.center, el.size, eye, style, positions, n * 6);
         for (let k = 0; k < count; k++) {
           const p = (n + k) * 6;
           distanceArray[(n + k) * 2] = 0;
@@ -220,21 +248,21 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
       distances.needsUpdate = true;
       return n;
     },
-    setResolution(width, height, pxPerCssPx) {
-      for (const m of [casingSolid, casingDashed]) {
-        m.resolution.set(width, height);
-        m.linewidth = CASING_WIDTH * pxPerCssPx;
-      }
-      for (const m of [coreSolid, coreDashed]) {
-        m.resolution.set(width, height);
-        m.linewidth = CORE_WIDTH * pxPerCssPx;
-      }
+    setResolution(width: number, height: number, pxPerCssPx: number): void {
+      settings.strokes.forEach((stroke, i) => {
+        for (const m of [solid[i]!, dashed[i]]) {
+          if (!m) continue;
+          m.resolution.set(width, height);
+          m.linewidth = stroke.width * pxPerCssPx;
+        }
+      });
     },
-    setHeld(held) {
-      casing.material = held ? casingDashed : casingSolid;
-      core.material = held ? coreDashed : coreSolid;
+    setHeld(held: boolean): void {
+      lines.forEach((line, i) => {
+        line.material = held && dashed[i] ? dashed[i]! : solid[i]!;
+      });
     },
-    setShown(show) {
+    setShown(show: (el: OverlayElement) => boolean): void {
       for (let i = 0; i < elements.length; i++) {
         const el = elements[i]!;
         const on = show(el);
@@ -243,9 +271,97 @@ export function designOverlay(elements: readonly OverlayElement[], colours: Over
         if (occluder) occluder.visible = on;
       }
     },
+    /** The materials this builder made, for `dispose` and for the paper drawing's own. */
+    materials: [solidMaterial, ghostMaterial, ...solid, ...dashed] as THREE.Material[],
+    solidMaterial,
+    geometry,
+  };
+}
+
+export function designOverlay(elements: readonly OverlayElement[], colours: OverlayColours): DesignOverlay {
+  const built = build(elements, colours, {
+    occluder: 'depth',
+    solidEdges: 'outline',
+    strokes: [
+      { colour: colours.ink, width: CASING_WIDTH },
+      { colour: colours.magenta, width: CORE_WIDTH },
+    ],
+    dashable: true,
+  });
+  return {
+    object: built.object,
+    occluders: built.occluders,
+    update: built.update,
+    setResolution: built.setResolution,
+    setHeld: built.setHeld,
+    setShown: built.setShown,
     dispose() {
-      geometry.dispose();
-      for (const m of [casingSolid, coreSolid, casingDashed, coreDashed, depthOnly]) m.dispose();
+      built.geometry.dispose();
+      for (const m of built.materials) m.dispose();
+    },
+  };
+}
+
+export interface PaperModel {
+  /** Add this to the scene. */
+  object: THREE.Group;
+  /** The group whose children are the element groups, each with `userData.element`, for picking. */
+  pickRoot: THREE.Object3D;
+  /** Work out each shown element's edges from the camera. Returns the number of edges. */
+  update(camera: THREE.Camera): number;
+  /** The canvas size in pixels, and the pixels per CSS pixel the line width is scaled by. */
+  setResolution(width: number, height: number, pxPerCssPx: number): void;
+  /** Which elements are drawn; an element it refuses has no edges, no fill and cannot be picked. */
+  setShown(show: (el: OverlayElement) => boolean): void;
+  /** Fill this element ink and give the one picked before its paper back. `undefined` picks none. */
+  setSelected(elementId: string | undefined): void;
+  dispose(): void;
+}
+
+/**
+ * The same machinery as a plain paper drawing, for the model viewer: paper-white solids that hide
+ * what is behind them, 'box' edges for the solid kinds and 'outline' edges for the rest, one ink
+ * line, and the picked element filled ink. No ground, no grid, no colour by status.
+ */
+export function paperModel(elements: readonly OverlayElement[], colours: OverlayColours): PaperModel {
+  const built = build(elements, colours, {
+    occluder: 'paper',
+    solidEdges: 'box',
+    strokes: [{ colour: colours.ink, width: PAPER_WIDTH }],
+    dashable: false,
+  });
+  const ink = new THREE.MeshBasicMaterial({ color: colours.ink, ...offset });
+  const groupOf = new Map<string, THREE.Object3D>();
+  for (const group of built.occluders.children) groupOf.set(group.name, group);
+  let selected: { id: string; meshes: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] } | undefined;
+
+  return {
+    object: built.object,
+    pickRoot: built.occluders,
+    update: built.update,
+    setResolution: built.setResolution,
+    setShown: built.setShown,
+    setSelected(elementId) {
+      if (selected) {
+        for (const { mesh, material } of selected.meshes) mesh.material = material;
+        selected = undefined;
+      }
+      const group = elementId === undefined ? undefined : groupOf.get(elementId);
+      if (elementId === undefined || !group) return;
+      const meshes: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
+      group.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const mesh = o as THREE.Mesh;
+          meshes.push({ mesh, material: mesh.material });
+          mesh.material = ink;
+        }
+      });
+      selected = { id: elementId, meshes };
+    },
+    dispose() {
+      built.geometry.dispose();
+      for (const m of built.materials) m.dispose();
+      ink.dispose();
     },
   };
 }
