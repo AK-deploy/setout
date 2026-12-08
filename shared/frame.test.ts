@@ -137,3 +137,49 @@ describe('demo site', () => {
     expect(JSON.stringify(project.elements)).toBe(before);
   });
 });
+
+describe('schedule lines in an element\'s data', () => {
+  const first = (els: ReturnType<typeof generateFrame>, kind: string) => els.find((e) => e.kind === kind);
+
+  it('the demo block is unchanged', () => {
+    const els = generateFrame(DEMO_SPEC);
+    expect(first(els, 'column')?.props).toEqual({
+      Size: '230 × 450 mm',
+      Concrete: 'M25',
+      Steel: 'Fe 500D',
+      'Main bars': '4 nos. 16 mm + 4 nos. 12 mm',
+      Ties: '8 mm @ 150 c/c, 100 c/c near joints',
+      'Clear cover': '40 mm',
+      'Top level': '+3.450 m',
+    });
+    expect(first(els, 'beam')?.props).toEqual({
+      Size: '230 × 450 mm',
+      Concrete: 'M25',
+      Steel: 'Fe 500D',
+      'Main bars': '2 nos. 16 mm top, 3 nos. 16 mm bottom',
+      Stirrups: '8 mm @ 150 c/c',
+      'Clear cover': '25 mm',
+      'Top level': '+3.450 m',
+      Span: '3600 mm',
+    });
+    expect(first(els, 'slab')?.props).toEqual({
+      Thickness: '125 mm',
+      Concrete: 'M25',
+      Steel: 'Fe 500D',
+      Bars: '8 mm @ 150 c/c both ways',
+      'Clear cover': '20 mm',
+      'Top level': '+3.450 m',
+      Bay: '3600 × 4000 mm',
+    });
+  });
+
+  it('an empty line is left out', () => {
+    const els = generateFrame({ ...DEMO_SPEC, columnTies: '', beamBars: '  ', slabBars: '' });
+    expect(first(els, 'column')?.props).not.toHaveProperty('Ties');
+    expect(first(els, 'column')?.props).toHaveProperty('Main bars');
+    expect(first(els, 'beam')?.props).not.toHaveProperty('Main bars');
+    expect(first(els, 'plinth_beam')?.props).not.toHaveProperty('Main bars');
+    expect(first(els, 'slab')?.props).not.toHaveProperty('Bars');
+    expect(els.length).toBe(generateFrame(DEMO_SPEC).length);
+  });
+});

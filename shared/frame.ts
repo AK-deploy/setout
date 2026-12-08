@@ -59,6 +59,11 @@ function cumulative(bays: number[]): number[] {
   return out;
 }
 
+/** A schedule line goes into an element's data only when the project gave one. */
+function given(label: string, value: string): Record<string, string> {
+  return value.trim() === '' ? {} : { [label]: value };
+}
+
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
@@ -184,9 +189,9 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
     const y = spec.plinth - spec.beam.depth / 2;
     const props = {
       Size: beamSize,
-      Concrete: spec.concreteGrade,
-      Steel: spec.steelGrade,
-      'Main bars': spec.beamBars,
+      ...given('Concrete', spec.concreteGrade),
+      ...given('Steel', spec.steelGrade),
+      ...given('Main bars', spec.beamBars),
       'Top level': `+${spec.plinth.toFixed(3)} m`,
     };
     for (let iz = 0; iz < nz; iz++) {
@@ -214,10 +219,10 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
         const g = node(ix, iz);
         add('column', `COL-S${s}-${g}`, `Column ${g} · ${storeyName(s)}`, s, g, [X(ix), (bottom + top) / 2, Z(iz)], [spec.column.x, top - bottom, spec.column.z], {
           Size: colSize,
-          Concrete: spec.concreteGrade,
-          Steel: spec.steelGrade,
-          'Main bars': spec.columnBars,
-          Ties: spec.columnTies,
+          ...given('Concrete', spec.concreteGrade),
+          ...given('Steel', spec.steelGrade),
+          ...given('Main bars', spec.columnBars),
+          ...given('Ties', spec.columnTies),
           'Clear cover': '40 mm',
           'Top level': `+${top.toFixed(3)} m`,
         });
@@ -231,9 +236,9 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
     const beamY = top - spec.beam.depth / 2;
     const beamProps = {
       Size: beamSize,
-      Concrete: spec.concreteGrade,
-      Steel: spec.steelGrade,
-      'Main bars': spec.beamBars,
+      ...given('Concrete', spec.concreteGrade),
+      ...given('Steel', spec.steelGrade),
+      ...given('Main bars', spec.beamBars),
       Stirrups: '8 mm @ 150 c/c',
       'Clear cover': '25 mm',
       'Top level': `+${top.toFixed(3)} m`,
@@ -259,9 +264,9 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
         const lz = Z(iz + 1) - Z(iz);
         add('slab', `SLB-S${s}-${node(ix, iz)}`, `Slab bay ${grid} · ${floor}`, s, grid, [X(ix) + lx / 2, top - spec.slabThickness / 2, Z(iz) + lz / 2], [lx, spec.slabThickness, lz], {
           Thickness: `${mm(spec.slabThickness)} mm`,
-          Concrete: spec.concreteGrade,
-          Steel: spec.steelGrade,
-          Bars: spec.slabBars,
+          ...given('Concrete', spec.concreteGrade),
+          ...given('Steel', spec.steelGrade),
+          ...given('Bars', spec.slabBars),
           'Clear cover': '20 mm',
           'Top level': `+${top.toFixed(3)} m`,
           Bay: `${mm(lx)} × ${mm(lz)} mm`,
@@ -292,7 +297,7 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
         add('chajja', `CHJ-S${s}-${grid}`, `Chajja over window ${grid} · ${storeyName(s)}`, s, grid, c, sz, {
           Projection: `${mm(proj)} mm`,
           Thickness: '100 mm',
-          Concrete: spec.concreteGrade,
+          ...given('Concrete', spec.concreteGrade),
           Bars: '8 mm @ 150 c/c',
         });
       }
@@ -322,8 +327,8 @@ export function generateFrame(spec: FrameSpec): BuildingElement[] {
       for (let ix = 0; ix < nx; ix++) {
         const g = node(ix, iz);
         add('starter_bars', `STB-S${s}-${g}`, `Starter bars, column ${g} · above ${storeyName(s)}`, s, g, [X(ix), base + 0.45, Z(iz)], [spec.column.x - 0.08, 0.9, spec.column.z - 0.08], {
-          Bars: spec.columnBars,
-          Steel: spec.steelGrade,
+          ...given('Bars', spec.columnBars),
+          ...given('Steel', spec.steelGrade),
           'Lap length': '50 × bar diameter',
           Projection: '900 mm',
         });
