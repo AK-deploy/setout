@@ -11,9 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const DESIGN_MD = resolve(ROOT, 'docs/DESIGN.md');
-/** The frozen old sheet. Kept under the name the old tests use until F14; it leaves in F19 and is never linted. */
-export const STYLES_CSS = resolve(ROOT, 'web/src/styles/old.css');
-export const OLD_CSS = STYLES_CSS;
+/** The frozen old sheet. It leaves in F19 and is never linted. */
+export const OLD_CSS = resolve(ROOT, 'web/src/styles/old.css');
 export const TOKENS_CSS = resolve(ROOT, 'web/src/styles/tokens.css');
 export const SYSTEM_CSS = resolve(ROOT, 'web/src/styles/system.css');
 
@@ -124,47 +123,58 @@ function parseBlock(lines: Line[], from: number, indent: number): [YamlValue, nu
   return [map, i];
 }
 
+/** The line without its comment: a `#` outside quotes that is the first character or follows white space ends the line. */
+function stripComment(line: string): string {
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]!))) return line.slice(0, i);
+  }
+  return line;
+}
+
 export function parseFrontMatter(markdown: string): YamlMap {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(markdown);
   if (!match || match[1] === undefined) throw new Error('docs/DESIGN.md has no YAML front matter');
   const lines: Line[] = [];
-  for (const raw of match[1].split('\n')) {
-    if (!raw.trim() || raw.trim().startsWith('#')) continue;
+  for (const full of match[1].split('\n')) {
+    const raw = stripComment(full).trimEnd();
+    if (!raw.trim()) continue;
     lines.push({ indent: raw.length - raw.trimStart().length, text: raw.trim() });
   }
   const [value] = parseBlock(lines, 0, 0);
   return value as YamlMap;
 }
 
-export interface Pair {
-  fg: string;
-  bg: string[];
-  min: number;
-  kind?: string;
+export interface DesignTypeRole {
+  fontFamily: string;
+  fontSize: string;
+  fontWeight: number;
+  lineHeight: number;
+  fontFeature: string;
 }
 
 export interface DesignFrontMatter {
   name: string;
   colors: Record<string, string>;
-  pairs: Pair[];
-  type: Record<string, string | number>;
-  target: Record<string, number>;
-  [key: string]: unknown;
+  typography: Record<string, DesignTypeRole>;
+  rounded: Record<string, string>;
+  spacing: Record<string, string>;
+  components: Record<string, Record<string, string>>;
 }
 
 export function readDesign(): DesignFrontMatter {
   return parseFrontMatter(readFileSync(DESIGN_MD, 'utf8')) as unknown as DesignFrontMatter;
 }
 
-export function readCss(): string {
-  return readFileSync(STYLES_CSS, 'utf8');
-}
-
 /** The declarations of the first `:root { ... }` block, comments removed. Values keep their text. */
 export function rootTokens(css: string): Record<string, string> {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const match = /:root\s*\{([^}]*)\}/.exec(clean);
-  if (!match || match[1] === undefined) throw new Error(':root block not found in styles/old.css');
+  if (!match || match[1] === undefined) throw new Error(':root block not found');
   const out: Record<string, string> = {};
   for (const decl of match[1].split(';')) {
     const at = decl.indexOf(':');
