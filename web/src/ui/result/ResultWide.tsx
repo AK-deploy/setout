@@ -87,10 +87,10 @@ export function ResultWide(props: {
     ) : undefined;
     right = (
       <>
-        <Answer rest={restWords(view.counts.noDifference, w)}>{headline}</Answer>
+        <Answer rest={restWords(run, w)}>{headline}</Answer>
         <RunLine run={run} className="gut" />
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
-        {none ? null : <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.confidence)} />}
+        {none ? null : <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.secondLook)} />}
         <div className="wx-rows">
           {none ? null : (
             <ol>

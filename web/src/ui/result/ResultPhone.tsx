@@ -82,7 +82,7 @@ export function ResultPhone(props: {
   } else if (view.state === 'none') {
     body = (
       <>
-        <Answer rest={restWords(view.counts.noDifference, w)}>{headline}</Answer>
+        <Answer rest={restWords(run, w)}>{headline}</Answer>
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
         <ResultFigure run={run} need={[]} phone maxH="css" {...projectProp}>
           <RunLine run={run} className="gut" />
@@ -96,12 +96,12 @@ export function ResultPhone(props: {
   } else {
     body = (
       <>
-        <Answer rest={restWords(view.counts.noDifference, w)}>{headline}</Answer>
+        <Answer rest={restWords(run, w)}>{headline}</Answer>
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
         <ResultFigure run={run} need={view.need.map((f) => f.n)} hrefFor={hrefFor} phone maxH="css" {...projectProp}>
           <RunLine run={run} className="gut" />
         </ResultFigure>
-        <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.confidence)} />
+        <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.secondLook)} />
         <OutcomeGroups view={view} hrefFor={hrefFor} {...projectProp} />
         <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
         <SameByKind view={view} hrefFor={hrefFor} />

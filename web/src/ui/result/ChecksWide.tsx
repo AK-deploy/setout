@@ -85,7 +85,7 @@ export function ChecksWide(props: { runs: CheckRun[]; reportReady?: boolean }) {
   );
 
   const headline = noModel ? w(WORDS.noModelHead) : needWords(view.counts.needPerson, view.counts.total, lang);
-  const rest = noModel ? w(WORDS.noModelRest) : restWords(view.counts.noDifference, w);
+  const rest = noModel ? w(WORDS.noModelRest) : restWords(picked, w);
   const right: ReactNode = (
     <>
       <ResultFigure

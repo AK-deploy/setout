@@ -5,13 +5,14 @@ import type { Project } from '../../../../shared/types';
 import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { EvidencePicture, KeyPlan, planGrid, planMarkOf, scaleOfRun, viewpointOfRun } from '../draw';
+import { EvidencePicture, KeyPlan, planGrid, planMarkOf, viewpointOfRun } from '../draw';
 import { Button, Notice, Plate, SaidByModel, SaidByTable, TextButton } from '../kit';
 import { SentLines, sentRecord } from '../sending';
-import { SEVERITY_SENTENCE, secondLookWords, useConfidenceText, useStatusText } from '../status-words';
+import { SEVERITY_SENTENCE, useStatusText } from '../status-words';
+import { BasisConfidence, DecidedBy, PassRepaired } from '../unit/repair';
 import { footPlan, type Act } from './decide';
 import { clock } from './format';
-import { againPath, findingNames, findingPath, issuePath, type ResultView } from './model';
+import { againPath, findingMode, findingNames, findingPath, issuePath, type ResultView } from './model';
 import { checkAgainFromHere, codeTableText, confirmOnSite, decidedWords, decisionNotSaved, draftTheIssue, nextWords, reasonText, sourcesAndRecord } from './text';
 import { useDecide } from './useDecide';
 
@@ -34,7 +35,6 @@ export function OpenFinding(props: {
   const { run, finding: f, project, view, base, onRun, issueReady, recordTo } = props;
   const { t, w, lang } = useT();
   const statusText = useStatusText();
-  const confidenceText = useConfidenceText();
   const { failure, confirm, falseAlarm, undo } = useDecide(run, onRun);
   const line = useRef<HTMLParagraphElement>(null);
   const verdict = f.decision?.verdict;
@@ -53,15 +53,12 @@ export function OpenFinding(props: {
 
   const { what, where } = findingNames(f, lang);
   const cannot = f.status === 'cannot_judge';
-  const looks = secondLookWords(f);
+  const pass = findingMode(f) === 'pass';
   const element = project?.elements.find((e) => e.id === f.elementId);
   const hindi = lang === 'hi';
   const S = hindi ? 84 : 108;
 
   const reason = reasonText(f, lang);
-  const scale = scaleOfRun(run);
-  const outline =
-    f.status === 'as_designed' && typeof scale?.errorCm === 'number' ? w(WORDS.passOutline, { cm: Math.round(scale.errorCm) }) : undefined;
   const hasPicture = run.marks.some((m) => m.n === f.n);
 
   const standards = f.reference
@@ -151,21 +148,22 @@ export function OpenFinding(props: {
   return (
     <>
       <section className="wx-find" aria-label={`${what}, ${where}`} data-outcome={f.status}>
-        <p className="wx-top">
-          <span className="outcome">
-            {cannot ? <Plate n={f.n} cannot /> : null}
-            {statusText(f.status)}
-          </span>
-          {f.status !== 'not_assessed' ? <span className="conf">{confidenceText(f.confidence)}</span> : null}
-          {looks ? <span className="conf">{t(looks[0], looks[1])}</span> : null}
+        <div className="wx-top">
+          {pass ? null : (
+            <span className="outcome">
+              {cannot ? <Plate n={f.n} cannot /> : null}
+              {statusText(f.status)}
+            </span>
+          )}
+          {pass || f.status === 'not_assessed' ? null : <BasisConfidence finding={f} />}
           {recordTo ? <TextButton to={recordTo}>{sourcesAndRecord(t)}</TextButton> : null}
-        </p>
+        </div>
+        {pass ? <PassRepaired run={run} finding={f} /> : f.status === 'not_assessed' ? null : <DecidedBy finding={f} />}
         {reason ? (
           <p className="q" lang={reason.lang}>
             {reason.text}
           </p>
         ) : null}
-        {outline ? <p className="q">{outline}</p> : null}
         <div className="wx-ev">
           {project && element ? (
             <KeyPlan

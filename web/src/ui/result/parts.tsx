@@ -10,9 +10,10 @@ import { useT } from '../../lib/i18n';
 import { Button, cx, ListRow, More, Plate, QuietLine, rupees, seconds } from '../kit';
 import { KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun } from '../draw';
 import { useStatusText } from '../status-words';
+import { repairedLimit, secondLookCell } from '../unit/repair';
 import { findingNames, sheetName, type notAssessedWhy, type ResultView } from './model';
 import type { JustMade } from './just-made';
-import { byKindWords, decidedWords, hiddenNote, leftOutNote, noModelAlt, picAlt, shortConfidence } from './text';
+import { byKindWords, decidedWords, hiddenNote, leftOutNote, noModelAlt, picAlt } from './text';
 import './result.css';
 
 /** Keeps the picture of a check on the device: the stored picture, as a file. A failed load is the caller's to show. */
@@ -38,7 +39,7 @@ export function useSavePicture(run: CheckRun): { save: () => void; failure: stri
   return { save, failure };
 }
 
-/** One row of the list of a check: the plate, what and where, the outcome, the model's number or the decision, and the key plan. */
+/** One row of the list of a check: the plate, what and where, the outcome, the second look or the decision, and the key plan. */
 export function FindingRow(props: { finding: Finding; project?: Project; to: string; current?: boolean }) {
   const { finding: f, project, to, current } = props;
   const { t, w, lang } = useT();
@@ -47,9 +48,13 @@ export function FindingRow(props: { finding: Finding; project?: Project; to: str
   const plain = !needsPerson(f);
   const element = project?.elements.find((e) => e.id === f.elementId);
 
+  // The right slot: the decision once there is one, else the second look's word ("agree", "disagree"), else nothing.
   let conf: string | undefined;
   if (f.decision) conf = f.decision.verdict === 'dismissed' ? w(WORDS.falseAlarm) : decidedWords(f.decision, t);
-  else if (f.status !== 'not_assessed') conf = shortConfidence(f.confidence, t);
+  else if (f.status !== 'not_assessed') {
+    const word = secondLookCell(f);
+    conf = word ? w(word) : undefined;
+  }
 
   return (
     <ListRow
@@ -84,11 +89,15 @@ export function ResultFigure(props: {
   children?: ReactNode;
 }) {
   const { run, need, hrefFor, phone, maxH, design, focus, project, children } = props;
-  const { t, lang } = useT();
+  const { t, w, lang } = useT();
   const statusText = useStatusText();
   const sheet = sheetName(project, run.anchorId, lang);
   const alt = run.mode === 'standin' ? noModelAlt(sheet, t) : picAlt(sheet, need.length, t);
-  const lines = limitLines({ source: run.source, scale: scaleOfRun(run), codeDistanceM: run.view?.codeDistanceM, checked: run.mode === 'live' }, t);
+  const checked = run.mode === 'live';
+  const lines = limitLines(
+    { source: run.source, scale: scaleOfRun(run), codeDistanceM: run.view?.codeDistanceM, checked, extra: checked ? [w(repairedLimit)] : [] },
+    t,
+  );
   return (
     <figure>
       <RunPicture
@@ -191,11 +200,11 @@ export function NotAssessedList(props: { items: Finding[]; hrefFor: (n: number) 
 /** The list behind "The 70, by kind": each kind opens to its elements, because a pass must be reachable. */
 export function SameByKind(props: { view: ResultView; hrefFor: (n: number) => string }) {
   const { view, hrefFor } = props;
-  const { t, lang } = useT();
+  const { w, lang } = useT();
   if (view.same.length === 0) return null;
   const kinds = view.sameByKind.flatMap((g) => (isEquipmentKind(g.kind) ? [] : [{ kind: g.kind, items: g.items }]));
   return (
-    <More className="gut" summary={byKindWords(view.same.length, t)}>
+    <More className="gut" summary={byKindWords(view.same.length, w)}>
       {kinds.map((g) => (
         <More key={g.kind} className={cx('rg-kind', 'rg-na')} summary={kindCount(g.kind, g.items.length, lang)}>
           <Links items={g.items} hrefFor={hrefFor} />

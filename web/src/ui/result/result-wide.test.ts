@@ -63,7 +63,7 @@ function run(findings: Finding[], over: Partial<CheckRun> = {}): CheckRun {
 
 const passes = (from: number, count: number): Finding[] => Array.from({ length: count }, (_, i) => finding(from + i, 'as_designed'));
 
-/** Five need a person (51 the worst) and 70 show no difference: 75 in all. */
+/** Five need a person (51 the worst) and 70 seen built: 75 in all. */
 const five = (): Finding[] => [
   finding(2, 'shifted', { confidence: 0.93 }),
   finding(19, 'missing', { confidence: 0.96 }),
@@ -114,8 +114,10 @@ describe('measured', () => {
   it('answers in one line, says what is not claimed and shows the model line', () => {
     const right = side(markup);
     expect(right).toContain('<h1 class="answer">5 of 75 need a person</h1>');
-    expect(right).toMatch(/<p class="rest"><span>70 show no difference\.<\/span>/);
+    expect(right).toMatch(/<p class="rest"><span>70 seen built\.<\/span>/);
+    expect(right).toContain('Position and size not checked.');
     expect(right).toContain('That is not a sign‑off.');
+    expect(right).not.toContain('show no difference');
     expect(right).toMatch(/<p class="quiet gut"><span>gemini-3\.5-flash<\/span><span>[^<]+<\/span><span>[^<]+<\/span><\/p>/);
   });
 
@@ -123,6 +125,11 @@ describe('measured', () => {
     const right = side(markup);
     expect(count(right, 'class="list-head"')).toBe(1);
     expect(right).toContain('Worst first');
+    const head = right.slice(right.indexOf('class="list-head"'));
+    const listHead = head.slice(0, head.indexOf('</div>'));
+    expect(listHead).toContain('Second look');
+    expect(listHead).not.toContain('Confidence');
+    for (const slot of right.match(/<span class="row-conf">[^<]*<\/span>/g) ?? []) expect(slot).not.toMatch(/\d/);
     expect(count(right, 'class="row"')).toBe(5);
     expect(right).not.toContain('rg-group');
     expect(right.match(/<a href="([^"]+)" class="row"/)?.[1]).toBe('/checks/x?n=51');
@@ -218,7 +225,7 @@ describe('nothing to review', () => {
   });
 
   it('keeps the passes reachable by kind and offers another view', () => {
-    expect(markup).toContain('<summary>The 75, by kind</summary>');
+    expect(markup).toContain('<summary>75 seen built</summary>');
     const act = part(markup, '<div class="wide-act">', '</main>');
     expect(act).toMatch(/<a [^>]*class="btn"[^>]*href="\/a\/shanti-a\/P1"[^>]*>Check another view<\/a>|<a [^>]*href="\/a\/shanti-a\/P1"[^>]*class="btn"[^>]*>Check another view<\/a>/);
   });

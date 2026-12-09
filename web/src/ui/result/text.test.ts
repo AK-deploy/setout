@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_DEFECTS } from '../../../../shared/demo';
-import { HANDOFF_REASON } from '../../../../shared/findings';
+import { HANDOFF_REASON, type Finding } from '../../../../shared/findings';
+import { fill } from '../../../../shared/words';
 import { assess } from '../../../../shared/severity';
 import { ELEMENT_KINDS } from '../../../../shared/types';
 import { FINDING_STATUSES } from '../../../../shared/findings';
@@ -68,9 +69,6 @@ describe('the sentences with figures', () => {
     expect(words.picAlt('P1 front, left corner', 0, en)).toBe('The block seen from P1 front, left corner. Nothing is ringed.');
     expect(words.picAlt('P1', 5, en)).toBe('The block seen from P1. The 5 that need a person are ringed and numbered.');
     expect(words.picAlt('P1', 5, hi)).toBe('P1 से ब्लॉक। जिन 5 को इंसान देखे, उन पर घेरा और नंबर है।');
-    expect(words.shortConfidence(0.96, en)).toBe('high 0.96');
-    expect(words.shortConfidence(0.96, hi)).toBe('ऊँचा 0.96');
-    expect(words.passedAt(0.95, en)).toBe('Passed at 0.95.');
     expect(words.regionWords({ x0: 887, y0: 371, x1: 913, y1: 433 }, en)).toBe('887, 371 to 913, 433 px');
     expect(words.regionFractions([0.554375, 0.309167, 0.570625, 0.360833], en)).toBe('x 0.554 to 0.571, y 0.309 to 0.361');
     expect(words.placementWords({ mm: 120, d: '2.4', cm: 8, m: 5 }, en)).toBe('One 120 mm code seen from 2.4 m. Outlines about 8 cm off at 5 m.');
@@ -82,10 +80,15 @@ describe('the sentences with figures', () => {
     expect(words.sourceWords('upload', en)).toBe('Uploaded photo');
     expect(words.sourceWords('virtual', hi)).toBe('बनावटी साइट');
     expect(words.madeWords('live', en)).toBe('live');
-    expect(words.byKindWords(70, en)).toBe('The 70, by kind');
+    expect(words.byKindWords(70, (pair, vars) => fill(pair.en, vars ?? {}))).toBe('70 seen built');
   });
   it('passes the fixed vocabulary through', () => {
-    expect(words.restWords(70, (pair, vars) => `${pair.en}|${vars?.n}`)).toContain('|70');
+    const seventyFive = [
+      ...Array.from({ length: 70 }, (_, i) => ({ n: i + 1, status: 'as_designed', confidence: 0.95 })),
+      ...Array.from({ length: 5 }, (_, i) => ({ n: 71 + i, status: 'missing', confidence: 0.96 })),
+    ] as unknown as Finding[];
+    expect(words.restWords({ findings: seventyFive }, (pair) => pair.en)).toBe('70 seen built. Position and size not checked. That is not a sign\u2011off.');
+    expect(words.restWords({ findings: seventyFive }, (pair) => pair.hi)).toBe('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।');
     expect(words.needWords(1, 12, 'en')).toBe('1 of 12 needs a person');
   });
 });

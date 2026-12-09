@@ -4,8 +4,9 @@ import { useT } from '../../lib/i18n';
 import { Link } from '../../lib/router';
 import type { Score } from '../../check/score';
 import { More, Plate } from '../kit';
+import { basisConfidence } from '../unit/repair';
 import { findingNames } from './model';
-import { caughtWords, missedWords, notCovered, passedAt, scoreHead, scoreLine, scoreRows, storyText, type ScoreTally } from './text';
+import { caughtWords, missedWords, notCovered, scoreHead, scoreLine, scoreRows, storyText, type ScoreTally } from './text';
 
 /**
  * The counts of a scorecard. Caught, missed and not judged add up to the planted defects this check judged; planted
@@ -90,7 +91,7 @@ export function ScorePhone(props: { score: Score; hrefFor: (n: number) => string
 /** The same scorecard as a ruled table, for the wide layout. */
 export function ScoreTable(props: { score: Score }) {
   const { score } = props;
-  const { t, lang } = useT();
+  const { t, w, lang } = useT();
   const c = tally(score);
   const rows = scoreRows(t);
   return (
@@ -123,7 +124,7 @@ export function ScoreTable(props: { score: Score }) {
                     const s = storyText(m.defect, lang);
                     return (
                       <li key={m.defect.id}>
-                        <b lang={s.lang}>{s.text}</b> {passedAt(m.finding.confidence, t)}
+                        <b lang={s.lang}>{s.text}</b> {w(basisConfidence(m.finding))}
                       </li>
                     );
                   })}

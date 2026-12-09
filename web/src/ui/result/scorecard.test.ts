@@ -173,11 +173,13 @@ describe('the table', () => {
     expect(count(markup, 'class="plate"')).toBe(5);
   });
 
-  it('notes each miss, with what it was passed at', () => {
+  it('notes each miss, with the confidence band and what it rests on, and no number', () => {
     expect(count(markup, '<tr class="note">')).toBe(1);
     const note = markup.match(/<tr class="note">.*?<\/tr>/)?.[0] ?? '';
     expect(count(note, '<li>')).toBe(3);
-    expect(note.match(/<li>.*?<\/li>/g)?.every((li) => li.endsWith('Passed at 0.95.</li>'))).toBe(true);
+    expect(note.match(/<li>.*?<\/li>/g)?.every((li) => li.endsWith('Confidence high: seen by eye.</li>'))).toBe(true);
+    expect(markup).not.toContain('0.95');
+    expect(markup).not.toContain('Passed at');
   });
 
   it('has no note row without a miss', () => {

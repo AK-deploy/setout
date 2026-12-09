@@ -7,9 +7,10 @@ import { useT } from '../../lib/i18n';
 import { Link } from '../../lib/router';
 import { EvidencePicture, KeyPlan, planGrid, planMarkOf, ringCaption, scaleOfRun, SiteDrawingSwitch, viewpointOfRun } from '../draw';
 import { More, Plate, rupees, SaidByModel, SaidByTable, Strip } from '../kit';
-import { SEVERITY_SENTENCE, secondLookWords, useConfidenceText, useStatusText } from '../status-words';
+import { SEVERITY_SENTENCE, useStatusText } from '../status-words';
+import { BasisConfidence, DecidedBy, PassRepaired } from '../unit/repair';
 import { regionPx, shortHash, whenFull } from './format';
-import { findingNames, findingPath, type ResultView } from './model';
+import { findingMode, findingNames, findingPath, type ResultView } from './model';
 import { codeTableText, reasonText, regionWords, sourceRowLabels, sourcesAndRecord } from './text';
 import './finding.css';
 
@@ -32,12 +33,11 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
   const { run, finding: f, project, view, base, children } = props;
   const { t, w, lang } = useT();
   const statusText = useStatusText();
-  const confidenceText = useConfidenceText();
   const [which, setWhich] = useState<'site' | 'drawing'>('site');
 
   const { what, where } = findingNames(f, lang);
   const cannot = f.status === 'cannot_judge';
-  const looks = secondLookWords(f);
+  const pass = findingMode(f) === 'pass';
   const element = project?.elements.find((e) => e.id === f.elementId);
   const plan =
     project && element ? (
@@ -46,8 +46,6 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
 
   const reason = reasonText(f, lang);
   const scale = scaleOfRun(run);
-  const outline =
-    f.status === 'as_designed' && typeof scale?.errorCm === 'number' ? w(WORDS.passOutline, { cm: Math.round(scale.errorCm) }) : undefined;
 
   const virtual = run.source === 'virtual';
   const hasPicture = run.marks.some((m) => m.n === f.n);
@@ -82,22 +80,32 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
         <div>
           <h1 className="name">{what}</h1>
           <p className="q">{where}</p>
-          <p className="outcome">
-            {cannot ? <Plate n={f.n} cannot /> : null}
-            {statusText(f.status)}
-          </p>
-          {f.status !== 'not_assessed' ? <p className="conf">{confidenceText(f.confidence)}</p> : null}
-          {looks ? <p className="conf">{t(looks[0], looks[1])}</p> : null}
+          {pass ? null : (
+            <p className="outcome">
+              {cannot ? <Plate n={f.n} cannot /> : null}
+              {statusText(f.status)}
+            </p>
+          )}
+          {pass || f.status === 'not_assessed' ? null : (
+            <>
+              <BasisConfidence finding={f} />
+              <DecidedBy finding={f} />
+            </>
+          )}
         </div>
         {plan}
       </div>
+      {pass ? (
+        <div className="gut">
+          <PassRepaired run={run} finding={f} />
+        </div>
+      ) : null}
 
       {reason ? (
         <p className="f-line gut" lang={reason.lang}>
           {reason.text}
         </p>
       ) : null}
-      {outline ? <p className="f-line gut">{outline}</p> : null}
       {children}
 
       {hasPicture ? (

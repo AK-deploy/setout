@@ -62,7 +62,7 @@ function run(findings: Finding[], over: Partial<CheckRun> = {}): CheckRun {
 
 const passes = (from: number, count: number): Finding[] => Array.from({ length: count }, (_, i) => finding(from + i, 'as_designed'));
 
-/** Five need a person (51 the worst) and 70 show no difference: 75 in all. */
+/** Five need a person (51 the worst) and 70 seen built: 75 in all. */
 const five = (): Finding[] => [
   finding(2, 'shifted', { confidence: 0.93 }),
   finding(19, 'missing', { confidence: 0.96 }),
@@ -93,7 +93,11 @@ describe('measured', () => {
 
   it('answers in one line and says what is not claimed', () => {
     expect(markup).toContain('<h1 class="answer">5 of 75 need a person</h1>');
-    expect(markup).toMatch(/<p class="rest"><span>70 show no difference\.<\/span><span> That is not a sign‑off\.<\/span><\/p>/);
+    const rest = markup.match(/<p class="rest">.*?<\/p>/)?.[0] ?? '';
+    expect(rest).toContain('70 seen built.');
+    expect(rest).toContain('Position and size not checked.');
+    expect(rest).toContain('That is not a sign‑off.');
+    expect(markup).not.toContain('show no difference');
   });
 
   it('names the project and the sheet in the header', () => {
@@ -106,8 +110,10 @@ describe('measured', () => {
   it('lists the five worst first, each its own page', () => {
     expect(count(markup, 'class="list-head"')).toBe(1);
     const head = markup.slice(markup.indexOf('class="list-head"'));
-    expect(head).toContain('Worst first');
-    expect(head).toContain('Confidence');
+    const listHead = head.slice(0, head.indexOf('</div>'));
+    expect(listHead).toContain('Worst first');
+    expect(listHead).toContain('Second look');
+    expect(listHead).not.toContain('Confidence');
     expect(count(markup, 'class="row"')).toBe(5);
     expect(markup.match(/<a href="([^"]+)" class="row"/)?.[1]).toBe('/checks/x?n=51');
   });
@@ -148,7 +154,7 @@ describe('hard', () => {
 
   it('counts what needs a person, not what was not assessed', () => {
     expect(markup).toContain('<h1 class="answer">11 of 76 need a person</h1>');
-    expect(markup).toContain('26 show no difference.');
+    expect(markup).toContain('26 seen built.');
   });
 
   it('says how many were not assessed and why, with the way to check again', () => {
@@ -199,7 +205,8 @@ describe('nothing to review', () => {
 
   it('says 0 of 75 and that this is not a sign-off', () => {
     expect(markup).toContain('<h1 class="answer">0 of 75 need a person</h1>');
-    expect(markup).toContain('75 show no difference.');
+    expect(markup).toContain('75 seen built.');
+    expect(markup).toContain('Position and size not checked.');
     expect(markup).toContain('That is not a sign‑off.');
   });
 

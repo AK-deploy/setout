@@ -5,9 +5,10 @@
  */
 import type { CheckRun } from '../../../../shared/api';
 import type { Defect } from '../../../../shared/demo';
-import { confidenceBand, HANDOFF_REASON, handoffReasonKey, type Box, type Decision, type Finding } from '../../../../shared/findings';
+import { HANDOFF_REASON, handoffReasonKey, type Box, type Decision, type Finding } from '../../../../shared/findings';
 import { needLine, WORDS, type Lang, type Pair, type Vars } from '../../../../shared/words';
-import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI } from '../status-words';
+import { HANDOFF_REASON_HI } from '../status-words';
+import { repairedRest } from '../unit/repair';
 import { clock, whenShort } from './format';
 import { showsReason } from './model';
 
@@ -23,7 +24,8 @@ type Count = number | string;
 
 // The picture
 
-export const byKindWords = (n: Count, t: Say) => t(`The ${n}, by kind`, `ये ${n}, किस्म के अनुसार`);
+/** The summary over the passes listed by kind: how many were seen built. */
+export const byKindWords = (n: Count, w: (pair: Pair, vars?: Vars) => string) => w(WORDS.restRepairedShort, { n });
 
 export function picAlt(view: string, n: number, t: Say): string {
   if (n === 0) return t(`The block seen from ${view}. Nothing is ringed.`, `${view} से ब्लॉक। किसी पर घेरा नहीं है।`);
@@ -35,13 +37,6 @@ export const noModelAlt = (view: string, t: Say) => t(`The block seen from ${vie
 export const howToConnect = (t: Say) => t('How to connect a model', 'मॉडल कैसे जोड़ें');
 export const savePicture = (t: Say) => t('Save picture', 'तस्वीर सेव करें');
 export const checkAnother = (t: Say) => t('Check another view', 'दूसरा दृश्य जाँचें');
-
-/** The band word and the model's number with two decimals: "high 0.96". */
-export function shortConfidence(confidence: number, t: Say): string {
-  const [en, hi] = CONFIDENCE_BAND_TEXT[confidenceBand(confidence)];
-  const v = confidence.toFixed(2);
-  return t(`${en} ${v}`, `${hi} ${v}`);
-}
 
 // The scorecard of a virtual-site check
 
@@ -77,9 +72,6 @@ export function scoreRows(t: Say) {
     falseAlarms: t('False alarms', 'ग़लत चेतावनियाँ'),
   };
 }
-
-/** What a missed planted defect was passed at: the model's number with two decimals. */
-export const passedAt = (confidence: number, t: Say) => t(`Passed at ${confidence.toFixed(2)}.`, `${confidence.toFixed(2)} पर पास हुई।`);
 
 // Sources and the record
 
@@ -248,8 +240,8 @@ export function leftOutNote(n: number, t: Say): string {
 
 // The fixed vocabulary, through one place
 
-/** The line of the passes that need no one. The repaired build changes this one function. */
-export const restWords = (n: Count, w: (pair: Pair, vars?: Vars) => string) => w(WORDS.rest, { n });
+/** The line of the passes that need no one: how many were seen built, what was not checked, and that it is not a sign-off. */
+export const restWords = (run: Pick<CheckRun, 'findings'>, w: (pair: Pair, vars?: Vars) => string) => w(repairedRest(run));
 
 /** "3 of 12 need a person". The repaired build changes this one function. */
 export const needWords = (n: number, total: number, lang: Lang) => needLine(n, total, lang);

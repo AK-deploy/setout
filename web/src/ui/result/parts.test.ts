@@ -45,23 +45,33 @@ function onProject(f: Finding): Finding {
 const b3 = (over: Partial<Finding> = {}): Finding => ({ ...finding('missing', { label: 'Column B3 · second floor', confidence: 0.96, n: 19 }), ...over });
 
 describe('a row', () => {
-  it('says what, where, the outcome and the model number, and draws the key plan', () => {
-    const markup = render(h(FindingRow, { finding: onProject(b3()), project: demoProject(), to: hrefFor(19) }));
+  it('says what, where, the outcome and the second look, and draws the key plan', () => {
+    const markup = render(h(FindingRow, { finding: onProject(b3({ secondLook: 'agreed' })), project: demoProject(), to: hrefFor(19) }));
     expect(markup).toMatch(/^<li><a href="\/checks\/x\?n=19" class="row">/);
     expect(markup).toContain('<span class="plate">19</span>');
     expect(markup).toContain('Column B3');
     expect(markup).toContain('second floor');
     expect(markup).toContain('<b>Not built</b>');
-    expect(markup).toContain('high 0.96');
+    expect(markup).toContain('<span class="row-conf">agree</span>');
+    expect(markup.match(/<span class="row-conf">[^<]*<\/span>/)?.[0]).not.toMatch(/\d/);
+    expect(markup).not.toContain('0.96');
     expect(markup).toContain('class="keyplan');
   });
 
   it('says it in Hindi', () => {
-    const markup = render(h(FindingRow, { finding: onProject(b3()), project: demoProject(), to: hrefFor(19) }), 'hi');
+    const markup = render(h(FindingRow, { finding: onProject(b3({ secondLook: 'agreed' })), project: demoProject(), to: hrefFor(19) }), 'hi');
     expect(markup).toContain('कॉलम B3');
     expect(markup).toContain('दूसरी मंज़िल');
     expect(markup).toContain('<b>नहीं बना</b>');
-    expect(markup).toContain('ऊँचा 0.96');
+    expect(markup).toContain('<span class="row-conf">सहमत</span>');
+    expect(markup).not.toContain('0.96');
+  });
+
+  it('a row with a second look that disagreed says disagree, and with none has an empty slot', () => {
+    expect(render(h(FindingRow, { finding: b3({ secondLook: 'disagreed' }), to: hrefFor(19) }))).toContain('<span class="row-conf">disagree</span>');
+    const none = render(h(FindingRow, { finding: b3({ secondLook: 'none' }), to: hrefFor(19) }));
+    expect(none).not.toContain('row-conf');
+    expect(none).not.toContain('0.96');
   });
 
   it('a cannot judge row has the dashed plate', () => {
@@ -171,7 +181,7 @@ describe('the lists behind the counts', () => {
     const passes = [...many(23, 'as_designed'), ...many(12, 'as_designed', { kind: 'beam' }), ...many(35, 'as_designed', { kind: 'slab' })];
     const view = resultOf(live([...many(5, 'missing'), ...passes]));
     const markup = render(h(SameByKind, { view, hrefFor }));
-    expect(markup.startsWith('<details class="more gut"><summary>The 70, by kind</summary>')).toBe(true);
+    expect(markup.startsWith('<details class="more gut"><summary>70 seen built</summary>')).toBe(true);
     expect(markup.match(/<details class="more rg-kind rg-na">/g)).toHaveLength(3);
     expect(markup.indexOf('35 slab bays')).toBeGreaterThan(-1);
     expect(markup.indexOf('35 slab bays')).toBeLessThan(markup.indexOf('23 columns'));

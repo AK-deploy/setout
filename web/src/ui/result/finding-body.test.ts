@@ -111,8 +111,10 @@ describe('flagged', () => {
     expect(markup).toContain('second floor');
     expect(markup).toMatch(/<p class="outcome">Not built<\/p>/);
     expect(markup).toContain('data-outcome="missing"');
-    expect(markup).toContain('Confidence high, 0.96');
-    expect(markup).toContain('Two looks agree');
+    expect(markup).toContain('<p class="conf">Confidence high: seen by eye, two looks agree.</p>');
+    expect(markup).toContain('Decided by:');
+    expect(markup).toContain('Two looks at a close-up of this element. Code does not measure position or size from a photo.');
+    expect(markup).not.toContain('0.96');
     expect(markup).toContain('class="keyplan');
     expect(markup).toContain('kp-mark"');
     expect(markup).not.toContain('f-line');
@@ -154,8 +156,8 @@ describe('flagged, in Hindi', () => {
     expect(markup).toContain('कॉलम B3');
     expect(markup).toContain('दूसरी मंज़िल');
     expect(markup).toContain('नहीं बना');
-    expect(markup).toContain('भरोसा ऊँचा, 0.96');
-    expect(markup).toContain('दोनों जाँच सहमत');
+    expect(markup).toContain('भरोसा ऊँचा: आँख से देखा, दोनों जाँच सहमत।');
+    expect(markup).not.toContain('0.96');
     expect(markup).toContain('IS कोड की टेबल से:');
     expect(markup).toContain('<b>गंभीर।</b>');
     expect(markup).toContain(CODE_TABLE_HI[WHY]!);
@@ -169,8 +171,8 @@ describe('cannot judge', () => {
 
   it('marks the plate, the confidence, the second look, the strip and gives its reason once', () => {
     expect(markup).toMatch(/<p class="outcome"><span class="plate plate--cannot">56<\/span>Cannot judge<\/p>/);
-    expect(markup).toContain('Confidence low, 0.58');
-    expect(markup).toContain('Two looks disagree');
+    expect(markup).toContain('Confidence low: seen by eye, two looks disagree.');
+    expect(markup).not.toContain('0.58');
     expect(count(markup, '<p class="f-line gut"')).toBe(1);
     expect(markup).toContain(`<p class="f-line gut">${HANDOFF_REASON.looks_not_settled}</p>`);
     expect(markup).toMatch(/data-cannot=""[^>]*><span>56<\/span>/);
@@ -195,12 +197,15 @@ describe('a pass', () => {
   const pass = finding(18, 'as_designed', { confidence: 0.95 });
   const r = run([flagged(), pass]);
 
-  it('says seen built, the outline sentence, and is not in the strip', () => {
+  it('says seen built, what was not checked, the outline sentence and what it rests on, and is not in the strip', () => {
     const markup = page(r, 18);
-    expect(markup).toContain('Seen built');
-    expect(markup).toContain('Confidence high, 0.95');
+    expect(markup).toMatch(/<p class="outcome">Seen built<\/p>/);
+    expect(markup).toContain('Seen built. Position and size not checked from this photo.');
     expect(markup).toContain('The outline is placed within about 17 cm, so a smaller shift cannot be seen here even by eye.');
-    expect(count(markup, '<p class="f-line gut"')).toBe(1);
+    expect(markup).toContain('Decided by:');
+    expect(markup).not.toContain('Confidence');
+    expect(markup).not.toContain('0.95');
+    expect(count(markup, 'f-line')).toBe(0);
     expect(markup).not.toContain('aria-current');
     expect(markup).toContain('kp-mark-plain');
     expect(markup).not.toContain('saw:');
@@ -211,6 +216,17 @@ describe('a pass', () => {
     const markup = page(run([flagged(), pass], { view: undefined }), 18);
     expect(markup).not.toContain('f-line');
     expect(markup).not.toContain('Ring:');
+  });
+});
+
+describe('a stored shifted finding', () => {
+  it('keeps its word and shows no offset figure', () => {
+    const r = run([flagged(), finding(2, 'shifted', { confidence: 0.9, offsetCm: 40, direction: 'left' } as Partial<Finding>)]);
+    const markup = page(r, 2);
+    expect(markup).toContain('Out of position');
+    expect(markup).not.toContain('40');
+    expect(markup).not.toContain('0.9');
+    expect(markup).toContain('Confidence high:');
   });
 });
 

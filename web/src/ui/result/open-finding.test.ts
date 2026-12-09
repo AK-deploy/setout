@@ -91,14 +91,17 @@ describe('undecided', () => {
   const find = markup.slice(markup.indexOf('<section'), markup.indexOf('</section>'));
   const act = block(markup, 'class="wx-act"');
 
-  it('shows the outcome, confidence and second look on one line, with the way to the record', () => {
+  it('shows the outcome and the confidence band on one line, with the way to the record, then what it rests on', () => {
     expect(find).toMatch(/<section class="wx-find" aria-label="[^"]+" data-outcome="missing">/);
-    const top = find.slice(find.indexOf('<p class="wx-top"'), find.indexOf('</p>'));
+    const top = find.slice(find.indexOf('<div class="wx-top"'), find.indexOf('</div>'));
     expect(top).toContain('Not built');
-    expect(top).toContain('Confidence high, 0.96');
-    expect(top).toContain('Two looks agree');
+    expect(top).toContain('Confidence high: seen by eye, two looks agree.');
     expect(top).toContain('class="btn-text"');
     expect(top).not.toContain('plate');
+    expect(find).toContain('Decided by:');
+    expect(find).toContain('Two looks at a close-up of this element. Code does not measure position or size from a photo.');
+    expect(find).not.toContain('0.96');
+    expect(find).not.toContain('Confidence high, 0.96');
   });
 
   it('shows the key plan and the two crops side by side', () => {
@@ -153,7 +156,7 @@ describe('cannot judge', () => {
   const markup = page(finding(56, 'cannot_judge', { severity: 'high', confidence: 0.58, secondLook: 'disagreed' }));
 
   it('draws the dashed plate in the top line', () => {
-    const top = markup.slice(markup.indexOf('<p class="wx-top"'), markup.indexOf('</p>'));
+    const top = markup.slice(markup.indexOf('<div class="wx-top"'), markup.indexOf('</div>'));
     expect(top).toContain('plate');
     expect(top).toContain('56');
   });
@@ -168,6 +171,11 @@ describe('a pass', () => {
   it('offers nothing to decide', () => {
     const markup = page(finding(3, 'as_designed', { note: '', severity: 'none', why: '', reference: '' }));
     expect(markup).toContain('data-outcome="as_designed"');
+    expect(markup).toContain('<p class="outcome">Seen built</p>');
+    expect(markup).toContain('Position and size not checked from this photo.');
+    expect(markup).toContain('Decided by:');
+    expect(markup).not.toContain('Confidence');
+    expect(markup).not.toContain('0.96');
     expect(markup).not.toContain('wx-two');
     expect(markup).not.toContain('Confirm');
     expect(markup).not.toContain('From the code table');

@@ -87,7 +87,7 @@ export function RecordWide(props: { run: CheckRun; finding: Finding; project?: P
         </Button>
       }
     >
-      <Answer rest={restWords(view.counts.noDifference, w)}>{headline}</Answer>
+      <Answer rest={restWords(run, w)}>{headline}</Answer>
       <RunLine run={run} className="gut" />
       <ol>
         <FindingRow finding={finding} to={findingPath(base, finding.n)} current {...projectProp} />
