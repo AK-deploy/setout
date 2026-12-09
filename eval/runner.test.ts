@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Asked, Asker, Can } from './ask/asker.js';
 import { ON_NO_ORDER, SEAL_RULE } from './core/case.js';
 import { SealFileSchema } from './core/seal.js';
-import { loadResult } from './io/results.js';
+import { notRun } from './core/tally.js';
+import { loadResult, saveResult } from './io/results.js';
 import { MANIFEST, SEAL_FILE, manifestText, sha256 } from './io/seal.js';
 import { RunRefused, prepareRun, sealedGuard, type RunDeps, type RunOptions } from './runner.js';
 
@@ -303,6 +304,47 @@ describe('the runner before the first case', () => {
     const asker = fakeAsker();
     await expect(prepareRun(options(), deps(asker))).rejects.toThrow(/S2-001\.jpg is missing/);
     expect(asker.asked).toEqual([]);
+    expect(await names('eval/results')).toEqual([]);
+  });
+
+  it('goes on in the same file with another --case, and a file made from one case is not complete', async () => {
+    for (const id of ['S2-001', 'S2-004', 'S2-005', 'S2-008']) await putCase('eval/cases/open', id, S2(id));
+    const answer = async (path: string, id: string): Promise<void> => {
+      const file = await loadResult(path);
+      if (file === undefined) throw new Error('no file');
+      file.cases.push({ kind: 'place', id, at: NOW.toISOString(), seconds: 1, true_place: 'P-1', status: 'placed', count: 'right' });
+      await saveResult(join(root, 'eval/results'), file);
+    };
+
+    const first = await prepareRun(options({ only: ['S2-001'] }), deps());
+    expect(first.todo.map((c) => c.id)).toEqual(['S2-001']);
+    expect(first.file.planned).toEqual(['S2-001', 'S2-004', 'S2-005', 'S2-008']);
+    const hash = first.file.casesSha256;
+    await answer(first.path, 'S2-001');
+
+    const second = await prepareRun(options({ only: ['S2-004'] }), deps());
+    expect(second.path).toBe(first.path);
+    expect(second.file.casesSha256).toBe(hash);
+    expect(second.file.planned).toEqual(first.file.planned);
+    expect(second.todo.map((c) => c.id)).toEqual(['S2-004']);
+    expect(second.file.cases.map((c) => c.id)).toEqual(['S2-001']);
+    await answer(second.path, 'S2-004');
+
+    const saved = await loadResult(second.path);
+    expect(saved?.cases.map((c) => c.id)).toEqual(['S2-001', 'S2-004']);
+    expect(notRun(saved as NonNullable<typeof saved>)).toEqual(['S2-005', 'S2-008']);
+
+    const third = await prepareRun(options(), deps());
+    expect(third.file.casesSha256).toBe(hash);
+    expect(third.todo.map((c) => c.id)).toEqual(['S2-005', 'S2-008']);
+    expect(await names('eval/results')).toHaveLength(1);
+  });
+
+  it('refuses a --case that is not in the folder', async () => {
+    await putCase('eval/cases/open', 'S2-001', S2('S2-001'));
+    const error = await prepareRun(options({ only: ['S2-004'] }), deps()).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RunRefused);
+    expect((error as RunRefused).reasons).toEqual(['S2-004 is not among the open S2 cases in eval/cases/open.']);
     expect(await names('eval/results')).toEqual([]);
   });
 

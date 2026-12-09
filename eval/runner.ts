@@ -198,18 +198,17 @@ export async function prepareRun(options: RunOptions, deps: RunDeps): Promise<Pr
     .map((c) => `${c.id} is ${half === 'open' ? 'a sealed' : 'an open'} id and lies in ${shown}.`);
   if (wrongHalf.length > 0) throw new RunRefused(wrongHalf);
 
-  let planned: Case[] = plates ? householdFirst(read.cases) : read.cases;
+  const planned: Case[] = plates ? householdFirst(read.cases) : read.cases;
+  if (planned.length === 0) throw new RunRefused([`There is no ${plates ? 'plate' : resultSet} case to run in ${shown}.`]);
   if (options.only.length > 0) {
     const have = new Set(planned.map((c) => c.id));
     const unknown = options.only.filter((id) => !have.has(id));
     if (unknown.length > 0) {
       throw new RunRefused(unknown.map((id) => `${id} is not among the ${half} ${plates ? 'plate' : resultSet} cases in ${shown}.`));
     }
-    const wanted = new Set(options.only);
-    planned = planned.filter((c) => wanted.has(c.id));
   }
-  if (planned.length === 0) throw new RunRefused([`There is no ${plates ? 'plate' : resultSet} case to run in ${shown}.`]);
 
+  // The plan and its hash cover every case of the half in the folder; --case only narrows what is asked now.
   const ids = planned.map((c) => c.id);
   const hash = await casesSha256(dir, ids);
   if (found !== undefined && found.casesSha256 !== '' && found.casesSha256 !== hash) {
@@ -226,7 +225,8 @@ export async function prepareRun(options: RunOptions, deps: RunDeps): Promise<Pr
 
   const done = new Set(file.cases.map((row) => row.id));
   const left = new Set(file.excluded.map((row) => row.id));
-  const todo = planned.filter((c) => !done.has(c.id) && !left.has(c.id));
+  const wanted = options.only.length > 0 ? new Set(options.only) : undefined;
+  const todo = planned.filter((c) => (wanted === undefined || wanted.has(c.id)) && !done.has(c.id) && !left.has(c.id));
   const missing = await missingFor(root, dir, todo, plates ? 'plate' : 'still');
   if (missing.length > 0) throw new RunRefused(missing.map((p) => `The picture ${p} is missing.`));
 
