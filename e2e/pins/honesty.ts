@@ -33,6 +33,7 @@ export const W = {
   restRepaired: { en: '{n} seen built. Position and size not checked. That is not a sign‑off.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।', in: 'shared/words.ts' },
   passSeen: { en: 'Seen built. Position and size not checked from this photo.', hi: 'बना हुआ दिखा। इस फ़ोटो से जगह और साइज़ नहीं जाँचे गए।', in: 'shared/words.ts' },
   noDifference: { en: 'No difference seen', hi: 'कोई अंतर नहीं दिखा', in: 'shared/messages.ts|shared/words.ts' },
+  seenBuilt: { en: 'Seen built', hi: 'बना दिखा', in: 'shared/findings.ts|web/src/ui/status-words.ts' },
   cannotJudge: { en: 'Cannot judge', hi: 'तय नहीं हो सका', in: 'shared/findings.ts|web/src/ui/status-words.ts' },
   notAssessed: { en: 'Not assessed', hi: 'जाँचा नहीं गया', in: 'shared/findings.ts|web/src/ui/status-words.ts' },
   notAssessedCount: { en: '{n} not assessed.', hi: '{n} जाँचे नहीं गए।', in: 'shared/words.ts' },

@@ -57,6 +57,7 @@ const LABELS = {
   restRepaired: { en: '{n} seen built. Position and size not checked. That is not a sign‑off.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।' },
   passSeen: { en: 'Seen built. Position and size not checked from this photo.', hi: 'बना हुआ दिखा। इस फ़ोटो से जगह और साइज़ नहीं जाँचे गए।' },
   noDifference: { en: 'No difference seen', hi: 'कोई अंतर नहीं दिखा' },
+  seenBuilt: { en: 'Seen built', hi: 'बना दिखा' },
   cannotJudge: { en: 'Cannot judge', hi: 'तय नहीं हो सका' },
   notAssessed: { en: 'Not assessed', hi: 'जाँचा नहीं गया' },
   notAssessedCount: { en: '{n} not assessed.', hi: '{n} जाँचे नहीं गए।' },
@@ -389,7 +390,10 @@ for (const lang of LANGS) {
       const outs = page.locator(SEL.rowOut).filter({ hasText: cannotWord });
       await expect(outs, 'one row for each element that cannot be judged').toHaveCount(cannot.length);
       await stated(outs.first(), 'the outcome of a row that cannot be judged');
-      await expect(page.locator(SEL.rowOut).filter({ hasText: 'Seen built' })).toHaveCount(0);
+      // A pass stands in this list only when its confidence is low (SAMPLE-STORY: of the eleven that need a person, one passed at
+      // low confidence): its row says the pass word, in the page's language, and no other row does.
+      const lowPass = run.findings.filter((f) => f.status === 'as_designed' && need.includes(f.n));
+      await expect(page.locator(SEL.rowOut).filter({ hasText: say(LABELS.seenBuilt, lang) }), 'one row for each pass that needs a person').toHaveCount(lowPass.length);
 
       // "Not assessed" has its count, and the count is not added to the passes or to what needs a person.
       const line = page.locator(RS.line);
