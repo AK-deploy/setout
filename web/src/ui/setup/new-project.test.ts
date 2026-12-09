@@ -25,6 +25,11 @@ describe('the first screen', () => {
     expect(markup).not.toContain('class="rd-head"');
   });
 
+  it('has one h1 all the same: the page\'s name, for a screen reader', () => {
+    expect(markup.match(/<h1/g)).toHaveLength(1);
+    expect(markup).toContain('<h1 class="rd-title">New project</h1>');
+  });
+
   it('blocks the way on and says which value is missing, without disabling it', () => {
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Where the QR sheets go<small>Bay widths along the numbered grid<\/small>/);
     expect(markup).not.toMatch(/<button[^>]*\sdisabled/);
@@ -45,6 +50,11 @@ describe('the files import nothing old', () => {
       const imports = text.split('\n').filter((line) => line.startsWith('import '));
       for (const old of ['ActionBar', 'Provenance', 'bits', 'Status', 'ModelView']) expect(imports.filter((line) => line.includes(old))).toEqual([]);
     }
+  });
+
+  it('heads the second step with the plan\'s title', () => {
+    expect(newProject).toContain('<h1 className="pj-title">');
+    expect(newProject).not.toContain('<h2 className="pj-title">');
   });
 
   it('types no middle dot in the reader', () => {

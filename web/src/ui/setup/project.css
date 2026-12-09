@@ -33,6 +33,7 @@
 .rd-list { flex: 1; min-height: 0; overflow: auto; }
 
 .rd-head { font-size: var(--fs-answer); font-weight: 700; line-height: 1.2; }
+.rd-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the page's name as its one heading before a drawing is read: for a screen reader, not drawn */
 .wide .rd-head { padding: 0 var(--side) 2px; }
 .rd-group { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; padding: 4px var(--side) 0; }
 

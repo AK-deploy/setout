@@ -233,15 +233,23 @@ export function NewProject() {
     <ReaderStart noModel={health !== undefined && health.mode !== 'live'} busy={busy} seconds={seconds} failure={failure} sheet={sheet} onFile={onFile} onSample={onSample} sampleFailed={sampleFailed} />
   );
 
+  // The page's one heading. Until a drawing has been read there is no sentence to head the page with, and the design draws
+  // none, so the heading is the page's own name, kept for a screen reader only (`.rd-title`).
+  const pageName = <h1 className="rd-title">{t(...NEW_WORDS.title)}</h1>;
   const headline = (): ReactNode => {
-    if (!read) return null;
+    if (!read) return pageName;
     const { reading } = read;
     if (reading.fields.length === 0) {
       const note = reading.notes[0];
-      return note === undefined ? null : (
-        <Notice>
-          <span lang="en">{note}</span>
-        </Notice>
+      return (
+        <>
+          {pageName}
+          {note === undefined ? null : (
+            <Notice>
+              <span lang="en">{note}</span>
+            </Notice>
+          )}
+        </>
       );
     }
     if (need.length > 1) return <h1 className="rd-head">{fill(t(...NEW_WORDS.need), { n: need.length, total: TOTAL })}</h1>;
@@ -258,7 +266,7 @@ export function NewProject() {
   const plan = (maxWidth?: number) =>
     grid ? (
       <>
-        <h2 className="pj-title">{t(...NEW_WORDS.next)}</h2>
+        <h1 className="pj-title">{t(...NEW_WORDS.next)}</h1>
         <PlanPicker gridX={grid.gridX} gridZ={grid.gridZ} anchors={form.anchors} {...(maxWidth !== undefined ? { maxWidth } : {})} onToggle={(n) => update({ anchors: toggleSheet(form.anchors, n) })} />
         <SheetRows anchors={form.anchors} onChange={(i, patch) => update({ anchors: form.anchors.map((a, k) => (k === i ? { ...a, ...patch } : a)) })} />
       </>
