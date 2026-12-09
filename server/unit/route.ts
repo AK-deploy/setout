@@ -6,7 +6,7 @@ import type { UnitCheck } from '../../shared/unit/types.js';
 import type { Provider } from '../ai/provider.js';
 import { CheckError } from '../check.js';
 import type { Config } from '../config.js';
-import { HourlyLimiter, indiaDay } from '../limits.js';
+import { HourlyLimiter, STORED_CAP_MESSAGE, indiaDay, takeStored } from '../limits.js';
 import { MAX_PHOTO_BYTES } from '../photo/check.js';
 import type { RefusalReason } from '../photo/locate.js';
 import type { Store } from '../store.js';
@@ -26,7 +26,10 @@ import { readOrigins, unitCheckView } from './view.js';
  * record as it stands once the place is known (its plate part says 'reading'); read it again
  * with `GET /api/unit-checks/:id`. A place that cannot be made, a plate that cannot be read and
  * a model that gave no answer are parts of a 201 record, never an error status. A check costs
- * one of the day's checks only when the model is asked.
+ * one of the day's checks only when the model is asked. One that asks no model (a pad was asked
+ * about, or no model is connected) is still stored, and counts against the day's shared cap for
+ * records stored without a model (STORED_PER_DAY); when that cap is reached the answer is 429
+ * `daily_cap` and nothing is stored.
  *
  *   GET    /api/unit-checks                       the session's checks, newest first
  *   GET    /api/unit-checks/:id                   one check
@@ -168,6 +171,11 @@ export const unitChecks: FastifyPluginAsync<UnitRouteOptions> = async (app, opti
       }
     };
 
+    // A check that asks no model is stored all the same, so it counts against the day's shared cap for such records.
+    const keep = async () => {
+      if (!(await takeStored(store, now(), config.storedPerDay))) throw new NoAllowance({ error: 'daily_cap', message: STORED_CAP_MESSAGE });
+    };
+
     let started: Awaited<ReturnType<typeof startUnitCheck>>;
     try {
       started = await startUnitCheck(deps, {
@@ -175,6 +183,7 @@ export const unitChecks: FastifyPluginAsync<UnitRouteOptions> = async (app, opti
         projectId: meta.projectId,
         photo,
         spend,
+        keep,
         ...(meta.anchorId !== undefined ? { anchorId: meta.anchorId } : {}),
         ...(meta.aim !== undefined ? { aim: meta.aim } : {}),
         ...(meta.aimAt !== undefined ? { aimAt: meta.aimAt } : {}),

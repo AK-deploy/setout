@@ -51,6 +51,12 @@ export interface UnitInput {
   carry?: string;
   /** Called once, only when a model call is about to be made. A refusal it throws leaves nothing stored. */
   spend?: () => Promise<void>;
+  /**
+   * Called once, only when the record is about to be stored without asking a model: a pad was asked about, or no
+   * model is connected. A refusal it throws leaves nothing stored. Exactly one of `spend` and `keep` is called for a
+   * check that is stored; neither for a photo that is refused.
+   */
+  keep?: () => Promise<void>;
 }
 
 /** The refusals of the place, and the one this check adds: the project carries no records and none were sent. */
@@ -161,6 +167,7 @@ export async function startUnitCheck(deps: UnitDeps, input: UnitInput): Promise<
       plate: aimAt === 'pad' ? { status: 'not_asked' } : { status: 'not_assessed', reason: 'no_model' },
       durationMs: Date.now() - startedAt,
     };
+    await input.keep?.();
     await store.saveUnitCheck(input.session, stored, { photo: still.jpeg });
     return { ok: true, check: stored, done: Promise.resolve(stored) };
   }

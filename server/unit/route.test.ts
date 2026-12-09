@@ -8,7 +8,7 @@ import { REPLY_CH02, REPLY_G01 } from '../../shared/unit/replies.js';
 import type { UnitCheck } from '../../shared/unit/types.js';
 import { ModelCallError, type ModelReply, type Provider } from '../ai/provider.js';
 import { CheckError } from '../check.js';
-import { HourlyLimiter, indiaDay } from '../limits.js';
+import { HourlyLimiter, STORED, indiaDay } from '../limits.js';
 import { MemoryStore } from '../store.js';
 import { ScriptedProvider, testConfig } from '../testing.js';
 import { OUTPUTS } from '../mcp/schemas.js';
@@ -135,12 +135,39 @@ describe('POST /api/unit-checks', () => {
     expect(pad.statusCode).toBe(201);
     expect(pad.json<UnitCheck>().plate.status).toBe('not_asked');
     expect(await live.store.used('checks', day)).toBe(1);
+    // Stored without asking the model: it counts against the day's cap for such records, and the check that asked the model did not.
+    expect(await live.store.used(STORED, day)).toBe(1);
 
     const none = await build(noModel);
     const answer = await post(none.app, 'ch02-on-p1');
     expect(answer.statusCode).toBe(201);
     expect(answer.json<UnitCheck>().plate).toMatchObject({ status: 'not_assessed', reason: 'no_model' });
     expect(await none.store.used('checks', day)).toBe(0);
+    expect(await none.store.used(STORED, day)).toBe(1);
+  });
+
+  it("the day's limit for checks that ask no model", async () => {
+    const day = indiaDay(new Date());
+    const padMeta = { projectId: PLANT_PROJECT_ID, aim: photos['empty-p3'].aim, aimAt: 'pad', wait: true };
+    const { app, store } = await build(plateProvider(REPLY_CH02), { STORED_PER_DAY: '1' });
+    expect((await post(app, 'empty-p3', { meta: padMeta })).statusCode).toBe(201);
+    const second = await post(app, 'empty-p3', { meta: padMeta });
+    expect(second.statusCode).toBe(429);
+    expect(second.json()).toEqual({ error: 'daily_cap', message: 'Today’s shared limit for saved checks and projects is used up. It resets at midnight IST.' });
+    expect(await store.listUnitChecks(SESSION)).toHaveLength(1);
+    expect(await store.used(STORED, day)).toBe(1);
+    // A check that asks the model has its own allowance and still goes through.
+    expect((await post(app, 'ch02-on-p1')).statusCode).toBe(201);
+    expect(await store.used('checks', day)).toBe(1);
+    // A photo that is refused takes nothing from either.
+    expect((await post(app, 'empty-p3', { meta: { ...padMeta, projectId: DEMO_PROJECT_ID } })).statusCode).toBe(422);
+    expect(await store.used(STORED, day)).toBe(1);
+
+    // With no model connected every check is stored without one, so every check counts.
+    const none = await build(noModel, { STORED_PER_DAY: '1' });
+    expect((await post(none.app, 'ch02-on-p1')).statusCode).toBe(201);
+    expect((await post(none.app, 'ch02-on-p1')).json()).toMatchObject({ error: 'daily_cap' });
+    expect(await none.store.listUnitChecks(SESSION)).toHaveLength(1);
   });
 
   it('refuses for free', async () => {

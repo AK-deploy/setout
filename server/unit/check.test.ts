@@ -321,6 +321,34 @@ describe('one unit check', () => {
     expect(await refused.store.listUnitChecks(SESSION)).toEqual([]);
   });
 
+  it('a check stored without a model call asks to be kept, once, and stores nothing when that is refused', async () => {
+    const keep = vi.fn(async () => {});
+    const spend = vi.fn(async () => {});
+    // A pad asked about, with a model connected.
+    const pad = setup(plateProvider(REPLY_CH02));
+    await started(pad.deps, pad.input('empty-p3', { aimAt: 'pad', keep, spend }));
+    expect(keep).toHaveBeenCalledTimes(1);
+    expect(spend).not.toHaveBeenCalled();
+    // No model connected.
+    const none = setup(noModel);
+    await started(none.deps, none.input('ch02-on-p1', { keep, spend }));
+    expect(keep).toHaveBeenCalledTimes(2);
+    expect(spend).not.toHaveBeenCalled();
+    // A check that asks the model is counted as a check, not as kept.
+    const live = setup(plateProvider(REPLY_CH02));
+    await (await started(live.deps, live.input('ch02-on-p1', { keep, spend }))).done;
+    expect(keep).toHaveBeenCalledTimes(2);
+    expect(spend).toHaveBeenCalledTimes(1);
+    // A photo that is refused asks for neither.
+    expect(await startUnitCheck(live.deps, live.input('ch02-on-p1', { projectId: 'nope', keep, spend }))).toMatchObject({ ok: false });
+    expect(keep).toHaveBeenCalledTimes(2);
+    // Refused: nothing is stored.
+    const stop = new Error('no room today');
+    const refused = setup(plateProvider(REPLY_CH02));
+    await expect(startUnitCheck(refused.deps, refused.input('empty-p3', { aimAt: 'pad', keep: async () => { throw stop; } }))).rejects.toBe(stop);
+    expect(await refused.store.listUnitChecks(SESSION)).toEqual([]);
+  });
+
   it('the stored picture is the one the model saw', async () => {
     const wait = held();
     const { store, deps, input } = setup(wait.provider);
