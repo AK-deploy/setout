@@ -23,7 +23,7 @@ try {
   const store = new FileStore(config.dataDir);
   const provider = await createProvider(config, { log: (event) => log('model call', { modelCall: event }) });
 
-  const server = buildMcpServer({ config, store, provider, localFiles: true, log: (message, err) => log(message, failure(err)) });
+  const server = buildMcpServer({ config, store, provider, localFiles: true, allProjects: true, log: (message, err) => log(message, failure(err)) });
   const transport = new StdioServerTransport();
 
   const stop = () => {

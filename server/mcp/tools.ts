@@ -23,7 +23,7 @@ import { CREW_LANGUAGES, LANGUAGE_CODES } from '../../shared/languages.js';
 import { ELEMENT_KINDS, type Project } from '../../shared/types.js';
 import { ModelCallError, type Provider } from '../ai/provider.js';
 import type { Config } from '../config.js';
-import { indiaDay } from '../limits.js';
+import { STORED_CAP_MESSAGE, indiaDay, takeStored } from '../limits.js';
 import { PLANT_PROJECT_ID, createProject, loadProject, toProject } from '../projects.js';
 import { type Store, safeId } from '../store.js';
 import { startUnitCheck } from '../unit/check.js';
@@ -64,9 +64,18 @@ export interface McpDeps {
    * a program on this machine. Over HTTP a path would let anyone read this server's files.
    */
   localFiles?: boolean;
+  /**
+   * Whether `list_projects` lists the stored projects too. True only on stdio, where the caller is a program on this
+   * machine. Over HTTP anyone can call the tool, and a list of every stored project would hand out the ids that are
+   * otherwise known only to the people who were given a sheet or a link: there it lists the built-in projects only.
+   */
+  allProjects?: boolean;
   /** Where an unexpected failure is written. Never stdout: on stdio that is the protocol stream. */
   log?: (message: string, err: unknown) => void;
 }
+
+/** What `list_projects` says where it lists the built-in projects only. */
+export const BUILT_IN_ONLY = 'Only the built-in projects are listed here. A project you created is not listed: use the project id you were given when you created it.';
 
 /** A refusal the caller can act on. Anything else that is thrown is reported as `server_error`. */
 export class ToolError extends Error {
@@ -247,7 +256,8 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
   };
 
   add('list_projects', { title: 'List projects', description: 'List the projects this server holds. Start here to get a project id.', input: {} }, async () => {
-    const stored = await store.listProjects();
+    // Stored projects are listed only to a caller on this machine (stdio). Anyone else gets the built-in ones, and is told so.
+    const stored = deps.allProjects ? await store.listProjects() : [];
     const rows: Result<'list_projects'>['projects'] = [];
     for (const id of [DEMO_PROJECT_ID, PLANT_PROJECT_ID]) {
       const builtIn = await loadProject(store, id);
@@ -272,7 +282,11 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
         total,
         returned: rows.length,
         capped,
-        notice: unreadable > 0 ? `${plural(unreadable, 'stored project')} could not be read and ${unreadable === 1 ? 'is' : 'are'} left out.` : null,
+        notice: !deps.allProjects
+          ? BUILT_IN_ONLY
+          : unreadable > 0
+            ? `${plural(unreadable, 'stored project')} could not be read and ${unreadable === 1 ? 'is' : 'are'} left out.`
+            : null,
         projects: rows,
         sources: rows.map((r) => projectSource(r.project_id, links)),
       },
@@ -438,7 +452,10 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
       if (!parsed.success) throw new ToolError('bad_request', parsed.error.issues[0] ? `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}` : 'The project details are not valid.');
       let made: Project;
       try {
-        made = await createProject(store, parsed.data, now());
+        // A project is stored without asking a model: it counts against the day's shared cap for such records, once it is known to build.
+        made = await createProject(store, parsed.data, now(), async () => {
+          if (!(await takeStored(store, now(), config.storedPerDay))) throw new ToolError('daily_cap', STORED_CAP_MESSAGE);
+        });
       } catch (err) {
         if (err instanceof SpecError || err instanceof AnchorError) throw new ToolError('bad_request', err.message);
         throw err;
@@ -675,6 +692,13 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
         if (wait) throw new ToolError('too_many', 'Too many requests from this network. Try again later.', wait);
         if (!(await store.take('checks', indiaDay(now()), config.checksPerDay))) throw new ToolError('daily_cap', 'Today’s shared limit for checks is used up. It resets at midnight IST.');
       };
+      // A check that asks no model (a pad was asked about, or no model is connected) is stored all the same:
+      // the same allowance per network, and the day's shared cap for records stored without a model.
+      const keep = async () => {
+        const wait = deps.throttle?.() ?? 0;
+        if (wait) throw new ToolError('too_many', 'Too many requests from this network. Try again later.', wait);
+        if (!(await takeStored(store, now(), config.storedPerDay))) throw new ToolError('daily_cap', STORED_CAP_MESSAGE);
+      };
       const started = await startUnitCheck(
         { store, provider, config, now, ...(deps.log ? { log: deps.log } : {}) },
         {
@@ -683,6 +707,7 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
           photo,
           aimAt: aim_at,
           spend,
+          keep,
           ...(aim_point ? { aim: aim_point } : {}),
           ...(anchor_id ? { anchorId: anchor_id } : {}),
           ...(horizontal_fov_deg ? { horizontalFovDeg: horizontal_fov_deg } : {}),

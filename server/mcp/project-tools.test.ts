@@ -3,9 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DEMO_SPEC } from '../../shared/demo.js';
 import type { Provider } from '../ai/provider.js';
+import { STORED, indiaDay } from '../limits.js';
 import { ScriptedProvider } from '../testing.js';
-import { type Rig, call, rig } from './testing.js';
+import { type Rig, SESSION, call, rig } from './testing.js';
 
 /** No model is connected: every call fails, so a test that reaches the model shows it. */
 const noModel: Provider = {
@@ -130,6 +132,23 @@ describe('create_project', () => {
     const again = await call(open.client, 'get_project', { project_id: data.project_id });
     expect(again.data.elements_total).toBe(data.elements_total);
     expect((await open.app.inject({ url: `/api/projects/${data.project_id}` })).statusCode).toBe(200);
+  });
+
+  it('counts each new project against the day’s shared cap for records stored without a model, and a refused one not at all', async () => {
+    open = await rig({ env: { STORED_PER_DAY: '1' } });
+    const day = indiaDay(new Date());
+    expect((await call(open.client, 'create_project', { ...grid, bays_along_numbers_mm: [400] })).isError).toBe(true);
+    expect(await open.store.used(STORED, day)).toBe(0);
+    expect((await call(open.client, 'create_project', grid)).isError).toBe(false);
+    expect(await open.store.used(STORED, day)).toBe(1);
+    const second = await call(open.client, 'create_project', grid);
+    expect(second.isError).toBe(true);
+    expect(second.data.error).toEqual({ code: 'daily_cap', message: 'Today’s shared limit for saved checks and projects is used up. It resets at midnight IST.' });
+    expect(await open.store.listProjects()).toHaveLength(1);
+    // The same cap as the HTTP API's: a project made there is refused too.
+    const viaHttp = await open.app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: { name: 'Test block', place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] } });
+    expect(viaHttp.statusCode).toBe(429);
+    expect(viaHttp.json().error).toBe('daily_cap');
   });
 
   it('refuses numbers that cannot make a building, in plain words', async () => {

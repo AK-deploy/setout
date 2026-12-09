@@ -158,7 +158,8 @@ describe('the server', () => {
 
 describe('list_projects and get_project', () => {
   it('lists the built-in demo first, then stored projects, each with its record as a source', async () => {
-    const { client, app } = await start();
+    // As over stdio, where stored projects are listed.
+    const { client, app } = await start({ deps: { allProjects: true } });
     const made = await app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: { name: 'Test block', place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] } });
     const id = made.json().id as string;
     const { data, summary, isError } = await call(client, 'list_projects');
@@ -181,7 +182,7 @@ describe('list_projects and get_project', () => {
   it('says so when there are more projects than it returns', async () => {
     const store = new MemoryStore();
     for (let i = 0; i < 70; i++) await store.saveProject({ id: `p${i}`, createdAt: new Date(2026, 0, 1, 0, i).toISOString(), name: `Block ${i}`, place: '', spec: DEMO_SPEC, anchors: [{ node: 'A1', face: 'south', height: 1 }] });
-    const { client } = await start({ store });
+    const { client } = await start({ store, deps: { allProjects: true } });
     const { data } = await call(client, 'list_projects');
     expect(data).toMatchObject({ total: 72, returned: 60, capped: true });
     expect(data.projects[0].project_id).toBe('shanti-a');
@@ -192,7 +193,7 @@ describe('list_projects and get_project', () => {
   it('leaves out a stored project that cannot be built, and says how many', async () => {
     const store = new MemoryStore();
     await store.saveProject({ id: 'broken', createdAt: '2026-01-01T00:00:00.000Z', name: 'Broken', place: '', spec: { ...DEMO_SPEC, baysX: [50] }, anchors: [{ node: 'A1', face: 'south', height: 1 }] });
-    const { client } = await start({ store });
+    const { client } = await start({ store, deps: { allProjects: true } });
     const { data } = await call(client, 'list_projects');
     expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample']);
     expect(data.notice).toMatch(/1 stored project could not be read/);

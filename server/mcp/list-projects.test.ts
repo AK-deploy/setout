@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEMO_SPEC } from '../../shared/demo.js';
 import { FileStore, MemoryStore, type Store, type StoredProject } from '../store.js';
 import { type Rig, call, rig } from './testing.js';
+import { BUILT_IN_ONLY } from './tools.js';
 
 const project = (id: string, createdAt: string, name = `Block ${id}`): StoredProject => ({
   id,
@@ -106,7 +107,8 @@ describe('list_projects and get_project: the built-in projects', () => {
   it('lists the demo block and the sample plant building first, then the stored projects', async () => {
     const store = new MemoryStore();
     await store.saveProject(project('mine', '2026-01-01T00:00:00.000Z'));
-    open = await rig({ store });
+    // As over stdio: the caller is a program on this machine, so stored projects are listed.
+    open = await rig({ store, deps: { allProjects: true } });
     const { data } = await call(open.client, 'list_projects');
     expect(data).toMatchObject({ total: 3, returned: 3, capped: false, notice: null });
     expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample', 'mine']);
@@ -123,10 +125,28 @@ describe('list_projects and get_project: the built-in projects', () => {
   it('counts both built-in projects when more projects exist than are returned', async () => {
     const store = new MemoryStore();
     for (let i = 0; i < 70; i++) await store.saveProject(project(`p${i}`, new Date(2026, 0, 1, 0, i).toISOString()));
-    open = await rig({ store });
+    open = await rig({ store, deps: { allProjects: true } });
     const { data } = await call(open.client, 'list_projects');
     expect(data).toMatchObject({ total: 72, returned: 60, capped: true });
     expect(data.projects.slice(0, 3).map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample', 'p69']);
+  });
+
+  it('lists only the built-in projects to a caller that is not on this machine, says so, and still opens a stored one by its id', async () => {
+    const store = new MemoryStore();
+    await store.saveProject(project('mine', '2026-01-01T00:00:00.000Z'));
+    for (let i = 0; i < 70; i++) await store.saveProject(project(`p${i}`, new Date(2026, 0, 1, 0, i).toISOString()));
+    // The default, which the HTTP transport uses: no stored project is listed, however many there are.
+    open = await rig({ store });
+    const { data, summary, isError } = await call(open.client, 'list_projects');
+    expect(isError).toBe(false);
+    expect(data).toMatchObject({ total: 2, returned: 2, capped: false, notice: BUILT_IN_ONLY });
+    expect(data.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample']);
+    expect(data.sources.map((s: { project_id: string }) => s.project_id)).toEqual(['shanti-a', 'plant-sample']);
+    expect(summary).toMatch(/^2 projects: shanti-a/);
+    expect(JSON.stringify(data)).not.toContain('mine');
+    expect(BUILT_IN_ONLY).toBe('Only the built-in projects are listed here. A project you created is not listed: use the project id you were given when you created it.');
+    // The id is the key: whoever holds it reads the project, as before.
+    expect((await call(open.client, 'get_project', { project_id: 'mine' })).data).toMatchObject({ project_id: 'mine', origin: 'stored' });
   });
 
   it('marks the floor sheet of the plant building, and no sheet of the demo block', async () => {

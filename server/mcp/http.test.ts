@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BRAND } from '../../shared/brand.js';
+import { DEMO_SPEC } from '../../shared/demo.js';
 import { buildApp } from '../app.js';
 import { MemoryStore } from '../store.js';
 import { testConfig } from '../testing.js';
@@ -82,6 +83,22 @@ describe('MCP over HTTP at /mcp', () => {
     expect(b.json().result.tools).toHaveLength(13);
     // A notification is taken with no answer to wait for.
     expect((await rpc(app, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
+  });
+
+  it('does not hand out the ids of stored projects: list_projects over HTTP lists the built-in ones only', async () => {
+    const app = await build();
+    const made = await app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: { name: 'Test block', place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] } });
+    expect(made.statusCode).toBe(201);
+    const id = made.json().id as string;
+    const res = await rpc(app, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_projects', arguments: {} } });
+    const listed = res.json().result.structuredContent;
+    expect(listed).toMatchObject({ total: 2, returned: 2, capped: false });
+    expect(listed.projects.map((p: { project_id: string }) => p.project_id)).toEqual(['shanti-a', 'plant-sample']);
+    expect(listed.notice).toMatch(/^Only the built-in projects are listed here\./);
+    expect(res.body).not.toContain(id);
+    // Whoever was given the id still reads the project.
+    const got = await rpc(app, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_project', arguments: { project_id: id } } });
+    expect(got.json().result.structuredContent).toMatchObject({ project_id: id, name: 'Test block' });
   });
 
   it('sends the app’s security headers and never lets an answer be cached', async () => {

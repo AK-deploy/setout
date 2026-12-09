@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { BuyerRecords } from '../../shared/records.js';
 import { REPLY_CH01, REPLY_CH02, REPLY_G01 } from '../../shared/unit/replies.js';
 import { ModelCallError, type Provider } from '../ai/provider.js';
-import { indiaDay } from '../limits.js';
+import { STORED, indiaDay } from '../limits.js';
 import { PLANT_PROJECT_ID, jobRecords } from '../projects.js';
 import { ScriptedProvider } from '../testing.js';
 import { OUTPUTS } from './schemas.js';
@@ -88,6 +88,27 @@ describe('check_unit_here', () => {
       expect(data.plate.status).toBe('not_asked');
       expect(data.planned_here).not.toBeNull();
       expect(await r.store.used('checks', indiaDay(new Date()))).toBe(0);
+      // It is stored without a model call, so it counts against the day's cap for such records.
+      expect(await r.store.used(STORED, indiaDay(new Date()))).toBe(1);
+    });
+  }, 60_000);
+
+  it('a check that asks no model is refused when the day’s cap for stored records is reached, and nothing is stored', async () => {
+    await withRig({ provider: plateProvider(REPLY_CH02), env: { STORED_PER_DAY: '1' } }, async (r) => {
+      expect((await call(r.client, 'check_unit_here', args('empty-p3', { aim_at: 'pad' }))).isError).toBe(false);
+      const second = await call(r.client, 'check_unit_here', args('empty-p3', { aim_at: 'pad' }));
+      expect(second.isError).toBe(true);
+      expect(second.data.error).toEqual({ code: 'daily_cap', message: 'Today’s shared limit for saved checks and projects is used up. It resets at midnight IST.' });
+      expect(await r.store.listUnitChecks(SESSION)).toHaveLength(1);
+      // A check that asks the model has its own allowance.
+      expect((await call(r.client, 'check_unit_here', args('ch02-on-p1'))).isError).toBe(false);
+      expect(await r.store.used('checks', indiaDay(new Date()))).toBe(1);
+      expect(await r.store.used(STORED, indiaDay(new Date()))).toBe(1);
+    });
+    // With no model connected every check is stored without one.
+    await withRig({ provider: noModel, env: { STORED_PER_DAY: '1' } }, async (r) => {
+      expect((await call(r.client, 'check_unit_here', args('ch02-on-p1'))).isError).toBe(false);
+      expect((await call(r.client, 'check_unit_here', args('ch02-on-p1'))).data.error.code).toBe('daily_cap');
     });
   }, 60_000);
 
