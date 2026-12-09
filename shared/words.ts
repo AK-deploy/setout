@@ -26,7 +26,6 @@ export const WORDS = {
   restRepaired: { en: '{n} seen built. Position and size not checked. That is not a sign‑off.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।' },
   restRepairedShort: { en: '{n} seen built', hi: '{n} बने दिखे' },
   notAssessed: { en: '{n} not assessed', hi: '{n} जाँचे नहीं गए' },
-  notAssessedWhy: { en: '{n} not assessed: the model did not answer {f} of {c} calls.', hi: '{n} जाँचे नहीं गए: मॉडल ने {c} में से {f} कॉल का जवाब नहीं दिया।' },
   startWorst: { en: 'Start with {n}, the worst', hi: '{n} से शुरू करें, सबसे गंभीर' },
   worstFirst: { en: 'Worst first, by severity', hi: 'सबसे गंभीर पहले' }, // new
   confidence: { en: 'Confidence', hi: 'भरोसा' },

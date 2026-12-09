@@ -9,7 +9,7 @@ import { LineSwatch } from '../draw';
 import { againPath, findingPath, mainStep, notAssessedWhy, reportPath, resultOf, sheetName } from './model';
 import type { JustMade } from './just-made';
 import { ScorePhone } from './Scorecard';
-import { NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind, useSavePicture } from './parts';
+import { NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, SameByKind, useSavePicture } from './parts';
 import { allChecks, checkAnother, dayReport, howToConnect, needWords, nextWords, restWords, savePicture } from './text';
 
 /**
@@ -64,7 +64,7 @@ export function ResultPhone(props: {
     body = (
       <>
         <Answer rest={w(WORDS.noModelRest)}>{headline}</Answer>
-        <ResultFigure run={run} need={[]} design="on" phone maxH="css" {...projectProp}>
+        <ResultFigure run={run} need={[]} design="on" phone tall end {...projectProp}>
           <p className="rg-legend gut">
             <LineSwatch kind="design" />
             {w(WORDS.drawing)}
@@ -84,10 +84,8 @@ export function ResultPhone(props: {
       <>
         <Answer rest={restWords(run, w)}>{headline}</Answer>
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
-        <ResultFigure run={run} need={[]} phone maxH="css" {...projectProp}>
-          <RunLine run={run} className="gut" />
-        </ResultFigure>
-        <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
+        <ResultFigure run={run} need={[]} phone tall end {...projectProp} />
+        <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} {...(why ? { why } : {})} />
         <SameByKind view={view} hrefFor={hrefFor} />
         {scored ? <ScorePhone score={scored} hrefFor={hrefFor} /> : null}
         <NotJudgedNotes {...(made ? { made } : {})} />
@@ -98,12 +96,10 @@ export function ResultPhone(props: {
       <>
         <Answer rest={restWords(run, w)}>{headline}</Answer>
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
-        <ResultFigure run={run} need={view.need.map((f) => f.n)} hrefFor={hrefFor} phone maxH="css" {...projectProp}>
-          <RunLine run={run} className="gut" />
-        </ResultFigure>
+        <ResultFigure run={run} need={view.need.map((f) => f.n)} hrefFor={hrefFor} phone tall {...projectProp} />
         <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.secondLook)} />
         <OutcomeGroups view={view} hrefFor={hrefFor} {...projectProp} />
-        <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
+        <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} {...(why ? { why } : {})} />
         <SameByKind view={view} hrefFor={hrefFor} />
         {scored ? <ScorePhone score={scored} hrefFor={hrefFor} /> : null}
         <NotJudgedNotes {...(made ? { made } : {})} />

@@ -127,8 +127,16 @@ describe('measured', () => {
     expect(markup).toContain('class="phone rg-page"');
   });
 
-  it('shows the model line from the stored figures', () => {
-    expect(markup).toContain('gemini-3.5-flash');
+  it('shows the model line once, from the stored figures, under the band', () => {
+    expect(count(markup, 'gemini-3.5-flash')).toBe(1);
+    expect(markup).toContain('<div class="quiet-line"><p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span><span>₹3.97</span></p>');
+    expect(markup.indexOf('class="capband')).toBeLessThan(markup.indexOf('class="quiet-line"'));
+  });
+
+  it('draws the picture tall, with a row for each finding that carries its number', () => {
+    expect(markup).toContain('class="pic pic--tall"');
+    expect(markup).not.toContain('class="scalebar');
+    expect(count(markup, 'data-n="')).toBe(5);
   });
 });
 
@@ -159,8 +167,10 @@ describe('hard', () => {
 
   it('says how many were not assessed and why, with the way to check again', () => {
     const line = markup.slice(markup.indexOf('class="rg-line gut"'));
-    expect(line).toContain('39 not assessed: the model did not answer 3 of 5 calls.');
-    expect(line.slice(0, line.indexOf('</div>'))).toMatch(/class="btn2"[^>]*>Check again</);
+    const one = line.slice(0, line.indexOf('</div>'));
+    expect(one).toContain('<p>39 not assessed.</p>');
+    expect(one).toMatch(/class="ctl"[^>]*>Check again</);
+    expect(one).not.toContain('did not answer');
   });
 
   it('groups the eleven by outcome', () => {
@@ -172,7 +182,9 @@ describe('hard', () => {
 
   it('keeps the not assessed in a list behind one line, each one tap from its page', () => {
     const na = markup.slice(markup.indexOf('<details class="more rg-na gut"'));
-    expect(na).toContain('<summary>39 not assessed</summary>');
+    expect(na).toContain('<summary>The 39, by element</summary>');
+    expect(na).toContain('<p class="q">The model did not answer 3 of 5 calls.</p>');
+    expect(na).toContain('<p class="q" lang="en">The model did not answer in time.</p>');
     expect(count(na.slice(0, na.indexOf('</details>')), '<a href')).toBe(39);
   });
 });

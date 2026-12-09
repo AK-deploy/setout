@@ -107,7 +107,8 @@ describe('measured', () => {
     expect(header).toContain('class="hdr wx-hdr"');
     expect(header).toContain('Shanti Residency Block A');
     expect(header).toContain('P1 front, left corner');
-    expect(pane(markup)).toContain('<p class="quiet wx-under"><span>Uploaded photo</span></p>');
+    expect(pane(markup)).toMatch(/<div class="quiet-line"><p class="quiet"><span>Uploaded photo<\/span><span>gemini-3\.5-flash<\/span><span>96 s<\/span><span>₹3\.97<\/span><\/p><button type="button" class="ctl" aria-pressed="false">Show the drawing<\/button><\/div>/);
+    expect(pane(markup)).not.toContain('wx-under');
     expect(markup).toContain('<main id="main" tabindex="-1" class="wide-side">');
   });
 
@@ -118,7 +119,8 @@ describe('measured', () => {
     expect(right).toContain('Position and size not checked.');
     expect(right).toContain('That is not a sign‑off.');
     expect(right).not.toContain('show no difference');
-    expect(right).toMatch(/<p class="quiet gut"><span>gemini-3\.5-flash<\/span><span>[^<]+<\/span><span>[^<]+<\/span><\/p>/);
+    expect(right).not.toContain('gemini-3.5-flash');
+    expect(right).not.toContain('class="quiet');
   });
 
   it('lists the five worst first as one list, with no group headings', () => {
@@ -149,7 +151,7 @@ describe('measured', () => {
   it('marks the open row', () => {
     const open = page(run(five()), { open: 19 });
     expect(count(side(open), 'aria-current="true"')).toBe(1);
-    expect(open).toMatch(/<a href="\/checks\/x\?n=19" class="row" aria-current="true">/);
+    expect(open).toMatch(/<a href="\/checks\/x\?n=19" class="row" aria-current="true" data-n="19">/);
   });
 
   it('puts what the open finding says (children) under the list, then the notice', () => {
@@ -170,7 +172,8 @@ describe('virtual site, just made', () => {
   const markup = page(run(five(), { source: 'virtual' } as Partial<CheckRun>), { made: { score } });
 
   it('says how the picture was made', () => {
-    expect(markup).toContain('<p class="quiet wx-under"><span>Virtual site</span></p>');
+    expect(pane(markup)).toMatch(/<div class="quiet-line"><p class="quiet"><span>Virtual site<\/span><span>gemini-3\.5-flash<\/span>/);
+    expect(pane(markup)).toContain('capband capband--tight capband--sim');
   });
 
   it('draws the scorecard as a table in place of an open finding, and offers to check again', () => {
@@ -198,8 +201,8 @@ describe('hard', () => {
 
   it('says how many were not assessed and why, with the way to check again', () => {
     const line = part(markup, 'class="rg-line gut"', '</div>');
-    expect(line).toContain('39 not assessed: the model did not answer 3 of 5 calls.');
-    expect(line).toMatch(/class="btn2"[^>]*>Check again</);
+    expect(line).toContain('<p>39 not assessed.</p>');
+    expect(line).toMatch(/class="ctl"[^>]*>Check again</);
   });
 
   it('lists the eleven in one list, not by outcome', () => {
@@ -210,7 +213,8 @@ describe('hard', () => {
   it('keeps the not assessed in a list inside the scrolling block', () => {
     const rows = part(markup, '<div class="wx-rows">', '</main>');
     expect(rows).toContain('<details class="more rg-na gut"');
-    expect(rows).toContain('<summary>39 not assessed</summary>');
+    expect(rows).toContain('<summary>The 39, by element</summary>');
+    expect(rows).toContain('<p class="q">The model did not answer 3 of 5 calls.</p>');
   });
 });
 

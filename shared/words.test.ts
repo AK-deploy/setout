@@ -40,8 +40,8 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 79 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(79);
+  it('has the 78 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(78);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 
@@ -165,10 +165,7 @@ describe('the fixed vocabulary', () => {
     const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
     // A word chosen by a key held in data (WORDS[plan.ask]) is named by its key as a quoted literal; a limit is said through LIMITS.
     const LIMIT_KEY: Record<string, string> = { limitVisual: 'visual', limitOutline: 'outline', limitSim: 'sim', limitSimExact: 'simExact', limitCode: 'code' };
-    // Said by the screens of the revision that come after the words: each leaves this list when its screen says it.
-    const SAID_LATER = ['simSite', 'evGroup', 'evAltSite', 'evAltSimSite', 'evAltDrawing', 'notAssessedStop', 'notAssessedCalls', 'notAssessedWhich'];
     const unsaid = Object.keys(WORDS).filter((key) => {
-      if (SAID_LATER.includes(key)) return false;
       if (new RegExp(`WORDS\\.${key}\\b`).test(text) || text.includes(`'${key}'`)) return false;
       const limit = LIMIT_KEY[key];
       return !(limit && new RegExp(`LIMITS\\.${limit}\\b`).test(text));

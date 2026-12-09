@@ -1,21 +1,15 @@
 /* the result of a check: page-only parts, from the shared tokens */
-.rg-page { --pic-h: 204px; }
-.rg-page:lang(hi) { --pic-h: 217px; }
-.rg-page--none { --pic-h: 260px; }
-.rg-page--no-model { --pic-h: 300px; }
 .rg-page .answer { margin-top: 2px; }
 .rg-page .rest { margin-bottom: 4px; }
-.rg-page .quiet { padding-top: 2px; }
 .rg-after { padding-top: 6px; }                       /* the model, time and cost line sits under the list */
 .rg-q { padding-top: 4px; line-height: 1.4; }          /* a qualifier under a picture's caption band */
 
 /* a plain line that says what was not assessed, and why */
 .rg-nas { font-weight: 600; line-height: var(--lh-run); }
 
-/* not assessed: one line that says how many and why, with the way forward under it */
-.rg-line { padding-top: 6px; padding-bottom: 8px; }
+/* not assessed: one line that says how many, with the way to check again at its right */
+.rg-line { display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding-top: 6px; padding-bottom: 8px; }
 .rg-line > p:first-child { font-weight: 600; line-height: var(--lh-run); }
-.rg-line .q { margin-bottom: 8px; }
 
 /* one outcome of a check with several: its name at the left, its count at the right */
 .rg-group { display: flex; justify-content: space-between; align-items: baseline; padding: 14px var(--side) 2px; font-size: var(--fs-q); font-weight: 600; line-height: 1.4; }

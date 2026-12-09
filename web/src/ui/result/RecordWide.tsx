@@ -7,7 +7,7 @@ import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { Answer, Button, FailureState, Header, LoadingState, More, WidePage } from '../kit';
 import { findingPath, recordPath, sheetName, type ResultView } from './model';
-import { FindingRow, ResultFigure, RunLine } from './parts';
+import { FindingRow, ResultFigure } from './parts';
 import { recordJson, recordRows } from './record';
 import { needWords, restWords, sameFindingAsJson, sourceWords, sourcesAndRecord } from './text';
 import './wide.css';
@@ -62,11 +62,7 @@ export function RecordWide(props: { run: CheckRun; finding: Finding; project?: P
   const left = (
     <>
       <Header project={run.projectName} place={sheet} className="wx-hdr" />
-      <ResultFigure run={run} need={view.need.map((f) => f.n)} focus={[finding.n]} maxH={124} hrefFor={(n) => recordPath(base, n)} {...projectProp}>
-        <p className="quiet wx-under">
-          <span>{sourceWords(run.source, t)}</span>
-        </p>
-      </ResultFigure>
+      <ResultFigure run={run} need={view.need.map((f) => f.n)} focus={[finding.n]} maxH={124} hrefFor={(n) => recordPath(base, n)} source={sourceWords(run.source, t)} {...projectProp} />
       <section className="wx-json">
         <h2>{sameFindingAsJson(t)}</h2>
         {loaded.state === 'loading' ? <LoadingState /> : null}
@@ -88,7 +84,6 @@ export function RecordWide(props: { run: CheckRun; finding: Finding; project?: P
       }
     >
       <Answer rest={restWords(run, w)}>{headline}</Answer>
-      <RunLine run={run} className="gut" />
       <ol>
         <FindingRow finding={finding} to={findingPath(base, finding.n)} current {...projectProp} />
       </ol>

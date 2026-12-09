@@ -3,16 +3,17 @@ import { BRAND } from '../../../../shared/brand';
 import type { CheckRun } from '../../../../shared/api';
 import { needsPerson, type Finding } from '../../../../shared/findings';
 import { isEquipmentKind, type Project } from '../../../../shared/types';
-import { kindCount, WORDS } from '../../../../shared/words';
+import { kindCount, WORDS, type Pair } from '../../../../shared/words';
 import { api } from '../../lib/api';
 import { Link } from '../../lib/router';
 import { useT } from '../../lib/i18n';
-import { Button, cx, ListRow, More, Plate, QuietLine, rupees, seconds } from '../kit';
-import { KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun } from '../draw';
+import { cx, ListRow, More, Plate, QuietLine, QuietRow, rupees, seconds, TextControl } from '../kit';
+import { hasDepth, KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun } from '../draw';
 import { useStatusText } from '../status-words';
 import { repairedLimit, secondLookCell } from '../unit/repair';
 import { findingNames, sheetName, type notAssessedWhy, type ResultView } from './model';
 import type { JustMade } from './just-made';
+import { useTallPicture } from './room';
 import { byKindWords, decidedWords, hiddenNote, leftOutNote, noModelAlt, picAlt } from './text';
 import './result.css';
 
@@ -65,7 +66,8 @@ export function FindingRow(props: { finding: Finding; project?: Project; to: str
       where={where}
       outcome={statusText(f.status)}
       conf={conf}
-      plan={project && element ? <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={44} plain={plain} /> : undefined}
+      plan={project && element ? <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={56} plain={plain} /> : undefined}
+      dataN={f.n}
     />
   );
 }
@@ -76,28 +78,52 @@ export function RunLine(props: { run: CheckRun; className?: string }) {
   return <QuietLine className={className} items={[run.model, seconds(run.durationMs), rupees(run.costInr)]} />;
 }
 
-/** The picture of a check with its caption band, which says what the check may and may not claim. */
+/** The control under the picture that draws the design over it: the words the reference gives it. */
+const SHOW_DRAWING: Pair = { en: 'Show the drawing', hi: 'ड्रॉइंग दिखाएँ' };
+const HIDE_DRAWING: Pair = { en: 'Hide the drawing', hi: 'ड्रॉइंग छिपाएँ' };
+
+/**
+ * The picture of a check with its caption band, which says what the check may and may not claim, and under the band
+ * one quiet line: the model, the seconds, the rupees and the control that draws the design. On the phone (`tall`) the
+ * picture takes all the room that leaves two rows of the list above the foot; `end` marks a result with no rows, where
+ * the caption itself must stay above the foot. `source` is a first item of the quiet line.
+ */
 export function ResultFigure(props: {
   run: CheckRun;
   need: readonly number[];
   hrefFor?: (n: number) => string;
   phone?: boolean;
+  tall?: boolean;
+  end?: boolean;
   maxH?: number | 'css';
   design?: 'toggle' | 'on' | 'off';
   focus?: readonly number[];
   project?: Project;
+  source?: ReactNode;
   children?: ReactNode;
 }) {
-  const { run, need, hrefFor, phone, maxH, design, focus, project, children } = props;
+  const { run, need, hrefFor, phone, tall, end, maxH, design, focus, project, source, children } = props;
   const { t, w, lang } = useT();
   const statusText = useStatusText();
+  const [shown, setShown] = useState(false);
+  const room = useTallPicture([run.id, lang, need.length, project !== undefined]);
   const sheet = sheetName(project, run.anchorId, lang);
   const alt = run.mode === 'standin' ? noModelAlt(sheet, t) : picAlt(sheet, need.length, t);
   const checked = run.mode === 'live';
   const lines = limitLines(
-    { source: run.source, scale: scaleOfRun(run), codeDistanceM: run.view?.codeDistanceM, checked, extra: checked ? [w(repairedLimit)] : [] },
+    {
+      source: run.source,
+      scale: scaleOfRun(run),
+      codeDistanceM: run.view?.codeDistanceM,
+      photoErrorCm: run.view?.photoErrorCm,
+      checked,
+      extra: checked ? [w(repairedLimit)] : [],
+    },
     t,
   );
+  const drawable = hasDepth(run) && run.marks.length > 0;
+  const mode = design ?? 'toggle';
+  const height = tall ? room : maxH;
   return (
     <figure>
       <RunPicture
@@ -105,36 +131,45 @@ export function ResultFigure(props: {
         need={need}
         alt={alt}
         labelFor={(f) => `${f.n}, ${findingNames(f, lang).what}, ${statusText(f.status)}`}
+        shown={shown}
         {...(hrefFor ? { hrefFor } : {})}
         {...(phone !== undefined ? { phone } : {})}
-        {...(maxH !== undefined ? { maxH } : {})}
+        {...(height !== undefined ? { maxH: height } : {})}
+        {...(tall ? { minH: 250, className: 'pic--tall' } : {})}
         {...(design ? { design } : {})}
         {...(focus ? { focus } : {})}
+        {...(project ? { project } : {})}
       />
-      <figcaption>
-        <PictureCaption lines={lines} />
+      <figcaption {...(end ? { 'data-room-end': '' } : {})}>
+        <PictureCaption tight sim={run.source === 'virtual'} lines={lines} />
+        {checked && mode === 'toggle' ? (
+          <QuietRow
+            items={[...(source ? [source] : []), run.model, seconds(run.durationMs), rupees(run.costInr)]}
+            {...(drawable
+              ? {
+                  control: (
+                    <TextControl pressed={shown} onClick={() => setShown((v) => !v)}>
+                      {w(shown ? HIDE_DRAWING : SHOW_DRAWING)}
+                    </TextControl>
+                  ),
+                }
+              : {})}
+          />
+        ) : null}
         {children}
       </figcaption>
     </figure>
   );
 }
 
-/** What was not assessed, why, and the way to try again. */
+/** What was not assessed, and the way to try again, on one line. The reason stands in the list behind it. */
 export function NotAssessedLine(props: { why: NonNullable<ReturnType<typeof notAssessedWhy>>; again: string }) {
   const { why, again } = props;
   const { w } = useT();
-  const sentence = why.failed !== undefined && why.calls !== undefined ? w(WORDS.notAssessedWhy, { n: why.n, f: why.failed, c: why.calls }) : w(WORDS.notAssessed, { n: why.n });
   return (
     <div className="rg-line gut">
-      <p>{sentence}</p>
-      {why.reasons.map((reason, i) => (
-        <p key={i} className="q" lang="en">
-          {reason}
-        </p>
-      ))}
-      <Button kind="paper" to={again}>
-        {w(WORDS.checkAgain)}
-      </Button>
+      <p>{w(WORDS.notAssessedStop, { n: why.n })}</p>
+      <TextControl to={again}>{w(WORDS.checkAgain)}</TextControl>
     </div>
   );
 }
@@ -185,13 +220,19 @@ function Links(props: { items: readonly Finding[]; hrefFor: (n: number) => strin
   );
 }
 
-/** The list behind "39 not assessed": each element, one tap from its own page. */
-export function NotAssessedList(props: { items: Finding[]; hrefFor: (n: number) => string }) {
-  const { items, hrefFor } = props;
+/** The list behind "39 not assessed": the reason first, then each element, one tap from its own page. */
+export function NotAssessedList(props: { items: Finding[]; hrefFor: (n: number) => string; why?: NonNullable<ReturnType<typeof notAssessedWhy>> }) {
+  const { items, hrefFor, why } = props;
   const { w } = useT();
   if (items.length === 0) return null;
   return (
-    <More className="rg-na gut" summary={w(WORDS.notAssessed, { n: items.length })}>
+    <More className="rg-na gut" summary={why ? w(WORDS.notAssessedWhich, { n: items.length }) : w(WORDS.notAssessed, { n: items.length })}>
+      {why?.failed !== undefined && why.calls !== undefined ? <p className="q">{w(WORDS.notAssessedCalls, { f: why.failed, c: why.calls })}</p> : null}
+      {why?.reasons.map((reason, i) => (
+        <p key={i} className="q" lang="en">
+          {reason}
+        </p>
+      ))}
       <Links items={items} hrefFor={hrefFor} />
     </More>
   );

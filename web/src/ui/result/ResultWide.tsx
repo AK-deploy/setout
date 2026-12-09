@@ -9,7 +9,7 @@ import { LineSwatch } from '../draw';
 import { againPath, findingPath, notAssessedWhy, sheetName, type ResultView } from './model';
 import type { JustMade } from './just-made';
 import { ScoreTable } from './Scorecard';
-import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, ResultFigure, RunLine, SameByKind, useSavePicture } from './parts';
+import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, ResultFigure, SameByKind, useSavePicture } from './parts';
 import { checkAnother, howToConnect, needWords, restWords, savePicture, sourceWords } from './text';
 import './wide.css';
 
@@ -45,13 +45,15 @@ export function ResultWide(props: {
   const left = (
     <>
       <Header project={run.projectName} place={sheet} className="wx-hdr" />
-      <ResultFigure run={run} need={view.need.map((f) => f.n)} hrefFor={hrefFor} maxH="css" design={noModel ? 'on' : 'toggle'} {...projectProp}>
-        {noModel ? null : (
-          <p className="quiet wx-under">
-            <span>{sourceWords(run.source, t)}</span>
-          </p>
-        )}
-      </ResultFigure>
+      <ResultFigure
+        run={run}
+        need={view.need.map((f) => f.n)}
+        hrefFor={hrefFor}
+        maxH="css"
+        design={noModel ? 'on' : 'toggle'}
+        source={sourceWords(run.source, t)}
+        {...projectProp}
+      />
     </>
   );
 
@@ -88,7 +90,6 @@ export function ResultWide(props: {
     right = (
       <>
         <Answer rest={restWords(run, w)}>{headline}</Answer>
-        <RunLine run={run} className="gut" />
         {why ? <NotAssessedLine why={why} again={againPath(run)} /> : null}
         {none ? null : <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.secondLook)} />}
         <div className="wx-rows">
@@ -99,7 +100,7 @@ export function ResultWide(props: {
               ))}
             </ol>
           )}
-          <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} />
+          <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} {...(why ? { why } : {})} />
           <SameByKind view={view} hrefFor={hrefFor} />
           <NotJudgedNotes {...(made ? { made } : {})} />
         </div>

@@ -13,8 +13,16 @@
 .wx-hdr .lang { margin: 0 -10px 0 auto; }
 .wide .wx-hdr .lang a { min-height: 40px; }
 
-/* under the band: how the picture was made */
-.wx-under { padding: 4px var(--side) 0; }
+/* the figure fills its column, so the picture has a height to measure */
+.wx-result .wide-pic figure { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+.wx-result .wide-pic figure .pic { flex: 1; height: auto; }
+.wx-result .wide-pic figure .pic--sized { flex: none; }
+
+/* under the band: the source, the model, the seconds and the rupees, with the drawing's control at the right */
+.wide.wx .quiet-line { font-stretch: 100%; padding: 0 var(--side); min-height: 34px; }
+.wide.wx .quiet-line .quiet { column-gap: 16px; }
+.wide.wx .quiet-line .ctl { margin-right: -8px; }
+.wx-result .wide-pic > figure:last-child { padding-bottom: 8px; }
 
 /* list rows: the key plan 56 px, the selected one reversed */
 .wide.wx .list-head { padding: 2px calc(var(--side) + 66px) 0 var(--side); line-height: 1.2; }
