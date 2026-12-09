@@ -16,7 +16,11 @@
     "start": "node dist/server/server/index.js",
     "mcp": "tsx server/mcp/stdio.ts",
     "mcp:start": "node dist/server/server/mcp/stdio.js",
-    "typecheck": "tsc -p web/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "typecheck": "tsc -p web/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p eval/tsconfig.json --noEmit",
+    "eval": "tsx eval/run.ts",
+    "eval:cases": "tsx eval/make-cases.ts",
+    "eval:seal": "tsx scripts/seal.ts",
+    "eval:board": "tsx eval/board-text.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
