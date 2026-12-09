@@ -10,7 +10,7 @@
  *   (c) old names: no test file uses a selector or an attribute of the old look;
  *   (d) no stray selectors: no test file writes a CSS selector of its own inside `locator(`;
  *   (e) fixtures: each fixture's table equals the product's own `assess()`, and each element it names is in the sample project;
- *   (f) with --screens: each reference screen has a proof entry or a reason.
+ *   (f) with --screens: each reference screen has a proof entry or a reason, and no list names a page that is not a reference page.
  * Only this script imports values from the product (`shared/`); the tests import types only.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -186,7 +186,10 @@ if (flag >= 0) {
   else {
     const mod = await load(screensFile);
     const SCREENS = (mod.SCREENS ?? []) as readonly { name: string; refs: readonly string[] }[];
-    const covered = new Set<string>([...SCREENS.flatMap((s) => [...s.refs]), ...Object.keys((mod.NOT_BUILT ?? {}) as object), ...Object.keys((mod.NOT_REACHED ?? {}) as object)]);
+    const notBuilt = Object.keys((mod.NOT_BUILT ?? {}) as object);
+    const notReached = Object.keys((mod.NOT_REACHED ?? {}) as object);
+    // the two printed pages are PDFs of proof.e2e.ts, not screens: screens.ts names them and they count as covered
+    const printed = (mod.PRINTED ?? []) as readonly string[];
     const files: string[] = [];
     const collect = (node: unknown): void => {
       if (Array.isArray(node)) node.forEach(collect);
@@ -198,7 +201,33 @@ if (flag >= 0) {
       }
     };
     collect(JSON.parse(read(path.resolve(given))));
+    const known = new Set(files);
+
+    // every reference page is in one of the lists
+    const covered = new Set<string>([...SCREENS.flatMap((s) => [...s.refs]), ...notBuilt, ...notReached, ...printed]);
     for (const f of files) if (!covered.has(f)) problem(`${given}: ${f} is in no SCREENS entry, NOT_BUILT or NOT_REACHED`);
+
+    // and no list names a page that is not a reference page, or names one twice
+    const where = new Map<string, string[]>();
+    const note = (ref: string, list: string): void => {
+      where.set(ref, [...(where.get(ref) ?? []), list]);
+      if (!known.has(ref)) problem(`e2e/screens.ts: ${list} names ${ref}, which is not in ${given}`);
+    };
+    for (const s of SCREENS) for (const ref of s.refs) note(ref, `SCREENS "${s.name}"`);
+    for (const ref of notBuilt) note(ref, 'NOT_BUILT');
+    for (const ref of notReached) note(ref, 'NOT_REACHED');
+    for (const ref of printed) note(ref, 'PRINTED');
+    for (const [ref, lists] of where) {
+      // a page may be held by several entries of SCREENS (one state, two languages of use); it may not be both reached and listed as a gap
+      const gaps = lists.filter((l) => !l.startsWith('SCREENS'));
+      if (gaps.length > 0 && lists.length > gaps.length) problem(`e2e/screens.ts: ${ref} is both a screen and ${gaps.join(', ')}`);
+      if (gaps.length > 1) problem(`e2e/screens.ts: ${ref} is in more than one of NOT_BUILT, NOT_REACHED and PRINTED`);
+    }
+    const seen = new Set<string>();
+    for (const s of SCREENS) {
+      if (seen.has(s.name)) problem(`e2e/screens.ts: two entries are named ${s.name}`);
+      seen.add(s.name);
+    }
   }
 }
 
