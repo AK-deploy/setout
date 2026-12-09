@@ -517,8 +517,6 @@ describe('components', () => {
 
   /** The one file that may name colours: the kit's colours module. */
   const COLOUR_MODULE = 'web/src/ui/kit/colours.ts';
-  /** The old files that still hold a hex colour. Never grown; a file leaves it when it is clean. */
-  const HEX_BASELINE = new Set(['web/src/ui/bits.tsx']);
   const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_])|\brgba?\(/;
 
   it('writes no colour in a component', () => {
@@ -526,8 +524,32 @@ describe('components', () => {
     const files = [...sourceFiles(resolve(ROOT, 'web/src/ui')), ...sourceFiles(resolve(ROOT, 'web/src/lib'))].map(rel);
     expect(files.length).toBeGreaterThan(10);
     const holding = files.filter((f) => f !== COLOUR_MODULE && HEX.test(stripComments(readFileSync(resolve(ROOT, f), 'utf8'))));
-    expect(holding.filter((f) => !HEX_BASELINE.has(f))).toEqual([]);
-    for (const f of HEX_BASELINE) if (!holding.includes(f)) console.warn(`HEX_BASELINE lists ${f}, which no longer holds a colour: remove it`);
+    expect(holding).toEqual([]);
+  });
+
+  it('nothing of the old look is imported', () => {
+    const removed = ['TopBar', 'Footer', 'BrandMark', 'States', 'bits', 'Surface', 'SegmentedControl', 'Status', 'Stamp', 'ConfidenceMeter', 'Provenance', 'ActionBar', 'sun'];
+    for (const name of removed) {
+      const dir = name === 'sun' ? 'web/src/lib' : 'web/src/ui';
+      expect(existsSync(resolve(ROOT, `${dir}/${name}.tsx`)) || existsSync(resolve(ROOT, `${dir}/${name}.ts`)), `${dir}/${name} still exists`).toBe(false);
+    }
+    const importRe = new RegExp(`(?:from|import|require\\()\\s*\\(?\\s*['"][^'"]*/(?:${removed.join('|')})['"]`);
+    const files = [...sourceFiles(resolve(ROOT, 'web/src'))].filter((f) => !/\.test\.tsx?$/.test(f));
+    expect(files.filter((f) => importRe.test(readFileSync(f, 'utf8'))).map(rel)).toEqual([]);
+  });
+
+  it('Sun mode is gone', () => {
+    const words = ['data-' + 'contrast', 'lib/' + 'sun', 'Sun' + 'Switch', 'Sun ' + 'mode', 'धूप ' + 'मोड'];
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = resolve(dir, e.name);
+        if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(full);
+        return /\.(tsx?|css|md|html)$/.test(e.name) ? [full] : [];
+      });
+    // The frozen old sheet still names it in a comment; it is deleted with the gate in F19. Test files name the words to forbid them.
+    const files = [...walk(resolve(ROOT, 'web/src')), ...walk(resolve(ROOT, 'docs'))].filter((f) => !/\.test\.tsx?$/.test(f) && rel(f) !== 'web/src/styles/old.css');
+    const found = files.flatMap((f) => words.filter((w) => readFileSync(f, 'utf8').includes(w)).map((w) => `${rel(f)}: ${w}`));
+    expect(found).toEqual([]);
   });
 
   it('brings no icon library', () => {

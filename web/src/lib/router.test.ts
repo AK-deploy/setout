@@ -13,8 +13,6 @@ describe('router', () => {
     expect(router).toMatch(/import\.meta\.env\.DEV && a === 'design'/);
     const app = readFileSync(resolve(ROOT, 'web/src/App.tsx'), 'utf8');
     expect(app).toMatch(/import\.meta\.env\.DEV \? lazy\(\(\) => import\('\.\/ui\/Design'\)/);
-    // The nav does not link to it.
-    expect(code('web/src/ui/TopBar.tsx')).not.toMatch(/\/design/);
   });
 
   it('parses every route', () => {
@@ -75,9 +73,9 @@ describe('router', () => {
     }
   });
 
-  it('the shell shows the old chrome only in the old look', () => {
+  it('the shell has no old chrome', () => {
     const app = code('web/src/App.tsx');
-    expect(app).toContain("look === 'old' ? <TopBar />");
+    for (const word of ['TopBar', 'Footer', 'useLook']) expect(app, word).not.toContain(word);
     expect(app).not.toMatch(/from '\.\/ui\/States'/);
   });
 });

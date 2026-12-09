@@ -58,13 +58,11 @@ const BASELINE = new Set<string>([
   'retired-word|web/src/ui/Design.tsx|of 9 match the drawing',
   'retired-word|web/src/ui/Design.tsx|A placeholder picture with its markers.',
   'capitals|web/src/ui/Sheets.tsx|▲ THIS WAY UP ▲',
-  'retired-word|web/src/ui/Provenance.tsx|FIG.',
 ]);
 
 /** Old files whose source holds a middle dot or an arrow written straight into the code or the JSX. Never grown. */
 const SOURCE_BASELINE: string[] = [
   'web/src/ui/Checks.tsx',
-  'web/src/ui/ConfidenceMeter.tsx',
   'web/src/ui/DrawingReader.tsx',
   'web/src/ui/Live.tsx',
   'web/src/ui/NewProject.tsx',

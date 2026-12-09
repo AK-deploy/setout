@@ -1,11 +1,8 @@
 import { Suspense, lazy } from 'react';
 import { useT } from './lib/i18n';
 import { useRoute } from './lib/router';
-import { useLook } from './styles/look';
-import { Footer } from './ui/Footer';
 import { Home } from './ui/Home';
 import { ErrorBoundary, LoadingState, NotFoundState, StatePage } from './ui/kit';
-import { TopBar } from './ui/TopBar';
 
 // The 3D pages carry three.js; the start page should not wait for it.
 const VirtualSite = lazy(() => import('./ui/VirtualSite').then((m) => ({ default: m.VirtualSite })));
@@ -27,7 +24,6 @@ const Design = import.meta.env.DEV ? lazy(() => import('./ui/Design').then((m) =
 export function App() {
   const route = useRoute();
   const { t } = useT();
-  const look = useLook();
   const page = (() => {
     switch (route.page) {
       case 'home':
@@ -67,21 +63,17 @@ export function App() {
       <a className="skip" href="#main">
         {t('Skip to content', 'सीधे सामग्री पर जाएँ')}
       </a>
-      {look === 'old' ? <TopBar /> : null}
-      <div id={look === 'old' ? 'main' : undefined}>
-        <ErrorBoundary key={location.pathname}>
-          <Suspense
-            fallback={
-              <StatePage>
-                <LoadingState />
-              </StatePage>
-            }
-          >
-            {page}
-          </Suspense>
-        </ErrorBoundary>
-      </div>
-      {look === 'old' && route.page !== 'live' ? <Footer /> : null}
+      <ErrorBoundary key={location.pathname}>
+        <Suspense
+          fallback={
+            <StatePage>
+              <LoadingState />
+            </StatePage>
+          }
+        >
+          {page}
+        </Suspense>
+      </ErrorBoundary>
     </>
   );
 }
