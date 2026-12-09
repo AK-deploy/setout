@@ -42,6 +42,10 @@ export const S = {
   count: 'p.answer',
   rest: 'p.rest',
   picture: '.pic',
+  /** The ring plates of the record's picture, the limit lines under it and a plate of its table. The shared selectors of these skip the print copy, so the record has its own. */
+  ringPlate: 'a.pu-plate[data-n]',
+  limits: 'ul.capband > li',
+  plate: '.plate',
   /** The findings table and its parts. */
   table: 'table.ck-tbl',
   headCells: 'table.ck-tbl thead th',
@@ -52,6 +56,6 @@ export const S = {
   hashTerms: 'dl.ck-hash dt',
   hashValues: 'dl.ck-hash dd',
   closing: 'p.ck-person',
-  /** The QR sheets of the project as the printer gets them: the ones the print box leaves showing. */
-  sheets: 'section.a4[data-sheet]',
+  /** The QR sheets of the project as the printer gets them: those of the print box (`.pr-print`). The preview on the screen is a sheet too, inside `.pr-screen`, and is not counted. */
+  sheets: '.pr-print section.a4[data-sheet]',
 } as const;

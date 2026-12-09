@@ -8,7 +8,6 @@ import { S as PROOF, W as PR } from './pins/proof';
 import { W as PJ } from './pins/project';
 import { NOT_BUILT, NOT_REACHED, PRINTED, SCREENS, type Screen } from './screens';
 import { numberOf, seedPhotoCheck, tally } from './seed';
-import { SEL } from './selectors';
 import { said, W } from './words';
 
 /**
@@ -208,11 +207,11 @@ for (const lang of LANGS) {
     // the picture, with a ring and a plate for every finding that needs a person
     const picture = record.locator(PROOF.picture).getByRole('img').first();
     await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: 'the stored photograph has loaded' }).toBeGreaterThan(0);
-    const plates = await record.locator(SEL.ringPlate).evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-n'))).sort((a, b) => a - b));
+    const plates = await record.locator(PROOF.ringPlate).evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-n'))).sort((a, b) => a - b));
     expect(plates, 'a ringed plate for every finding that needs a person').toEqual([...need].sort((a, b) => a - b));
 
     // the limit lines under the picture
-    const limits = await record.locator(SEL.limits).allInnerTexts();
+    const limits = await record.locator(PROOF.limits).allInnerTexts();
     expect(limits, 'the visual-check limit is on the paper').toContain(said(W.limitVisual, lang));
     expect(limits, 'what the structure check looks at is on the paper').toContain(said(PR.limitRepaired, lang));
 
@@ -222,7 +221,7 @@ for (const lang of LANGS) {
     const rows = record.locator(PROOF.rows);
     await expect(rows).toHaveCount(need.length);
     for (const number of need) {
-      const row = rows.filter({ has: page.locator(SEL.plate, { hasText: new RegExp(`^\\s*${number}\\s*$`) }) });
+      const row = rows.filter({ has: page.locator(PROOF.plate, { hasText: new RegExp(`^\\s*${number}\\s*$`) }) });
       const decided = row.locator(PROOF.decidedCell);
       if (number === n) await expect(decided, 'column B3 is confirmed, with the time').toHaveText(new RegExp(`^${said(PR.confirmed, lang)}, \\d{2}:\\d{2}$`));
       else await expect(decided, `finding ${number} is not decided`).toHaveText(said(PR.undecided, lang));

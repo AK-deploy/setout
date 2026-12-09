@@ -28,7 +28,7 @@ export const S = {
   /** The three sentences of the rest line, each in its own span. */
   restSpan: 'p.rest > span',
   /** The model, the seconds and the rupees, one span each (no mark between them). */
-  quietItem: 'p.quiet > span',
+  quietItem: 'p.quiet > span:not(.pr-print *)',
   /** The one line that says what was not assessed, with its way to check again. */
   line: '.rg-line',
   lineText: '.rg-line > p',
@@ -47,5 +47,5 @@ export const S = {
   /** The row of the list, with its number, outcome and second-look word. */
   rowDashed: 'a.row .plate--cannot',
   /** A ring plate on the picture that says "Cannot judge" (dashed). */
-  ringCannot: 'a.pu-plate[data-cannot]',
+  ringCannot: 'a.pu-plate[data-cannot]:not(.pr-print *)',
 } as const;
