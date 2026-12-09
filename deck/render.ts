@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const out = path.resolve(process.argv[2] ?? 'deck/pramaan-deck.pdf');
+const out = path.resolve(process.argv[2] ?? 'deck/setout-deck.pdf');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(pathToFileURL(path.resolve('deck/index.html')).href);

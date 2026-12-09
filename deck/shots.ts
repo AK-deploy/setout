@@ -45,7 +45,7 @@ if (caught) {
 } else console.log('The check caught no planted defect, so finding.png was not updated.');
 
 // 3. One element's strip, as the model is sent it: the first planted defect in the check.
-const session = await page.evaluate(() => localStorage.getItem('pramaan.session') ?? '');
+const session = await page.evaluate(() => localStorage.getItem('setout.session') ?? '');
 const fetchImage = async (name: string) => Buffer.from(await (await fetch(`${url}/api/checks/${run.id}/image/${name}`, { headers: { 'x-session': session } })).arrayBuffer());
 const photo = await readPicture(await fetchImage('photo'), 'site photo');
 const design = await readPicture(await fetchImage('design'), 'design picture');
