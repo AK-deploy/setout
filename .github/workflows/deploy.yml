@@ -1,18 +1,17 @@
 name: Deploy
 
-# Every push to main that changes what runs is tested and then deployed to Cloud Run by
+# Every push to main that changes what runs is deployed to Cloud Run by
 # infra/deploy.sh: build the pushed commit on this runner, start it with no traffic, test it
 # there (reads and one write), move traffic only if that passes, then test the live address.
 # A candidate that fails its test never gets traffic. If the live address fails its test after
 # traffic moved, traffic goes back to the revision before. The run's summary says which
-# happened. The deploy job does not start unless the type check and the unit tests pass; the
-# browser tests (ci.yml) do not gate a deploy yet.
+# happened. No test suite stands in front of a deploy: the checks are the candidate's own
+# test and the live test. The unit and browser tests run apart, in ci.yml.
 #
 # Sign-in is keyless. GitHub's identity token for this workflow on main is exchanged for an
 # account that may push images to one store and deploy this one service (infra/github-setup.sh
-# sets that up once and stores the names below as repository variables). Only the deploy job
-# may ask for that token; the test job, which installs packages, may not. A fork has no
-# variables, so the jobs do nothing there.
+# sets that up once and stores the names below as repository variables). A fork has no
+# variables, so the job does nothing there.
 #
 # The model is chosen by two repository variables, MODEL_PROVIDER and MODEL_SPEND_CAP_USD, and
 # nowhere else. The other variables below are optional: one that is not set leaves the
@@ -51,24 +50,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    if: vars.GCP_PROJECT != '' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-
   deploy:
-    needs: test
     if: vars.GCP_PROJECT != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
