@@ -1,8 +1,23 @@
 # What was measured
 
-Everything in this table was run on 8 Dec 2026; the commands are in the last column. Every picture is drawn by code. None of this is accuracy on a real site. The as-built rows are of the first build, before the repair. The repaired build has not been measured.
+Every picture is drawn by code. None of this is accuracy on a real site.
 
-The browser tests in `e2e/` have been rewritten for this build's screens since then and have not been run, so the rows that name a Playwright command are of the first build's tests too.
+## 9 Dec 2026: this build, on Claude
+
+Two real calls, made on the deployed service with `claude-opus-5-5`. Each was made once.
+
+| What | Result | How |
+|---|---|---|
+| As-built check, view P1 of the simulated site (75 elements, 8 planted defects among them) | 3 caught, 4 missed, 1 sent to a person as "Cannot judge", 0 false alarms. 8 of 75 need a person: 3 "Not built" and 5 "Cannot judge"; 67 "seen built"; 14 more are mostly hidden from that spot and were not judged. 29 s, 12 model calls, ₹32 | "Check as-built" pressed once on the simulated site page of the deployed service |
+| Unit check on the sample picture `examples/plant-building/table-CH-01-on-P-1.jpg` | Pad P-1 named from geometry. Plate: "Cannot read the plate", no plate found, which is right: the box in that picture carries no plate. 5 s, 1 model call, ₹1.6 | `POST /api/unit-checks` with the aim point from the README beside the picture |
+
+The three caught are a column, its starter bars and a chajja that are not there; both looks agreed on each. The four missed are a column 400 mm off its grid, a column 450 mm off the one below it, a beam cast 230 mm deep, not 450 mm, and a slab bay left out of the pour. The missing guardrail was not flagged; it is among the five "Cannot judge". An element the check does not flag now reads "Seen built. Position and size not checked from this photo."
+
+## 8 Dec 2026: the first build, on Gemini
+
+Everything in this table was run on 8 Dec 2026; the commands are in the last column. The as-built rows are of the first build, before the repair.
+
+The browser tests in `e2e/` have been rewritten for this build's screens since then, so the rows that name a Playwright command are of the first build's tests. The rewritten tests ran once on GitHub on 9 Dec 2026: 344 passed and 170 failed.
 
 | What | Result | How |
 |---|---|---|
@@ -28,18 +43,18 @@ As measured on the first build, the check found elements that are not there. It 
 
 ## Not measured
 
-- This build. The repair stops the check from passing position and size; it does not find the three defects above.
+- This build more than once, or from any view but P1. The repair stops the check from passing position and size; it does not find the three defects above.
 - The unit check: no accuracy of the place or of the plate reading.
 - `gemini-3.8-flash`, the first model in the default list. It was overloaded on the development key at the time of the run (8 Dec 2026, 13:50 to 14:10 IST).
 - A complete run of view P4 on `gemini-3.5-flash`, for the same reason. The two unfinished runs show what a check does when the model fails part-way: the elements it could not get an answer for are listed as "not assessed" with a warning, and the run says how many calls failed.
 - Any model more than once. The development key allows 20 requests a day on each of these models, and a check of a full view makes 6 calls at the batch sizes above and 10 to 15 at the defaults.
-- Anything on Claude. The Claude provider has not been called with a real key.
+- Claude beyond the two calls at the top of this page.
 
 To measure any model, start the server on it and run `npx tsx eval/replay.ts examples/photos/shanti-a-P4.jpg --url http://localhost:8080 --rounds N`: it prints what was caught, missed, not judged and falsely flagged, with the mean over the rounds. [eval/README.md](../eval/README.md) is the guide to the case sets, the seal and the runner that asks three builds the same questions.
 
 ## Models, cost and time
 
-The figures in this table are Gemini's. Nothing here was measured on Claude.
+The figures in this table are Gemini's, except the last row.
 
 | Job | Model | Calls | Time | Estimated cost |
 |---|---|---|---|---|
@@ -47,7 +62,7 @@ The figures in this table are Gemini's. Nothing here was measured on Claude.
 | Check with a scope (say, the structure of one floor: 20 elements) | same | 3 to 5 | about a quarter of that | about ₹1 |
 | Read a drawing | same | 1 | 4 to 12 s | ₹0.24 |
 | Draft an issue, write the report, answer a question | same | 1 | a few seconds | well under ₹0.10 |
-| Any job, on `claude-opus-5-5` | Claude | Not measured | Not measured | Not measured |
+| Check of a full view (75 elements), on `claude-opus-5-5` | Claude | 12 | 29 s, one run | ₹32, one run |
 
 The cost shown with each check is an estimate from the tokens the API reports. For Gemini the prices are the settings `PRICE_IN_PER_M_USD` and `PRICE_OUT_PER_M_USD`, and `USD_INR` turns dollars into rupees; set them from the provider's current price list. Thinking is set low (`GEMINI_THINKING`). Batch sizes are settings (`LOOK_BATCH`, `SECOND_LOOK_BATCH`): larger batches make fewer calls, which matters on a small quota, and each call takes longer, so raise `LOOK_ATTEMPT_MS` with them (one call of 16 elements took 10 to 78 s on `gemini-3.5-flash`).
 

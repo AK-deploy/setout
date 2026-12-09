@@ -5,12 +5,12 @@ Setout checks construction work against its drawing, on site, from a phone. One 
 It is an entry in the Kaya AI Grand Challenge, Track 02 (Contextual Intelligence), Professionals division, on the problem "Is this the right thing, in the right place?"
 
 <p>
-  <img src="docs/img/drawing-over-site.webp" width="230" alt="The drawing laid over the simulated site as magenta outlines around every column, beam and wall. A band under the picture reads: Simulated site, drawn by code, not a photo.">
+  <img src="docs/img/check-result.webp" width="230" alt="The result of a check on the simulated site: 8 of 75 need a person. 67 seen built. Position and size not checked. That is not a sign-off. Numbered rings on the picture mark the eight elements.">
   <img src="docs/img/unit-on-pad.webp" width="230" alt="A unit check on the sample plant job. Under the picture of the table: Place: pad P-1, Level 3. Planned here: unit CH-01, chiller; order PO 1045 line 2; delivery D-013, booked 12 Dec; submittal approved, revision B.">
   <img src="docs/img/cannot-place.webp" width="230" alt="The same unit check answering Cannot place: the aim point is within the margin of pads P-1 and P-3. Margin from this photo: 0.6 m. The advice reads: Step to the side of the unit and aim at its middle.">
 </p>
 
-Left: the drawing laid over the simulated site. Middle: a unit check on the sample plant job, where the pad is named from the phone's position, with what the records plan for it. Right: the same check with the aim between two pads. The site and the table are drawn by code.
+Left: a check of the simulated site by claude-opus-5-5, which sends eight of the 75 elements in view to a person. Middle: a unit check on the sample plant job, where the pad is named from the phone's position, with what the records plan for it. Right: the same check with the aim between two pads. The site and the table are drawn by code.
 
 Running at https://setout-tk6vnrxuuq-el.a.run.app.
 
@@ -45,19 +45,18 @@ MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=2 npm start
 
 ## Measured
 
-These figures are one finished run of one view by the first build (Round 1), on gemini-3.5-flash. Every picture measured so far was drawn by code. No real site has been scored.
+One finished run of one view for each build, on the simulated site. Every picture measured so far was drawn by code. No real site has been scored.
 
-| Measure | Result |
-|---|---|
-| In view | 75 elements, 8 planted defects |
-| Caught | 5, all of them missing elements |
-| Passed wrongly, each at confidence 0.95 | 3: a column 400 mm off its grid, a column 450 mm off the one below, a beam cast 230 mm deep, not 450 mm |
-| False alarms | 0 |
-| Time and cost | 96 s, 6 model calls, ₹3.97 |
+| | First build, gemini-3.5-flash, 8 Dec | This build, claude-opus-5-5, 9 Dec |
+|---|---|---|
+| In view | 75 elements, 8 planted defects | 75 elements, 8 planted defects |
+| Caught | 5, all of them missing elements | 3, all of them missing elements |
+| Missed | 3, each passed at confidence 0.95 | 4, shown as seen built with position and size not checked |
+| Sent to a person as "Cannot judge" | 0 | 1 |
+| False alarms | 0 | 0 |
+| Time and cost | 96 s, 6 model calls, ₹3.97 | 29 s, 12 model calls, ₹32 |
 
-Two runs on the smaller gemini-3.5-flash-lite did worse. [docs/measured.md](docs/measured.md) has every run with its command, and cost and time by job.
-
-This build has not been measured. It no longer passes what it cannot check: a pass reads "Seen built. Position and size not checked from this photo." It does not find those three defects. The Claude provider has not been called with a real key.
+Neither build finds a column 400 mm off its grid, a column 450 mm off the one below, or a beam cast 230 mm deep, not 450 mm. The first build passed them; this one says "Seen built. Position and size not checked from this photo." This build's run also missed a slab bay left out of the pour. [docs/measured.md](docs/measured.md) has every run with its command, and cost and time by job.
 
 ## What it cannot do
 
