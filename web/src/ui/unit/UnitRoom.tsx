@@ -8,7 +8,7 @@ import { fill, plain, type Pair } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Header, QuietLine, WidePage } from '../kit';
 import { Chars, PlateCrop, ScenePicture } from './parts';
-import { answerProposal, nearestRows, plateHalf, quietItems, screenOf } from './state';
+import { answerProposal, nearestRows, plateHalf, quietItems, screenOf, showsPlate } from './state';
 
 /** The fact a screen cannot be written without: when the record lacks it the page stops and says which one, and nothing stands in for it. */
 function required<T>(value: T | undefined, what: string): T {
@@ -151,19 +151,22 @@ function noOrderRoom(check: UnitCheck, w: (pair: Pair) => string, lang: 'en' | '
   };
 }
 
-/** The plate could not be read: what was read so far (a hidden part is one dashed cell), why, and the one next step. */
+/**
+ * The plate could not be read: what was read so far (a hidden part is one dashed cell), why, and the one next step.
+ * When no plate was found the record holds nothing that was read and no crop: no rows, and the photograph with the aim mark.
+ */
 function cannotReadRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
   const s = unitSentences(check);
   const outcome = required(s.outcome, 'an outcome');
-  const read = required(check.plate.readSoFar, 'what was read of the plate');
+  const read = check.plate.readSoFar;
   const tail = check.plate.hidden === 'first' ? 'before' : 'after';
   return {
-    pic: 'plate',
+    pic: showsPlate(check) ? 'plate' : 'scene',
     head: w(outcome),
     title: w(outcome),
     place: w(required(s.sentence, 'the reason the plate cannot be read')),
     rows:
-      read.model !== undefined || read.serial !== undefined ? (
+      read !== undefined && (read.model !== undefined || read.serial !== undefined) ? (
         <Rows>
           {read.model !== undefined ? (
             <tr>

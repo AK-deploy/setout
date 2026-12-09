@@ -44,6 +44,16 @@ export function screenOf(check: Pick<UnitCheck, 'plate' | 'outcome' | 'place'>):
   }
 }
 
+/**
+ * Whether a check holds anything of a plate to show: the crop that was cut, or a box the model gave for the plate or for
+ * one of its lines. A check in which no plate was found holds none of them: its picture is then the photograph with the
+ * aim mark, never the photograph named "Plate".
+ */
+export function showsPlate(check: Pick<UnitCheck, 'images' | 'plate'>): boolean {
+  const { plate } = check;
+  return check.images.plate !== undefined || plate.box !== undefined || plate.model?.box !== undefined || plate.serial?.box !== undefined;
+}
+
 /** True for a proposal a person can still decide: not withdrawn, and not a pointer at an earlier check's. */
 export function isOpen(proposal: Proposal): boolean {
   return openProposals({ proposals: [proposal] }).length === 1;

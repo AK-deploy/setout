@@ -78,7 +78,7 @@ export function UnitCheck({ id }: { id: string }) {
 }
 
 /** The screen of one stored check: the page title is the outcome word, the body is the screen its state names. */
-function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (check: UnitCheckRecord) => void }) {
+export function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (check: UnitCheckRecord) => void }) {
   const { w } = useT();
   const frame = useFrame();
   const screen = screenOf(check);
@@ -109,7 +109,7 @@ function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (ch
 }
 
 /** The place as soon as it is known, then the plate part under its word. No foot band, no outcome. On the wide frame the same, on WidePage. */
-function Reading({ check, frame }: { check: UnitCheckRecord; frame: Frame }) {
+export function Reading({ check, frame }: { check: UnitCheckRecord; frame: Frame }) {
   const { lang, w } = useT();
   const s = unitSentences(check);
   const place = placeWords(check.place, { twoPhotos: TWO_PHOTO_PLACE });

@@ -10,15 +10,22 @@ export type SideAnswer = (typeof SIDE_ANSWERS)[number];
 export const CANNOT_READ_REASONS = ['characters_hidden', 'glare', 'out_of_focus', 'too_small', 'no_plate_found'] as const;
 export type CannotReadReason = (typeof CANNOT_READ_REASONS)[number];
 export type HiddenPart = 'first' | 'last' | 'some';
-export type PlateStatus = 'read' | 'cannot_read' | 'not_assessed' | 'not_asked' | 'reading';
+/** Every status the server writes for the plate part of a unit check. A screen and a test take the list from here, so a new one cannot be left without a screen. */
+export const PLATE_STATUSES = ['read', 'cannot_read', 'not_assessed', 'not_asked', 'reading'] as const;
+export type PlateStatus = (typeof PLATE_STATUSES)[number];
 export type NotAssessedReason = ModelOutcome | 'no_model' | 'server_error';
+/** Every reason the server writes with 'not_assessed': each typed failure of a model call (MODEL_OUTCOMES of shared/api.ts), no model connected, and a fault of our own. */
+export const NOT_ASSESSED_REASONS = ['budget_reached', 'timeout', 'refused', 'busy', 'billing', 'auth', 'invalid', 'incomplete', 'no_model', 'server_error'] as const satisfies readonly NotAssessedReason[];
+/** Does not compile when a reason of `NotAssessedReason` is missing from the list above, so the list is the whole type, both ways. */
+type Holds<T extends true> = T;
+export type EveryNotAssessedReasonIsListed = Holds<[Exclude<NotAssessedReason, (typeof NOT_ASSESSED_REASONS)[number]>] extends [never] ? true : false>;
 export type UnitBasis = PlaceBasis | 'text_matched_exactly' | 'seen_by_eye';
 export type Pt = [number, number];                      // fractions of the stored photo, x then y
 export interface PlateText { text: string; box?: Box }  // Box from shared/findings.ts: left, top, right, bottom, fractions
 export interface PlatePart {
   status: PlateStatus;
   model?: PlateText; serial?: PlateText;                // status 'read' (serial absent when the plate carries none)
-  readSoFar?: { model?: string; serial?: string };      // status 'cannot_read': the characters that were read
+  readSoFar?: { model?: string; serial?: string };      // status 'cannot_read': the characters that were read; absent when no plate was found
   box?: Box;
   reason?: CannotReadReason | NotAssessedReason;
   hidden?: HiddenPart;                                  // with characters_hidden

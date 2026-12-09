@@ -6,7 +6,7 @@ import { useT } from '../../lib/i18n';
 import { Answer, Button, FootBand } from '../kit';
 import { Chars, PlannedList, PlateCrop, ScenePicture, UnitShell } from './parts';
 import { SendUnit } from './SendUnit';
-import { canSend, nearestRows, retakePath } from './state';
+import { canSend, nearestRows, retakePath, showsPlate } from './state';
 
 /** The fact a screen cannot be written without: when the record lacks it the page stops and says which one, and nothing stands in for it. */
 function required<T>(value: T | undefined, what: string): T {
@@ -34,7 +34,9 @@ function PlaceStated({ check }: { check: UnitCheck }) {
 /**
  * The plate could not be read. What was read so far, the one sentence that says why, that nothing was matched, the
  * one next step, and the place, which was still answered. A hidden part is one dashed cell, whatever its length:
- * the product does not know how many characters are covered.
+ * the product does not know how many characters are covered. When no plate was found the record holds nothing that
+ * was read and no crop: there is then no table, and the picture is the photograph with the aim mark, which is what
+ * the next step ("Aim the centre mark at the plate") is about.
  */
 export function CannotRead({ check }: { check: UnitCheck }) {
   const { w } = useT();
@@ -42,7 +44,8 @@ export function CannotRead({ check }: { check: UnitCheck }) {
   const outcome = required(s.outcome, 'an outcome');
   const reason = required(s.reason, 'the reason the plate cannot be read');
   const nextStep = required(s.nextStep, 'the next step');
-  const read = required(check.plate.readSoFar, 'what was read of the plate');
+  // Absent when no plate was found: nothing was read, so no row is drawn.
+  const read = check.plate.readSoFar;
   const retake = retakePath(check);
   const tail = check.plate.hidden === 'first' ? 'before' : 'after';
 
@@ -50,9 +53,9 @@ export function CannotRead({ check }: { check: UnitCheck }) {
   return (
     <UnitShell check={check} {...(foot ? { foot } : {})}>
       <Answer rest={w(reason)}>{w(outcome)}</Answer>
-      <PlateCrop check={check} alt={w(UNIT_WORDS.plate)} />
+      {showsPlate(check) ? <PlateCrop check={check} alt={w(UNIT_WORDS.plate)} /> : <ScenePicture check={check} alt={w(UNIT_WORDS.unitCheck)} />}
       <div className="gut">
-        {read.model !== undefined || read.serial !== undefined ? (
+        {read !== undefined && (read.model !== undefined || read.serial !== undefined) ? (
           <table className="tbl un-t un-b" data-status="cannot_read">
             <colgroup>
               <col />
