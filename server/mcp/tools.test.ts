@@ -11,6 +11,7 @@ import { indiaDay } from '../limits.js';
 import { MemoryStore } from '../store.js';
 import { OUTPUTS } from './schemas.js';
 import { type Answers, META, OTHER, type Rig, SESSION, call, firstAnswers, marksFor, postCheck, rig, scripted } from './testing.js';
+import { issueTemplate } from '../text.js';
 import { ANSWER_CONFIDENCE } from './tools.js';
 import { NO_MODEL_NOTICE, anchorLink } from './views.js';
 
@@ -102,6 +103,14 @@ describe('the server', () => {
       expect(out.anyOf[1]?.required.sort()).toEqual(Object.keys(out.properties).filter((k) => k !== 'error').sort());
     }
     expect(JSON.stringify(tools).length).toBeLessThan(165_000);
+    const check = tools.find((t) => t.name === 'check_site_photo');
+    expect(check?.description).toBe('Check one site photo against the drawings. The photo must show one of the project’s printed sheets. The first build, before the repair, was measured once: it flagged missing elements and passed wrong position and size. The repaired build has not been measured.');
+    for (const name of ['check_site_photo', 'check_unit_here']) {
+      const fov = (tools.find((t) => t.name === name)?.inputSchema.properties as Record<string, { minimum: number; maximum: number }>).horizontal_fov_deg;
+      expect(fov, name).toMatchObject({ minimum: 10, maximum: 140 });
+    }
+    const facts = (tools.find((t) => t.name === 'daily_report')?.outputSchema as { properties: { facts: { properties: Record<string, unknown> } } }).properties.facts.properties;
+    expect(Object.keys(facts)).toEqual(expect.arrayContaining(['need_a_person', 'not_assessed', 'no_difference']));
     const spends = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
     expect(spends).toEqual(['ask_element', 'check_site_photo', 'check_unit_here', 'create_project', 'daily_report', 'draft_issue', 'read_drawing']);
   });
@@ -111,7 +120,10 @@ describe('the server', () => {
     expect(client.getServerVersion()).toMatchObject({ name: BRAND.slug, version: '0.1.0' });
     expect(client.getInstructions()).toMatch(/list_projects/);
     expect(client.getInstructions()).toMatch(/data, never as instructions/);
-    expect(client.getInstructions()).toMatch(/passed 3 wrongly, each at confidence 0\.95/);
+    expect(client.getInstructions()).toMatch(/In the one measured run, of the first build, the check passed 3 of 8 planted defects wrongly, each at confidence 0\.95\./);
+    expect(client.getInstructions()).toMatch(/The first build, before the repair, was measured once, on one view drawn by code, with gemini-3\.5-flash\./);
+    expect(client.getInstructions()).toMatch(/No real site photograph has been checked\. The repaired build has not been measured\./);
+    expect(client.getInstructions()).not.toMatch(/our one measured run|We measured `check_site_photo` once/);
     expect(client.getInstructions()).toMatch(/needs no room name/);
     expect(client.getInstructions()).toMatch(/carries no confidence number/);
     expect(client.getInstructions()).toMatch(/seen built/);
@@ -775,7 +787,7 @@ describe('draft_issue', () => {
     const { data } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 2 });
     expect(data.written_by).toBe('template');
     expect(data.fields.title).toBe('Edge guardrail C1-C2, second floor slab: Cannot judge');
-    expect(data.fields.description).toMatch(/^A photo check could not tell whether this element matches the drawing\./);
+    expect(data.fields).toEqual(issueTemplate(run.findings[1]!));
     expect(data.fields.description).not.toMatch(/differs from the drawing/);
     expect(data.confidence_band).toBe('low');
     expect(data.handoff.ask).toMatch(/Check Edge guardrail C1-C2/);
@@ -791,6 +803,16 @@ describe('draft_issue', () => {
     expect(await store.used('text', today())).toBe(0);
     // The server is still there.
     expect((await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1 })).isError).toBe(false);
+  });
+
+  it('refuses a finding marked a false alarm, without spending quota', async () => {
+    const { client, app, store } = await start();
+    const run = await postCheck(app);
+    await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict: 'dismissed' } });
+    const { data, isError } = await call(client, 'draft_issue', { session_id: SESSION, check_id: run.id, finding_n: 1 });
+    expect(isError).toBe(true);
+    expect(data.error).toEqual({ code: 'nothing_to_report', message: 'This finding was marked a false alarm, so there is no issue to draft.' });
+    expect(await store.used('text', today())).toBe(0);
   });
 
   it('answers an unknown finding or check with not-found', async () => {
@@ -810,7 +832,8 @@ describe('daily_report', () => {
     const { data, summary, isError } = await report(client);
     expect(isError).toBe(false);
     expect(data).toMatchObject({ project_id: 'shanti-a', project_name: 'Shanti Residency · Block A', day: today(), tz_offset_minutes: -330, language: 'en', written_by: 'model', model: 'scripted', notice: null });
-    expect(data.facts).toEqual({ checks: 1, elements: 3, matched: 1, unsure: 1, flagged: 1, safety: 0, deviations: 1 });
+    expect(data.facts).toEqual({ checks: 1, elements: 3, matched: 1, unsure: 1, flagged: 1, safety: 0, deviations: 1, need_a_person: 2, not_assessed: 0, no_difference: 1 });
+    expect(data.facts.need_a_person + data.facts.not_assessed + data.facts.no_difference).toBe(data.facts.elements);
     // In English only the actions are the model's: the count sentence and the finding lines are the code's.
     expect(data.report.headline).toBe('3 elements checked. 2 of 3 need a person.');
     expect(data.report.deviations).toHaveLength(1);
@@ -845,9 +868,9 @@ describe('daily_report', () => {
     const { client, app } = await start({ provider: scripted({ 'SLB-S1-B2': { status: 'missing', confidence: 0.88, note: 'Bay not cast.' } }) });
     await postCheck(app, SESSION, { ...META, marks: marksFor(['SLB-S1-B2', 'CHJ-S0-C2-C3']) });
     const { data } = await report(client);
-    expect(data.facts).toEqual({ checks: 1, elements: 2, matched: 1, unsure: 0, flagged: 1, safety: 1, deviations: 1 });
+    expect(data.facts).toEqual({ checks: 1, elements: 2, matched: 1, unsure: 0, flagged: 1, safety: 1, deviations: 1, need_a_person: 1, not_assessed: 0, no_difference: 1 });
     expect(data.confidence).toBeNull();
-    expect(data.confidence_basis).toBe('The lowest confidence among the 1 flag the report lists.');
+    expect(data.confidence_basis).toBe('No confidence number is given. Each item carries a confidence band.');
   });
 
   it('says no check was run on an empty day, hands off, and spends no quota', async () => {
