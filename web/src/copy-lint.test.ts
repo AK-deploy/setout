@@ -57,12 +57,8 @@ const BASELINE = new Set<string>([
   'retired-word|web/src/ui/Checks.tsx|A person confirms each finding on site. This page is a record of the check, not an approval or a sign-off.',
   'retired-word|web/src/ui/Design.tsx|of 9 match the drawing',
   'retired-word|web/src/ui/Design.tsx|A placeholder picture with its markers.',
-  'retired-word|web/src/ui/Findings.tsx|Every numbered element matches the drawing.',
-  'retired-word|web/src/ui/Findings.tsx|Show {} that match the drawing',
   'capitals|web/src/ui/Sheets.tsx|▲ THIS WAY UP ▲',
   'retired-word|web/src/ui/Provenance.tsx|FIG.',
-  'retired-word|web/src/ui/RunSummary.tsx|match the drawing',
-  'retired-word|web/src/ui/RunSummary.tsx|Can’t judge',
 ]);
 
 /** Old files whose source holds a middle dot or an arrow written straight into the code or the JSX. Never grown. */
