@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, sideAnswer, unitSentences } from '../../../../shared/unit/words';
 import { WORDS, fill, type Pair } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Answer, Button, FootBand } from '../kit';
 import { Chars, PlannedList, PlateCrop, ScenePicture, UnitShell } from './parts';
-import { nearestRows, retakePath } from './state';
+import { SendUnit } from './SendUnit';
+import { canSend, nearestRows, retakePath } from './state';
 
 /** The fact a screen cannot be written without: when the record lacks it the page stops and says which one, and nothing stands in for it. */
 function required<T>(value: T | undefined, what: string): T {
@@ -82,7 +83,9 @@ export function CannotRead({ check }: { check: UnitCheck }) {
 
 /**
  * The plate was read and no order line holds it. The model and the serial as read, the nearest lines with the one
- * character where each differs, and the place. The foot band that tells procurement comes with unit-27.
+ * character where each differs, and the place. The foot band has one button, Tell procurement: it opens the text of the
+ * check (the outcome, the sentence, the nearest lines) under the page, to send on WhatsApp or to copy. Nothing is sent
+ * until the person sends it.
  */
 export function NoOrder({ check }: { check: UnitCheck }) {
   const { w } = useT();
@@ -91,8 +94,12 @@ export function NoOrder({ check }: { check: UnitCheck }) {
   const model = check.plate.model?.text;
   const serial = check.plate.serial?.text;
   const near = nearestRows(check);
+  const [telling, setTelling] = useState(false);
+  const foot = canSend(check, 'check') ? (
+    <FootBand main={<Button onClick={() => setTelling(true)}>{w(UNIT_WORDS.tellProcurement)}</Button>} {...(telling ? {} : { after: w(WORDS.nothingSent) })} />
+  ) : undefined;
   return (
-    <UnitShell check={check}>
+    <UnitShell check={check} {...(foot ? { foot } : {})}>
       <Answer rest={w(UNIT_WORDS.noLine)}>{w(outcome)}</Answer>
       <PlateCrop check={check} alt={w(UNIT_WORDS.plate)} />
       <div className="gut">
@@ -140,6 +147,11 @@ export function NoOrder({ check }: { check: UnitCheck }) {
         ) : null}
         <PlaceStated check={check} />
       </div>
+      {telling ? (
+        <div className="gut un-b">
+          <SendUnit check={check} />
+        </div>
+      ) : null}
     </UnitShell>
   );
 }

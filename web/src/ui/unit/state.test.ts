@@ -8,7 +8,7 @@ import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
-import { answerProposal, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, quietItems, retakePath, screenOf } from './state';
+import { answerProposal, canSend, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, quietItems, retakePath, screenOf } from './state';
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -295,5 +295,42 @@ describe('the quiet line of the room view', () => {
     expect(quietItems(budget)).toEqual(['0 s']);
     const timeout = checkOf({ status: 'not_assessed', reason: 'timeout' }, noSheet, undefined, { durationMs: 100 });
     expect(quietItems(timeout)).toEqual(['gemini-3.5-flash', '0 s']);
+  });
+});
+
+describe('a message is offered only after a person confirmed, or for on no order', () => {
+  const decide = (p: Proposal, verdict: 'confirmed' | 'dismissed'): Proposal => ({ ...p, decision: { verdict, at: AT } });
+  const named = (proposals: Proposal[]) => checkOf(REPLY_CH02, placedAt('P-1', 3), 'P-1', { proposals });
+
+  it('a named unit has no message until its proposal is confirmed', () => {
+    expect(canSend(named([issue]), 'check')).toBe(false);
+    expect(canSend(named([decide(issue, 'confirmed')]), 'check')).toBe(true);
+  });
+
+  it('a dismissed proposal offers no message, and a check with no proposal offers none', () => {
+    expect(canSend(named([decide(issue, 'dismissed')]), 'check')).toBe(false);
+    expect(canSend(named([]), 'check')).toBe(false);
+  });
+
+  it('the answer on no order is offered without a decision', () => {
+    const c = checkOf(REPLY_DEVICE, placedAt('P-1', 3), 'P-1');
+    expect(c.outcome).toBe('on_no_order');
+    expect(canSend(c, 'check')).toBe(true);
+  });
+
+  it('a plate that cannot be read, a place that cannot be placed and a plate nobody assessed offer none', () => {
+    expect(canSend(checkOf(REPLY_HIDDEN, placedAt('P-1', 3), 'P-1'), 'check')).toBe(false);
+    expect(canSend(checkOf(REPLY_CH02, noSheet), 'check')).toBe(false);
+    const notAssessed = checkOf(REPLY_CH02, placedAt('P-1', 3), 'P-1', { outcome: null, plate: { status: 'not_assessed', reason: 'no_model' } as UnitCheck['plate'] });
+    expect(canSend(notAssessed, 'check')).toBe(false);
+  });
+
+  it('the drop-off proposal is offered only once approved, and not when withdrawn, dismissed or a pointer', () => {
+    expect(canSend(named([notFree]), 'proposal')).toBe(false);
+    expect(canSend(named([decide(notFree, 'confirmed')]), 'proposal')).toBe(true);
+    expect(canSend(named([decide(notFree, 'dismissed')]), 'proposal')).toBe(false);
+    expect(canSend(named([{ ...decide(notFree, 'confirmed'), withdrawn: { at: AT, by: 'u2' } }]), 'proposal')).toBe(false);
+    expect(canSend(named([{ ...decide(notFree, 'confirmed'), sameAs: 'u0' }]), 'proposal')).toBe(false);
+    expect(canSend(named([]), 'proposal')).toBe(false);
   });
 });

@@ -5,8 +5,9 @@ import { UNIT_WORDS, clock, unitSentences, type ProposalSentences } from '../../
 import { useT } from '../../lib/i18n';
 import { Answer, Button, FailureState, FootBand, Header, LoadingState, Message, NotFoundState, QuietLine, StatePage, TextButton, WidePage, useFrame } from '../kit';
 import { BasisLines, ScenePicture, UnitShell } from './parts';
-import { decidedWord, dropOff, dropOffView, retakePath, type DropOffRow, type DropOffView } from './state';
+import { canSend, decidedWord, dropOff, dropOffView, retakePath, type DropOffRow, type DropOffView } from './state';
 import { Decide } from './Decide';
+import { SendUnit } from './SendUnit';
 import { unitApi, type UnitToolResult } from './unitApi';
 
 type Held = Extract<DropOffView, { proposal: Proposal }>;
@@ -176,10 +177,15 @@ function Row({ row }: { row: DropOffRow }) {
   );
 }
 
-/** The two buttons of the wide frame, or, once decided, the decided word with its time and Undo. A failure takes their place and changes nothing. */
+/**
+ * The two buttons of the wide frame, or, once decided, the decided word with its time and Undo. Once approved, Send on
+ * WhatsApp opens the text of the proposal under them; a dismissed proposal offers none. A failure takes their place and
+ * changes nothing.
+ */
 function WideAct({ holder, proposal, onChange }: { holder: UnitCheck; proposal: Proposal; onChange: (check: UnitCheck) => void }) {
   const { w } = useT();
   const [failure, setFailure] = useState<unknown>();
+  const [sending, setSending] = useState(false);
   const out = useRef(false);
   const act = (call: () => Promise<UnitCheck>) => {
     if (out.current) return;
@@ -194,11 +200,20 @@ function WideAct({ holder, proposal, onChange }: { holder: UnitCheck; proposal: 
   };
   if (failure !== undefined) return <FailureState failure={failure} onRetry={() => setFailure(undefined)} />;
   if (proposal.decision) {
+    const offered = canSend(holder, 'proposal');
     return (
       <>
         <QuietLine items={decidedItems(proposal, w)} />
-        <TextButton onClick={() => act(() => unitApi.undo(holder.id, 'drop_off_not_free'))}>{w(WORDS.undo)}</TextButton>
-        <p className="un-q">{w(WORDS.nothingSent)}</p>
+        {offered && !sending ? <Button onClick={() => setSending(true)}>{w(WORDS.sendWhatsApp)}</Button> : null}
+        <TextButton
+          onClick={() => {
+            setSending(false);
+            act(() => unitApi.undo(holder.id, 'drop_off_not_free'));
+          }}
+        >
+          {w(WORDS.undo)}
+        </TextButton>
+        {offered && sending ? <SendUnit check={holder} proposal={proposal} /> : <p className="un-q">{w(WORDS.nothingSent)}</p>}
       </>
     );
   }

@@ -70,6 +70,34 @@ export function decidedWord(proposal: Pick<Proposal, 'decision'>, words: { main:
   }
 }
 
+/**
+ * Whether the page may offer the text of the check to send. `about` 'check' is the text of the check itself: offered
+ * for the answer on no order, and for a unit that was named (right unit right place, right model planned elsewhere)
+ * only after a person confirmed the proposal the two buttons decide. `about` 'proposal' is the text of the 'drop-off
+ * not free' proposal: offered only after a person approved it, and not for one that was withdrawn, dismissed or only
+ * points at an earlier check's. A plate that cannot be read, a place that cannot be stated, a plate nobody assessed,
+ * a side answer and a plate still being read have no text.
+ */
+export function canSend(check: UnitCheck, about: 'check' | 'proposal'): boolean {
+  if (about === 'proposal') {
+    const proposal = dropOff(check);
+    return proposal !== undefined && proposal.withdrawn === undefined && proposal.sameAs === undefined && proposal.decision?.verdict === 'confirmed';
+  }
+  switch (check.outcome) {
+    case 'on_no_order':
+      return check.plate.status === 'read';
+    case 'right_unit_right_place':
+    case 'right_model_planned_elsewhere':
+      return answerProposal(check)?.decision?.verdict === 'confirmed';
+    case 'cannot_read_plate':
+    case 'cannot_place':
+    case 'model_only':
+    case 'no_planned_pad':
+    case null:
+      return false;
+  }
+}
+
 /** One nearest order line as the table shows it: the line's id, its text in the field that differs, the 1-based character where it differs, and the sentence under the row. */
 export interface NearestRow {
   id: string;
