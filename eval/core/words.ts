@@ -50,3 +50,21 @@ export const BOARD_WORDS = {
   unreadable: { en: 'A result file cannot be read: {name}.', hi: 'नतीजों की एक फ़ाइल पढ़ी नहीं जा सकी: {name}।' }, // new
   listedRun: { en: '{first} to {last}, {n} cases', hi: '{first} से {last}, {n} केस' }, // new
 } as const satisfies Record<string, Pair>;
+
+/** The words of the repair page (/scoreboard?show=repair): what each build said of the planted position and size defects. */
+export const REPAIR_WORDS = {
+  repairTitle: { en: 'The repair', hi: 'सुधार' },
+  lead: { en: 'The first build passed these {n}.', hi: 'पहले बिल्ड ने ये {n} पास कर दिए।' },
+  leadRest: { en: 'The repair stops it claiming what it cannot measure; it does not find them.', hi: 'सुधार इसे वह दावा करने से रोकता है जो यह नाप नहीं सकता; यह इन्हें ढूँढता नहीं।' },
+  planted: { en: 'Planted defect', hi: 'जानबूझकर रखी गई गड़बड़ी' },
+  round1: { en: 'Round 1 build', hi: 'राउंड 1 का बिल्ड' },
+  after: { en: 'After the repair', hi: 'सुधार के बाद' },
+  defect: {
+    D02: { en: 'A column {mm} mm off its grid', hi: 'कॉलम अपनी ग्रिड से {mm} mm हटा' },
+    D10: { en: 'A column {mm} mm off the one below', hi: 'कॉलम नीचे वाले से {mm} mm हटा' },
+    D03: { en: 'A beam cast half as deep', hi: 'बीम आधी गहराई की ढली' },
+  } as Readonly<Record<string, Pair>>,
+  confidence: { en: 'confidence {v}', hi: 'भरोसा {v}' },
+  notInView: { en: 'Not in this view', hi: 'इस दृश्य में नहीं' }, // new
+  foot: { en: 'Finding a shift under half a metre needs a measurement this entry does not make yet.', hi: 'आधे मीटर से कम का खिसकाव ढूँढने के लिए नाप चाहिए, जो यह एंट्री अभी नहीं करती।' },
+} as const satisfies Record<string, Pair | Readonly<Record<string, Pair>>>;

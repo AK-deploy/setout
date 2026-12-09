@@ -22,3 +22,18 @@
 @media (max-width: 1023px) {
   .wide.sb-page { overflow-x: auto; }
 }
+
+/* The repair page (?show=repair): a lead, one ruled table, a foot. */
+.wide.sb-page--repair { padding: 28px 48px 20px; }
+.sb-lead { font-size: var(--fs-answer); font-weight: 700; line-height: 1.25; margin: 20px 0 24px; max-width: 1100px; }
+.sb-page:lang(hi) .sb-lead { line-height: 1.4; }
+.sb-repair.tbl { font-size: var(--fs-body); min-width: 960px; }
+.sb-repair.tbl th, .sb-repair.tbl td { height: 104px; padding: 0 18px; }
+.sb-repair.tbl thead th { height: 48px; font-size: var(--fs-q); }
+.sb-repair.tbl tbody th { font-size: var(--fs-name); line-height: 1.25; }
+.sb-repair.tbl tbody th .q { display: block; font-weight: 400; }
+.sb-el { display: grid; grid-template-columns: 1fr 44px; column-gap: 12px; align-items: center; }
+.sb-repair.tbl td.sb-after { font-weight: 600; }
+.sb-repair.tbl td.sb-no { font-weight: 400; color: var(--ink2); }
+.sb-repair.tbl td.sb-no b { color: var(--ink); font-weight: 600; margin-right: 10px; }
+.sb-foot { margin-top: 24px; line-height: var(--lh-run); }

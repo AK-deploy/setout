@@ -3,12 +3,20 @@ import { BOARD_ROWS, buildBoard } from '../../../eval/core/board';
 import { cellLines, listedText } from '../../../eval/core/cells';
 import { ResultFileSchema, isBoardFile, type ResultFile } from '../../../eval/core/result';
 import { SealFileSchema, type SealFile } from '../../../eval/core/seal';
-import { BOARD_WORDS } from '../../../eval/core/words';
+import { PASS_WORDS_THEN } from '../../../eval/core/builds';
+import { VIEW_IDS, type ViewId } from '../../../eval/core/case';
+import { repairLead, repairRows, shiftMm, REPAIR_DEFECTS, type RepairCell } from '../../../eval/core/repair';
+import { BOARD_WORDS, REPAIR_WORDS } from '../../../eval/core/words';
 import { FLOOR_SCALE } from '../../../shared/place/sheet';
 import { placeWords } from '../../../shared/place/words';
 import { dayMonth } from '../../../shared/records';
+import { WORDS, elementName, splitLabel, whereText } from '../../../shared/words';
+import { useQuery } from '../lib/router';
 import { useT } from '../lib/i18n';
+import { getDemo } from '../lib/project';
+import { KeyPlan, planGrid, planMarkOf } from './draw';
 import { Answer, Header, Notice, WidePage, rupees } from './kit';
+import { useStatusText } from './status-words';
 import './scoreboard.css';
 
 /** The files of eval/results and the seal are read when the page is built, with no request and no server. */
@@ -160,9 +168,124 @@ export function ScoreboardView(props: { files: readonly ResultFile[]; seal?: Sea
   );
 }
 
-/** The route's page: the result files and the seal as they stood when the page was built. */
+/** One cell of the repair table: what a build said of one planted defect, or that no file says. */
+function RepairCellView(props: { cell: RepairCell; column: 'before' | 'after' }) {
+  const { cell, column } = props;
+  const { w, lang } = useT();
+  const statusText = useStatusText();
+  const className = column === 'after' ? 'sb-after' : undefined;
+  if (cell.kind === 'not_measured') {
+    return (
+      <td className={className === undefined ? 'sb-no' : `sb-no ${className}`}>
+        <b aria-hidden="true">—</b>
+        {w(BOARD_WORDS.notMeasured)}
+      </td>
+    );
+  }
+  if (cell.kind === 'not_in_view') return <td className={className === undefined ? 'sb-no' : `sb-no ${className}`}>{w(REPAIR_WORDS.notInView)}</td>;
+  const confidence = w(REPAIR_WORDS.confidence, { v: cell.confidence.toFixed(2) });
+  if (cell.status === 'as_designed') {
+    if (cell.claim === 'presence') return <td className={className}>{w(WORDS.passSeen)}</td>;
+    if (column === 'before') {
+      const then = PASS_WORDS_THEN.round1;
+      if (then === undefined) throw new Error('The Round 1 words for a pass are not known.');
+      return (
+        <td className={className}>
+          <q>{then[lang]}</q>, {confidence}
+        </td>
+      );
+    }
+    return (
+      <td className={className}>
+        {statusText(cell.status)}, {confidence}
+      </td>
+    );
+  }
+  return <td className={className}>{statusText(cell.status)}</td>;
+}
+
+/** The planted position and size defects of one view: what the Round 1 build said of each and what the final build says. */
+export function RepairView(props: { files: readonly ResultFile[]; view: ViewId }) {
+  const { files, view } = props;
+  const { w, lang } = useT();
+  const project = getDemo();
+  const anchor = project.anchors.find((a) => a.id === view);
+  if (anchor === undefined) throw new Error(`The sample job has no sheet for view ${view}.`);
+  const rows = repairRows(files, view);
+  const lead = repairLead(rows);
+  const grid = planGrid(project);
+
+  return (
+    <WidePage
+      title={w(REPAIR_WORDS.repairTitle)}
+      className="sb-page sb-page--repair"
+      mainIn="pic"
+      pic={
+        <>
+          <Header project={project.name} place={anchor.label} className="sb-hdr" />
+          <h1 className="sb-lead">
+            {lead.passed > 0 ? w(REPAIR_WORDS.lead, { n: lead.passed }) : w(REPAIR_WORDS.repairTitle)}
+            {lead.passed > 0 && lead.stopsClaiming ? ` ${w(REPAIR_WORDS.leadRest)}` : null}
+          </h1>
+          <table className="tbl sb-repair">
+            <colgroup>
+              <col style={{ width: '36%' }} />
+              <col style={{ width: '28%' }} />
+              <col style={{ width: '36%' }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">{w(REPAIR_WORDS.planted)}</th>
+                <th scope="col">{w(REPAIR_WORDS.round1)}</th>
+                <th scope="col">{w(REPAIR_WORDS.after)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {REPAIR_DEFECTS.map((defect, i) => {
+                const element = project.elements.find((e) => e.id === defect.elementId);
+                if (element === undefined) throw new Error(`The sample job has no element ${defect.elementId}.`);
+                const sentence = REPAIR_WORDS.defect[defect.id];
+                if (sentence === undefined) throw new Error(`The repair words have no sentence for ${defect.id}.`);
+                const label = splitLabel(element.label);
+                const row = rows[i]!;
+                return (
+                  <tr key={defect.id} data-defect={defect.id}>
+                    <th scope="row">
+                      <span className="sb-el">
+                        <span>
+                          {w(sentence, { mm: shiftMm(defect) ?? '' })}
+                          <span className="q">
+                            {elementName(element.kind, label.what, lang)}, {whereText(label.where, lang)}
+                          </span>
+                        </span>
+                        <KeyPlan {...grid} mark={planMarkOf(element)} grid={element.grid} size={44} />
+                      </span>
+                    </th>
+                    <RepairCellView cell={row.before} column="before" />
+                    <RepairCellView cell={row.after} column="after" />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="sb-foot">{w(REPAIR_WORDS.foot)}</p>
+        </>
+      }
+    >
+      {null}
+    </WidePage>
+  );
+}
+
+/** The route's page: the result files and the seal as they stood when the page was built. With `?show=repair` it is the repair page of one view. */
 export function Scoreboard() {
+  const query = useQuery();
   const results = readResultModules(RESULT_MODULES);
+  if (query.get('show') === 'repair') {
+    const asked = query.get('view');
+    const view = (VIEW_IDS as readonly string[]).includes(asked ?? '') ? (asked as ViewId) : 'P1';
+    return <RepairView files={results.files} view={view} />;
+  }
   const sealed = readSealModules(SEAL_MODULES);
   return <ScoreboardView files={results.files} unreadable={[...results.unreadable, ...sealed.unreadable]} {...(sealed.seal === undefined ? {} : { seal: sealed.seal })} />;
 }
