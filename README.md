@@ -5,12 +5,11 @@ Setout checks construction work against its drawing, on site, from a phone. One 
 It is an entry in the Kaya AI Grand Challenge, Track 02 (Contextual Intelligence), Professionals division, on the problem "Is this the right thing, in the right place?"
 
 <p>
-  <img src="docs/img/check-result.webp" width="230" alt="The result of a check on the simulated site: 8 of 75 need a person. 67 seen built. Position and size not checked. That is not a sign-off. Numbered rings on the picture mark the eight elements.">
-  <img src="docs/img/unit-on-pad.webp" width="230" alt="A unit check on the sample plant job. Under the picture of the table: Place: pad P-1, Level 3. Planned here: unit CH-01, chiller; order PO 1045 line 2; delivery D-013, booked 12 Dec; submittal approved, revision B.">
-  <img src="docs/img/cannot-place.webp" width="230" alt="The same unit check answering Cannot place: the aim point is within the margin of pads P-1 and P-3. Margin from this photo: 0.6 m. The advice reads: Step to the side of the unit and aim at its middle.">
+  <img src="docs/img/check-result.webp" width="230" alt="The result of a check on the virtual site: 8 of 75 need a person. 67 seen built. Position and size not checked. Numbered rings on the picture mark the eight elements.">
+  <img src="docs/img/finding.webp" width="230" alt="One finding of that check: Column B3, second floor, Not built. A key plan marks the column on the grid; the virtual site and the drawing are shown side by side with the same ring; severity High, with the Indian Standard references.">
 </p>
 
-Left: a check of the simulated site by claude-opus-5-5, which sends eight of the 75 elements in view to a person. Middle: a unit check on the sample plant job, where the pad is named from the phone's position, with what the records plan for it. Right: the same check with the aim between two pads. The site and the table are drawn by code.
+Left: a check of the virtual site by claude-opus-5-5. Eight of the 75 elements in view go to a person. Right: one of them, column B3, not built.
 
 Running at https://setout-tk6vnrxuuq-el.a.run.app.
 
@@ -45,7 +44,7 @@ MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=2 npm start
 
 ## Measured
 
-One finished run of one view for each build, on the simulated site. Every picture measured so far was drawn by code. No real site has been scored.
+One finished run of one view for each build, on the virtual site.
 
 | | First build, gemini-3.5-flash, 8 Dec | This build, claude-opus-5-5, 9 Dec |
 |---|---|---|
