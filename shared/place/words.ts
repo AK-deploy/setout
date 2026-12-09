@@ -1,5 +1,5 @@
 import { levelName, levelNameHi } from '../types.js';
-import type { CannotPlaceReason, Place } from './place.js';
+import type { CannotPlace, CannotPlaceReason, Place, Placed } from './place.js';
 
 export interface Words {
   en: string;
@@ -17,10 +17,23 @@ export interface PlaceWordSet {
   short?: Words;
   reason?: Words;
   nextStep?: Words;
-  basis: Words;
-  basisShort: Words;
+  /** Absent where no pose exists, so nothing was placed from a code: no sheet in view, the code covered, the code too small. */
+  basis?: Words;
+  basisShort?: Words;
   margin?: Words;
 }
+
+/** The words of a place that was stated: both basis lines are there. */
+export interface PlacedWordSet extends PlaceWordSet {
+  basis: Words;
+  basisShort: Words;
+}
+
+/** The reasons where no camera position exists: the sheet's code gave no pose, so the place did not come from a code. */
+const NO_POSE_REASONS: readonly CannotPlaceReason[] = ['no_sheet_in_view', 'code_covered', 'code_too_small'];
+
+/** True when the place cannot be stated and no pose exists behind it. */
+export const hasNoPose = (place: CannotPlace): boolean => NO_POSE_REASONS.includes(place.reason);
 
 const CANNOT_PLACE: Words = { en: 'Cannot place', hi: 'जगह तय नहीं हो सकी' };
 
@@ -80,9 +93,11 @@ const oneDecimal = (m: number): string => (Math.round(m * 10) / 10).toFixed(1);
  * Every sentence a person reads about a place, in both languages. The sentences are fixed; code
  * only puts in the pad ids, the level, the room and the margin.
  */
+export function placeWords(place: Placed, options?: PlaceWordsOptions): PlacedWordSet;
+export function placeWords(place: Place, options?: PlaceWordsOptions): PlaceWordSet;
 export function placeWords(place: Place, options: PlaceWordsOptions = {}): PlaceWordSet {
   if (place.status === 'placed') {
-    const out: PlaceWordSet = {
+    const out: PlacedWordSet = {
       basis: place.basis === 'placed_from_photo_before' ? BASIS_BEFORE : BASIS_GEOMETRY,
       basisShort: place.basis === 'placed_from_photo_before' ? BASIS_BEFORE_SHORT : BASIS_SHORT,
     };
@@ -99,7 +114,11 @@ export function placeWords(place: Place, options: PlaceWordsOptions = {}): Place
     return out;
   }
 
-  const out: PlaceWordSet = { outcome: CANNOT_PLACE, basis: NO_MODEL, basisShort: BASIS_SHORT };
+  const out: PlaceWordSet = { outcome: CANNOT_PLACE };
+  if (!hasNoPose(place)) {
+    out.basis = NO_MODEL;
+    out.basisShort = BASIS_SHORT;
+  }
   if (place.reason === 'between_two_pads') {
     const [a, b] = place.pads ?? [];
     if (a !== undefined && b !== undefined) {

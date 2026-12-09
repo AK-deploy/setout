@@ -109,6 +109,25 @@ describe('check_unit_here', () => {
     });
   }, 60_000);
 
+  it('with no model, the place half is still said, with its reason and no basis where no code gave a pose', async () => {
+    await withRig({ provider: noModel }, async (r) => {
+      const { isError, data, summary } = await call(r.client, 'check_unit_here', args('no-sheet'));
+      expect(isError).toBe(false);
+      expect(data.outcome).toBeNull();
+      expect(data.plate.status).toBe('not_assessed');
+      // Every key of the place is there, the new ones with it.
+      expect(Object.keys(data.place).sort()).toEqual(
+        ['basis', 'basis_text', 'carried_seconds', 'level', 'margin_m', 'margin_on_sheet_mm', 'model_calls', 'next_step', 'pad', 'pads', 'reason', 'reason_text', 'room', 'sheet', 'status'].sort(),
+      );
+      expect(data.place).toMatchObject({ status: 'cannot_place', reason: 'no_sheet_in_view', reason_text: 'No floor sheet is in this photo.', pads: [], basis_text: null });
+      expect(data.sentence).toBe('Cannot place. No floor sheet is in this photo.');
+      expect(summary).toMatch(/^Cannot place\. No floor sheet is in this photo\. Not assessed\. No AI model is connected\./);
+      expect(summary).toBe(unitSummary(data as never));
+      const stored = await r.app.inject({ method: 'GET', url: `/api/unit-checks/${data.check_id}/tool-result`, headers: { 'x-session': SESSION } });
+      expect(stored.json()).toEqual(data);
+    });
+  }, 60_000);
+
   it('compares with records sent inline: a serial that is on no order is said so', async () => {
     const records = JSON.parse(JSON.stringify(jobRecords(PLANT_PROJECT_ID))) as BuyerRecords;
     const line = records.purchase_orders.flatMap((po) => po.lines).find((l) => l.serial === 'K24-07731');

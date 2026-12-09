@@ -43,11 +43,13 @@ function placeView(check: UnitCheck): UnitView['place'] {
     room: place.room ?? null,
     sheet: place.sheet ?? null,
     reason: placed ? null : place.reason,
+    reason_text: placed ? null : (words.reason?.en ?? null),
+    pads: placed ? [] : (place.pads ?? []),
     next_step: placed ? null : (words.nextStep?.en ?? null),
     margin_m: place.margin?.m ?? null,
     margin_on_sheet_mm: place.margin?.onSheetMm ?? null,
     basis: placed ? place.basis : null,
-    basis_text: basisOf(check).en,
+    basis_text: basisOf(check)?.en ?? null,
     model_calls: 0,
     carried_seconds: placed ? (place.carried?.ageSeconds ?? null) : null,
   };
@@ -55,6 +57,7 @@ function placeView(check: UnitCheck): UnitView['place'] {
 
 function plateView(check: UnitCheck): UnitView['plate'] {
   const { plate } = check;
+  const notAssessed = unitSentences(check).notAssessed;
   const read = plate.status === 'read';
   let nextStep: string | null = null;
   if (plate.status === 'cannot_read' && plate.reason !== undefined && plate.reason in CANNOT_READ) nextStep = CANNOT_READ[plate.reason as CannotReadReason].nextStep.en;
@@ -66,6 +69,7 @@ function plateView(check: UnitCheck): UnitView['plate'] {
     serial_text: read ? (plate.serial?.text ?? null) : null,
     box_px: boxPx(plate.box, check.width, check.height),
     reason: plate.reason ?? null,
+    reason_text: notAssessed?.why?.en ?? null,
     hidden: plate.hidden ?? null,
     next_step: nextStep,
     basis: plate.basis ?? null,
@@ -164,7 +168,10 @@ export function unitCheckView(check: UnitCheck, links: Links): UnitView {
   const said = unitSentences(check);
   const side = sideAnswer(check);
   // The sentence after the outcome; for an answer with none, what the record says instead.
-  const sentence = said.sentence?.en ?? side?.en ?? said.notAssessed?.why?.en ?? (check.outcome === null ? (said.placeLine?.en ?? null) : null);
+  // A place that cannot be stated is said first, whether or not a model answered about the plate.
+  const placeWord = placeWords(check.place);
+  const placeSaid = check.outcome === null && check.place.status === 'cannot_place' && placeWord.outcome !== undefined && placeWord.reason !== undefined ? `${placeWord.outcome.en}. ${placeWord.reason.en}` : undefined;
+  const sentence = placeSaid ?? said.sentence?.en ?? side?.en ?? said.notAssessed?.why?.en ?? (check.outcome === null ? (said.placeLine?.en ?? null) : null);
   return {
     check_id: check.id,
     created_at: check.createdAt,
@@ -237,9 +244,16 @@ function placeLines(view: UnitView): { line?: string; margin?: string } {
 /** The answer in one paragraph: the outcome, its sentence, the place with its margin, the next step, and each hand-off. */
 export function unitSummary(view: UnitView): string {
   const parts: string[] = [];
-  const lead = view.outcome_text ?? (view.plate.status === 'not_assessed' ? 'Not assessed' : null);
-  if (lead !== null) parts.push(`${lead}.`);
-  if (view.sentence !== null) parts.push(view.sentence);
+  if (view.outcome === null && view.plate.status === 'not_assessed' && view.place.status === 'cannot_place' && view.place.reason_text !== null) {
+    // The place first, with its pads, then the plate half.
+    if (view.sentence !== null) parts.push(view.sentence);
+    parts.push('Not assessed.');
+    if (view.plate.reason_text !== null) parts.push(view.plate.reason_text);
+  } else {
+    const lead = view.outcome_text ?? (view.plate.status === 'not_assessed' ? 'Not assessed' : null);
+    if (lead !== null) parts.push(`${lead}.`);
+    if (view.sentence !== null) parts.push(view.sentence);
+  }
   const { line, margin } = placeLines(view);
   // The sentence of some answers already says where the pad is.
   if (line !== undefined && !(view.sentence ?? '').includes(line)) parts.push(line);

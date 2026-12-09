@@ -465,7 +465,7 @@ describe('the message of a unit check', () => {
       'Bring the printed floor sheet into the photo. Take the photo again.',
       'Plate: CH-02, matches PO 1045 line 3. CH-02 is planned for pad P-2, Level 4.',
       'Needed by: Set chillers, Level 4, 14 Dec.',
-      'No model call. Place from the sheet’s code. PO 1045 line 3: text matched exactly.',
+      'PO 1045 line 3: text matched exactly.',
     ]);
   });
 

@@ -198,7 +198,14 @@ describe('the words of a place', () => {
       expect(w.outcome).toEqual({ en: 'Cannot place', hi: 'जगह तय नहीं हो सकी' });
       expect(w.reason).toEqual({ en: reasonEn, hi: reasonHi });
       expect(w.nextStep).toEqual({ en: nextEn, hi: nextHi });
-      expect(w.basis).toEqual({ en: 'No model call. Place from the sheet’s code.', hi: 'मॉडल कॉल नहीं हुई। जगह शीट के कोड से।' });
+      if (['no_sheet_in_view', 'code_covered', 'code_too_small'].includes(reason)) {
+        // No pose exists, so nothing was placed from a code.
+        expect(w.basis).toBeUndefined();
+        expect(w.basisShort).toBeUndefined();
+      } else {
+        expect(w.basis).toEqual({ en: 'No model call. Place from the sheet’s code.', hi: 'मॉडल कॉल नहीं हुई। जगह शीट के कोड से।' });
+        expect(w.basisShort).toEqual({ en: 'Place from the sheet’s code', hi: 'जगह शीट के कोड से' });
+      }
     }
 
     const between = placeWords(cannot('between_two_pads', { pads: ['P-1', 'P-3'] }));

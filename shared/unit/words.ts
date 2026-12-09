@@ -165,8 +165,11 @@ export const UNIT_BASIS: Record<UnitBasis, Pair> = {
   placed_from_photo_before: placeBasis('placed_from_photo_before'),
 };
 
-/** The basis sentence of the place part of one check: placed by geometry, from the photo before, or decided with no model. */
-export function basisOf(check: Pick<UnitCheck, 'place'>): Pair {
+/**
+ * The basis sentence of the place part of one check: placed by geometry, from the photo before, or decided with no model.
+ * Undefined for a place that cannot be stated with no sheet in view, the code covered or the code too small: no pose exists, so nothing was placed from a code.
+ */
+export function basisOf(check: Pick<UnitCheck, 'place'>): Pair | undefined {
   return placeWords(check.place).basis;
 }
 
@@ -388,7 +391,7 @@ export function unitSentences(check: UnitCheck): UnitSentences {
   const read = check.plate.status === 'read' || check.plate.status === 'cannot_read';
   if (read && check.model !== '') out.basis.push(both(UNIT_WORDS.plateReadBy, { model: check.model }));
   if (check.plate.basis !== undefined) out.basis.push(UNIT_WORDS.comparedInCode);
-  out.basis.push(words.basisShort);
+  if (words.basisShort !== undefined) out.basis.push(words.basisShort);
 
   if (check.plate.status === 'not_assessed') {
     const lead = notAssessedLead();

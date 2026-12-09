@@ -298,12 +298,13 @@ function lineOnce(lines: string[], line: string | undefined): void {
 /** The basis line of a unit check: how the place was found, then the order line the plate text matched, when it did. */
 function basisLine(check: UnitCheck, lang: Lang): string | undefined {
   const place = basisOf(check);
-  const parts = [check.place.status === 'placed' ? firstSentence(place, lang) : place[lang]];
+  // No place part where no place came from a code.
+  const parts: string[] = place === undefined ? [] : [check.place.status === 'placed' ? firstSentence(place, lang) : place[lang]];
   if (check.plate.basis === 'text_matched_exactly' && check.compared.some((c) => c.match)) {
     const line = check.unitRecords?.orderLine;
     parts.push(line !== undefined ? fill(UNIT_MESSAGE_WORDS.textMatched[lang], { line: recordWords.orderLine(line)[lang] }) : firstSentence(UNIT_BASIS.text_matched_exactly, lang));
   }
-  return parts.join(' ');
+  return parts.length > 0 ? parts.join(' ') : undefined;
 }
 
 /** A proposal that no person has decided and that was not withdrawn. */

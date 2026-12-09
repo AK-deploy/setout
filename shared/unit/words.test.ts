@@ -187,7 +187,8 @@ describe('no sheet', () => {
     expect(s.plateLine?.en).toBe('Plate: CH-02, matches PO 1045 line 3. CH-02 is planned for pad P-2, Level 4.');
     expect(s.plateLine?.hi).toBe('प्लेट: CH-02, PO 1045 लाइन 3 से मेल खाती है। CH-02 का प्लान पैड P-2, लेवल 4 पर है।');
     expect(s.nextStep?.en).toBe('Bring the printed floor sheet into the photo. Take the photo again.');
-    expect(s.basis.at(-1)?.en).toBe('Place from the sheet’s code');
+    // No pose exists, so no place came from a code.
+    expect(s.basis.map((b) => b.en)).toEqual(['Plate read by gemini-3.5-flash', 'Compared in code, character for character']);
   });
 
   it('"take two photos" only when the place carried between photos is built', () => {
@@ -274,7 +275,9 @@ describe('basis', () => {
     expect(UNIT_BASIS.text_matched_exactly.en).toMatch(/^Text matched exactly\. A model read the plate\./);
     expect(UNIT_BASIS.placed_by_geometry.en).toMatch(/^Placed by geometry\./);
     expect(UNIT_BASIS.placed_from_photo_before.en).toMatch(/^Placed from the photo before this one\./);
-    expect(basisOf({ place: noSheet }).en).toBe('No model call. Place from the sheet’s code.');
+    for (const reason of ['no_sheet_in_view', 'code_covered', 'code_too_small'] as const) expect(basisOf({ place: { status: 'cannot_place', reason } })).toBeUndefined();
+    expect(basisOf({ place: { status: 'cannot_place', reason: 'between_two_pads', pads: ['P-1', 'P-3'] } })?.en).toBe('No model call. Place from the sheet’s code.');
+    expect(basisOf({ place: { status: 'cannot_place', reason: 'view_too_low' } })?.en).toBe('No model call. Place from the sheet’s code.');
     expect(basisOf({ place: placedAt('P-1', 3) })).toEqual(UNIT_BASIS.placed_by_geometry);
   });
 });

@@ -17,7 +17,7 @@ const LINKS = { publicUrl: undefined };
 
 const photos = {} as Record<TablePhotoName, TablePhoto>;
 beforeAll(async () => {
-  for (const name of ['ch02-on-p1', 'ch01-on-p1', 'g01-on-p1', 'g01-on-p3', 'no-sheet', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
+  for (const name of ['ch02-on-p1', 'ch01-on-p1', 'g01-on-p1', 'g01-on-p3', 'across-p1-p3', 'no-sheet', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
 }, 120_000);
 
 /** A clock that moves on a second every time it is read, so the checks of one session have an order. */
@@ -180,6 +180,33 @@ describe('the view of a unit check', () => {
     // No sheet was found, so none is cited.
     expect(noSheet.sources.map((s) => s.type)).toEqual(['unit_photo', 'buyer_records', 'project_record']);
     expect(noSheet.handoffs).toEqual([]);
+  });
+
+  it('a place between two pads is said first, with its pads, when no model answered about the plate', async () => {
+    const made = (await make('across-p1-p3', noModel)).check;
+    // The place a check between two pads holds (the photo of the table gives the edge of one pad).
+    const between: UnitCheck = { ...made, place: { status: 'cannot_place', reason: 'between_two_pads', sheet: 'F3', level: 3, pads: ['P-1', 'P-3'] } };
+    const view = unitCheckView(between, LINKS);
+    parses(view);
+    expect(view.outcome).toBeNull();
+    expect(view.plate).toMatchObject({ status: 'not_assessed', reason: 'no_model', reason_text: 'No AI model is connected.' });
+    expect(view.place).toMatchObject({ status: 'cannot_place', reason: 'between_two_pads', reason_text: 'The aim point is within the margin of pads P-1 and P-3.', pads: ['P-1', 'P-3'], pad: null });
+    // A pose exists behind this reason, so the basis sentence stays.
+    expect(view.place.basis_text).toBe('No model call. Place from the sheet’s code.');
+    expect(view.sentence).toBe('Cannot place. The aim point is within the margin of pads P-1 and P-3.');
+    const text = unitSummary(view);
+    expect(text).toMatch(/^Cannot place\. The aim point is within the margin of pads P-1 and P-3\. Not assessed\. No AI model is connected\. Step to the side/);
+    expect(text.indexOf('P-3')).toBeLessThan(text.indexOf('Not assessed'));
+  });
+
+  it('no sheet, a covered code or a code too small gives no place basis', async () => {
+    const noSheet = unitCheckView((await make('no-sheet', plateProvider(REPLY_CH02))).check, LINKS);
+    parses(noSheet);
+    expect(noSheet.place).toMatchObject({ reason: 'no_sheet_in_view', reason_text: 'No floor sheet is in this photo.', pads: [], basis_text: null });
+    const none = unitCheckView((await make('no-sheet', noModel)).check, LINKS);
+    expect(none.place.basis_text).toBeNull();
+    expect(none.sentence).toBe('Cannot place. No floor sheet is in this photo.');
+    expect(unitSummary(none)).toMatch(/^Cannot place\. No floor sheet is in this photo\. Not assessed\. No AI model is connected\. Bring the printed floor sheet/);
   });
 
   it('on no order lists the nearest lines with their words', async () => {
