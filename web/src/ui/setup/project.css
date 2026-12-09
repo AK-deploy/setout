@@ -27,6 +27,7 @@
 .rd .wide-pic { padding: 10px 0 0; }
 .rd .hdr { padding: 0 var(--side) 10px; }
 .rd .hdr-proj { grid-column: 1; }
+.rd .lang { grid-column: 2; grid-row: 1; justify-self: end; }
 .wide .rd-sheet { width: 608px; margin-left: 16px; }
 .rd .wide-side { overflow: hidden; padding: 10px 0 12px; }
 .rd-list { flex: 1; min-height: 0; overflow: auto; }

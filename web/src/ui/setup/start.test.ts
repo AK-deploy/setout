@@ -43,6 +43,10 @@ describe('the start page', () => {
     expect(stack).toContain('href="/site"');
     expect(stack).toContain('href="/new"');
     for (const banned of ['placeholder', 'catches', 'phone exactly', 'looks twice', '12 languages', 'Can’t']) expect(markup).not.toContain(banned);
+    expect(markup).toContain('<summary>Visual check, not a survey.</summary>');
+    expect(markup).toContain('<summary>It says when it cannot judge.</summary>');
+    expect(markup).not.toContain('A visual check');
+    expect(markup).not.toContain('cannot tell');
     expect(markup).toContain('A pass is not a sign‑off.');
     expect(markup).toContain('Each answer states its basis');
     expect(markup).toContain('Seen built. Position and size not checked from this photo.');
@@ -52,6 +56,8 @@ describe('the start page', () => {
   it('says it in Hindi', () => {
     const markup = render('hi');
     expect(markup).toContain('जो बना है उसे ड्रॉइंग से मिलाएँ, साइट पर ही।');
+    expect(markup).toContain('<summary>यह देखकर की गई जाँच है, सर्वे नहीं।</summary>');
+    expect(markup).toContain('<summary>जब तय नहीं हो पाता, तो बताता है।</summary>');
     expect(markup).toContain('वर्चुअल साइट आज़माएँ');
     expect(markup).toContain('हर उत्तर अपना आधार बताता है');
     expect(markup).not.toContain('यह नंबर सबूत नहीं है');

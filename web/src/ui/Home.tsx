@@ -17,14 +17,14 @@ const SitePicture = lazy(() => import('./setup/SitePicture').then((m) => ({ defa
 /** The words under the job: four short lines, each opening to what was measured. */
 const IS_LINES: readonly { line: readonly [string, string]; body: readonly [string, string] }[] = [
   {
-    line: ['A visual check, not a survey.', 'देखकर की गई जाँच, सर्वे नहीं।'],
+    line: [WORDS.limitVisual.en, WORDS.limitVisual.hi],
     body: [
       'In one measured run it found the five elements that were not built. It wrongly passed three defects, each at confidence 0.95. Two were columns, one 400 mm off its grid line and one 450 mm off the column below it. The third was a beam cast 230 mm deep, not 450 mm. A pass is not a sign‑off. All of this was measured on pictures drawn by code, not on a real site.',
       'एक नापी गई जाँच में इसने वे पाँच हिस्से पकड़े जो बने ही नहीं थे। इसने तीन ग़लतियों को सही मान लिया, हर बार 0.95 भरोसे के साथ। दो कॉलम थे: एक अपनी ग्रिड लाइन से 400 mm हटा था और एक नीचे वाले कॉलम से 450 mm हटा था। तीसरा एक बीम था जो 450 mm की जगह 230 mm गहरा ढला था। कोई अंतर न दिखना मंज़ूरी नहीं है। यह सब कोड से बनी तस्वीरों पर नापा गया है, असली साइट पर नहीं।',
     ],
   },
   {
-    line: ['It says when it cannot tell.', 'जब तय नहीं कर पाता, तो बताता है।'],
+    line: ['It says when it cannot judge.', 'जब तय नहीं हो पाता, तो बताता है।'],
     body: [
       'Each answer states its basis: placed by geometry, text matched exactly, or seen by eye. A pass reads “Seen built. Position and size not checked from this photo.”',
       'हर उत्तर अपना आधार बताता है: ज्यामिति से जगह तय हुई, लिखा हुआ हूबहू मिला, या देखकर बताया गया। पास पर लिखा आता है: “बना हुआ दिखा। इस फ़ोटो से जगह और साइज़ नहीं जाँचे गए।”',
