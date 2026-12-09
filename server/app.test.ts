@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRun, Issue } from '../shared/api.js';
 import { DEMO_SPEC } from '../shared/demo.js';
 import { ModelCallError, type Provider, ProviderBusyError } from './ai/provider.js';
-import { buildApp } from './app.js';
+import { buildApp, trustOneProxy } from './app.js';
 import { MemoryStore } from './store.js';
 import { call, rig } from './mcp/testing.js';
 import { ScriptedProvider, jpeg, testConfig } from './testing.js';
@@ -267,6 +267,32 @@ describe('API', () => {
     expect((await postCheck(app)).statusCode).toBe(201);
     expect((await postCheck(app)).json().error).toBe('daily_cap');
     expect((await app.inject({ url: '/api/limits' })).json().checksLeftToday).toBe(0);
+  });
+
+  it('counts a caller by the address the front end added, not by one the caller wrote', async () => {
+    await build(scripted(), { CHECKS_PER_IP_PER_HOUR: '1' });
+    // As on Cloud Run: the connection comes from the front end, which appends the caller's real address to whatever the caller sent.
+    const from = async (forwarded: string | undefined, remoteAddress = '169.254.1.1') => {
+      const { payload, headers } = await checkBody();
+      return app.inject({ method: 'POST', url: '/api/checks', payload, remoteAddress, headers: { ...headers, 'x-session': SESSION, ...(forwarded ? { 'x-forwarded-for': forwarded } : {}) } });
+    };
+    expect((await from('203.0.113.9')).statusCode).toBe(201);
+    // The same caller, with a made-up address written in front: still the same caller.
+    const spoofed = await from('6.6.6.6, 203.0.113.9');
+    expect(spoofed.statusCode).toBe(429);
+    expect(spoofed.json().error).toBe('too_many');
+    expect((await from('1.2.3.4, 5.6.7.8, 203.0.113.9')).statusCode).toBe(429);
+    // Another caller behind the same front end has an allowance of its own.
+    expect((await from('203.0.113.9, 198.51.100.7')).statusCode).toBe(201);
+    // With no proxy in front there is no header: the address is the connection's own.
+    expect((await from(undefined, '192.0.2.44')).statusCode).toBe(201);
+    expect((await from(undefined, '192.0.2.44')).statusCode).toBe(429);
+  });
+
+  it('believes one hop only: the last forwarded entry, or the connection when there is none', () => {
+    expect(trustOneProxy('169.254.1.1', 0)).toBe(true);
+    expect(trustOneProxy('203.0.113.9', 1)).toBe(false);
+    expect(trustOneProxy('6.6.6.6', 2)).toBe(false);
   });
 
   it('records a person’s decision with the server’s time', async () => {

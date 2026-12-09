@@ -85,10 +85,20 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * Which addresses of a request are believed. Only the sender of the connection itself (hop 0) is
+ * trusted to have added an entry to `X-Forwarded-For`, so `req.ip` is the last entry of that
+ * header: on Cloud Run that is the address Google's front end saw, whatever the caller wrote
+ * before it. With no proxy in front there is no such header and `req.ip` is the address of the
+ * connection. Not `true` (that believes the first entry, which the caller writes) and not a
+ * number (this Fastify believes nothing then, and every caller would share one address).
+ */
+export const trustOneProxy = (_address: string, hop: number): boolean => hop === 0;
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, store, provider } = deps;
   const now = deps.now ?? (() => new Date());
-  const app = Fastify({ logger: process.env.NODE_ENV === 'test' ? false : { level: 'info' }, trustProxy: true, bodyLimit: 256 * 1024 });
+  const app = Fastify({ logger: process.env.NODE_ENV === 'test' ? false : { level: 'info' }, trustProxy: trustOneProxy, bodyLimit: 256 * 1024 });
   await app.register(multipart, { limits: { fileSize: MAX_DRAWING_BYTES + 1, files: 2, fields: 4, fieldSize: 256 * 1024 } });
 
   const checkLimiter = new HourlyLimiter(config.checksPerIpPerHour);
