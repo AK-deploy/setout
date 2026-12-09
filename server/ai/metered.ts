@@ -27,7 +27,8 @@ const NO_TOKENS: Usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
 
 /**
  * Puts a spending cap and a ledger round any live provider. Every call is priced from the table and
- * written as one line; a call that could take the total past the cap is refused before it is made.
+ * written as one line. A call that could take the total past the cap waits for the calls in flight to end;
+ * it is refused before it is made only when what is spent plus its own worst case is over the cap.
  */
 export class MeteredProvider implements Provider {
   readonly mode = 'live' as const;
@@ -35,6 +36,8 @@ export class MeteredProvider implements Provider {
   private held = 0;
   /** Dollars of calls that were made but whose line could not be written. */
   private unrecordedUsd = 0;
+  /** Calls that fit under the cap but not beside the calls in flight; woken when one of those ends. */
+  private waiting: (() => void)[] = [];
 
   constructor(
     private readonly inner: Provider,
@@ -68,13 +71,24 @@ export class MeteredProvider implements Provider {
     // A failed count is the call's own failure: the call is not made.
     const bound = await this.inner.bound?.(call, signal);
     const most = bound ? worstCaseUsd(price, bound) : 0;
-    await ledger.sync();
 
+    // Each turn: refuse when the money itself is gone, wait when only the calls in flight are in the way.
     // The test and the hold are one synchronous stretch: no await between them.
-    const spent = ledger.totalUsd + this.unrecordedUsd;
-    if (spent >= capUsd || spent + this.held + most > capUsd) {
-      await ledger.record(this.line(call, purpose, { outcome: 'budget_reached', model: this.inner.model, ms: 0, usage: NO_TOKENS, costUsd: 0, costBasis: 'none' }));
-      throw new ModelCallError('budget_reached', 'The spending limit for the AI model is reached.', { spentUsd: spent, capUsd });
+    for (;;) {
+      await ledger.sync();
+      const spent = ledger.totalUsd + this.unrecordedUsd;
+      if (spent >= capUsd || spent + most > capUsd) {
+        await ledger.record(this.line(call, purpose, { outcome: 'budget_reached', model: this.inner.model, ms: 0, usage: NO_TOKENS, costUsd: 0, costBasis: 'none' }));
+        throw new ModelCallError('budget_reached', 'The spending limit for the AI model is reached.', { spentUsd: spent, capUsd });
+      }
+      if (spent + this.held + most <= capUsd) break;
+      try {
+        await this.room(signal);
+      } catch {
+        // Aborted while it waited: a call that timed out before it was sent.
+        await ledger.record(this.line(call, purpose, { outcome: 'timeout', model: this.inner.model, ms: 0, usage: NO_TOKENS, costUsd: 0, costBasis: 'none' }));
+        throw new ModelCallError('timeout', 'The model did not answer in time.', { seconds: 0 });
+      }
     }
     this.held += most;
 
@@ -117,10 +131,38 @@ export class MeteredProvider implements Provider {
       throw err;
     } finally {
       this.held -= most;
+      this.release();
     }
 
     if (reply) return { ...reply, usage: { ...reply.usage, costUsd } };
     throw failure;
+  }
+
+  /** Resolves when a call in flight ends; rejects when the signal aborts first. */
+  private room(signal: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Error('aborted'));
+        return;
+      }
+      const wake = (): void => {
+        signal.removeEventListener('abort', abort);
+        resolve();
+      };
+      const abort = (): void => {
+        this.waiting = this.waiting.filter((w) => w !== wake);
+        reject(new Error('aborted'));
+      };
+      this.waiting.push(wake);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+  }
+
+  /** Wakes every call that waits for room. */
+  private release(): void {
+    const waiters = this.waiting;
+    this.waiting = [];
+    for (const wake of waiters) wake();
   }
 
   private line(

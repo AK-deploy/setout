@@ -132,7 +132,17 @@ describe('MeteredProvider', () => {
     expect(all[1]).toMatchObject({ outcome: 'budget_reached', costUsd: 0, costBasis: 'none', inputTokens: 0, outputTokens: 0, ms: 0 });
   });
 
-  it('holds the worst case of calls in flight', async () => {
+  it('refuses a call whose own worst case is over the cap, at once and without sending it', async () => {
+    const inner = new Inner();
+    inner.bound = async () => ({ inputTokens: 47_500, outputTokens: 0 }); // 0.19
+    const err = await rejection(meter(inner, 0.01).look(items, signal));
+    expect((err as ModelCallError).outcome).toBe('budget_reached');
+    expect(failureOf(err)).toMatchObject({ spentUsd: 0, capUsd: 0.01 });
+    expect(inner.calls).toBe(0);
+    expect(await lines()).toMatchObject([{ outcome: 'budget_reached', costUsd: 0, ms: 0 }]);
+  });
+
+  it('makes a call wait for room beside the calls in flight and runs it when one ends', async () => {
     const inner = new Inner();
     inner.bound = async () => ({ inputTokens: 100_000, outputTokens: 0 }); // 0.40 at 4 USD per million
     const release: (() => void)[] = [];
@@ -145,19 +155,83 @@ describe('MeteredProvider', () => {
         (err: unknown) => outcomes.push(`${i}:${(err as ModelCallError).outcome}`),
       ),
     );
-    await vi.waitFor(() => {
-      expect(release).toHaveLength(2);
-      expect(outcomes).toHaveLength(1);
-    });
-    expect(outcomes[0]).toMatch(/budget_reached$/);
+    await vi.waitFor(() => expect(release).toHaveLength(2));
+    // The third fits by what is spent, not beside the two in flight: it waits, it is not refused.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(inner.calls).toBe(2);
+    expect(outcomes).toEqual([]);
+    release[0]();
+    await vi.waitFor(() => expect(release).toHaveLength(3));
+    release[1]();
+    release[2]();
+    await Promise.all(started);
+    expect(outcomes).toEqual(['ok', 'ok', 'ok']);
+    expect(inner.calls).toBe(3);
+    expect((await lines()).map((l) => l.outcome)).toEqual(['ok', 'ok', 'ok']);
+  });
+
+  it('runs five calls of a check under a cap of 0.5 with never more than two in flight', async () => {
+    const inner = new Inner();
+    inner.bound = async () => ({ inputTokens: 47_500, outputTokens: 0 }); // 0.19
+    let flying = 0;
+    let most = 0;
+    inner.answer = async () => {
+      flying += 1;
+      most = Math.max(most, flying);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      flying -= 1;
+      return { raw: {}, usage: usage(2500, 0), model: 'claude-opus-5-5' }; // 0.01
+    };
+    const metered = meter(inner, 0.5);
+    const replies = await Promise.all([0, 1, 2, 3, 4].map(() => metered.look(items, signal)));
+    expect(replies.map((r) => r.usage.costUsd)).toEqual([0.01, 0.01, 0.01, 0.01, 0.01]);
+    expect(most).toBe(2);
+    const all = await lines();
+    expect(all).toHaveLength(5);
+    expect(all.every((l) => l.outcome === 'ok')).toBe(true);
+  });
+
+  it('ends a waiting call whose signal aborts as a time-out before it was sent', async () => {
+    const inner = new Inner();
+    inner.bound = async () => ({ inputTokens: 100_000, outputTokens: 0 }); // 0.40
+    const release: (() => void)[] = [];
+    inner.answer = () => new Promise((resolve) => release.push(() => resolve({ raw: {}, usage: usage(), model: 'claude-opus-5-5' })));
+    const metered = meter(inner, 1);
+    const first = [metered.look(items, signal), metered.look(items, signal)];
+    await vi.waitFor(() => expect(release).toHaveLength(2));
+    const controller = new AbortController();
+    const waiting = rejection(metered.look(items, controller.signal));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+    const err = await waiting;
+    expect(err).toBeInstanceOf(ModelCallError);
+    expect((err as ModelCallError).outcome).toBe('timeout');
+    expect((err as ModelCallError).message).toBe('The model did not answer in time.');
     expect(inner.calls).toBe(2);
     release.forEach((go) => go());
-    await Promise.all(started);
-    expect(outcomes.filter((o) => o === 'ok')).toHaveLength(2);
+    await Promise.all(first);
+    const all = await lines();
+    expect(all.map((l) => l.outcome)).toEqual(['timeout', 'ok', 'ok']);
+    expect(all[0]).toMatchObject({ ms: 0, costUsd: 0, costBasis: 'none', inputTokens: 0, outputTokens: 0 });
+  });
 
-    // The holds are gone: a new call goes through.
-    inner.answer = async () => ({ raw: {}, usage: usage(), model: 'claude-opus-5-5' });
-    await expect(metered.look(items, signal)).resolves.toBeDefined();
+  it('refuses a waiting call when the calls in flight end over the cap', async () => {
+    const inner = new Inner();
+    inner.bound = async () => ({ inputTokens: 47_500, outputTokens: 0 }); // 0.19
+    const release: (() => void)[] = [];
+    inner.answer = () => new Promise((resolve) => release.push(() => resolve({ raw: {}, usage: usage(50_000, 0), model: 'claude-opus-5-5' }))); // 0.20 each
+    const metered = meter(inner, 0.5);
+    const done = [metered.look(items, signal), metered.look(items, signal)];
+    await vi.waitFor(() => expect(release).toHaveLength(2));
+    const waiting = rejection(metered.look(items, signal));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release.forEach((go) => go());
+    await Promise.all(done);
+    const err = await waiting;
+    expect((err as ModelCallError).outcome).toBe('budget_reached');
+    expect(failureOf(err)).toMatchObject({ spentUsd: 0.4, capUsd: 0.5 });
+    expect(inner.calls).toBe(2);
+    expect((await lines()).map((l) => l.outcome)).toEqual(['ok', 'ok', 'budget_reached']);
   });
 
   it('prices a time-out at the worst case, a busy at 0, and a refusal at its usage; each error is rethrown unchanged', async () => {
