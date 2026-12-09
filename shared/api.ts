@@ -258,8 +258,8 @@ export interface Health {
   version: string;
   /** The commit the server was started from; null when it was not told one. */
   commit: string | null;
-  /** `standin` is the stored word for no model connected: such a check holds no findings. */
-  mode: 'live' | 'standin';
+  /** `live` when a model is connected, `no_model` when none is: a check then holds no findings. */
+  mode: 'live' | 'no_model';
   model: string;
   store: string;
   region: string;

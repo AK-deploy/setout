@@ -5,6 +5,7 @@ import type { CheckRun, Issue } from '../shared/api.js';
 import { DEMO_SPEC } from '../shared/demo.js';
 import { ModelCallError, type Provider, ProviderBusyError } from './ai/provider.js';
 import { buildApp, trustOneProxy } from './app.js';
+import { STORED, indiaDay } from './limits.js';
 import { MemoryStore } from './store.js';
 import { call, rig } from './mcp/testing.js';
 import { ScriptedProvider, jpeg, testConfig } from './testing.js';
@@ -497,6 +498,42 @@ describe('API', () => {
     expect(impossible.json().message).toMatch(/Bay width/);
   });
 
+  it('counts each new project against the day’s shared cap for records stored without a model, and refuses for free first', async () => {
+    await build(scripted(), { STORED_PER_DAY: '2' });
+    const day = indiaDay(new Date());
+    const payload = { name: 'Test block', place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] };
+    const make = (body: unknown = payload) => app.inject({ method: 'POST', url: '/api/projects', headers: { 'x-session': SESSION }, payload: body as object });
+    // A project that cannot be built is refused before anything is counted.
+    expect((await make({ ...payload, anchors: [{ node: 'Z9', face: 'south', height: 1.2 }] })).statusCode).toBe(400);
+    expect(await store.used(STORED, day)).toBe(0);
+    expect((await make()).statusCode).toBe(201);
+    expect((await make()).statusCode).toBe(201);
+    expect(await store.used(STORED, day)).toBe(2);
+    const third = await make();
+    expect(third.statusCode).toBe(429);
+    expect(third.json()).toEqual({ error: 'daily_cap', message: 'Today’s shared limit for saved checks and projects is used up. It resets at midnight IST.' });
+    expect(await store.listProjects()).toHaveLength(2);
+    // The day's checks are another allowance: a check is still made.
+    expect((await postCheck(app)).statusCode).toBe(201);
+    expect((await app.inject({ url: '/api/limits' })).json().checksLeftToday).toBe(299);
+  });
+
+  it('limits how many issues one network may save in an hour, after refusing for free', async () => {
+    await build(scripted(), { CHECKS_PER_IP_PER_HOUR: '1' });
+    const run = (await postCheck(app)).json() as CheckRun;
+    const fields = { language: 'en', title: 't', location: 'l', description: 'd', action: 'a' };
+    const save = (body: object) => app.inject({ method: 'POST', url: '/api/issues', headers: { 'x-session': SESSION }, payload: body });
+    // No such check: refused, and not counted.
+    for (let i = 0; i < 6; i++) expect((await save({ runId: 'nosuchcheck', n: 1, ...fields })).statusCode).toBe(404);
+    // Four an hour with one check an hour allowed.
+    for (let i = 0; i < 4; i++) expect((await save({ runId: run.id, n: 1, ...fields })).statusCode).toBe(201);
+    const fifth = await save({ runId: run.id, n: 1, ...fields });
+    expect(fifth.statusCode).toBe(429);
+    expect(fifth.json()).toMatchObject({ error: 'too_many', message: 'Too many issues saved from this network in the last hour.' });
+    expect(Number(fifth.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await app.inject({ url: '/api/issues', headers: { 'x-session': SESSION } })).json().issues).toHaveLength(4);
+  });
+
   it('erases a session’s data on request', async () => {
     await postCheck(app);
     const res = await app.inject({ method: 'DELETE', url: '/api/session', headers: { 'x-session': SESSION } });
@@ -520,7 +557,8 @@ describe('API', () => {
     const run = res.json() as CheckRun;
     expect(run).toMatchObject({ mode: 'standin', findings: [], usage: { calls: 0, inputTokens: 0, outputTokens: 0 }, costUsd: 0 });
     for (const name of ['photo', 'design']) expect((await app.inject({ url: `/api/checks/${run.id}/image/${name}`, headers: { 'x-session': SESSION } })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/api/health' })).json().mode).toBe('standin');
+    // The stored check keeps the stored word; the health report says it plainly.
+    expect((await app.inject({ url: '/api/health' })).json()).toMatchObject({ mode: 'no_model', model: 'none', provider: 'none' });
   });
 
   /** A copy of a live check, saved as an earlier build stored a check made with no model: placeholder findings, mode 'standin'. */

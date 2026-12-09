@@ -30,7 +30,7 @@ import { MAX_DRAWING_BYTES, prepareDrawing, readDrawingFile } from './drawing.js
 import type { Config } from './config.js';
 import { SESSION } from './ids.js';
 import { ImageError, readPicture } from './images.js';
-import { HourlyLimiter, indiaDay } from './limits.js';
+import { HourlyLimiter, STORED_CAP_MESSAGE, indiaDay, takeStored } from './limits.js';
 import { mcpHttp } from './mcp/http.js';
 import { assessed, findingView } from './mcp/views.js';
 import { photoChecks } from './photo/route.js';
@@ -104,6 +104,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const checkLimiter = new HourlyLimiter(config.checksPerIpPerHour);
   const textLimiter = new HourlyLimiter(config.checksPerIpPerHour * 4);
   const projectLimiter = new HourlyLimiter(20);
+  // Saving an issue asks no model, so it has an allowance of its own per network, as wide as the one for drafts and questions.
+  const issueLimiter = new HourlyLimiter(config.checksPerIpPerHour * 4);
 
   app.addHook('onSend', async (_req, reply) => {
     reply.header('Content-Security-Policy', CSP);
@@ -163,7 +165,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     ok: true,
     version: config.appVersion,
     commit: config.appCommit ?? null,
-    mode: provider.mode,
+    // The provider's own word for "no model" stays inside the server and in stored checks; the report says it plainly.
+    mode: provider.mode === 'live' ? 'live' : 'no_model',
     model: provider.model,
     store: store.kind,
     region: config.region,
@@ -186,7 +189,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const wait = projectLimiter.take(req.ip);
     if (wait) throw new HttpError(429, 'too_many', 'Too many projects created from this network. Try again later.', wait);
     const input = ProjectCreateSchema.parse(req.body);
-    const project = await createProject(store, input, now());
+    // A project is stored without asking a model, so it counts against the day's shared cap for such records:
+    // asked only once the numbers are known to make a building, so a refused project costs nothing.
+    const project = await createProject(store, input, now(), async () => {
+      if (!(await takeStored(store, now(), config.storedPerDay))) throw new HttpError(429, 'daily_cap', STORED_CAP_MESSAGE);
+    });
     return reply.status(201).send(project);
   });
 
@@ -340,6 +347,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const run = stored ? shownRun(stored) : undefined;
     const finding = run?.findings.find((f) => f.n === body.n);
     if (!run || !finding) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
+    // Everything that can be refused for free is refused above; only a request that would be stored is counted.
+    const wait = issueLimiter.take(req.ip);
+    if (wait) throw new HttpError(429, 'too_many', 'Too many issues saved from this network in the last hour.', wait);
     const issue: Issue = {
       id: randomUUID().replace(/-/g, '').slice(0, 16),
       createdAt: now().toISOString(),

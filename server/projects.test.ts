@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnchorError } from '../shared/anchors.js';
 import type { ProjectCreate } from '../shared/api.js';
-import { demoProject } from '../shared/demo.js';
+import { DEMO_SPEC, demoProject } from '../shared/demo.js';
 import { EquipmentError, equipmentElements } from '../shared/equipment.js';
 import { generateFrame } from '../shared/frame.js';
 import { SAMPLE_JOB } from '../shared/place/sample.js';
@@ -78,5 +78,34 @@ describe('projects', () => {
       expect(loaded).not.toHaveProperty('equipment');
       expect(loaded).toEqual(made);
     });
+  });
+});
+
+const demoSpec = () => structuredClone(DEMO_SPEC);
+
+describe('createProject: the allowance is asked last', () => {
+  const input = (over: Partial<ProjectCreate['spec']> = {}): ProjectCreate => ({ name: 'Test block', place: 'Indore', spec: { ...demoSpec(), ...over }, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] });
+
+  it('asks once, after the project is known to build and before it is stored', async () => {
+    const store = new MemoryStore();
+    const seen: number[] = [];
+    const project = await createProject(store, input(), new Date('2026-12-09T00:00:00.000Z'), async () => {
+      seen.push((await store.listProjects()).length);
+    });
+    expect(seen).toEqual([0]);
+    expect((await store.listProjects()).map((p) => p.id)).toEqual([project.id]);
+  });
+
+  it('stores nothing when the allowance refuses, and does not ask for a project that cannot be built', async () => {
+    const store = new MemoryStore();
+    await expect(
+      createProject(store, input(), new Date(), async () => {
+        throw new Error('no allowance');
+      }),
+    ).rejects.toThrow('no allowance');
+    expect(await store.listProjects()).toEqual([]);
+    let asked = 0;
+    await expect(createProject(store, input({ baysX: [50] }), new Date(), async () => void asked++)).rejects.toThrow(/Bay width/);
+    expect(asked).toBe(0);
   });
 });

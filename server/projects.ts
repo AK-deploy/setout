@@ -53,8 +53,12 @@ export function jobRecords(projectId: string): BuyerRecords | undefined {
   return projectId === PLANT_PROJECT_ID ? SAMPLE_JOB.records : undefined;
 }
 
-/** Validate a new project by building it, then store it under a random id. */
-export async function createProject(store: Store, input: ProjectCreate, now = new Date()): Promise<Project> {
+/**
+ * Validate a new project by building it, then store it under a random id. `allow` is called once the numbers are
+ * known to make a building and before anything is stored: a refusal it throws leaves nothing stored, and a project
+ * that would have been refused anyway has not been counted against anyone's allowance.
+ */
+export async function createProject(store: Store, input: ProjectCreate, now = new Date(), allow?: () => Promise<void>): Promise<Project> {
   // Both throw a plain-language error when the numbers cannot make a building.
   generateFrame(input.spec);
   placeAnchors(input.spec, input.anchors);
@@ -64,6 +68,7 @@ export async function createProject(store: Store, input: ProjectCreate, now = ne
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
   const id = [...randomBytes(8)].map((b) => alphabet[b % alphabet.length]).join('');
   const stored: StoredProject = { ...input, id, createdAt: now.toISOString() };
+  await allow?.();
   await store.saveProject(stored);
   return toProject(stored);
 }
