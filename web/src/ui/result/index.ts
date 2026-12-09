@@ -15,6 +15,7 @@ export { useDecide } from './useDecide';
 export { FindingPhone } from './FindingPhone';
 export { CheckResult } from './CheckResult';
 export { ChecksPhone } from './ChecksPhone';
+export { ChecksWide } from './ChecksWide';
 export { AgentAccess } from './AgentAccess';
 export { listFacts, useProjectsOf } from './projects';
 export { RecordWide } from './RecordWide';

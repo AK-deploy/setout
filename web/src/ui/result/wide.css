@@ -81,3 +81,22 @@
 .wx-json { flex: 1; min-height: 0; padding: 6px 24px 0; overflow: auto; }
 .wx-json h2 { font-size: 17px; font-weight: 600; line-height: 1.4; margin-bottom: 2px; }
 .wide .wx-json pre { margin: 0; font: inherit; font-size: 16px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; column-count: 2; column-gap: 24px; }
+
+/* checks: the table of checks on the left, the picked check's picture, headline and the way into it on the right */
+.wide.wx-checks { grid-template-columns: 800fr 480fr; --pic-h: 50vh; }
+.wx-checks .wide-pic { padding: 0 24px; }
+.wx-checks .wide-pic main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.wx-checks .wide-pic .wx-hdr { padding: 0; }
+.wx-checks .wide-pic h1 { margin: 6px 0 10px; }
+.wx-checks .tbl th, .wx-checks .tbl td { padding: 4px 8px; height: 48px; line-height: 1.25; overflow-wrap: normal; }
+.wx-checks .tbl thead th { vertical-align: bottom; height: 34px; }
+.wx-checks .tbl td.r, .wx-checks .tbl th.r { text-align: right; }
+.wx-checks .tbl tbody tr { position: relative; }
+.wx-checks .tbl tr[aria-selected="true"] > * { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.wx-checks .tbl a { display: block; font-weight: 600; text-underline-offset: 4px; }
+.wx-checks .tbl a::after { content: ""; position: absolute; inset: 0; }      /* the whole row picks its check */
+.wx-checks .tbl tr[aria-selected="true"] .q { color: var(--paper); }
+.wx-checks .wide-side { padding: 0 0 20px; }
+.wx-checks .wide-side .gut { padding-top: 10px; }
+.wx-c1 { width: 52px; } .wx-c2 { width: 112px; } .wx-c3 { width: 128px; } .wx-c5 { width: 98px; } .wx-c6 { width: 82px; } .wx-c7 { width: 68px; } .wx-c8 { width: 66px; }
+.wx-checks .cl-agent { margin-top: auto; padding: 0; }

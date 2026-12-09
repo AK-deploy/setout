@@ -4,12 +4,13 @@ import { WORDS } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { paths } from '../lib/router';
-import { Button, FailureState, LoadingState, StateMessage, StatePage } from './kit';
-import { CheckResult, ChecksPhone, allChecks, justMade, onlyThisBrowser } from './result';
+import { Button, FailureState, LoadingState, StateMessage, StatePage, useFrame } from './kit';
+import { CheckResult, ChecksPhone, ChecksWide, allChecks, justMade, onlyThisBrowser } from './result';
 
 /** The checks made in this browser: the list, or the kit's state for none, loading and failure. */
 export function Checks() {
   const { w } = useT();
+  const frame = useFrame();
   const [runs, setRuns] = useState<CheckRun[]>();
   const [failure, setFailure] = useState<unknown>();
   const [turn, setTurn] = useState(0);
@@ -55,7 +56,7 @@ export function Checks() {
       </StatePage>
     );
   }
-  return <ChecksPhone runs={runs} />;
+  return frame === 'wide' ? <ChecksWide runs={runs} /> : <ChecksPhone runs={runs} />;
 }
 
 /**
