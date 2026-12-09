@@ -1,11 +1,13 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { CheckRun, Issue } from '../shared/api.js';
 import type { Finding } from '../shared/findings.js';
 import type { UnitCheck } from '../shared/unit/types.js';
-import { FileStore, MemoryStore, type Store } from './store.js';
+import { DEMO_PROJECT_ID, DEMO_SPEC } from '../shared/demo.js';
+import { PLANT_PROJECT_ID, loadProject } from './projects.js';
+import { FileStore, MemoryStore, type Store, type StoredProject } from './store.js';
 
 function finding(n: number): Finding {
   return {
@@ -243,7 +245,8 @@ describe('unit checks on disk', () => {
     expect(await readdir(path.join(dir, 'units'))).toEqual([]);
     await store.saveUnitCheck('s1', unit('old', '2026-01-01T00:00:00.000Z'), pics);
     expect(await store.purge(new Date('2026-06-01T00:00:00.000Z'))).toBe(1);
-    expect(await readdir(path.join(dir, 'units', 's1'))).toEqual([]);
+    // A session with nothing left has no folder.
+    expect(await readdir(path.join(dir, 'units'))).toEqual([]);
   });
 });
 
@@ -288,5 +291,183 @@ describe('files of a store two instances share', () => {
     expect((await store.listIssues('s1')).map((i) => i.id)).toEqual(['real']);
     // An erase still counts records only.
     expect(await store.eraseSession('s1')).toEqual({ erased: 1, checks: 0, issues: 1 });
+  });
+});
+
+const CUT = new Date('2026-06-01T00:00:00.000Z');
+const OLD = '2026-01-01T00:00:00.000Z';
+const NEW = '2026-12-09T00:00:00.000Z';
+const project = (id: string, createdAt: string): StoredProject => ({ id, createdAt, name: `Block ${id}`, place: 'Indore', spec: DEMO_SPEC, anchors: [{ node: 'B2', face: 'south', height: 1.2 }] });
+const runOf = (id: string, projectId: string, createdAt: string): CheckRun => ({ ...run(id), projectId, createdAt });
+const unitOf = (id: string, projectId: string, createdAt: string): UnitCheck => ({ ...unit(id, createdAt), projectId });
+
+describe.each(stores)('the retention of projects, $name', ({ make }) => {
+  const pics = { photo: Buffer.from('up') };
+  const ids = async (store: Store) => (await store.listProjects()).map((p) => p.id).sort();
+
+  it('deletes a project made before the cut-off that no check was made with, and keeps a newer one', async () => {
+    const { store } = await make();
+    await store.saveProject(project('old', OLD));
+    await store.saveProject(project('new', NEW));
+    expect(await store.purge(CUT)).toBe(1);
+    expect(await ids(store)).toEqual(['new']);
+    expect(await store.getProject('old')).toBeUndefined();
+  });
+
+  it('keeps an old project while a check made with it is kept, and deletes it once that check is old too', async () => {
+    const { store } = await make();
+    await store.saveProject(project('site', OLD));
+    await store.saveProject(project('plant', OLD));
+    await store.saveRun('s1', runOf('r1', 'site', NEW), images);
+    await store.saveUnitCheck('s2', unitOf('u1', 'plant', NEW), pics);
+    expect(await store.purge(CUT)).toBe(0);
+    expect(await ids(store)).toEqual(['plant', 'site']);
+    // The purge noted when each was last used.
+    expect((await store.getProject('site'))?.usedAt).toBe(NEW);
+    expect((await store.getProject('plant'))?.usedAt).toBe(NEW);
+    // A year on, the checks are old and so are the projects: two checks and two projects go.
+    expect(await store.purge(new Date('2027-12-09T00:00:00.000Z'))).toBe(4);
+    expect(await ids(store)).toEqual([]);
+  });
+
+  it('an erase keeps the projects, each for the retention after its newest erased check', async () => {
+    const { store } = await make();
+    await store.saveProject(project('site', OLD));
+    await store.saveRun('s1', runOf('r1', 'site', '2026-11-01T00:00:00.000Z'), images);
+    await store.saveRun('s1', runOf('r2', 'site', NEW), images);
+    expect(await store.eraseSession('s1')).toEqual({ erased: 2, checks: 2, issues: 0 });
+    expect((await store.getProject('site'))?.usedAt).toBe(NEW);
+    // No check is left, and the project was made before the cut-off: it stays, because it was used after it.
+    expect(await store.purge(CUT)).toBe(0);
+    expect(await ids(store)).toEqual(['site']);
+    expect(await store.purge(new Date('2027-12-09T00:00:00.000Z'))).toBe(1);
+  });
+
+  it('never touches the built-in projects, which are not stored', async () => {
+    const { store } = await make();
+    await store.saveRun('s1', runOf('r1', DEMO_PROJECT_ID, OLD), images);
+    await store.saveUnitCheck('s1', unitOf('u1', PLANT_PROJECT_ID, OLD), pics);
+    await store.eraseSession('s1');
+    await store.purge(new Date('2030-01-01T00:00:00.000Z'));
+    expect(await store.listProjects()).toEqual([]);
+    expect((await loadProject(store, DEMO_PROJECT_ID))?.id).toBe(DEMO_PROJECT_ID);
+    expect((await loadProject(store, PLANT_PROJECT_ID))?.id).toBe(PLANT_PROJECT_ID);
+  });
+
+  it('counts runs, unit checks, issues and projects that went', async () => {
+    const { store } = await make();
+    await store.saveProject(project('old', OLD));
+    await store.saveRun('s1', runOf('r1', 'old', OLD), images);
+    await store.saveUnitCheck('s1', unitOf('u1', 'old', OLD), pics);
+    await store.saveIssue('s1', { id: 'i1', createdAt: OLD, runId: 'r1', n: 1, title: 't' } as unknown as Issue);
+    expect(await store.purge(CUT)).toBe(4);
+  });
+});
+
+describe('the purge on disk', () => {
+  const pics = { photo: Buffer.from('up'), plate: Buffer.from('pl') };
+  const day = 24 * 60 * 60 * 1000;
+  async function disk() {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'store-'));
+    dirs.push(dir);
+    return { dir, store: new FileStore(dir) };
+  }
+  const aged = async (file: string, at: Date) => utimes(file, at, at);
+
+  it('takes the write queue once for each deletion, not once for the whole walk', async () => {
+    const { store } = await disk();
+    for (const id of ['a', 'b', 'c']) await store.saveRun('s1', runOf(id, 'demo', OLD), images);
+    await store.saveRun('s1', runOf('kept', 'demo', NEW), images);
+    const queue = store as unknown as { serial: (task: () => Promise<unknown>) => Promise<unknown> };
+    const serial = queue.serial.bind(store);
+    let taken = 0;
+    queue.serial = (task) => {
+      taken++;
+      return serial(task);
+    };
+    expect(await store.purge(CUT)).toBe(3);
+    // One for each of the three records that went, and one to look at the session's folder: never one for all.
+    expect(taken).toBeGreaterThanOrEqual(3);
+    expect((await store.listRuns('s1')).map((r) => r.id)).toEqual(['kept']);
+  });
+
+  it('lets a save through while it walks', async () => {
+    const { store } = await disk();
+    for (let i = 0; i < 40; i++) await store.saveIssue('s1', { id: `old${i}`, createdAt: OLD, runId: 'r', n: 1, title: 't' } as unknown as Issue);
+    const order: string[] = [];
+    const purged = store.purge(CUT).then((n) => {
+      order.push('purge');
+      return n;
+    });
+    const saved = store.saveIssue('s2', { id: 'new', createdAt: NEW, runId: 'r', n: 1, title: 't' } as unknown as Issue).then(() => order.push('save'));
+    await Promise.all([purged, saved]);
+    expect(order).toEqual(['save', 'purge']);
+    expect(await purged).toBe(40);
+    expect(await store.listIssues('s2')).toHaveLength(1);
+  });
+
+  it('removes a temporary file that is older than a day, in every folder, and leaves a fresh one', async () => {
+    const { dir, store } = await disk();
+    await store.saveRun('s1', runOf('r1', 'demo', NEW), images);
+    await store.saveProject(project('p1', NEW));
+    expect(await store.take('checks', '2026-12-09', 5)).toBe(true);
+    const now = new Date('2026-12-09T12:00:00.000Z');
+    const places = [path.join(dir, 'runs', 's1'), path.join(dir, 'projects'), path.join(dir, 'counters')];
+    for (const place of places) {
+      await writeFile(path.join(place, 'x.json.11111111-2222-4333-8444-555555555555.tmp'), '{"half":');
+      await aged(path.join(place, 'x.json.11111111-2222-4333-8444-555555555555.tmp'), new Date(now.getTime() - 2 * day));
+      await writeFile(path.join(place, 'y.json.66666666-2222-4333-8444-555555555555.tmp'), '{"half":');
+      await aged(path.join(place, 'y.json.66666666-2222-4333-8444-555555555555.tmp'), new Date(now.getTime() - 60 * 1000));
+    }
+    expect(await store.purge(CUT, now)).toBe(0);
+    for (const place of places) {
+      const names = await readdir(place);
+      expect(names.filter((n) => n.endsWith('.tmp'))).toEqual(['y.json.66666666-2222-4333-8444-555555555555.tmp']);
+    }
+    expect((await store.listRuns('s1')).map((r) => r.id)).toEqual(['r1']);
+  });
+
+  it('removes a session’s folder when nothing is left in it, and leaves one that still holds a record', async () => {
+    const { dir, store } = await disk();
+    await store.saveRun('gone', runOf('r1', 'demo', OLD), images);
+    await store.saveRun('stays', runOf('r2', 'demo', OLD), images);
+    await store.saveRun('stays', runOf('r3', 'demo', NEW), images);
+    expect(await store.purge(CUT)).toBe(2);
+    expect(await readdir(path.join(dir, 'runs'))).toEqual(['stays']);
+    expect((await readdir(path.join(dir, 'runs', 'stays'))).sort()).toEqual(['r3-design.jpg', 'r3-photo.jpg', 'r3.json']);
+  });
+
+  it('ages a record that cannot be read, and a picture whose record never arrived, by the file’s own date', async () => {
+    const { dir, store } = await disk();
+    await store.saveUnitCheck('s1', unitOf('good', 'demo', NEW), pics);
+    const folder = path.join(dir, 'units', 's1');
+    for (const [name, at] of [['cutold.json', OLD], ['cutnew.json', NEW], ['lostold-photo.jpg', OLD], ['lostnew-photo.jpg', NEW]] as const) {
+      await writeFile(path.join(folder, name), name.endsWith('.json') ? '{"id":"cut' : 'picture');
+      await aged(path.join(folder, name), new Date(at));
+    }
+    expect(await store.purge(CUT, new Date('2026-12-09T12:00:00.000Z'))).toBe(1);
+    expect((await readdir(folder)).sort()).toEqual(['cutnew.json', 'good-photo.jpg', 'good-plate.jpg', 'good.json', 'lostnew-photo.jpg']);
+  });
+
+  it('is not stopped by a stray file where a session’s folder would be', async () => {
+    const { dir, store } = await disk();
+    await store.saveRun('s1', runOf('r1', 'demo', OLD), images);
+    await writeFile(path.join(dir, 'runs', '.DS_Store'), 'x');
+    expect(await store.purge(CUT)).toBe(1);
+    expect((await readdir(path.join(dir, 'runs'))).sort()).toEqual(['.DS_Store']);
+  });
+
+  it('writes when a project was last used into its record, once, and reads it back at the next purge', async () => {
+    const { dir, store } = await disk();
+    await store.saveProject(project('site', OLD));
+    await store.saveRun('s1', runOf('r1', 'site', NEW), images);
+    await store.purge(CUT);
+    const stored = JSON.parse(await readFile(path.join(dir, 'projects', 'site.json'), 'utf8')) as StoredProject;
+    expect(stored).toMatchObject({ id: 'site', createdAt: OLD, usedAt: NEW, name: 'Block site' });
+    expect((await readdir(path.join(dir, 'projects'))).sort()).toEqual(['site.json']);
+    // The check is erased by hand from the folder: the record still says when the project was last used.
+    await rm(path.join(dir, 'runs'), { recursive: true });
+    expect(await store.purge(CUT)).toBe(0);
+    expect(await store.getProject('site')).toBeDefined();
   });
 });

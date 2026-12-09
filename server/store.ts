@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CheckRun, Issue, ProjectCreate } from '../shared/api.js';
 import type { Decision } from '../shared/findings.js';
@@ -36,6 +36,12 @@ function entries(images: RunImages): [string, Buffer][] {
 export interface StoredProject extends ProjectCreate {
   id: string;
   createdAt: string;
+  /**
+   * When the newest check made with this project was made, as the last purge or an erase noted it. Absent until
+   * one of them has seen a check of it. A project is kept for the retention after this time, or after `createdAt`
+   * when it is absent; nothing else reads it.
+   */
+  usedAt?: string;
 }
 
 /**
@@ -68,16 +74,39 @@ export interface Store {
   /** Count one use against a daily cap. False when the cap is already reached. */
   take(counter: string, day: string, limit: number): Promise<boolean>;
   used(counter: string, day: string): Promise<number>;
-  /** Erase everything a session owns. `checks` and `issues` are how many of each went (a unit check is a check); `erased` is their sum. */
+  /**
+   * Erase everything a session owns. `checks` and `issues` are how many of each went (a unit check is a check); `erased` is their sum.
+   * Projects stay: each project the erased checks were made with is noted as used at the time of its newest such check, so it is
+   * kept for the retention after that.
+   */
   eraseSession(session: string): Promise<{ erased: number; checks: number; issues: number }>;
-  /** Delete runs, unit checks, photos and issues older than the cut-off. */
-  purge(olderThan: Date): Promise<number>;
+  /**
+   * Delete runs, unit checks, photos and issues made before the cut-off, and each stored project that was made before
+   * it and has had no check made with it since. The built-in projects are not stored, so they are never touched.
+   * How many records went. `now` is the time old temporary files are measured against.
+   */
+  purge(olderThan: Date, now?: Date): Promise<number>;
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The ending of a file that is being written. A record's file ends in `.json`, a picture's in `.jpg`. */
 const TMP = '.tmp';
+
+/** A temporary file older than this was left by a write that was cut off: no write takes a day. */
+const TMP_KEPT_MS = 24 * 60 * 60 * 1000;
+
+/** Notes that a project had a check made at `at`, keeping the newest time. */
+function noteUse(uses: Map<string, string>, projectId: unknown, at: unknown): void {
+  if (typeof projectId !== 'string' || typeof at !== 'string') return;
+  const held = uses.get(projectId);
+  if (held === undefined || at > held) uses.set(projectId, at);
+}
+
+/** The time a project is kept from: its newest check that a purge or an erase noted, else when it was made. */
+function keptFrom(project: Pick<StoredProject, 'createdAt' | 'usedAt'>): string {
+  return project.usedAt !== undefined && project.usedAt > project.createdAt ? project.usedAt : project.createdAt;
+}
 
 export function safeId(id: string): string {
   if (!SAFE_ID.test(id)) throw new Error('Unsafe id');
@@ -176,6 +205,13 @@ export class MemoryStore implements Store {
   async eraseSession(session: string) {
     const checks = (this.runs.get(session)?.size ?? 0) + (this.units.get(session)?.size ?? 0);
     const issues = this.issues.get(session)?.length ?? 0;
+    const uses = new Map<string, string>();
+    for (const run of this.runs.get(session)?.values() ?? []) noteUse(uses, run.projectId, run.createdAt);
+    for (const check of this.units.get(session)?.values() ?? []) noteUse(uses, check.projectId, check.createdAt);
+    for (const [id, at] of uses) {
+      const project = this.projects.get(id);
+      if (project && at > keptFrom(project)) project.usedAt = at;
+    }
     for (const id of this.runs.get(session)?.keys() ?? []) this.images.delete(`${session}/${id}`);
     for (const id of this.units.get(session)?.keys() ?? []) this.unitImages.delete(`${session}/${id}`);
     this.runs.delete(session);
@@ -208,6 +244,18 @@ export class MemoryStore implements Store {
       const kept = issues.filter((i) => i.createdAt >= cut);
       n += issues.length - kept.length;
       this.issues.set(session, kept);
+    }
+    // A project goes when it was made before the cut-off and no check has been made with it since.
+    const uses = new Map<string, string>();
+    for (const runs of this.runs.values()) for (const run of runs.values()) noteUse(uses, run.projectId, run.createdAt);
+    for (const units of this.units.values()) for (const check of units.values()) noteUse(uses, check.projectId, check.createdAt);
+    for (const [id, project] of this.projects) {
+      const seen = uses.get(id);
+      if (seen !== undefined && seen > keptFrom(project)) project.usedAt = seen;
+      if (keptFrom(project) < cut) {
+        this.projects.delete(id);
+        n++;
+      }
     }
     return n;
   }
@@ -263,13 +311,56 @@ export class FileStore implements Store {
     }
   }
 
+  /** The names in a folder; none when the folder is not there, or the name is a file and not a folder. */
   private async list(dir: string): Promise<string[]> {
     try {
       return await readdir(dir);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return [];
       throw err;
     }
+  }
+
+  /** When a file was last written, as an ISO time; undefined when it is no longer there. */
+  private async writtenAt(file: string): Promise<string | undefined> {
+    try {
+      return (await stat(file)).mtime.toISOString();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw err;
+    }
+  }
+
+  /**
+   * When a stored record was made, and the project it names. A file that cannot be read as a record (cut off while
+   * it was written) is aged by its own date, so it cannot stay for ever. Undefined when the file is gone.
+   */
+  private async madeAt(file: string): Promise<{ createdAt: string; projectId?: string } | undefined> {
+    let record: { createdAt?: unknown; projectId?: unknown } | undefined;
+    try {
+      record = await this.readJson<{ createdAt?: unknown; projectId?: unknown }>(file);
+      if (record === undefined) return undefined;
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+      record = undefined;
+    }
+    if (record && typeof record.createdAt === 'string') {
+      return { createdAt: record.createdAt, ...(typeof record.projectId === 'string' ? { projectId: record.projectId } : {}) };
+    }
+    const written = await this.writtenAt(file);
+    return written === undefined ? undefined : { createdAt: written };
+  }
+
+  /** Notes on a stored project that a check was made with it at `at`. Called under the write queue. A project that is not stored (a built-in one, or one that is gone) is left alone. */
+  private async markUsed(id: string, at: string): Promise<void> {
+    if (!SAFE_ID.test(id)) return;
+    const file = path.join(this.dir('projects'), `${id}.json`);
+    const project = await this.readJson<StoredProject>(file).catch((err: unknown) => {
+      if (err instanceof SyntaxError) return undefined;
+      throw err;
+    });
+    if (project && typeof project.createdAt === 'string' && at > keptFrom(project)) await this.writeJson(file, { ...project, usedAt: at });
   }
 
   saveRun(session: string, run: CheckRun, images: RunImages) {
@@ -434,43 +525,105 @@ export class FileStore implements Store {
   eraseSession(session: string) {
     return this.serial(async () => {
       const counts = { runs: 0, units: 0, issues: 0 };
+      const uses = new Map<string, string>();
       for (const kind of ['runs', 'units', 'issues'] as const) {
         const dir = this.dir(kind, session);
-        counts[kind] = (await this.list(dir)).filter((f) => f.endsWith('.json')).length;
+        const records = (await this.list(dir)).filter((f) => f.endsWith('.json'));
+        counts[kind] = records.length;
+        if (kind !== 'issues') {
+          for (const name of records) {
+            const made = await this.madeAt(path.join(dir, name));
+            if (made) noteUse(uses, made.projectId, made.createdAt);
+          }
+        }
         await rm(dir, { recursive: true, force: true });
       }
+      // Projects stay. One whose checks were just erased is kept for the retention after its newest check.
+      for (const [id, at] of uses) await this.markUsed(id, at);
       const checks = counts.runs + counts.units;
       return { erased: checks + counts.issues, checks, issues: counts.issues };
     });
   }
 
-  purge(olderThan: Date) {
-    return this.serial(async () => {
-      let n = 0;
-      const cut = olderThan.toISOString();
-      for (const kind of ['runs', 'units', 'issues']) {
-        const base = path.join(this.root, kind);
-        for (const session of await this.list(base)) {
-          const dir = path.join(base, session);
-          for (const name of await this.list(dir)) {
-            if (!name.endsWith('.json')) continue;
-            // Age comes from the record itself: a late review decision rewrites the file.
-            const record = await this.readJson<{ id: string; createdAt: string }>(path.join(dir, name));
-            if (!record || record.createdAt >= cut) continue;
-            await rm(path.join(dir, name), { force: true });
-            if (kind === 'units') {
-              for (const picture of ['photo', 'plate']) await rm(path.join(dir, `${name.slice(0, -5)}-${picture}.jpg`), { force: true });
-            } else if (kind === 'runs') {
-              const stem = `${name.slice(0, -5)}-`;
-              for (const file of await this.list(dir)) {
-                if (file.startsWith(stem) && file.endsWith('.jpg')) await rm(path.join(dir, file), { force: true });
-              }
-            }
-            n++;
+  /**
+   * The walk reads without the write queue and takes the queue for each deletion on its own, so a save waits for one
+   * deletion at most, never for the whole walk. A record is read whole or not at all (it is written under another
+   * name and renamed), and its age is the time in it, which a later decision does not change.
+   */
+  async purge(olderThan: Date, now: Date = new Date()): Promise<number> {
+    let n = 0;
+    const cut = olderThan.toISOString();
+    const staleTmp = new Date(now.getTime() - TMP_KEPT_MS).toISOString();
+    /** The newest check that is kept, for each project. */
+    const uses = new Map<string, string>();
+    const drop = (file: string) => this.serial(() => rm(file, { force: true }));
+    /** A temporary file left by a write that was cut off goes after a day. True when the name is a temporary one. */
+    const leftover = async (dir: string, name: string): Promise<boolean> => {
+      if (!name.endsWith(TMP)) return false;
+      const written = await this.writtenAt(path.join(dir, name));
+      if (written !== undefined && written < staleTmp) await drop(path.join(dir, name));
+      return true;
+    };
+
+    for (const kind of ['runs', 'units', 'issues'] as const) {
+      const base = path.join(this.root, kind);
+      for (const session of await this.list(base)) {
+        const dir = path.join(base, session);
+        const names = await this.list(dir);
+        const kept = new Set<string>();
+        for (const name of names) {
+          if ((await leftover(dir, name)) || !name.endsWith('.json')) continue;
+          const stem = name.slice(0, -5);
+          const made = await this.madeAt(path.join(dir, name));
+          if (!made) continue;
+          if (made.createdAt >= cut) {
+            kept.add(stem);
+            if (kind !== 'issues') noteUse(uses, made.projectId, made.createdAt);
+            continue;
           }
+          const pictures = names.filter((f) => f.startsWith(`${stem}-`) && f.endsWith('.jpg'));
+          await this.serial(async () => {
+            await rm(path.join(dir, name), { force: true });
+            for (const picture of pictures) await rm(path.join(dir, picture), { force: true });
+          });
+          n++;
         }
+        // A picture whose record never arrived (the save was cut off between the two) goes by its own date.
+        for (const name of names) {
+          if (!name.endsWith('.jpg') || kept.has(name.slice(0, name.lastIndexOf('-')))) continue;
+          const written = await this.writtenAt(path.join(dir, name));
+          if (written !== undefined && written < cut) await drop(path.join(dir, name));
+        }
+        // A session with nothing left has no folder. Under the queue, so a save that has just made the folder is not caught between.
+        await this.serial(async () => {
+          if ((await this.list(dir)).length > 0) return;
+          await rmdir(dir).catch((err: unknown) => {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'ENOTDIR') throw err;
+          });
+        });
       }
-      return n;
-    });
+    }
+
+    // A project goes when it was made before the cut-off and no check has been made with it since.
+    const projects = path.join(this.root, 'projects');
+    for (const name of await this.list(projects)) {
+      if ((await leftover(projects, name)) || !name.endsWith('.json')) continue;
+      const id = name.slice(0, -5);
+      const file = path.join(projects, name);
+      const made = await this.madeAt(file);
+      if (!made) continue;
+      const stored = await this.readJson<StoredProject>(file).catch(() => undefined);
+      const seen = uses.get(id);
+      const from = [made.createdAt, stored?.usedAt ?? '', seen ?? ''].sort().at(-1) as string;
+      if (from < cut) {
+        await drop(file);
+        n++;
+      } else if (seen !== undefined) {
+        await this.serial(() => this.markUsed(id, seen));
+      }
+    }
+    for (const name of await this.list(path.join(this.root, 'counters'))) await leftover(path.join(this.root, 'counters'), name);
+    return n;
   }
 }
