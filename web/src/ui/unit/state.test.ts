@@ -8,7 +8,7 @@ import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
-import { answerProposal, decidedWord, dropOff, isOpen, nearestRows, plateHalf, retakePath, screenOf } from './state';
+import { answerProposal, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, retakePath, screenOf } from './state';
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -212,5 +212,69 @@ describe('what a pad page lists', () => {
   it('and the same in Hindi', () => {
     const rows = unitSentences(empty).plannedList;
     expect(rows.map((r) => r.value.hi)).toEqual(['G-01, जनरेटर', 'PO 1052 लाइन 1', 'D-017, 16 दिसंबर को बुक', 'मंज़ूर, रिविज़न A']);
+  });
+});
+
+describe('the drop-off page', () => {
+  const g01Notfree: Proposal = { kind: 'drop_off_not_free', delivery: 'D-013', pad: 'P-1', standingUnit: 'G-01', bookedUnit: 'CH-01', bookedDate: '2026-12-12' };
+  const raised = checkOf(REPLY_G01, placedAt('P-1', 3), 'P-1', { id: 'u1', proposals: [g01Notfree] });
+
+  it('the rows of the wide table', () => {
+    const view = dropOffView(raised);
+    if (view === undefined || view.state === 'unloaded') throw new Error('The view of the raised proposal was not drawn.');
+    expect(view.state).toBe('waiting');
+    const [delivery, unit] = view.rows;
+    expect(delivery.head.en).toBe('Delivery D-013, CH-01');
+    expect(delivery.cells.map((c) => c.en)).toEqual(['Pad P-1, booked 12 Dec']);
+    expect(unit.head.en).toBe('Unit G-01');
+    expect(unit.cells.map((c) => c.en)).toEqual(['Planned: pad P-3', 'Now on pad P-1']);
+    expect(delivery.head.hi).toBe('डिलीवरी D-013, CH-01');
+    expect(delivery.cells.map((c) => c.hi)).toEqual(['पैड P-1, 12 दिसंबर को बुक']);
+    expect(unit.head.hi).toBe('यूनिट G-01');
+    expect(unit.cells.map((c) => c.hi)).toEqual(['प्लान: पैड P-3', 'अभी पैड P-1 पर']);
+  });
+
+  it('a proposal that was decided is a decided one', () => {
+    const decided = { ...raised, proposals: [{ ...g01Notfree, decision: { verdict: 'confirmed' as const, at: AT } }] };
+    expect(dropOffView(decided)?.state).toBe('decided');
+  });
+
+  it('a check with no drop-off proposal has no drop-off page', () => {
+    expect(dropOffView(checkOf(REPLY_CH01, placedAt('P-1', 3), 'P-1'))).toBeUndefined();
+  });
+
+  it('a repeated proposal shows the first', () => {
+    const repeat = checkOf(REPLY_G01, placedAt('P-1', 3), 'P-1', { id: 'u2', proposals: [{ ...g01Notfree, sameAs: 'u1' }] });
+    expect(dropOffView(repeat)).toEqual({ holder: 'u1', state: 'unloaded' });
+    const view = dropOffView(repeat, raised);
+    expect(view?.holder).toBe('u1');
+    expect(view?.state).toBe('repeat');
+  });
+
+  it('a first check that is not the one the pointer names is a fault of the record', () => {
+    const repeat = checkOf(REPLY_G01, placedAt('P-1', 3), 'P-1', { id: 'u2', proposals: [{ ...g01Notfree, sameAs: 'u9' }] });
+    expect(() => dropOffView(repeat, raised)).toThrow(/points at check u9/);
+  });
+
+  it('withdrawn: its state, the time it was raised and the time of the photo that withdrew it', () => {
+    const at = '2026-12-09T10:22:00.000Z';
+    const gone = { ...raised, proposals: [{ ...g01Notfree, withdrawn: { at, by: 'u3' } }] };
+    const later = checkOf(REPLY_G01, placedAt('P-3', 3), 'P-3', { id: 'u3', createdAt: at });
+    const view = dropOffView(gone, undefined, later);
+    if (view === undefined || view.state === 'unloaded') throw new Error('The view of the withdrawn proposal was not drawn.');
+    expect(view.state).toBe('withdrawn');
+    expect(view.raisedAt).toBe(AT);
+    expect(view.withdrawnAt).toBe(at);
+    expect(view.by).toBe('u3');
+    expect(view.standsAt).toBe('P-3');
+  });
+
+  it('withdrawn: it is said that the unit now stands as planned only when the later check says so', () => {
+    const at = '2026-12-09T10:22:00.000Z';
+    const gone = { ...raised, proposals: [{ ...g01Notfree, withdrawn: { at, by: 'u3' } }] };
+    const elsewhere = checkOf(REPLY_CH02, placedAt('P-1', 3), 'P-1', { id: 'u3', createdAt: at });
+    expect(dropOffView(gone, undefined, elsewhere)).toMatchObject({ state: 'withdrawn', by: 'u3' });
+    expect(dropOffView(gone, undefined, elsewhere)).not.toHaveProperty('standsAt');
+    expect(() => dropOffView(gone, undefined, { ...elsewhere, id: 'u8' })).toThrow(/withdrawn by check u3/);
   });
 });

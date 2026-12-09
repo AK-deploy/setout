@@ -1,4 +1,5 @@
-import type { Pair } from '../../../../shared/words';
+import { dayMonth } from '../../../../shared/records';
+import { fill, type Pair } from '../../../../shared/words';
 import { openProposals } from '../../../../shared/unit/proposals';
 import type { Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, sideAnswer, unitSentences, type Said } from '../../../../shared/unit/words';
@@ -128,4 +129,85 @@ export function plateHalf(check: UnitCheck): Said | undefined {
       return { en: `${said.lead.en}. ${said.why.en}`, hi: `${said.lead.hi}। ${said.why.hi}` };
     }
   }
+}
+
+/** One row of the wide table of a drop-off proposal: the name of the row, then its cells, each in both languages. */
+export interface DropOffRow {
+  head: Pair;
+  cells: Pair[];
+}
+
+/**
+ * What the drop-off page shows for a check. `holder` is the id of the check that holds the proposal: the check
+ * itself, or, when its proposal only points at an earlier one (`sameAs`), that earlier check. Until the earlier
+ * check is passed as `first` nothing else is known, so only `holder` is returned. Once it is, `state` says which
+ * of the four screens it is, and `rows` are the two rows of the wide table.
+ *
+ * - 'waiting': open, nobody has decided it; Approve and Dismiss show.
+ * - 'decided': a person confirmed or dismissed it; the decision with Undo shows.
+ * - 'withdrawn': the unit was seen elsewhere (or another unit on the pad); `raisedAt` is when the proposal was
+ *   raised, `withdrawnAt` the time of the photo that withdrew it, `by` the id of that check. `later`, when passed,
+ *   says whether that photo shows the standing unit on a pad as planned (`standsAt` is that pad).
+ * - 'repeat': the page was asked for a check whose proposal points at the first; the first's proposal shows and
+ *   neither button does.
+ */
+export type DropOffView =
+  | { holder: string; state: 'unloaded' }
+  | {
+      holder: string;
+      state: 'waiting' | 'decided' | 'withdrawn' | 'repeat';
+      proposal: Proposal;
+      raisedAt: string;
+      withdrawnAt?: string;
+      by?: string;
+      standsAt?: string;
+      rows: [DropOffRow, DropOffRow];
+    };
+
+const both = (pair: Pair, vars: Record<string, string>, varsHi: Record<string, string> = vars): Pair => ({ en: fill(pair.en, vars), hi: fill(pair.hi, varsHi) });
+
+function dropOffRows(holder: Pick<UnitCheck, 'unit'>, proposal: Proposal): [DropOffRow, DropOffRow] {
+  const need = <T,>(value: T | undefined, what: string): T => {
+    if (value === undefined) throw new Error(`The drop-off proposal for delivery ${proposal.delivery} does not hold ${what}, so its table cannot be drawn.`);
+    return value;
+  };
+  const pad = need(proposal.pad, 'its pad');
+  const unit = need(proposal.standingUnit, 'the unit that stands on the pad');
+  const day = need(proposal.bookedDate, 'the booked day');
+  const delivery: Pair =
+    proposal.bookedUnit !== undefined
+      ? both(UNIT_WORDS.deliveryRow, { d: proposal.delivery, v: proposal.bookedUnit })
+      : { en: `${UNIT_WORDS.delivery.en} ${proposal.delivery}`, hi: `${UNIT_WORDS.delivery.hi} ${proposal.delivery}` };
+  const booked = both(UNIT_WORDS.padBooked, { p: pad, date: dayMonth(day, 'en') }, { p: pad, date: dayMonth(day, 'hi') });
+  // The planned pad of the standing unit is the unit's own record; a unit with none planned has no such cell.
+  const planned = holder.unit?.plannedPad;
+  const row2: Pair[] = [...(planned !== undefined ? [both(UNIT_WORDS.plannedPad, { p: planned })] : []), both(UNIT_WORDS.nowOnPad, { p: pad })];
+  return [
+    { head: delivery, cells: [booked] },
+    { head: both(UNIT_WORDS.unitRow, { u: unit }), cells: row2 },
+  ];
+}
+
+/**
+ * The drop-off page of a check, pure. Undefined when the check holds no drop-off proposal (the page is then 'not
+ * found'). `first` is the check a pointer names; `later` is the check that withdrew the proposal.
+ */
+export function dropOffView(check: UnitCheck, first?: UnitCheck, later?: UnitCheck): DropOffView | undefined {
+  const own = dropOff(check);
+  if (own === undefined) return undefined;
+  const repeat = own.sameAs !== undefined;
+  if (repeat && first === undefined) return { holder: own.sameAs as string, state: 'unloaded' };
+  const holder = repeat ? (first as UnitCheck) : check;
+  if (repeat && holder.id !== own.sameAs) throw new Error(`The drop-off proposal points at check ${own.sameAs}, not at ${holder.id}.`);
+  const proposal = dropOff(holder);
+  if (proposal === undefined) throw new Error(`Check ${holder.id} holds no drop-off proposal, though check ${check.id} points at it.`);
+  if (proposal.sameAs !== undefined) throw new Error(`Check ${holder.id} points at another check's drop-off proposal, so it is not the first.`);
+  const view = { holder: holder.id, proposal, raisedAt: holder.createdAt, rows: dropOffRows(holder, proposal) };
+  if (proposal.withdrawn) {
+    if (later !== undefined && later.id !== proposal.withdrawn.by) throw new Error(`The proposal was withdrawn by check ${proposal.withdrawn.by}, not by ${later.id}.`);
+    const standing = later?.outcome === 'right_unit_right_place' && later.unit?.tag === proposal.standingUnit && later.place.status === 'placed' ? later.place.pad?.id : undefined;
+    return { ...view, state: 'withdrawn', withdrawnAt: proposal.withdrawn.at, by: proposal.withdrawn.by, ...(standing !== undefined ? { standsAt: standing } : {}) };
+  }
+  if (repeat) return { ...view, state: 'repeat' };
+  return { ...view, state: proposal.decision ? 'decided' : 'waiting' };
 }

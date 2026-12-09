@@ -6,8 +6,10 @@ import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import type { Pair } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
+import { useQuery } from '../../lib/router';
 import { Answer, FailureState, LoadingState, NotFoundState, StatePage, usePageTitle } from '../kit';
 import { PlannedList, ScenePicture, UnitShell } from './parts';
+import { DropOffPage } from './DropOff';
 import { screenOf } from './state';
 import { UnitAnswer } from './UnitAnswer';
 import { CannotRead, NoOrder, NotAssessed, SideAnswer } from './UnitNoMatch';
@@ -20,14 +22,15 @@ const ASK_AGAIN_MS = 1000;
 /**
  * `/unit/:id`: one unit check. The place is shown as soon as it is known and the plate part when it arrives; while the
  * plate is being read the page asks again every second and shows the place only, never a provisional answer. When the
- * plate part is final it stops asking. The proposal under `?show=dropoff` (unit-21) and the wide room view (unit-22)
- * are mounted by their own tasks.
+ * plate part is final it stops asking. `?show=dropoff` is the proposal 'drop-off not free' of the check. The wide room
+ * view (unit-22) is mounted by its own task.
  */
 export function UnitCheck({ id }: { id: string }) {
   const [check, setCheck] = useState<UnitCheckRecord>();
   const [failure, setFailure] = useState<unknown>();
   const [turn, setTurn] = useState(0);
   const reading = check?.plate.status === 'reading';
+  const show = useQuery().get('show');
 
   // The first load, and a load again after a failure.
   useEffect(() => {
@@ -70,7 +73,7 @@ export function UnitCheck({ id }: { id: string }) {
       </StatePage>
     );
   }
-  return <UnitScreen check={check} onChange={setCheck} />;
+  return show === 'dropoff' ? <DropOffPage check={check} onChange={setCheck} /> : <UnitScreen check={check} onChange={setCheck} />;
 }
 
 /** The screen of one stored check: the page title is the outcome word, the body is the screen its state names. */
