@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import type { Place } from '../../../../shared/place/place';
 import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import { plannedAtPad } from '../../../../shared/records';
@@ -8,7 +10,13 @@ import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
+import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { CannotRead, NoOrder, NotAssessed } from './UnitNoMatch';
+import { CannotPlace } from './UnitPlace';
+import { UnitRoom } from './UnitRoom';
 import { answerProposal, canSend, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, quietItems, retakePath, screenOf } from './state';
+
+vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -78,6 +86,11 @@ describe('one screen per state', () => {
   it('the plate part being read gives no provisional outcome, whatever the outcome field holds', () => {
     const c = checkOf({ status: 'reading' }, placedAt('P-1', 3), 'P-1', { outcome: 'right_unit_right_place' });
     expect(screenOf(c)).toBe('reading');
+  });
+
+  it('a plate nobody assessed: a place that cannot be stated is the screen, else Not assessed', () => {
+    expect(screenOf(checkOf({ status: 'not_assessed', reason: 'no_model' }, noSheet))).toBe('cannotPlace');
+    expect(screenOf(checkOf({ status: 'not_assessed', reason: 'no_model' }, placedAt('P-1', 3), 'P-1'))).toBe('notAssessed');
   });
 
   it('a plate that was read with no answer is a fault of the record, not a screen', () => {
@@ -285,14 +298,14 @@ describe('the quiet line of the room view', () => {
     expect(quietItems({ ...read, costInr: 0.06 })).toEqual(['gemini-3.5-flash', '4 s', '₹0.06']);
     expect(quietItems(read)).toEqual(['gemini-3.5-flash', '4 s']);
     const pad = checkOf({ status: 'not_asked' }, placedAt('P-3', 3), 'P-3', { outcome: null, model: '', durationMs: 900 });
-    expect(quietItems(pad)).toEqual(['1 s']);
+    expect(quietItems(pad)).toEqual([]);
   });
 
-  it('no model is named when none was asked', () => {
+  it('no model called: no items, so no "0 s" and no line', () => {
     const none = checkOf({ status: 'not_assessed', reason: 'no_model' }, noSheet, undefined, { model: 'gemini-3.5-flash', durationMs: 100 });
-    expect(quietItems(none)).toEqual(['0 s']);
+    expect(quietItems(none)).toEqual([]);
     const budget = checkOf({ status: 'not_assessed', reason: 'budget_reached' }, noSheet, undefined, { durationMs: 100 });
-    expect(quietItems(budget)).toEqual(['0 s']);
+    expect(quietItems(budget)).toEqual([]);
     const timeout = checkOf({ status: 'not_assessed', reason: 'timeout' }, noSheet, undefined, { durationMs: 100 });
     expect(quietItems(timeout)).toEqual(['gemini-3.5-flash', '0 s']);
   });
@@ -332,5 +345,60 @@ describe('a message is offered only after a person confirmed, or for on no order
     expect(canSend(named([{ ...decide(notFree, 'confirmed'), withdrawn: { at: AT, by: 'u2' } }]), 'proposal')).toBe(false);
     expect(canSend(named([{ ...decide(notFree, 'confirmed'), sameAs: 'u0' }]), 'proposal')).toBe(false);
     expect(canSend(named([]), 'proposal')).toBe(false);
+  });
+});
+
+describe('what is planned at the pad is headed, and the place is stated first', () => {
+  const draw = (el: (props: { check: UnitCheck }) => unknown, check: UnitCheck, lang: UiLanguage = 'en') =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(el as never, { check }) }));
+  const noOrder = checkOf(REPLY_DEVICE, placedAt('P-1', 3), 'P-1');
+  const noModel = checkOf({ status: 'not_assessed', reason: 'no_model' }, placedAt('P-1', 3), 'P-1', { outcome: null, model: '' });
+
+  it('on no order, "Planned here" stands before the unit tag; in Hindi too; the nearest row is in Hindi', () => {
+    expect(noOrder.nearest.length).toBeGreaterThan(0);
+    const en = draw(NoOrder, noOrder);
+    expect(en).toContain('Planned here');
+    expect(en.indexOf('Planned here')).toBeLessThan(en.indexOf('CH-01', en.indexOf('Planned here')));
+    expect(en).toContain('PO 1045 line 2');
+    const hi = draw(NoOrder, noOrder, 'hi');
+    expect(hi).toContain('यहाँ का प्लान');
+    expect(hi.indexOf('यहाँ का प्लान')).toBeLessThan(hi.indexOf('CH-01', hi.indexOf('यहाँ का प्लान')));
+    expect(hi).toContain('PO 1045 लाइन 2');
+    expect(hi).not.toContain('PO 1045 line 2');
+  });
+
+  it('a plate that could not be read and a plate nobody assessed: "Planned here" stands before the planned unit', () => {
+    for (const el of [CannotRead, NotAssessed]) {
+      const check = el === CannotRead ? checkOf(REPLY_HIDDEN, placedAt('P-1', 3), 'P-1') : noModel;
+      const en = draw(el, check);
+      expect(en).toContain('Planned here');
+      expect(draw(el, check, 'hi')).toContain('यहाँ का प्लान');
+    }
+  });
+
+  it('the room view of a plate nobody assessed holds the heading and the planned unit', () => {
+    const en = draw(UnitRoom, noModel);
+    expect(en).toContain('Planned here');
+    expect(en.indexOf('Planned here')).toBeLessThan(en.indexOf('CH-01', en.indexOf('Planned here')));
+    expect(draw(UnitRoom, noModel, 'hi')).toContain('यहाँ का प्लान');
+  });
+
+  it('the room view of a no-model check has no quiet line, so no "0 s"', () => {
+    expect(draw(UnitRoom, noModel)).not.toContain('0 s');
+    expect(draw(UnitRoom, noModel)).not.toContain('class="quiet');
+    expect(draw(UnitRoom, checkOf(REPLY_CH01, placedAt('P-1', 3), 'P-1'))).toContain('class="quiet');
+  });
+
+  it('a no-model check between two pads: Cannot place with its reason, next step and retake, then the plate half', () => {
+    const between: Place = { status: 'cannot_place', reason: 'between_two_pads', sheet: 'floor-3', level: 3, pads: ['P-1', 'P-3'], margin: { m: 0.12, onSheetMm: 2.4, pose: 0.08, angle: 0.06, focal: 0.05, elevationDeg: 35, focalSource: 'exif', cornerNoisePx: 0.5 } };
+    const check = checkOf({ status: 'not_assessed', reason: 'no_model' }, between, undefined, { outcome: null, model: '', anchorId: 'F3' });
+    expect(screenOf(check)).toBe('cannotPlace');
+    const en = draw(CannotPlace, check);
+    expect(en).toContain('Cannot place');
+    expect(en).toContain('P-1');
+    expect(en).toContain('P-3');
+    expect(en).toContain('href="/units/plant-sample/F3"');
+    expect(en).toContain('Not assessed. No AI model is connected.');
+    expect(en.indexOf('Cannot place')).toBeLessThan(en.indexOf('Not assessed. No AI model is connected.'));
   });
 });

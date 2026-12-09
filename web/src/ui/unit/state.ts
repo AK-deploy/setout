@@ -12,14 +12,15 @@ import { rupees, seconds } from '../kit/format';
  */
 export type Screen = 'reading' | 'right' | 'elsewhere' | 'noOrder' | 'cannotRead' | 'cannotPlace' | 'notAssessed' | 'pad' | 'side';
 
-export function screenOf(check: Pick<UnitCheck, 'plate' | 'outcome'>): Screen {
+export function screenOf(check: Pick<UnitCheck, 'plate' | 'outcome' | 'place'>): Screen {
   switch (check.plate.status) {
     case 'reading':
       return 'reading';
     case 'not_asked':
       return 'pad';
     case 'not_assessed':
-      return 'notAssessed';
+      // A place that cannot be stated is said first, whether or not a model answered about the plate.
+      return check.place.status === 'cannot_place' ? 'cannotPlace' : 'notAssessed';
     case 'read':
     case 'cannot_read':
       break;
@@ -242,12 +243,13 @@ export function dropOffView(check: UnitCheck, first?: UnitCheck, later?: UnitChe
 }
 
 /**
- * The quiet line of the room view: only what was measured for this check. The model, when a model was asked (not for a
- * pad with no plate part, not when no model was connected, not when the budget was reached, which called nothing); the
- * seconds the check took; the rupees, when the record holds a cost.
+ * The quiet line of the room view: only what was measured for this check. Nothing when no model was called (a pad with
+ * no plate part, no model connected, the budget reached): the line is then not drawn, and no "0 s" is printed. Else the
+ * model; the seconds the check took; the rupees, when the record holds a cost.
  */
 export function quietItems(check: Pick<UnitCheck, 'plate' | 'model' | 'durationMs' | 'costInr'>): string[] {
   const { status, reason } = check.plate;
-  const asked = status === 'read' || status === 'cannot_read' || (status === 'not_assessed' && reason !== 'no_model' && reason !== 'budget_reached');
+  if (status === 'not_asked' || (status === 'not_assessed' && (reason === 'no_model' || reason === 'budget_reached'))) return [];
+  const asked = status === 'read' || status === 'cannot_read' || status === 'not_assessed';
   return [...(asked && check.model !== '' ? [check.model] : []), seconds(check.durationMs), ...(check.costInr !== undefined ? [rupees(check.costInr)] : [])];
 }

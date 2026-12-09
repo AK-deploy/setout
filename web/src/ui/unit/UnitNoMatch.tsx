@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import type { UnitCheck } from '../../../../shared/unit/types';
-import { UNIT_WORDS, sideAnswer, unitSentences } from '../../../../shared/unit/words';
+import { UNIT_WORDS, idHi, sideAnswer, unitSentences } from '../../../../shared/unit/words';
 import { WORDS, fill, type Pair } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Answer, Button, FootBand } from '../kit';
@@ -21,7 +21,12 @@ function PlaceStated({ check }: { check: UnitCheck }) {
   return (
     <>
       {s.placeLine ? <p className="un-b">{w(s.placeLine)}</p> : null}
-      {s.plannedList.length > 0 ? <PlannedList check={check} /> : null}
+      {s.plannedList.length > 0 ? (
+        <>
+          <p className="un-q un-b">{w(UNIT_WORDS.plannedHere)}</p>
+          <PlannedList check={check} />
+        </>
+      ) : null}
     </>
   );
 }
@@ -88,7 +93,7 @@ export function CannotRead({ check }: { check: UnitCheck }) {
  * until the person sends it.
  */
 export function NoOrder({ check }: { check: UnitCheck }) {
-  const { w } = useT();
+  const { lang, w } = useT();
   const s = unitSentences(check);
   const outcome = required(s.outcome, 'an outcome');
   const model = check.plate.model?.text;
@@ -139,7 +144,7 @@ export function NoOrder({ check }: { check: UnitCheck }) {
               </colgroup>
               <tbody>
                 {near.map((row) => (
-                  <NearRows key={row.id} id={row.id} text={row.text} diffAt={row.diffAt} why={w(row.why)} />
+                  <NearRows key={row.id} id={lang === 'hi' ? idHi(row.id) : row.id} text={row.text} diffAt={row.diffAt} why={w(row.why)} />
                 ))}
               </tbody>
             </table>

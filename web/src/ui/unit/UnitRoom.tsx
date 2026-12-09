@@ -3,7 +3,7 @@ import { recordWords } from '../../../../shared/records';
 import { TWO_PHOTO_PLACE } from '../../../../shared/place/carry';
 import { placeWords } from '../../../../shared/place/words';
 import type { UnitCheck } from '../../../../shared/unit/types';
-import { UNIT_WORDS, sideAnswer, unitSentences } from '../../../../shared/unit/words';
+import { UNIT_WORDS, idHi, sideAnswer, unitSentences } from '../../../../shared/unit/words';
 import { fill, plain, type Pair } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Header, QuietLine, WidePage } from '../kit';
@@ -91,7 +91,7 @@ function unitRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
 }
 
 /** The plate was read and no order line holds it: the model and serial as read, then the nearest lines with the one character that differs. */
-function noOrderRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
+function noOrderRoom(check: UnitCheck, w: (pair: Pair) => string, lang: 'en' | 'hi'): Room {
   const s = unitSentences(check);
   const outcome = required(s.outcome, 'an outcome');
   const model = check.plate.model?.text;
@@ -132,7 +132,7 @@ function noOrderRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
                 {near.map((row) => (
                   <Fragment key={row.id}>
                     <tr>
-                      <th scope="row">{row.id}</th>
+                      <th scope="row">{lang === 'hi' ? idHi(row.id) : row.id}</th>
                       <td>
                         <Chars text={row.text} diffAt={row.diffAt} />
                       </td>
@@ -208,7 +208,24 @@ function cannotPlaceRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
   };
 }
 
-/** The model did not answer, or there is none: the word and its reason, and the place, which needs no model. */
+/** What is planned at the pad, under its heading, so it is not read as the object in the photo. */
+function plannedRows(check: UnitCheck, w: (pair: Pair) => string): ReactNode {
+  return (
+    <>
+      <p className="un-q un-b">{w(UNIT_WORDS.plannedHere)}</p>
+      <Rows>
+        {unitSentences(check).plannedList.map((row) => (
+          <tr key={row.key}>
+            <th scope="row">{w(row.label)}</th>
+            <td>{w(row.value)}</td>
+          </tr>
+        ))}
+      </Rows>
+    </>
+  );
+}
+
+/** The model did not answer, or there is none: the word and its reason, the place, which needs no model, and what is planned at the pad. */
 function notAssessedRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
   const s = unitSentences(check);
   const said = required(s.notAssessed, 'the not-assessed sentences');
@@ -217,6 +234,7 @@ function notAssessedRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
     head: w(said.lead),
     title: w(said.lead),
     ...(said.why ? { place: said.why.englishOnly ? <span lang="en">{w(said.why)}</span> : w(said.why) } : {}),
+    ...(s.plannedList.length > 0 ? { rows: plannedRows(check, w) } : {}),
     prop: s.placeLine ? [<span key="place">{w(s.placeLine)}</span>] : [],
   };
 }
@@ -279,7 +297,7 @@ function padRoom(check: UnitCheck, w: (pair: Pair) => string): Room {
   };
 }
 
-function roomOf(check: UnitCheck, w: (pair: Pair) => string): Room {
+function roomOf(check: UnitCheck, w: (pair: Pair) => string, lang: 'en' | 'hi'): Room {
   switch (screenOf(check)) {
     case 'reading':
       throw new Error('The plate of the unit check is still being read, so it has no room view yet.');
@@ -287,7 +305,7 @@ function roomOf(check: UnitCheck, w: (pair: Pair) => string): Room {
     case 'elsewhere':
       return unitRoom(check, w);
     case 'noOrder':
-      return noOrderRoom(check, w);
+      return noOrderRoom(check, w, lang);
     case 'cannotRead':
       return cannotReadRoom(check, w);
     case 'cannotPlace':
@@ -308,7 +326,8 @@ function roomOf(check: UnitCheck, w: (pair: Pair) => string): Room {
  */
 export function UnitRoom({ check }: { check: UnitCheck }) {
   const { lang, w } = useT();
-  const room = roomOf(check, w);
+  const room = roomOf(check, w, lang);
+  const quiet = quietItems(check);
   const where = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
   const alt = w(room.pic === 'plate' ? UNIT_WORDS.plate : UNIT_WORDS.unitCheck);
   const pic = room.pic === 'plate' ? <PlateCrop check={check} alt={alt} /> : <ScenePicture check={check} maxH={360} alt={alt} />;
@@ -325,7 +344,7 @@ export function UnitRoom({ check }: { check: UnitCheck }) {
           {room.prop}
         </p>
       ) : null}
-      <QuietLine className="un-quiet" items={quietItems(check)} />
+      {quiet.length > 0 ? <QuietLine className="un-quiet" items={quiet} /> : null}
     </WidePage>
   );
 }
