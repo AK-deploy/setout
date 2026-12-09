@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Store the model key in Secret Manager, once. The key is typed or pasted at the prompt and is
-# not shown, not written to a file and not kept in the shell history.
+# Store the model key in Secret Manager, once. The key is typed or pasted at the prompt, or
+# piped in, and is not shown, not written to a file and not kept in the shell history.
 #
 #   PROJECT_ID=my-project ./infra/secret.sh anthropic
 #   PROJECT_ID=my-project ./infra/secret.sh gemini
+#   pbpaste | PROJECT_ID=my-project ./infra/secret.sh anthropic     # from the clipboard on a Mac
 #
 # Afterwards deploy with MODEL_PROVIDER set to the same name (infra/deploy.sh), or set the
 # repository variables MODEL_PROVIDER and MODEL_SPEND_CAP_USD and push.
@@ -17,8 +18,14 @@ case "${1:-}" in
   *) echo "Say which key: anthropic or gemini" >&2; exit 1 ;;
 esac
 
-read -r -s -p "Paste the $1 key and press Enter: " key
-echo
+# From the keyboard, or piped in (for example from the clipboard: pbpaste | ./infra/secret.sh anthropic).
+if [ -t 0 ]; then
+  read -r -s -p "Paste the $1 key and press Enter: " key
+  echo
+else
+  read -r key || true
+fi
+key="${key//[[:space:]]/}"
 [ -n "$key" ] || { echo "No key was given. Nothing was stored." >&2; exit 1; }
 
 gcloud services enable secretmanager.googleapis.com
