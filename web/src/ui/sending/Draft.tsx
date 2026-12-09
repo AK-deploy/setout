@@ -107,6 +107,7 @@ export function SendFoot(props: { text: string; onOpened?: () => void }) {
   return (
     <FootBand
       className="sd-foot"
+      after={w(WORDS.nothingSent)}
       main={
         <Button href={whatsappLink(text)} target="_blank" onClick={onOpened}>
           {w(WORDS.sendWhatsApp)}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CheckRun } from '../../../../shared/api';
-import type { Finding } from '../../../../shared/findings';
+import { isDeviation, type Finding } from '../../../../shared/findings';
 import { wordedLanguage } from '../../../../shared/languages';
 import { issueMessage } from '../../../../shared/messages';
 import { api } from '../../lib/api';
@@ -46,7 +46,10 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
   const { run, n, place, initial } = props;
   const { t } = useT();
   const finding = run.findings.find((f) => f.n === n);
-  const dismissed = finding?.decision?.verdict === 'dismissed';
+  // A finding has no issue when it was dismissed, when the element was not assessed, or when it is a pass (neither a deviation nor "cannot judge").
+  const noIssue =
+    finding !== undefined &&
+    (finding.decision?.verdict === 'dismissed' || finding.status === 'not_assessed' || (!isDeviation(finding.status) && finding.status !== 'cannot_judge'));
 
   // A draft already in hand is for a language: the select starts there, so the page never shows a message for a language it does not name.
   const [language, setLanguage] = useState<string>(() => initial?.language ?? recall<string>('crewLanguage') ?? 'en');
@@ -61,7 +64,7 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
 
   const replyLanguage = reply?.language;
   useEffect(() => {
-    if (!finding || dismissed) return;
+    if (!finding || noIssue) return;
     // The person's text is kept: nothing is drafted over it.
     if (draft.edited || draft.editing) return;
     if (replyLanguage === language) return;
@@ -80,10 +83,10 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
     };
   }, [run.id, n, language, draft.edited, draft.editing, attempt]);
 
-  // A false alarm has no issue.
+  // A finding with no issue goes to the finding.
   useEffect(() => {
-    if (dismissed) navigate(sendingLinks.finding(run.id, n), true);
-  }, [dismissed, run.id, n]);
+    if (noIssue) navigate(sendingLinks.finding(run.id, n), true);
+  }, [noIssue, run.id, n]);
 
   if (!finding) {
     return (
@@ -92,7 +95,7 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
       </StatePage>
     );
   }
-  if (dismissed) return null;
+  if (noIssue) return null;
 
   const title = t('Issue for the crew', 'क्रू के लिए इश्यू');
   const ready = reply !== undefined && failure === undefined && (reply.language === language || draft.edited);

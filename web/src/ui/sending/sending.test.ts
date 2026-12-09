@@ -5,6 +5,7 @@ import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import { MESSAGE_WORDS, issueMessage, limitsLine, messageDate, simulatedLine } from '../../../../shared/messages';
 import { WORDS } from '../../../../shared/words';
+import { api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { SEVERITY_SENTENCE, STATUS_HI } from '../status-words';
 import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy } from './Draft';
@@ -197,6 +198,13 @@ describe('send and copy', () => {
     expect(markup).not.toContain('Sent');
     expect(markup).not.toContain('Copied');
   });
+  it('says when anything is sent, after the two buttons', () => {
+    const markup = render(h(SendFoot, { text: 'a b' }));
+    expect(markup).toContain('<p class="foot-after">Nothing is sent until you send it.</p>');
+    expect(markup.indexOf('foot-after')).toBeGreaterThan(markup.indexOf('>Send on WhatsApp<'));
+    expect(markup.indexOf('foot-after')).toBeGreaterThan(markup.indexOf('>Copy<'));
+    expect(render(h(SendFoot, { text: 'a b' }), 'hi')).toContain('<p class="foot-after">आपके भेजने तक कुछ नहीं जाता।</p>');
+  });
 });
 
 const F19: Finding = {
@@ -375,6 +383,25 @@ describe('an unknown finding', () => {
     const markup = render(h(IssuePage, { run: RUN, n: 7, initial: REPLY }));
     expect(markup).toContain('Page not found');
     expect(markup).not.toContain('class="msg');
+  });
+});
+
+describe('an element with no issue has no issue page', () => {
+  const draftIssue = vi.spyOn(api, 'draftIssue');
+  const without = (status: Finding['status']) => ({ ...RUN, findings: [{ ...F19, status, decision: undefined }, F68] }) as CheckRun;
+  it('asks for no draft and renders nothing for a pass', () => {
+    draftIssue.mockClear();
+    expect(render(h(IssuePage, { run: without('as_designed'), n: 19, initial: REPLY }))).toBe('');
+    expect(render(h(IssuePage, { run: without('as_designed'), n: 19 }))).toBe('');
+    expect(draftIssue).not.toHaveBeenCalled();
+  });
+  it('asks for no draft and renders nothing for an element that was not assessed', () => {
+    draftIssue.mockClear();
+    expect(render(h(IssuePage, { run: without('not_assessed'), n: 19, initial: REPLY }))).toBe('');
+    expect(draftIssue).not.toHaveBeenCalled();
+  });
+  it('still shows the page of a missing element', () => {
+    expect(render(h(IssuePage, { run: without('missing'), n: 19, initial: REPLY }))).toContain('class="msg msg--field"');
   });
 });
 
