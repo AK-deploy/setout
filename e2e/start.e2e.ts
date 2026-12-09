@@ -360,7 +360,7 @@ for (const lang of LANGS) {
   });
 }
 
-test('an answer the server did give is shown in its own words, not as a server that cannot be reached', async ({ page }) => {
+test('an answer the server did give is sent in its own words', async ({ page }) => {
   const session = await useSession(page);
 
   // The server's sentences, as they are sent.
@@ -380,8 +380,13 @@ test('an answer the server did give is shown in its own words, not as a server t
   expect(noProject.status).toBe(404);
   expect(noProject.body.error).toBe('no_project');
   expect(noProject.body.message).toBe(said(P.serverNoProject, 'en'));
+});
 
-  for (const lang of LANGS) {
+// One test for each language, each on a page of its own: `chooseLang` writes the language only where none is stored yet, so a
+// second language chosen on the same page would never be shown.
+for (const lang of LANGS) {
+  test(`an answer the server did give is shown in its own words, not as a server that cannot be reached (${lang})`, async ({ page }) => {
+    await useSession(page);
     await chooseLang(page, lang);
 
     // A check this browser does not own: the screen turns the 404 into its own "Page not found" and says why.
@@ -415,8 +420,8 @@ test('an answer the server did give is shown in its own words, not as a server t
     await expect(page.locator(SEL.stateWhat)).toHaveText(said(P.noSheet, lang, { id: 'P9' }));
     await expect(act(page.locator(SEL.state), P.seeSheets, lang)).toHaveAttribute('href', '/sheets/shanti-a');
     await expect(page.getByText(said(P.serverWhat, lang), { exact: true })).toHaveCount(0);
-  }
-});
+  });
+}
 
 for (const lang of LANGS) {
   test(`a bad address ends on Page not found (${lang})`, async ({ page }) => {
