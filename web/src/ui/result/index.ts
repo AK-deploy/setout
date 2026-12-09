@@ -17,3 +17,6 @@ export { CheckResult } from './CheckResult';
 export { ChecksPhone } from './ChecksPhone';
 export { AgentAccess } from './AgentAccess';
 export { listFacts, useProjectsOf } from './projects';
+export { RecordWide } from './RecordWide';
+export { recordJson, recordRows, sourcesOf } from './record';
+export type { RecordRow, RecordSources } from './record';

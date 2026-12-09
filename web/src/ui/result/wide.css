@@ -72,3 +72,12 @@
 .wx-two .q { order: 3; flex: 0 0 100%; }          /* what happens next stands under both */
 .wide .wx-two .btn2 { min-width: 128px; }
 .wx-decided { display: flex; align-items: center; gap: 16px; font-weight: 600; }
+
+/* record: the sources beside the JSON a tool returns, which is plain text under its caption with no frame */
+.wx-rec { padding: 0 var(--side); }
+.wide .wx-rec summary { min-height: 34px; }
+.wx-rec dl { row-gap: 2px; padding-bottom: 0; }
+.wx-rec .rec-line { display: block; }
+.wx-json { flex: 1; min-height: 0; padding: 6px 24px 0; overflow: auto; }
+.wx-json h2 { font-size: 17px; font-weight: 600; line-height: 1.4; margin-bottom: 2px; }
+.wide .wx-json pre { margin: 0; font: inherit; font-size: 16px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; column-count: 2; column-gap: 24px; }

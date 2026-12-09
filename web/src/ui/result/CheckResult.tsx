@@ -7,8 +7,9 @@ import { useProject } from '../../lib/project';
 import { NotFoundState, Notice, StatePage, useFrame } from '../kit';
 import { FindingPhone } from './FindingPhone';
 import { OpenFinding } from './OpenFinding';
+import { RecordWide } from './RecordWide';
 import type { JustMade } from './just-made';
-import { resultOf, type ResultView } from './model';
+import { recordPath, resultOf, type ResultView } from './model';
 import { ResultPhone } from './ResultPhone';
 import { ResultWide } from './ResultWide';
 
@@ -56,6 +57,9 @@ export function CheckResult(props: { run: CheckRun; onRun: (run: CheckRun) => vo
       </StatePage>
     );
   }
+  if (frame === 'wide' && q.get('view') === 'record') {
+    return <RecordWide run={run} finding={finding} view={view} base={base} {...(project ? { project } : {})} {...(notice ? { notice } : {})} />;
+  }
   if (frame === 'wide') return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={finding} onRun={onRun} />;
   return <FindingPhone run={run} finding={finding} project={project} view={view} base={base} onRun={onRun} notice={notice} />;
 }
@@ -75,7 +79,7 @@ function Wide(props: {
   const projectProp = project ? { project } : {};
   return (
     <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})}>
-      {open ? <OpenFinding run={run} finding={open} view={view} base={base} onRun={onRun} {...projectProp} /> : null}
+      {open ? <OpenFinding run={run} finding={open} view={view} base={base} onRun={onRun} recordTo={recordPath(base, open.n)} {...projectProp} /> : null}
     </ResultWide>
   );
 }
