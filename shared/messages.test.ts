@@ -519,7 +519,7 @@ describe('the message of a proposal', () => {
       expect(text).not.toMatch(/\bsent\b/i);
       expect(text).not.toMatch(/approved/i);
     }
-    const decided: Proposal = { ...notFree, decision: { verdict: 'confirmed', at: new Date(2026, 11, 12, 15, 52).toISOString() } };
+    const decided: Proposal = { ...notFree, decision: { verdict: 'confirmed', at: '2026-12-12T10:22:00.000Z' } };
     const lines = proposalMessage({ ...g01, proposals: [decided] }, decided).split('\n');
     expect(lines).toContain('Approved by a person, 3:52 pm. No record has been changed.');
     expect(lines).not.toContain('Waiting for a person. No record has been changed.');

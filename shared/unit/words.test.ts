@@ -8,7 +8,7 @@ import { decideUnit } from './compare.js';
 import { readPlate } from './plate.js';
 import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY_HIDDEN, REPLY_SIZE } from './replies.js';
 import type { PlatePart, Proposal, UnitCheck } from './types.js';
-import { CANNOT_READ, HIDDEN, UNIT_BASIS, UNIT_WORDS, basisOf, clock, ordinal, sideAnswer, tableNotice, unitSentences } from './words.js';
+import { CANNOT_READ, HIDDEN, UNIT_BASIS, UNIT_WORDS, basisOf, clock, idHi, ordinal, sideAnswer, tableNotice, unitSentences } from './words.js';
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -68,8 +68,17 @@ describe('ordinals and the clock', () => {
   });
 
   it('the local time of a stamp, in the form of the reference screens', () => {
-    expect(clock(new Date(2026, 11, 12, 15, 52).toISOString())).toBe('3:52 pm');
-    expect(clock(new Date(2026, 11, 12, 9, 5).toISOString())).toBe('9:05 am');
+    expect(clock('2026-12-12T10:22:00.000Z')).toBe('3:52 pm');
+    expect(clock('2026-12-12T03:35:00.000Z')).toBe('9:05 am');
+  });
+
+  it('is Indian time whatever zone the machine is in', () => {
+    expect(clock('2026-12-09T00:47:00.000Z')).toBe('6:17 am');
+  });
+
+  it('the Hindi form of an order-line id', () => {
+    expect(idHi('PO 1045 line 2')).toBe('PO 1045 लाइन 2');
+    expect(idHi('PO 1045')).toBe('PO 1045');
   });
 });
 
@@ -136,8 +145,8 @@ describe('drop-off not free', () => {
   });
 
   it('a withdrawn proposal says when, and that it was not sent', () => {
-    const at = new Date(2026, 11, 12, 15, 52).toISOString();
-    const sent = new Date(2026, 11, 12, 15, 30).toISOString();
+    const at = '2026-12-12T10:22:00.000Z';
+    const sent = '2026-12-12T10:00:00.000Z';
     const withdrawn: Proposal = { ...proposal, withdrawn: { at, by: 'u2' } };
     const s = unitSentences({ ...check, createdAt: sent, proposals: [withdrawn] });
     expect(s.proposals[0]?.withdrawn).toBe(true);
@@ -146,7 +155,7 @@ describe('drop-off not free', () => {
   });
 
   it('what the later check withdrew', () => {
-    const at = new Date(2026, 11, 12, 15, 52).toISOString();
+    const at = '2026-12-12T10:22:00.000Z';
     const s = unitSentences({ ...check, proposals: [], withdrew: [{ check: 'u0', pad: 'P-1', at }] });
     expect(s.withdrew.map((w) => w.en)).toEqual(['Withdrawn 3:52 pm: pad P-1 is free again.']);
   });

@@ -93,9 +93,9 @@ export function proposalsFor(check: ProposalCheck, records: BuyerRecords, _equip
 
 /**
  * The earlier "drop-off not free" proposals this check withdraws: the unit it names is seen placed
- * anywhere but that pad (another pad, or in the room on no pad), or another unit is seen on that
- * pad. A check that cannot place, cannot read, or only asked about a pad withdraws nothing, and
- * time passing withdraws nothing.
+ * anywhere but that pad (another pad, or in the room on no pad). Another unit seen on that pad
+ * withdraws nothing: the pad is taken. A check that cannot place, cannot read, or only asked about
+ * a pad withdraws nothing, and time passing withdraws nothing.
  */
 export function withdrawals(check: ProposalCheck, earlier: readonly EarlierCheck[]): Withdrawal[] {
   const { place, unit } = check;
@@ -106,8 +106,7 @@ export function withdrawals(check: ProposalCheck, earlier: readonly EarlierCheck
     const open = e.proposals.find((p) => p.kind === NOT_FREE && p.sameAs === undefined && p.withdrawn === undefined);
     if (open?.pad === undefined) continue;
     const elsewhere = unit.tag === open.standingUnit && seenAt !== open.pad;
-    const another = seenAt === open.pad && unit.tag !== open.standingUnit;
-    if (elsewhere || another) out.push({ check: e.id, pad: open.pad, at: check.createdAt });
+    if (elsewhere) out.push({ check: e.id, pad: open.pad, at: check.createdAt });
   }
   return out;
 }

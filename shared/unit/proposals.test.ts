@@ -145,10 +145,11 @@ describe('withdrawals', () => {
     expect(withdrawals(checkOf(REPLY_G01, inTheRoom, { id: 'room' }), [first])).toHaveLength(1);
   });
 
-  it('another unit seen on that pad withdraws it', () => {
+  it('another unit seen on that pad withdraws nothing: the pad is taken, the proposal stays open', () => {
     const first = g01OnP1();
     const later = checkOf(REPLY_CH01, placedAt('P-1', 3), { id: 'later' });
-    expect(withdrawals(later, [first])).toEqual([{ check: 'first', pad: 'P-1', at: later.createdAt }]);
+    expect(withdrawals(later, [first])).toEqual([]);
+    expect(openProposals(first).some((p) => p.kind === 'drop_off_not_free')).toBe(true);
   });
 
   it('a check that cannot place, cannot read or only asked about a pad withdraws nothing', () => {

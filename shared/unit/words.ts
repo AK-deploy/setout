@@ -35,7 +35,7 @@ export function ordinal(n: number, lang: Lang): string {
   return `${n}${suffix}`;
 }
 
-const CLOCK = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+const CLOCK = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** The local time of a stamp, '3:52 pm', the same string in both languages. Throws for a stamp that is not a time. */
 export function clock(iso: string): string {
@@ -216,7 +216,7 @@ export interface UnitSentences {
 }
 
 /** The notice of the sample's order line, 'PO 1045 line 3' in Hindi: 'PO 1045 लाइन 3'. */
-const idHi = (id: string): string => id.replace(/ line (\d+)$/, ' लाइन $1');
+export const idHi = (id: string): string => id.replace(/ line (\d+)$/, ' लाइन $1');
 
 function required<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`The unit check does not hold ${what}, so its sentence cannot be written.`);
