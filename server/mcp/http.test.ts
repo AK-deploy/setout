@@ -138,6 +138,26 @@ describe('MCP over HTTP at /mcp', () => {
     expect(elsewhere.json().result.isError).toBeUndefined();
   });
 
+  it('takes a photograph of ordinary size, and answers a body that is too large in JSON-RPC', async () => {
+    const app = await build();
+    const headers = { accept: 'application/json, text/event-stream', 'content-type': 'application/json' };
+    const big = { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'read_drawing', arguments: { file_base64: Buffer.alloc(300 * 1024, 7).toString('base64') } } };
+    const body = JSON.stringify(big);
+    expect(body.length).toBeGreaterThan(400 * 1024);
+    const answered = await app.inject({ method: 'POST', url: '/mcp', payload: body, headers });
+    expect(answered.statusCode).toBe(200);
+    expect(answered.json()).toMatchObject({ jsonrpc: '2.0', id: 11 });
+    expect(answered.body).not.toMatch(/Request body is too large/);
+
+    const huge = await app.inject({ method: 'POST', url: '/mcp', payload: Buffer.alloc(25 * 1024 * 1024, 0x20), headers });
+    expect(huge.statusCode).toBe(413);
+    expect(huge.json()).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'The request is larger than 24 MB.' } });
+
+    // Every other route keeps its 256 KB.
+    const draft = await app.inject({ method: 'POST', url: '/api/issues/draft', payload: JSON.stringify({ pad: 'x'.repeat(300 * 1024) }), headers: { 'content-type': 'application/json' } });
+    expect(draft.statusCode).toBe(413);
+  });
+
   it('is not swallowed by the API’s 404 or by the web app’s fallback page', async () => {
     const webDir = await mkdtemp(path.join(os.tmpdir(), 'pramaan-web-'));
     closers.push(() => rm(webDir, { recursive: true, force: true }));

@@ -1,12 +1,23 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { HourlyLimiter } from '../limits.js';
 import { type McpDeps, buildMcpServer } from './tools.js';
 
 export const MCP_PATH = '/mcp';
 
+/** A 16 MB photo is about 22 MB as base64, so the tool route takes more than the 256 KB of every other route. */
+const MCP_BODY_LIMIT = 24 * 1024 * 1024;
+
 function rpcError(reply: FastifyReply, status: number, message: string) {
   return reply.status(status).send({ jsonrpc: '2.0', error: { code: -32000, message }, id: null });
+}
+
+/** A body over the limit gets a JSON-RPC answer; any other error goes to the app's own handler. */
+function tooLargeAsRpc(error: FastifyError, _req: FastifyRequest, reply: FastifyReply) {
+  if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return reply.status(413).send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'The request is larger than 24 MB.' } });
+  }
+  return reply.send(error);
 }
 
 /**
@@ -18,7 +29,7 @@ export async function mcpHttp(app: FastifyInstance, deps: McpDeps): Promise<void
   // The same allowance per network that the HTTP API gives its own drafts and questions.
   const textLimiter = new HourlyLimiter(deps.config.checksPerIpPerHour * 4);
 
-  app.post(MCP_PATH, async (req: FastifyRequest, reply: FastifyReply) => {
+  app.post(MCP_PATH, { bodyLimit: MCP_BODY_LIMIT, errorHandler: tooLargeAsRpc }, async (req: FastifyRequest, reply: FastifyReply) => {
     // A browser page on another site has no business here. Clients that are not browsers send no Origin.
     const origin = req.headers.origin;
     if (origin !== undefined && !sameHost(origin, req.host)) return rpcError(reply, 403, 'Requests from another origin are not allowed.');
