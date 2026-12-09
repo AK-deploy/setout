@@ -57,6 +57,8 @@ async function putCase(dir: string, id: string, body: unknown, pictures: 'still'
 }
 
 interface Script {
+  /** The commit the server says it runs; absent for a server that does not say. */
+  commit?: string;
   health?: Awaited<ReturnType<Asker['health']>>;
   place?: Can;
   plate?: Can;
@@ -75,7 +77,7 @@ function fakeAsker(script: Script = {}): Asker & { asked: string[]; healthCalls:
     healthCalls: 0,
     async health() {
       self.healthCalls += 1;
-      return script.health ?? LIVE;
+      return script.health ?? (script.commit === undefined ? LIVE : { ...LIVE, commit: script.commit });
     },
     async canAskPlace(): Promise<Can> {
       return script.place ?? { can: true };
@@ -89,6 +91,11 @@ function fakeAsker(script: Script = {}): Asker & { asked: string[]; healthCalls:
     async close() {},
   };
   return self;
+}
+
+/** The commit a tag names, as the server of a tagged build would say it. */
+async function tagCommit(tag: string): Promise<string> {
+  return (await git('rev-parse', `${tag}^{commit}`)).trim();
 }
 
 const NOW = new Date('2026-12-11T09:00:00.000Z');
@@ -167,7 +174,8 @@ describe('the runner before the first case', () => {
     const sealed = (over: Partial<RunOptions> = {}) => options({ build: 'final', half: 'sealed', ...over });
 
     expect(await sealedGuard(sealed())).toEqual([]);
-    expect((await prepareRun(sealed(), deps())).todo.map((c) => c.id)).toEqual(['S2-002', 'S2-003']);
+    const served = fakeAsker({ commit: await tagCommit('final') });
+    expect((await prepareRun(sealed(), deps(served))).todo.map((c) => c.id)).toEqual(['S2-002', 'S2-003']);
 
     expect(await sealedGuard(sealed({ build: 'working' }))).toContain('A sealed case is run only on a tagged build: round1, r2-start or final.');
     expect(await sealedGuard(sealed({ label: 'claude' }))).toContain('A labelled run is for the open half.');
@@ -271,11 +279,11 @@ describe('the runner before the first case', () => {
 
     // Another commit of a tag.
     await git('tag', 'round1');
-    await prepareRun(options({ build: 'round1', set: 'S2' }), deps()).catch(() => undefined);
+    await prepareRun(options({ build: 'round1', set: 'S2' }), deps(fakeAsker({ commit: await tagCommit('round1') })));
     await put('eval/cases/open/S2-001.json', S2('S2-001'));
     await commit('later');
     await git('tag', '-f', 'round1');
-    await expect(prepareRun(options({ build: 'round1' }), deps())).rejects.toThrow(
+    await expect(prepareRun(options({ build: 'round1' }), deps(fakeAsker({ commit: await tagCommit('round1') })))).rejects.toThrow(
       'This result file was begun on another commit of round1.',
     );
   });
@@ -290,10 +298,43 @@ describe('the runner before the first case', () => {
     );
   });
 
+  it('refuses a tagged build when the server is not that commit, and writes nothing', async () => {
+    await sealedRepo();
+    const tag = await tagCommit('final');
+    const sealed = options({ build: 'final', half: 'sealed' });
+
+    // Another commit.
+    const other = fakeAsker({ commit: 'a'.repeat(40) });
+    const wrong = await prepareRun(sealed, deps(other)).catch((e: unknown) => e);
+    expect(wrong).toBeInstanceOf(RunRefused);
+    expect((wrong as RunRefused).reasons).toEqual([`The server at http://localhost:1 runs aaaaaaa, not final (${tag.slice(0, 7)}).`]);
+
+    // A server that does not say.
+    const silent = await prepareRun(sealed, deps(fakeAsker())).catch((e: unknown) => e);
+    expect(silent).toBeInstanceOf(RunRefused);
+    expect((silent as RunRefused).reasons).toEqual(['The server at http://localhost:1 does not say which commit it runs. Start it with scripts/serve-build.sh final.']);
+    const nulled = await prepareRun(sealed, deps(fakeAsker({ health: { ...LIVE, commit: null } as never }))).catch((e: unknown) => e);
+    expect((nulled as RunRefused).reasons[0]).toContain('does not say which commit it runs');
+
+    expect(await names('eval/results')).toEqual([]);
+
+    // The same commit runs, and the stored session keeps only the fields of a result file.
+    const prepared = await prepareRun(sealed, deps(fakeAsker({ commit: tag })));
+    expect(prepared.todo.map((c) => c.id)).toEqual(['S2-002', 'S2-003']);
+    expect((await loadResult(prepared.path))?.sessions[0]?.health).toEqual(LIVE);
+  });
+
+  it('does not check the commit of the working build', async () => {
+    await putCase('eval/cases/open', 'S2-001', S2('S2-001'));
+    const prepared = await prepareRun(options({ build: 'working' }), deps(fakeAsker({ commit: 'b'.repeat(40) })));
+    expect(prepared.todo.map((c) => c.id)).toEqual(['S2-001']);
+    expect((await prepareRun(options({ build: 'working' }), deps(fakeAsker()))).todo.map((c) => c.id)).toEqual(['S2-001']);
+  });
+
   it('leaves out a case that was seen early', async () => {
     await sealedRepo();
     await put('eval/seen-early.json', [{ id: 'S2-003', reason: 'It was shown in a demo.' }]);
-    const prepared = await prepareRun(options({ build: 'final', half: 'sealed' }), deps());
+    const prepared = await prepareRun(options({ build: 'final', half: 'sealed' }), deps(fakeAsker({ commit: await tagCommit('final') })));
     expect(prepared.file.planned).toEqual(['S2-002', 'S2-003']);
     expect(prepared.file.excluded).toEqual([{ id: 'S2-003', reason: 'It was shown in a demo.' }]);
     expect(prepared.todo.map((c) => c.id)).toEqual(['S2-002']);

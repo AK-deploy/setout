@@ -152,6 +152,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/health', async (): Promise<Health> => ({
     ok: true,
     version: config.appVersion,
+    commit: config.appCommit ?? null,
     mode: provider.mode,
     model: provider.model,
     store: store.kind,

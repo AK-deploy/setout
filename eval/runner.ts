@@ -126,6 +126,16 @@ export async function prepareRun(options: RunOptions, deps: RunDeps): Promise<Pr
   // Step 2, the server and its model.
   const health = await deps.asker.health();
   if ('kind' in health) throw new RunRefused([health.message]);
+  // A tagged build is asked only of a server that runs that tag's commit: a sealed half is run cleanly once.
+  if (options.build !== 'working') {
+    const served = 'commit' in health && typeof health.commit === 'string' ? health.commit : null;
+    if (served === null) {
+      throw new RunRefused([`The server at ${url} does not say which commit it runs. Start it with scripts/serve-build.sh ${options.build}.`]);
+    }
+    if (served !== stamp.commit) {
+      throw new RunRefused([`The server at ${url} runs ${served.slice(0, 7)}, not ${options.build} (${stamp.commit.slice(0, 7)}).`]);
+    }
+  }
   if (modelScored && health.mode !== 'live') {
     throw new RunRefused([`No AI model is connected at ${url}. A model-scored set is not run without one.`]);
   }
@@ -161,7 +171,9 @@ export async function prepareRun(options: RunOptions, deps: RunDeps): Promise<Pr
       cases: [],
     };
   const startedAt = deps.now().toISOString();
-  const session: Session = { startedAt, url, runnerCommit: (await headState(root)).commit, health };
+  // The stored session keeps the fields the result file has; the served commit was checked above.
+  const kept: Session['health'] = { version: health.version, mode: health.mode, model: health.model, ...(health.provider !== undefined ? { provider: health.provider } : {}) };
+  const session: Session = { startedAt, url, runnerCommit: (await headState(root)).commit, health: kept };
   file.sessions.push(session);
 
   const end = (why: StopWhy, message: string): void => {

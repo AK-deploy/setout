@@ -256,6 +256,8 @@ export const ELEMENT_KIND_ENUM = z.enum(ELEMENT_KINDS);
 export interface Health {
   ok: true;
   version: string;
+  /** The commit the server was started from; null when it was not told one. */
+  commit: string | null;
   /** `standin` is the stored word for no model connected: such a check holds no findings. */
   mode: 'live' | 'standin';
   model: string;

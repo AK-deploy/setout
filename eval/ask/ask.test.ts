@@ -49,7 +49,7 @@ describe('the asker over HTTP', () => {
   it('reads the health of a build', async () => {
     const { url } = await stub({ 'GET /api/health': answers(200, { version: '0.1.0', mode: 'live', model: 'gemini-3.5-flash' }) });
     const health = await httpAsker(url).health();
-    expect(health).toEqual({ version: '0.1.0', mode: 'live', model: 'gemini-3.5-flash' });
+    expect(health).toEqual({ version: '0.1.0', commit: null, mode: 'live', model: 'gemini-3.5-flash' });
     expect('provider' in health).toBe(false);
   });
 

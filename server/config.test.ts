@@ -91,3 +91,11 @@ describe('loadConfig: the time a check is given', () => {
     expect(loadConfig({ CHECK_BUDGET_MS: '40000' }).checkBudgetMs).toBe(40000);
   });
 });
+
+describe('loadConfig: the commit', () => {
+  it('reads APP_COMMIT, and has none when it is empty or not set', () => {
+    expect(loadConfig({ APP_COMMIT: ' 0123456789abcdef0123456789abcdef01234567 ' }).appCommit).toBe('0123456789abcdef0123456789abcdef01234567');
+    expect(loadConfig({ APP_COMMIT: '' }).appCommit).toBeUndefined();
+    expect(loadConfig({}).appCommit).toBeUndefined();
+  });
+});

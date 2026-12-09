@@ -78,6 +78,8 @@ fi
 echo "$tag $(git rev-parse --short "$commit") $(git show -s --format=%cI "$commit") port $port models $models. $key_state"
 
 cd "$worktree"
+# The server says this commit in /api/health; the measuring runner refuses a server that names another.
+export APP_COMMIT="$commit"
 exec env \
   PORT="$port" \
   HOST=127.0.0.1 \

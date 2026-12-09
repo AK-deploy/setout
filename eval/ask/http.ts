@@ -4,6 +4,7 @@ import type { CheckRun } from '../../shared/api.js';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { PLANT_PROJECT_ID } from '../../shared/place/sample.js';
 import { readPlaceAnswer } from '../core/place.js';
+import type { Session } from '../core/result.js';
 import { ASK_TIMEOUT_MS, classify, type Asked, type Can, type HttpAsker, type Stop } from './asker.js';
 
 type Sent =
@@ -81,7 +82,15 @@ export function httpAsker(url: string, options: { timeoutMs?: number; fetch?: ty
       if (sent.status < 200 || sent.status >= 300 || typeof b.version !== 'string' || typeof b.mode !== 'string' || typeof b.model !== 'string') {
         return { kind: 'stop', why: 'unreachable', message: `The server at ${url} did not give a health the way a build does (status ${sent.status}).` };
       }
-      return { version: b.version, mode: b.mode, model: b.model, ...(typeof b.provider === 'string' ? { provider: b.provider } : {}) };
+      // The commit is given as the server gave it: null when the key is absent (an older build).
+      const given: Session['health'] & { commit: string | null } = {
+        version: b.version,
+        commit: typeof b.commit === 'string' ? b.commit : null,
+        mode: b.mode,
+        model: b.model,
+        ...(typeof b.provider === 'string' ? { provider: b.provider } : {}),
+      };
+      return given;
     },
 
     async canAskPlace(): Promise<Can> {

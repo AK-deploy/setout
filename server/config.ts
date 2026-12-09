@@ -9,6 +9,8 @@ export interface Config {
   port: number;
   host: string;
   appVersion: string;
+  /** The commit this server was built from, set by scripts/serve-build.sh; the measuring runner checks it. */
+  appCommit: string | undefined;
   /** Which model answers: set by MODEL_PROVIDER, never chosen from which key is present. */
   provider: ProviderName;
   geminiApiKey: string | undefined;
@@ -114,6 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: int(env, 'PORT', 8080, 1, 65535),
     host: env.HOST ?? '0.0.0.0',
     appVersion: env.APP_VERSION ?? '0.1.0',
+    appCommit: env.APP_COMMIT?.trim() || undefined,
     provider,
     geminiApiKey,
     anthropicApiKey,

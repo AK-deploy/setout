@@ -94,6 +94,13 @@ describe('API', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('says which commit it was started from, and null when it was not told', async () => {
+    expect((await app.inject({ url: '/api/health' })).json().commit).toBeNull();
+    const commit = '0123456789abcdef0123456789abcdef01234567';
+    await build(scripted(), { APP_COMMIT: commit });
+    expect((await app.inject({ url: '/api/health' })).json().commit).toBe(commit);
+  });
+
   it('serves the demo project and 404s on others', async () => {
     const res = await app.inject({ url: '/api/projects/shanti-a' });
     expect(res.json().elements.length).toBeGreaterThan(100);
