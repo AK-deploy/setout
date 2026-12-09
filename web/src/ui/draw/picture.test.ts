@@ -46,6 +46,35 @@ describe('cropWindow', () => {
   });
 });
 
+describe('cropWindow minH', () => {
+  const whole = pts([0, 1], [0.5, 0.5]);
+
+  it('draws a low picture larger to the least height and shows less of its width', () => {
+    const w = cropWindow({ width: 1600, height: 900 }, 360, undefined, whole, { minH: 250 });
+    expect(w.imgH).toBe(250);
+    expect(w.imgW).toBeCloseTo((250 * 1600) / 900, 6);
+    expect(w.w).toBe(360);
+    expect(w.height).toBe(250);
+  });
+
+  it('gives 202.5 with no minH', () => {
+    const w = cropWindow({ width: 1600, height: 900 }, 360, undefined, whole);
+    expect(w.imgH).toBeCloseTo(202.5, 6);
+    expect(w.height).toBeCloseTo(202.5, 6);
+  });
+
+  it('leaves a picture already taller than minH unchanged', () => {
+    const a = cropWindow({ width: 900, height: 1200 }, 360, 204, pts([0.5, 0.5], [0.3, 0.5]), { minH: 250 });
+    const b = cropWindow({ width: 900, height: 1200 }, 360, 204, pts([0.5, 0.5], [0.3, 0.5]));
+    expect(a).toEqual(b);
+  });
+
+  it('keeps the window centred on the focus', () => {
+    const w = cropWindow({ width: 1600, height: 900 }, 360, undefined, pts([0.5, 0.5], [0.5, 0.5]), { minH: 250 });
+    expect(w.left).toBe(Math.round(0.5 * w.imgW - 180));
+  });
+});
+
 describe('hullPoints', () => {
   it('writes one decimal each', () => {
     expect(hullPoints([[0.5, 0.25]], 360, 480)).toBe('180.0,120.0');

@@ -71,21 +71,48 @@ describe('keyPlan at full size', () => {
 describe('keyPlan at row size', () => {
   const g = keyPlan(gridX, gridZ, column, 44, { at: [-4.5, 21.5], towards: [0.2, -1], label: 'P1' });
 
-  it('has no bubbles and no arrow, a mark at least 7 px wide, and height 35', () => {
+  it('has no bubbles and no arrow, a mark at least 10 px wide, and height 36', () => {
     expect(g.small).toBe(true);
     expect(g.bubbles).toHaveLength(0);
     expect(g.arrow).toBeUndefined();
-    expect(g.mark.w).toBeGreaterThanOrEqual(7);
+    expect(g.mark.w).toBeGreaterThanOrEqual(10);
     expect(g.width).toBe(44);
-    expect(g.height).toBe(35);
+    expect(g.height).toBe(36);
   });
 
   it('runs the lines across the grid, no further', () => {
-    const k = 38 / 11.4;
-    expect(g.lines[0]?.y1).toBe(3);
-    expect(g.lines[0]?.y2).toBeCloseTo(3 + 8.5 * k, 6);
-    expect(g.lines[4]?.x1).toBe(3);
-    expect(g.lines[4]?.x2).toBeCloseTo(3 + 11.4 * k, 6);
+    const k = 34 / 11.4;
+    expect(g.lines[0]?.y1).toBe(5);
+    expect(g.lines[0]?.y2).toBeCloseTo(5 + 8.5 * k, 6);
+    expect(g.lines[4]?.x1).toBe(5);
+    expect(g.lines[4]?.x2).toBeCloseTo(5 + 11.4 * k, 6);
+  });
+
+  describe('at size 56, as the row draws it', () => {
+    const at = (mark: PlanMark) => keyPlan(gridX, gridZ, mark, 56);
+
+    it('draws the mark of a 0.3 m column 10 by 10', () => {
+      const m = at({ x: 4.35, z: 2.35, w: 0.3, d: 0.3 }).mark;
+      expect(m.w).toBe(10);
+      expect(m.h).toBe(10);
+    });
+
+    it('draws a column on the last grid line (line C, line 4) wholly inside the drawing', () => {
+      const g = at({ x: 11.4 - 0.15, z: 8.5 - 0.15, w: 0.3, d: 0.3 });
+      expect(g.mark.x).toBeGreaterThanOrEqual(0);
+      expect(g.mark.y).toBeGreaterThanOrEqual(0);
+      expect(g.mark.x + g.mark.w).toBeLessThanOrEqual(g.width);
+      expect(g.mark.y + g.mark.h).toBeLessThanOrEqual(g.height);
+    });
+
+    it("draws a beam's thin side 10", () => {
+      const along = at({ x: 3.6, z: 8.5 - 0.115, w: 4.2, d: 0.23 }).mark;
+      expect(along.h).toBe(10);
+      expect(along.w).toBeGreaterThan(10);
+      const across = at({ x: 7.8 - 0.115, z: 4, w: 0.23, d: 4.5 }).mark;
+      expect(across.w).toBe(10);
+      expect(across.h).toBeGreaterThan(10);
+    });
   });
 });
 

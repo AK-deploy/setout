@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CheckRun, Mark, RunView } from '../../../../shared/api';
 import { demoProject } from '../../../../shared/demo';
 import type { Finding } from '../../../../shared/findings';
+import type { Project } from '../../../../shared/types';
 import { hasDepth, outlineMarks, planGrid, planMarkOf, ringItems, scaleOfRun, viewpointOfRun } from './run';
 
 const hull: Mark['hull'] = [
@@ -66,6 +67,21 @@ describe('outlineMarks and hasDepth', () => {
       [2, 'beam', 8],
       [3, 'wall', 15],
     ]);
+  });
+
+  it('takes the kind from the project when the run holds no finding', () => {
+    const project = { elements: [{ id: 'E1', kind: 'column' }, { id: 'E2', kind: 'beam' }] } as unknown as Pick<Project, 'elements'>;
+    const bare = run({ findings: [] });
+    expect(outlineMarks(bare)).toEqual([]);
+    expect(outlineMarks(bare, project).map((m) => [m.n, m.kind, m.depth])).toEqual([
+      [1, 'column', 12],
+      [2, 'beam', 8],
+    ]);
+  });
+
+  it('gives the same outlines with and without the project when the run holds findings', () => {
+    const project = { elements: [{ id: 'E1', kind: 'slab' }] } as unknown as Pick<Project, 'elements'>;
+    expect(outlineMarks(run(), project)).toEqual(outlineMarks(run()));
   });
 
   it('is false when one mark lacks depth, true when all have it', () => {

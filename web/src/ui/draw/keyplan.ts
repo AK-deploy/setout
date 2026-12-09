@@ -78,9 +78,9 @@ export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], 
   if (!(xMax > 0) || !(zMax > 0)) throw new RangeError('keyPlan: the grid has no extent');
 
   const small = size < 80;
-  const L = small ? 3 : 2 * BUBBLE_R + 9;
+  const L = small ? 5 : 2 * BUBBLE_R + 9;
   const T = L;
-  const pad = small ? 3 : BUBBLE_R + 2;
+  const pad = small ? 5 : BUBBLE_R + 2;
   const k = (size - L - pad) / xMax;
   const X = (m: number): number => L + m * k;
   const Y = (m: number): number => T + m * k;
@@ -100,9 +100,9 @@ export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], 
         ...gridZ.map((g) => ({ cx: BUBBLE_R + 1, cy: Y(g.at), r: BUBBLE_R, name: g.name })),
       ];
 
-  const min = small ? 7 : 12;
+  const min = small ? 10 : 12;
   const mw = Math.max(min, mark.w * k);
-  const mh = Math.max(mark.w < 1 && mark.d < 1 ? min : small ? 4 : 6, mark.d * k);
+  const mh = Math.max(mark.w < 1 && mark.d < 1 ? min : small ? 10 : 6, mark.d * k);
   const markRect = { x: X(mark.x + mark.w / 2) - mw / 2, y: Y(mark.z + mark.d / 2) - mh / 2, w: mw, h: mh };
 
   const baseW = Math.ceil(size);

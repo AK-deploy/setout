@@ -28,13 +28,14 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * The window of a picture in a frame frameW wide and at most maxH tall, around the focus points
  * (fractions of the picture). A landscape picture may be cut to no less than minWidthShare of its width,
  * never cutting off a focus point (plus margin). No focus points: the picture's top left.
+ * minH: a picture drawn lower than this is drawn larger to that height, so the window shows less of its width, centred on the focus as before.
  */
 export function cropWindow(
   picture: PictureSize,
   frameW: number,
   maxH: number | undefined,
   focus: readonly Pt[],
-  opt: { minWidthShare?: number; margin?: number } = {},
+  opt: { minWidthShare?: number; margin?: number; minH?: number } = {},
 ): PicWindow {
   const share = picture.width > picture.height ? clamp(opt.minWidthShare ?? 1, 0.1, 1) : 1;
   const xs = focus.map((p) => clamp(p[0], 0, 1));
@@ -45,8 +46,12 @@ export function cropWindow(
     const span = Math.max(...xs) - Math.min(...xs) + 2 * (opt.margin ?? 0.04);
     widthShare = clamp(span, share, 1);
   }
-  const imgW = frameW / widthShare;
-  const imgH = (imgW * picture.height) / picture.width;
+  let imgW = frameW / widthShare;
+  let imgH = (imgW * picture.height) / picture.width;
+  if (opt.minH !== undefined && imgH < opt.minH) {
+    imgH = opt.minH;
+    imgW = (imgH * picture.width) / picture.height;
+  }
   const midX = has ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
   const left = has ? Math.round(clamp(midX * imgW - frameW / 2, 0, imgW - frameW)) : 0;
   const height = Math.min(imgH, maxH ?? imgH);

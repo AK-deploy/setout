@@ -19,13 +19,16 @@ export function ringItems(run: CheckRun, need: readonly number[], labelFor: (f: 
   return items;
 }
 
-/** Every mark with the kind of its finding and its depth. A mark whose finding is not in the run has no kind to mask by and is left out. */
-export function outlineMarks(run: CheckRun): OutlineMark[] {
+/**
+ * Every mark with its kind and its depth. The kind is the finding's when the run holds a finding of that number, else the kind of the mark's element in the project
+ * (a check made with no model has marks and no findings). A mark with neither has no kind to mask by and is left out.
+ */
+export function outlineMarks(run: CheckRun, project?: Pick<Project, 'elements'>): OutlineMark[] {
   const marks: OutlineMark[] = [];
   for (const m of run.marks) {
-    const finding = run.findings.find((f) => f.n === m.n);
-    if (!finding) continue;
-    marks.push({ n: m.n, kind: finding.kind, hull: m.hull, ...(m.depth !== undefined ? { depth: m.depth } : {}) });
+    const kind = run.findings.find((f) => f.n === m.n)?.kind ?? project?.elements.find((e) => e.id === m.elementId)?.kind;
+    if (kind === undefined) continue;
+    marks.push({ n: m.n, kind, hull: m.hull, ...(m.depth !== undefined ? { depth: m.depth } : {}) });
   }
   return marks;
 }
