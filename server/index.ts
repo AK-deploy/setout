@@ -3,6 +3,7 @@ import { createProvider } from './ai/select.js';
 import { BRAND } from '../shared/brand.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { purgeIfDue } from './retention.js';
 import { FileStore } from './store.js';
 
 let started;
@@ -22,18 +23,18 @@ try {
 }
 const { config, store, provider, app } = started;
 
-// Photos and checks are kept for a fixed number of days, then deleted.
+// What is stored is kept for a fixed number of days, then deleted. The purge is asked for at start
+// and every hour, and runs at most once a day (server/retention.ts): a start does not walk the data.
 const purge = async () => {
   try {
-    const cut = new Date(Date.now() - config.retentionDays * 24 * 60 * 60 * 1000);
-    const n = await store.purge(cut);
-    if (n > 0) app.log.info({ purged: n }, 'retention purge');
+    const done = await purgeIfDue({ store, dataDir: config.dataDir, retentionDays: config.retentionDays });
+    if (done.ran) app.log.info({ purged: done.purged }, 'retention purge');
   } catch (err) {
     app.log.error({ err }, 'retention purge failed');
   }
 };
 void purge();
-setInterval(purge, 6 * 60 * 60 * 1000).unref();
+setInterval(purge, 60 * 60 * 1000).unref();
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
