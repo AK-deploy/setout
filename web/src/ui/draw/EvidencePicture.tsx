@@ -1,12 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { evidenceWindow } from './evidence';
+import { EvidenceRing } from './EvidenceRing';
 import { PictureFrame } from './PictureFrame';
-import { hullPoints, type PicWindow } from './picture';
-import { perMetre, ringGrowPx, ringStrokes } from './rings';
-import { scaleOfRun } from './run';
 import { useRunImage } from './useRunImage';
 import './draw.css';
 
@@ -21,33 +19,6 @@ export interface EvidencePictureProps {
   what: string;
   /** The side of a square crop in pixels (the wide layout). Absent: the phone's picture, as wide as its parent. */
   size?: number;
-}
-
-const r1 = (v: number): number => Math.round(v * 10) / 10;
-
-/** The ring of one outline, white in ink, standing off the outline by the placement error. Drawn inside an SVG whose viewBox is the window. */
-function EvidenceRing({ run, n, win }: { run: CheckRun; n: number; win: PicWindow }) {
-  const uid = useId().replace(/[^A-Za-z0-9]/g, '');
-  const mark = run.marks.find((m) => m.n === n);
-  if (!mark) return null;
-  const scale = scaleOfRun(run);
-  const errorPx = scale?.errorCm !== undefined ? (scale.errorCm / 100) * perMetre(scale, run.width, win.imgW) : undefined;
-  const s = ringStrokes(ringGrowPx(run.source, errorPx));
-  const points = hullPoints(mark.hull, win.imgW, win.imgH);
-  const id = `${uid}e${n}`;
-  return (
-    <g mask={`url(#${id})`}>
-      <defs>
-        <mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={win.imgW} height={win.imgH}>
-          <rect width={win.imgW} height={win.imgH} fill="white" />
-          <polygon points={points} fill="black" stroke="black" strokeLinejoin="round" strokeWidth={r1(s.mask)} />
-        </mask>
-      </defs>
-      <polygon className="pu-ring pu-ink" points={points} strokeWidth={r1(s.inkOuter)} />
-      <polygon className="pu-ring pu-paper" points={points} strokeWidth={r1(s.paper)} />
-      <polygon className="pu-ring pu-ink" points={points} strokeWidth={r1(s.inkInner)} />
-    </g>
-  );
 }
 
 /** The phone's picture: sized from its own width and the height the page gives it, both pictures mounted, one shown. */
