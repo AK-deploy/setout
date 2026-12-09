@@ -158,16 +158,17 @@ describe('API', () => {
   it('judges a wide view in several calls and keeps what it got when one fails', async () => {
     const elements = (await app.inject({ url: '/api/projects/shanti-a' })).json().elements as { id: string }[];
     const many = elements.slice(0, 20).map((e, i) => ({ n: i + 1, elementId: e.id, box: [0.1, 0.1, 0.2, 0.3], area: 0.02, hull: hull([0.1, 0.1, 0.2, 0.3]) }));
-    let calls = 0;
+    // The calls run side by side, so their order is not fixed: the call that fails is named by what it holds
+    // (mark 9 is in the second group of eight), not by when it arrives.
     await build(
       new ScriptedProvider({
-        look: (targets) => (++calls === 2 ? new ProviderBusyError('upstream 503') : { findings: targets.map((t) => ({ mark: t.mark.n, status: 'as_designed', confidence: 0.9, note: '' })) }),
+        look: (targets) => (targets.some((t) => t.mark.n === 9) ? new ProviderBusyError('upstream 503') : { findings: targets.map((t) => ({ mark: t.mark.n, status: 'as_designed', confidence: 0.9, note: '' })) }),
       }),
     );
     const res = await postCheck(app, SESSION, { meta: { ...meta, marks: many } });
     expect(res.statusCode).toBe(201);
     const run = res.json() as CheckRun;
-    expect((provider as ScriptedProvider).looks.map((l) => l.length)).toEqual([8, 8, 4]);
+    expect((provider as ScriptedProvider).looks.map((l) => l.length).sort((a, b) => b - a)).toEqual([8, 8, 4]);
     expect(run.findings.filter((f) => f.status === 'as_designed')).toHaveLength(12);
     expect(run.findings.filter((f) => f.status === 'not_assessed')).toHaveLength(8);
     expect(run.warnings.join(' ')).toMatch(/did not answer 1 of 3 calls/);
