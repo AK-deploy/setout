@@ -138,53 +138,63 @@ export async function seedPhotoCheck(page: Page, set: AnswerSet, session?: strin
   return { run: await complete(page.request, id, body.run, set), session: id };
 }
 
+/** What a route is answered with: the completed check, or a 500 that says why the fixture could not be put in. */
+type Reply = { status: number; json: unknown };
+const fixtureFailed = (err: unknown): Reply => ({ status: 500, json: { error: 'fixture', message: err instanceof Error ? err.message : String(err) } });
+
 /**
  * The next check this page makes (`POST /api/checks`) is let through to the server and then completed with `set`: the page is
  * answered with what the server now holds. A fixture that does not fit the view answers the page with a 500 that says why.
+ *
+ * The route stays installed and only the first POST is answered (`used`). It is never taken off inside its own handler: taking a
+ * page's route off while a request is held makes Playwright send that request on by itself, and the answer below then fails
+ * with "Route is already handled!". The reply is built first and the route is fulfilled exactly once.
  */
 export async function answerNextCheck(page: Page, set: AnswerSet): Promise<void> {
-  const pattern = '**/api/checks';
-  const handler = async (route: Route): Promise<void> => {
-    if (route.request().method() !== 'POST') {
-      await route.continue();
+  let used = false;
+  await page.route('**/api/checks', async (route: Route): Promise<void> => {
+    if (used || route.request().method() !== 'POST') {
+      await route.fallback();
       return;
     }
-    await page.unroute(pattern, handler);
+    used = true;
+    let reply: Reply;
     try {
       const response = await route.fetch();
       expect(response.status(), 'POST /api/checks').toBe(201);
       const run = (await response.json()) as CheckRun;
       const session = route.request().headers()['x-session'];
       if (!session) throw new Error('The check was sent with no x-session header.');
-      await route.fulfill({ status: 201, json: await complete(page.request, session, run, set) });
+      reply = { status: 201, json: await complete(page.request, session, run, set) };
     } catch (err) {
-      await route.fulfill({ status: 500, json: { error: 'fixture', message: err instanceof Error ? err.message : String(err) } });
+      reply = fixtureFailed(err);
     }
-  };
-  await page.route(pattern, handler);
+    await route.fulfill(reply);
+  });
 }
 
 /** The same for the next photograph the page sends (`POST /api/photo-checks`), whose reply is `{ run, pose }`. */
 export async function answerNextPhotoCheck(page: Page, set: AnswerSet): Promise<void> {
-  const pattern = '**/api/photo-checks';
-  const handler = async (route: Route): Promise<void> => {
-    if (route.request().method() !== 'POST') {
-      await route.continue();
+  let used = false;
+  await page.route('**/api/photo-checks', async (route: Route): Promise<void> => {
+    if (used || route.request().method() !== 'POST') {
+      await route.fallback();
       return;
     }
-    await page.unroute(pattern, handler);
+    used = true;
+    let reply: Reply;
     try {
       const response = await route.fetch();
       expect(response.status(), 'POST /api/photo-checks').toBe(201);
       const body = (await response.json()) as { run: CheckRun };
       const session = route.request().headers()['x-session'];
       if (!session) throw new Error('The photograph was sent with no x-session header.');
-      await route.fulfill({ status: 201, json: { ...body, run: await complete(page.request, session, body.run, set) } });
+      reply = { status: 201, json: { ...body, run: await complete(page.request, session, body.run, set) } };
     } catch (err) {
-      await route.fulfill({ status: 500, json: { error: 'fixture', message: err instanceof Error ? err.message : String(err) } });
+      reply = fixtureFailed(err);
     }
-  };
-  await page.route(pattern, handler);
+    await route.fulfill(reply);
+  });
 }
 
 /** The record as the store holds it on disk, for a test that asserts what a decision or Undo left in it. */
