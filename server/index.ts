@@ -5,14 +5,22 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { FileStore } from './store.js';
 
-const config = loadConfig();
-const store = new FileStore(config.dataDir);
-// The provider is made before the app, so its call log is held until the app's logger exists.
-let logCall: (event: CallLog) => void = () => undefined;
-const provider = await createProvider(config, { log: (event) => logCall(event) });
+let started;
+try {
+  const config = loadConfig();
+  const store = new FileStore(config.dataDir);
+  // The provider is made before the app, so its call log is held until the app's logger exists.
+  let logCall: (event: CallLog) => void = () => undefined;
+  const provider = await createProvider(config, { log: (event) => logCall(event) });
 
-const app = await buildApp({ config, store, provider });
-logCall = (event) => app.log.info({ modelCall: event }, 'model call');
+  const app = await buildApp({ config, store, provider });
+  logCall = (event) => app.log.info({ modelCall: event }, 'model call');
+  started = { config, store, provider, app };
+} catch (err) {
+  process.stderr.write(`${BRAND.name} could not start: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+}
+const { config, store, provider, app } = started;
 
 // Photos and checks are kept for a fixed number of days, then deleted.
 const purge = async () => {

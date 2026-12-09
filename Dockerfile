@@ -8,6 +8,7 @@ COPY shared ./shared
 COPY server ./server
 COPY web ./web
 COPY eval ./eval
+COPY examples ./examples
 RUN npm run build
 
 FROM node:22-slim AS run

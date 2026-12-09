@@ -14,6 +14,7 @@
     "build:server": "tsc -p server/tsconfig.json",
     "build": "npm run build:web && npm run build:server",
     "start": "node dist/server/server/index.js",
+    "start:env": "node --env-file=.env dist/server/server/index.js",
     "mcp": "tsx server/mcp/stdio.ts",
     "mcp:start": "node dist/server/server/mcp/stdio.js",
     "typecheck": "tsc -p web/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p eval/tsconfig.json --noEmit",
