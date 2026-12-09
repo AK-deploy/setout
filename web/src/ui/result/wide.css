@@ -74,13 +74,8 @@
 .wx-score .tbl tr.note b { font-weight: 600; }
 .wide.wx .wide-act .q { margin-left: 4px; }
 
-/* the open finding: outcome, confidence and second look on one line, the key plan and the two crops side by side, then the words */
+/* the open finding under the list: the reason, the model's words, the rule table's, the way to the record */
 .wx-find { padding: 4px var(--side) 0; display: flex; flex-direction: column; }
-.wx-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
-.wx-top .outcome { display: inline-flex; align-items: center; gap: 8px; }
-.wx-top .btn-text { margin-left: auto; }
-.wx-ev { display: flex; align-items: flex-start; gap: 12px; padding-top: 4px; }
-.wx-ev .keyplan { flex: none; display: block; }
 .wide.wx .said { line-height: 1.2; padding-top: 3px; }
 .wide.wx .said-who { display: inline; margin-right: 6px; }
 .wide.wx .said--tight { padding-top: 3px; }

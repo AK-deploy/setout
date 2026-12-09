@@ -6,7 +6,8 @@ import { demoProject } from '../../../../shared/demo';
 import type { Decision, Finding, FindingStatus } from '../../../../shared/findings';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { resultOf } from './model';
-import { OpenFinding } from './OpenFinding';
+import { Wide } from './CheckResult';
+import { OpenEvidence, OpenFinding } from './OpenFinding';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
 
@@ -84,42 +85,85 @@ function page(f: Finding, others: Finding[] = [], opts: { lang?: UiLanguage; iss
 
 const block = (markup: string, from: string): string => markup.slice(markup.indexOf(from));
 const count = (markup: string, needle: string): number => markup.split(needle).length - 1;
-const keyplanWidth = (markup: string): string | undefined => markup.match(/<svg class="keyplan[^"]*" width="(\d+)"/)?.[1];
+
+describe('the evidence', () => {
+  const f = finding(19, 'missing');
+  const evidence = (r: CheckRun, lang: UiLanguage = 'en'): string =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(OpenEvidence, { run: r, finding: f }) }));
+
+  it('draws the site and the drawing side by side, with a caption that starts with the plate', () => {
+    const markup = evidence(run([f]));
+    expect(markup).toContain('class="pair"');
+    expect(count(markup, 'class="ev"')).toBe(2);
+    expect(markup).toContain('<span class="ev-tab">Site</span>');
+    expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it, within about 17 cm\.<\/span><\/p>/);
+  });
+
+  it('on a virtual check names the tabs and says the ring is exact', () => {
+    const markup = evidence({ ...run([f]), source: 'virtual' } as CheckRun);
+    expect(markup).toContain('<span class="ev-tab">Simulated site</span>');
+    expect(markup).toContain('<span class="ev-tab">Drawing</span>');
+    expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it\.<\/span> <span>Exact in a simulated view\.<\/span><\/p>/);
+  });
+
+  it('leaves the caption out when there is none and draws nothing for a finding with no mark', () => {
+    const r = run([f]);
+    expect(evidence({ ...r, source: 'camera' } as unknown as CheckRun)).not.toContain('ev-cap');
+    expect(evidence({ ...r, marks: [] })).toBe('');
+  });
+});
+
+describe('the laptop frame', () => {
+  const wide = (r: CheckRun, open?: Finding): string =>
+    renderToStaticMarkup(
+      h(LanguageProvider, {
+        initial: 'en',
+        children: h(Wide, { run: r, project: demoProject(), view: resultOf(r), base: '/checks/x', onRun: () => undefined, ...(open ? { open } : {}) }),
+      }),
+    );
+
+  it('holds the evidence block when the open finding has a mark', () => {
+    const f = finding(19, 'missing');
+    const markup = wide(run([f]), f);
+    expect(markup).toContain('<section class="wx-evid">');
+    expect(block(markup, 'class="wx-evid"')).toContain('class="pair"');
+  });
+
+  it('holds none with no open finding, or when the open finding has no mark', () => {
+    const f = finding(19, 'missing');
+    expect(wide(run([f]))).not.toContain('wx-evid');
+    expect(wide({ ...run([f]), marks: [] }, f)).not.toContain('wx-evid');
+  });
+});
 
 describe('undecided', () => {
   const markup = page(finding(19, 'missing'), [other()], { recordTo: '/checks/x?n=19&record=1' });
   const find = markup.slice(markup.indexOf('<section'), markup.indexOf('</section>'));
   const act = block(markup, 'class="wx-act"');
 
-  it('shows the outcome and the confidence band on one line, with the way to the record, then what it rests on', () => {
+  it('says no outcome, no key plan and no crops: the open row and the left pane say them', () => {
     expect(find).toMatch(/<section class="wx-find" aria-label="[^"]+" data-outcome="missing">/);
-    const top = find.slice(find.indexOf('<div class="wx-top"'), find.indexOf('</div>'));
-    expect(top).toContain('Not built');
-    expect(top).toContain('Confidence high: seen by eye.');
-    expect(top).toContain('Two looks agree');
-    expect(top).toContain('class="btn-text"');
-    expect(top).not.toContain('plate');
-    expect(find).toContain('Decided by:');
-    expect(find).toContain('Two looks at a close-up of this element. Code does not measure position or size from a photo.');
+    expect(find).not.toContain('wx-top');
+    expect(find).not.toContain('Not built');
+    expect(find).not.toContain('Confidence');
+    expect(find).not.toContain('Decided by');
+    expect(find).not.toContain('keyplan');
+    expect(find).not.toContain('draw-crop');
     expect(find).not.toContain('0.96');
-    expect(find).not.toContain('Confidence high, 0.96');
   });
 
-  it('shows the key plan and the two crops side by side', () => {
-    const ev = block(find, 'class="wx-ev"');
-    expect(ev).toContain('<svg class="keyplan');
-    expect(count(ev, 'class="draw-crop"')).toBe(2);
-    expect(ev.indexOf('keyplan')).toBeLessThan(ev.indexOf('draw-crop'));
-  });
-
-  it('puts the model first, then the rule table with severity and standards and no reason', () => {
+  it('puts the model first, then the rule table with severity, reason and standards by number, then the way to the record', () => {
     expect(find).toContain('gemini-3.5-flash saw:');
     expect(find).toContain('<q lang="en">no column inside the outline</q>');
     expect(find).toContain('From the rule table:');
     expect(find).toContain('High severity.');
-    expect(find).toContain('IS 456:2000');
-    expect(find).not.toContain('leaves the beams and slab above it');
+    expect(find).toMatch(/<span class="said-why"><span>A column that is not there leaves the beams and slab above it without their support\.<\/span><\/span>/);
+    expect(find).toContain('<span class="said-std">IS 456:2000</span>');
+    expect(find).not.toContain('plain and reinforced concrete');
     expect(find.indexOf('saw:')).toBeLessThan(find.indexOf('From the rule table:'));
+    expect(find.indexOf('From the rule table:')).toBeLessThan(find.indexOf('class="btn-text"'));
+    expect(find).toContain('href="/checks/x?n=19&amp;record=1"');
+    expect(find).toContain('Sources and record');
   });
 
   it('asks, with the outlined decision on paper before the ink one, and says what stays true', () => {
@@ -127,6 +171,7 @@ describe('undecided', () => {
     const two = block(act, 'class="wx-two"');
     expect(two).toMatch(/<button type="button" class="btn2">False alarm<small>off the day report<\/small><\/button><button type="button" class="btn">Confirm<\/button>/);
     expect(two).toMatch(/<p class="q"><span>Either can be undone\.<\/span><\/p>/);
+    expect(act).not.toContain('Nothing is sent until you send it.');
     expect(act).not.toContain('wx-decided');
   });
 });
@@ -144,7 +189,7 @@ describe('decided', () => {
 
   it('says a false alarm with its time', () => {
     const markup = page(finding(19, 'missing', { decision: decision('dismissed') }), [other()]);
-    expect(markup).toMatch(/data-decided="dismissed"[^>]*><span>False alarm, off the day report<span class="q">3:42 pm<\/span><\/span><button type="button" class="btn-text">Undo<\/button>/);
+    expect(markup).toMatch(/data-decided="dismissed"[^>]*><span>False alarm, off the day report <span class="q">3:42 pm<\/span><\/span><button type="button" class="btn-text">Undo<\/button>/);
   });
 
   it('with the issue page ready, drafts the issue and keeps the next one beside it', () => {
@@ -156,10 +201,11 @@ describe('decided', () => {
 describe('cannot judge', () => {
   const markup = page(finding(56, 'cannot_judge', { severity: 'high', confidence: 0.58, secondLook: 'disagreed' }));
 
-  it('draws the dashed plate in the top line', () => {
-    const top = markup.slice(markup.indexOf('<div class="wx-top"'), markup.indexOf('</div>'));
-    expect(top).toContain('plate');
-    expect(top).toContain('56');
+  it('draws the dashed plate in the caption of the evidence', () => {
+    const r = run([finding(56, 'cannot_judge', { severity: 'high', confidence: 0.58, secondLook: 'disagreed' })]);
+    const ev = renderToStaticMarkup(h(LanguageProvider, { initial: 'en', children: h(OpenEvidence, { run: r, finding: r.findings[0]! }) }));
+    expect(ev).toContain('<span class="plate plate--cannot">56</span>');
+    expect(markup).not.toContain('wx-top');
   });
 
   it('offers to check again from here or to confirm on site', () => {
@@ -172,9 +218,7 @@ describe('a pass', () => {
   it('offers nothing to decide', () => {
     const markup = page(finding(3, 'as_designed', { note: '', severity: 'none', why: '', reference: '' }));
     expect(markup).toContain('data-outcome="as_designed"');
-    expect(markup).toContain('<p class="outcome">Seen built</p>');
     expect(markup).toContain('Position and size not checked from this photo.');
-    expect(markup).toContain('Decided by:');
     expect(markup).not.toContain('Confidence');
     expect(markup).not.toContain('0.96');
     expect(markup).not.toContain('wx-two');
@@ -184,16 +228,11 @@ describe('a pass', () => {
 });
 
 describe('in Hindi', () => {
-  const en = page(finding(19, 'missing'));
   const hi = page(finding(19, 'missing'), [], { lang: 'hi' });
 
-  it('asks the key plan at 96 with no viewpoint and the crops at 84', () => {
-    expect(keyplanWidth(hi)).toBeDefined();
-    expect(keyplanWidth(hi)).not.toBe(keyplanWidth(en));
-    expect(hi).not.toContain('kp-arrow');
-    expect(en).toContain('kp-arrow');
-    expect(count(hi, 'width:84px;height:84px')).toBe(2);
-    expect(count(en, 'width:108px;height:108px')).toBe(2);
+  it('draws no key plan and no crops', () => {
+    expect(hi).not.toContain('keyplan');
+    expect(hi).not.toContain('draw-crop');
   });
 
   it('says the decisions in Hindi', () => {

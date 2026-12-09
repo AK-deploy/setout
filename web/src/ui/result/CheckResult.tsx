@@ -10,7 +10,7 @@ import { IssuePage, SentPage, checkSending } from '../sending';
 import { CheckRecord } from '../setup/CheckRecord';
 import '../setup/print.css';
 import { FindingPhone } from './FindingPhone';
-import { OpenFinding } from './OpenFinding';
+import { OpenEvidence, OpenFinding } from './OpenFinding';
 import { RecordWide } from './RecordWide';
 import type { JustMade } from './just-made';
 import { recordPath, resultOf, sheetName, type ResultView } from './model';
@@ -107,7 +107,7 @@ function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: st
 }
 
 /** The laptop's frame with the open finding and its decisions under the list. */
-function Wide(props: {
+export function Wide(props: {
   run: CheckRun;
   project?: Project;
   view: ResultView;
@@ -119,8 +119,10 @@ function Wide(props: {
 }) {
   const { run, project, view, base, made, notice, open, onRun } = props;
   const projectProp = project ? { project } : {};
+  // An empty block would still give the picture the key and the height of a pane with evidence.
+  const evid = open && run.marks.some((m) => m.n === open.n) ? <OpenEvidence run={run} finding={open} /> : undefined;
   return (
-    <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})}>
+    <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})} {...(evid ? { evid } : {})}>
       {open ? <OpenFinding key={open.n} run={run} finding={open} view={view} base={base} onRun={onRun} issueReady recordTo={recordPath(base, open.n)} {...projectProp} /> : null}
     </ResultWide>
   );

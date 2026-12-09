@@ -1,15 +1,15 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
-import { needsPerson, type Finding } from '../../../../shared/findings';
+import type { Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
-import { WORDS } from '../../../../shared/words';
+import { sentences, WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { EvidencePicture, KeyPlan, planGrid, planMarkOf, viewpointOfRun } from '../draw';
+import { EvidencePair, ringCaption, scaleOfRun } from '../draw';
 import { Button, Notice, Plate, SaidByModel, SaidByTable, TextButton } from '../kit';
 import { SentLines, sentRecord } from '../sending';
-import { SEVERITY_SENTENCE, useStatusText } from '../status-words';
-import { BasisConfidence, DecidedBy, PassRepaired } from '../unit/repair';
+import { SEVERITY_SENTENCE } from '../status-words';
+import { PassRepaired } from '../unit/repair';
 import { footPlan, type Act } from './decide';
 import { clock } from './format';
 import { againPath, findingMode, findingNames, findingPath, issuePath, type ResultView } from './model';
@@ -17,10 +17,39 @@ import { checkAgainFromHere, codeTableText, confirmOnSite, decidedWords, decisio
 import { useDecide } from './useDecide';
 
 /**
- * The open finding of the laptop's result, under the list in the same column: the outcome with its confidence and
- * second look, the reason, the key plan with the Site and Drawing crops side by side, the model's words and the code
- * table's; then the sentence for a person and the decisions the outcome allows, or the decided line with Undo. What is
- * offered is `footPlan`, the same as on the phone. A decision changes the screen only when the server has answered.
+ * The evidence of the open finding, for the left pane under the picture: the site and the drawing side by side with the
+ * ring on both, and one caption that starts with the finding's plate. A finding with no mark has none.
+ */
+export function OpenEvidence(props: { run: CheckRun; finding: Finding }) {
+  const { run, finding: f } = props;
+  const { t, lang } = useT();
+  if (!run.marks.some((m) => m.n === f.n)) return null;
+  const { what } = findingNames(f, lang);
+  const caption = ringCaption(run.source, scaleOfRun(run), t);
+  return (
+    <>
+      <EvidencePair run={run} n={f.n} what={what} height={150} />
+      {caption ? (
+        <p className="ev-cap gut">
+          <Plate n={f.n} cannot={f.status === 'cannot_judge'} />{' '}
+          {sentences(caption).map((x, i) => (
+            <Fragment key={i}>
+              {i > 0 ? ' ' : null}
+              <span>{x}</span>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The open finding of the laptop's result, under the list in the same column: the reason, the model's words and the
+ * code table's, with the way to the sources and the record; then the sentence for a person and the decisions the
+ * outcome allows, or the decided line with Undo. The outcome and its confidence stand in the open row, the pictures in
+ * the left pane (`OpenEvidence`). What is offered is `footPlan`, the same as on the phone. A decision changes the screen
+ * only when the server has answered.
  */
 export function OpenFinding(props: {
   run: CheckRun;
@@ -32,9 +61,8 @@ export function OpenFinding(props: {
   issueReady?: boolean;
   recordTo?: string;
 }) {
-  const { run, finding: f, project, view, base, onRun, issueReady, recordTo } = props;
+  const { run, finding: f, view, base, onRun, issueReady, recordTo } = props;
   const { t, w, lang } = useT();
-  const statusText = useStatusText();
   const { failure, confirm, falseAlarm, undo } = useDecide(run, onRun);
   const line = useRef<HTMLParagraphElement>(null);
   const verdict = f.decision?.verdict;
@@ -54,17 +82,9 @@ export function OpenFinding(props: {
   const { what, where } = findingNames(f, lang);
   const cannot = f.status === 'cannot_judge';
   const pass = findingMode(f) === 'pass';
-  const element = project?.elements.find((e) => e.id === f.elementId);
-  const hindi = lang === 'hi';
-  const S = hindi ? 84 : 108;
 
   const reason = reasonText(f, lang);
-  const hasPicture = run.marks.some((m) => m.n === f.n);
-
-  const standards = f.reference
-    .split('; ')
-    .filter((s) => s.length > 0)
-    .map((s) => ({ key: s, ...codeTableText(s, lang) }));
+  const why = f.severity === 'none' ? undefined : codeTableText(cannot ? (sentences(f.why)[0] ?? f.why) : f.why, lang);
 
   const plan = footPlan(f, view, { issue: issueReady === true });
 
@@ -114,7 +134,12 @@ export function OpenFinding(props: {
     <p className="wx-decided" data-decided={f.decision.verdict} tabIndex={-1} ref={line}>
       <span>
         {decidedWords(f.decision, t)}
-        {f.decision.verdict === 'dismissed' ? <span className="q">{clock(f.decision.at)}</span> : null}
+        {f.decision.verdict === 'dismissed' ? (
+          <>
+            {' '}
+            <span className="q">{clock(f.decision.at)}</span>
+          </>
+        ) : null}
       </span>
       <TextButton onClick={() => undo(f.n)}>{w(WORDS.undo)}</TextButton>
     </p>
@@ -137,10 +162,10 @@ export function OpenFinding(props: {
     plan.after.length > 0 ? (
       <p className="q">
         {plan.after.map((key, i) => (
-          <span key={key}>
-            {i > 0 ? ' ' : ''}
-            {w(WORDS[key])}
-          </span>
+          <Fragment key={key}>
+            {i > 0 ? ' ' : null}
+            <span>{w(WORDS[key])}</span>
+          </Fragment>
         ))}
       </p>
     ) : null;
@@ -148,56 +173,30 @@ export function OpenFinding(props: {
   return (
     <>
       <section className="wx-find" aria-label={`${what}, ${where}`} data-outcome={f.status}>
-        <div className="wx-top">
-          {pass ? null : (
-            <span className="outcome">
-              {cannot ? <Plate n={f.n} cannot /> : null}
-              {statusText(f.status)}
-            </span>
-          )}
-          {pass || f.status === 'not_assessed' ? null : <BasisConfidence finding={f} />}
-          {recordTo ? <TextButton to={recordTo}>{sourcesAndRecord(t)}</TextButton> : null}
-        </div>
-        {pass ? <PassRepaired run={run} finding={f} /> : f.status === 'not_assessed' ? null : <DecidedBy finding={f} />}
+        {pass ? <PassRepaired run={run} finding={f} /> : null}
         {reason ? (
           <p className="q" lang={reason.lang}>
             {reason.text}
           </p>
         ) : null}
-        <div className="wx-ev">
-          {project && element ? (
-            <KeyPlan
-              {...planGrid(project)}
-              mark={planMarkOf(element)}
-              grid={element.grid}
-              size={hindi ? 96 : 104}
-              {...(hindi ? {} : { viewpoint: viewpointOfRun(run) })}
-              plain={!needsPerson(f)}
-            />
-          ) : null}
-          {hasPicture ? (
-            <>
-              <EvidencePicture run={run} n={f.n} which="site" what={what} size={S} />
-              <EvidencePicture run={run} n={f.n} which="drawing" what={what} size={S} />
-            </>
-          ) : null}
-        </div>
         {f.note ? (
-          <SaidByModel model={run.model} lang="en">
+          <SaidByModel tight model={run.model} lang="en">
             {f.note}
           </SaidByModel>
         ) : null}
-        {f.severity !== 'none' ? (
+        {why ? (
           <SaidByTable
+            tight
             severity={t(...SEVERITY_SENTENCE[f.severity as 'high' | 'medium' | 'low'])}
-            standard={standards.map((s, i) => (
-              <Fragment key={s.key}>
-                {i > 0 ? '; ' : ''}
-                <span lang={s.lang}>{s.text}</span>
-              </Fragment>
-            ))}
+            why={<span lang={why.lang}>{why.text}</span>}
+            standard={f.reference
+              .split('; ')
+              .filter((x) => x.length > 0)
+              .map((x) => x.replace(/\s*\(.*\)$/, ''))
+              .join(', ')}
           />
         ) : null}
+        {recordTo ? <TextButton to={recordTo}>{sourcesAndRecord(t)}</TextButton> : null}
       </section>
 
       {decided || sent || failed || plan.ask || main || other || after ? (
