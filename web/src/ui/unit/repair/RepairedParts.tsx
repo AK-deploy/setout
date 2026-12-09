@@ -7,7 +7,7 @@ import { Said } from '../../kit';
 import { secondLookWords } from '../../status-words';
 import { basisConfidence, decidedBy, repairedRest, secondLookCell } from './words';
 
-/** The rest sentence of a repaired check: what is counted as seen built, and that it is not a sign-off. */
+/** The rest sentence of a repaired check: what is counted as seen built, and that position and size were not checked. */
 export function RepairedRest({ run }: { run: Pick<CheckRun, 'findings'> }) {
   const { w } = useT();
   return (

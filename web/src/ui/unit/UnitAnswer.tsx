@@ -1,10 +1,10 @@
 import { recordWords } from '../../../../shared/records';
 import type { UnitCheck } from '../../../../shared/unit/types';
-import { UNIT_WORDS, tableNotice, unitSentences } from '../../../../shared/unit/words';
+import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { paths, withQuery } from '../../lib/router';
-import { Answer, Button, Notice } from '../kit';
+import { Answer, Button } from '../kit';
 import { Decide } from './Decide';
 import { BasisLines, Chars, PlateCrop, UnitShell } from './parts';
 import { answerProposal, dropOff, isOpen } from './state';
@@ -94,11 +94,6 @@ export function UnitAnswer({ check, onChange }: { check: UnitCheck; onChange: (c
           <Button kind="paper" className="un-b" to={withQuery(paths.unit(check.id), { show: 'dropoff' })}>
             {w(UNIT_WORDS.dropoffHead)}
           </Button>
-        ) : null}
-        {check.sample ? (
-          <Notice className="un-b">
-            <span lang="en">{tableNotice}</span>
-          </Notice>
         ) : null}
       </div>
     </UnitShell>

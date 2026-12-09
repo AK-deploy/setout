@@ -118,7 +118,7 @@ describe('measured', () => {
     expect(right).toContain('<h1 class="answer">5 of 75 need a person</h1>');
     expect(right).toMatch(/<p class="rest"><span>70 seen built\.<\/span>/);
     expect(right).toContain('Position and size not checked.');
-    expect(right).toContain('That is not a sign‑off.');
+    expect(right).not.toMatch(/sign.off/);
     expect(right).not.toContain('show no difference');
     expect(right).not.toContain('gemini-3.5-flash');
     expect(right).not.toContain('class="quiet');
@@ -190,7 +190,7 @@ describe('virtual site, just made', () => {
 
   it('says how the picture was made', () => {
     expect(pane(markup)).toMatch(/<div class="quiet-line"><p class="quiet"><span>Virtual site<\/span><span>gemini-3\.5-flash<\/span>/);
-    expect(pane(markup)).toContain('capband capband--tight capband--sim');
+    expect(pane(markup)).not.toContain('capband');
   });
 
   it('draws the scorecard as a table in place of an open finding, and offers to check again', () => {

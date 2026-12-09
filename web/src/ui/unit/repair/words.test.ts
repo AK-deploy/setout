@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding, SecondLook } from '../../../../../shared/findings';
 import { WORDS } from '../../../../../shared/words';
-import { REPAIR_WORDS, basisConfidence, decidedBy, repairedLimit, repairedRest, secondLookCell } from './words';
+import { REPAIR_WORDS, basisConfidence, decidedBy, repairedRest, secondLookCell } from './words';
 
 const finding = (over: Partial<Finding> = {}): Finding => ({ status: 'as_designed', confidence: 0.96, secondLook: 'none', ...over }) as Finding;
 
@@ -43,10 +43,10 @@ describe('one look or two', () => {
 describe('the rest sentence counts the passes that need no one', () => {
   it('counts 70 of 75 when 5 are flagged', () => {
     const findings = Array.from({ length: 75 }, (_, i) => (i < 5 ? finding({ status: 'missing', confidence: 0.9 }) : finding({ confidence: 0.96 })));
-    expect(repairedRest({ findings }).en).toBe('70 seen built. Position and size not checked. That is not a sign‑off.');
-    expect(repairedRest({ findings }).hi).toBe('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।');
+    expect(repairedRest({ findings }).en).toBe('70 seen built. Position and size not checked.');
+    expect(repairedRest({ findings }).hi).toBe('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए।');
   });
-  it('says the limit of the repaired build', () => {
-    expect(repairedLimit).toEqual(WORDS.limitRepaired);
+  it('says no sign-off and no limit line of its own', () => {
+    expect(JSON.stringify(repairedRest({ findings: [finding()] }))).not.toMatch(/sign.off|मंज़ूरी/);
   });
 });

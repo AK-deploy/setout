@@ -60,7 +60,7 @@ describe('the floor sheet', () => {
     expect(print.captions).toEqual([
       { en: 'Level 3 plant room', hi: 'लेवल 3 प्लांट रूम' },
       { en: 'Table model at 1:50', hi: 'टेबल मॉडल, 1:50' },
-      { en: 'Sample data', hi: 'सैंपल डेटा' },
+      { en: 'Plant building, sample job', hi: 'प्लांट बिल्डिंग, सैंपल जॉब' },
     ]);
   });
 

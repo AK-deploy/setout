@@ -7,7 +7,7 @@ import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { recall } from '../lib/session';
-import { Button, CaptionBand, Field, FailureState, FootBand, Header, LoadingState, More, NotFoundState, Notice, PhonePage, Said, StatePage, TextButton, WidePage, useFrame } from './kit';
+import { Button, Field, FailureState, FootBand, Header, LoadingState, More, NotFoundState, Notice, PhonePage, Said, StatePage, TextButton, WidePage, useFrame } from './kit';
 import { ModelView } from './ModelView';
 import { FloorControl } from './setup/FloorControl';
 import { floorsOf, lastCheckOf, lastCheckWords, onFloor, panelRows, propLabel } from './setup/element';
@@ -143,9 +143,6 @@ export function Viewer({ projectId }: { projectId: string }) {
             label={t('3D design model. Drag to turn, scroll to zoom, tap an element.', '3D डिज़ाइन मॉडल। घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल करें, किसी हिस्से पर टैप करें।')}
           />
         </div>
-        <figcaption>
-          <CaptionBand lines={[t('Design model, not a photo. Not to scale.', 'डिज़ाइन मॉडल, फ़ोटो नहीं। स्केल पर नहीं।')]} />
-        </figcaption>
       </figure>
       <FloorControl floors={floorsOf(shownProject.elements)} value={floor} onChange={setFloor} />
     </>

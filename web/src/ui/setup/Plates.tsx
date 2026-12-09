@@ -1,4 +1,4 @@
-import { WORDS } from '../../../../shared/words';
+import { SAMPLE_JOB_NAME } from '../../../../shared/place/sheet';
 import type { TableBox } from '../../../../shared/place/job';
 import './print.css';
 
@@ -14,8 +14,8 @@ export function Plates({ boxes, sets = 2, current }: { boxes: readonly TableBox[
   return (
     <section className="a4 pl" data-sheet="plates" data-current={current ? '' : undefined}>
       <p className="pl-note">
-        <span lang="en">{WORDS.sample.en}</span>
-        <span lang="hi">{WORDS.sample.hi}</span>
+        <span lang="en">{SAMPLE_JOB_NAME.en}</span>
+        <span lang="hi">{SAMPLE_JOB_NAME.hi}</span>
       </p>
       <div className="pl-grid">
         {cells.map(({ box, key }) => (

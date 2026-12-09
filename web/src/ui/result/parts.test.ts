@@ -306,7 +306,7 @@ describe('the figure of a check', () => {
     expect(at('class="pic')).toBeGreaterThan(-1);
     expect(at('class="pic')).toBeLessThan(at('<ul class="capband capband--tight">'));
     expect(at('<ul class="capband capband--tight">')).toBeLessThan(at('<div class="quiet-line">'));
-    expect(lines(markup)).toEqual(['Outlines within about 17 cm at 19 m.', 'Visual check, not a survey.', 'Checks whether each element is there, not where or how big.']);
+    expect(lines(markup)).toEqual(['Outlines within about 17 cm at 19 m.']);
     expect(markup).toContain('<div class="quiet-line"><p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span><span>₹3.97</span></p><button type="button" class="ctl" aria-pressed="false">Show the drawing</button></div>');
     const pic = markup.slice(markup.indexOf('class="pic'), markup.indexOf('<figcaption'));
     expect(pic).not.toContain('<button');
@@ -319,22 +319,18 @@ describe('the figure of a check', () => {
     expect(figure(figureRun(), { source: 'Uploaded photo' })).toContain('<p class="quiet"><span>Uploaded photo</span><span>gemini-3.5-flash</span>');
   });
 
-  it('a virtual check with the view\'s own figure: three lines on the narrow band, and the quiet line', () => {
+  it('a virtual check with the view\'s own figure: no band at all, and the quiet line', () => {
     const virtual = figureRun({ source: 'virtual', view: { focalPx: 1800, atM: 19.2, eye: [4, -3], towards: [0, 1], photoErrorCm: 16.9 } } as Partial<CheckRun>);
     const markup = figure(virtual);
-    expect(markup).toContain('capband capband--tight capband--sim');
-    expect(lines(markup)).toEqual([
-      'Simulated site, drawn by code, not a photo.',
-      'Outlines exact. On a photo: about 17 cm at 19 m.',
-      'Visual check, not a survey.',
-      'Checks whether each element is there, not where or how big.',
-    ]);
+    expect(markup).not.toContain('capband');
+    expect(lines(markup)).toEqual([]);
     expect(markup).toContain('<div class="quiet-line">');
   });
 
-  it('a virtual check with no figure has no placing line', () => {
+  it('a virtual check with no figure has no band either', () => {
     const virtual = figureRun({ source: 'virtual', view: { focalPx: 1800, atM: 19.2, eye: [4, -3], towards: [0, 1] } } as Partial<CheckRun>);
-    expect(lines(figure(virtual))).toEqual(['Simulated site, drawn by code, not a photo.', 'Visual check, not a survey.', 'Checks whether each element is there, not where or how big.']);
+    expect(figure(virtual)).not.toContain('capband');
+    expect(lines(figure(virtual))).toEqual([]);
   });
 
   it('with no model: no quiet line, the drawing is asked for and the project is given to the picture', () => {

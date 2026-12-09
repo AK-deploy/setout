@@ -40,8 +40,8 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 75 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(75);
+  it('has the 69 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(69);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 
@@ -49,7 +49,9 @@ describe('the fixed vocabulary', () => {
     expect(say(WORDS.saidTable, 'en')).toBe('From the rule table:');
     expect(say(WORDS.saidTable, 'hi')).toBe('नियम तालिका से:');
     expect(WORDS.worstFirst.en).toBe('Worst first, by severity');
-    expect(LIMITS.simExact(17, 19)).toEqual(['Outlines exact. On a photo: about 17 cm at 19 m.', 'यहाँ आउटलाइन सटीक हैं। फ़ोटो पर: 19 m पर लगभग 17 cm।']);
+    expect(WORDS.simSite).toEqual({ en: 'Virtual site', hi: 'वर्चुअल साइट' });
+    expect(WORDS.ringCaptionSim).toEqual({ en: 'Ring: where the drawing puts it.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है।' });
+    expect(WORDS.restRepaired).toEqual({ en: '{n} seen built. Position and size not checked.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए।' });
     expect(LIMITS.outline(17, 19)[1]).toBe('19 m पर आउटलाइन लगभग 17 cm के अंदर।');
     expect(whereText('Level 3 plant room', 'hi')).toBe('लेवल 3 प्लांट रूम');
     expect(whereText('Level 4 plant room', 'en')).toBe('Level 4 plant room');
@@ -75,7 +77,6 @@ describe('the fixed vocabulary', () => {
       'Confirm',
       'False alarm',
       'Nothing is sent until you send it.',
-      'Visual check, not a survey.',
       'No AI model is connected.',
       'Nothing looked at this picture.',
     ];
@@ -87,10 +88,11 @@ describe('the fixed vocabulary', () => {
     expect(say(WORDS.need, 'hi', { n: 5, total: 75 })).toBe('75 में से 5 को इंसान देखे');
   });
 
-  it('sign-off never breaks', () => {
-    for (const en of [WORDS.rest.en, WORDS.restRepaired.en]) {
-      expect(en).toContain('sign‑off');
-      expect(en).not.toContain('sign-off');
+  it('no word says sign-off, a survey, a simulated site or sample data', () => {
+    for (const { table, key, pair } of ENTRIES) {
+      for (const text of [pair.en, pair.hi]) {
+        expect(text, `${table}.${key}`).not.toMatch(/sign.off|not a survey|simulated|drawn by code|not a photo|sample data|मंज़ूरी|सर्वे नहीं|बनावटी|सैंपल डेटा/i);
+      }
     }
   });
 
@@ -116,10 +118,10 @@ describe('the fixed vocabulary', () => {
     expect(needLine(1, 75, 'en')).toBe('1 of 75 needs a person');
     expect(needLine(5, 75, 'en')).toBe('5 of 75 need a person');
     expect(LIMITS.outline(17, 19)[0]).toBe('Outlines within about 17 cm at 19 m.');
-    expect(LIMITS.visual).toEqual([WORDS.limitVisual.en, WORDS.limitVisual.hi]);
+    expect(LIMITS.code(1.6)).toEqual(['Code 1.6 m away.', 'कोड 1.6 m दूर।']);
     expect(plain('Shanti Residency · Block A')).toBe('Shanti Residency Block A');
-    expect(sentences('70 show no difference. That is not a sign‑off.')).toHaveLength(2);
-    expect(sentences('70 में कोई अंतर नहीं दिखा। यह मंज़ूरी नहीं है।')).toHaveLength(2);
+    expect(sentences('70 seen built. Position and size not checked.')).toHaveLength(2);
+    expect(sentences('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए।')).toHaveLength(2);
   });
 
   it('an unknown {name} is left as it is', () => {
@@ -164,7 +166,7 @@ describe('the fixed vocabulary', () => {
     const files = ['web/src', 'server', 'shared'].flatMap((d) => walk(resolve(root, d))).filter((f) => relative(root, f) !== 'shared/words.ts');
     const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
     // A word chosen by a key held in data (WORDS[plan.ask]) is named by its key as a quoted literal; a limit is said through LIMITS.
-    const LIMIT_KEY: Record<string, string> = { limitVisual: 'visual', limitOutline: 'outline', limitSim: 'sim', limitSimExact: 'simExact', limitCode: 'code' };
+    const LIMIT_KEY: Record<string, string> = { limitOutline: 'outline', limitCode: 'code' };
     const unsaid = Object.keys(WORDS).filter((key) => {
       if (new RegExp(`WORDS\\.${key}\\b`).test(text) || text.includes(`'${key}'`)) return false;
       const limit = LIMIT_KEY[key];

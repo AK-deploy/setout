@@ -96,7 +96,8 @@ describe('measured', () => {
     const rest = markup.match(/<p class="rest">.*?<\/p>/)?.[0] ?? '';
     expect(rest).toContain('70 seen built.');
     expect(rest).toContain('Position and size not checked.');
-    expect(rest).toContain('That is not a sign‑off.');
+    expect(rest).not.toMatch(/sign.off/);
+    expect(markup.split('Position and size not checked.')).toHaveLength(2);
     expect(markup).not.toContain('show no difference');
   });
 
@@ -215,11 +216,11 @@ describe('one decided', () => {
 describe('nothing to review', () => {
   const markup = page(run(passes(200, 75)));
 
-  it('says 0 of 75 and that this is not a sign-off', () => {
+  it('says 0 of 75 and that position and size were not checked', () => {
     expect(markup).toContain('<h1 class="answer">0 of 75 need a person</h1>');
     expect(markup).toContain('75 seen built.');
     expect(markup).toContain('Position and size not checked.');
-    expect(markup).toContain('That is not a sign‑off.');
+    expect(markup).not.toMatch(/sign.off/);
   });
 
   it('shows no list and no ring, and offers another view', () => {

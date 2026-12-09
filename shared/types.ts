@@ -93,7 +93,7 @@ export interface Project {
   elements: BuildingElement[];
   anchors: Anchor[];
   equipment?: Equipment;
-  /** True when every record and plate of this project is sample data. A screen that shows any of it says "Sample data". */
+  /** True when every record and plate of this project is sample data. A screen that shows any of it names the job, "Plant building, sample job". */
   sample?: boolean;
 }
 

@@ -38,7 +38,7 @@ console.log('examples/column-layout-shanti-a.png');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 await page.goto(`${url}/site`);
-await page.getByRole('application', { name: /^Simulated site/ }).locator('canvas').waitFor();
+await page.getByRole('application', { name: /^Virtual site/ }).locator('canvas').waitFor();
 for (const spot of ['P1', 'P2', 'P3', 'P4']) {
   // The stands are the options of one list; each option's value is its sheet id.
   await page.getByRole('combobox', { name: 'Where to stand' }).selectOption(spot);

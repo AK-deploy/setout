@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { plain, WORDS } from '../../../../shared/words';
+import { plain } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { useProject } from '../../lib/project';
@@ -126,9 +126,8 @@ export function RecordsPage({ projectId, response }: { projectId: string; respon
   }
 
   const answer = <Answer rest={w(said.rest)}>{w(said.answer)}</Answer>;
-  // The sample job's path in the repository is not shown: the "Sample data" tag stands for it. A job that is not the sample keeps its source line.
+  // The sample job's path in the repository is not shown. A job that is not the sample keeps its source line.
   const file = response.sample ? null : <p className="q gut">{w(REC.file, { file: response.source })}</p>;
-  const sample = response.sample ? <span className="rc-sample gut q">{w(WORDS.sample)}</span> : null;
 
   if (frame === 'phone') {
     return (
@@ -141,7 +140,6 @@ export function RecordsPage({ projectId, response }: { projectId: string; respon
             <Table table={table} />
           </More>
         ))}
-        {sample}
       </PhonePage>
     );
   }
@@ -155,7 +153,6 @@ export function RecordsPage({ projectId, response }: { projectId: string; respon
           {answer}
           {file}
           <Unlinked lists={lists} />
-          {sample}
         </div>
       }
     >

@@ -1,6 +1,9 @@
 import type { Anchor, Project } from '../types.js';
 import { levelName, levelNameHi } from '../types.js';
 
+/** The sample job's name as the printed pages carry it, in place of a "sample data" tag. */
+export const SAMPLE_JOB_NAME = { en: 'Plant building, sample job', hi: 'प्लांट बिल्डिंग, सैंपल जॉब' } as const;
+
 /** The scale of a floor sheet: 1:50. */
 export const FLOOR_SCALE = 50;
 /** The printed code is 60 mm wide. */
@@ -114,7 +117,7 @@ export function floorSheetPrint(project: Project, anchor: Anchor): FloorSheetPri
     room ? { en: room.name, hi: room.nameHi ?? room.name } : { en: levelName(floor.level), hi: levelNameHi(floor.level) },
     { en: 'Table model at 1:50', hi: 'टेबल मॉडल, 1:50' },
   ];
-  if (project.sample === true) captions.push({ en: 'Sample data', hi: 'सैंपल डेटा' });
+  if (project.sample === true) captions.push({ ...SAMPLE_JOB_NAME });
 
   return { page: { width: 297, height: 210 }, scale: 50, outline, gridLines, pads, code, codeClear, captions };
 }

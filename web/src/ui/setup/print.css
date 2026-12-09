@@ -122,4 +122,3 @@
 .ck-hash { margin-top: 6px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; }
 .ck-hash dt { color: var(--ink2); }
 .ck-hash dd { overflow-wrap: anywhere; line-height: 1.3; }
-.a4 .ck-person { margin-top: 24px; font-size: 18px; font-weight: 600; line-height: 1.35; }

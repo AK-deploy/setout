@@ -15,7 +15,6 @@
 .rc-unl h2 .mark { margin-right: 8px; }
 .rc-unl b, .rc-t-head b { font-weight: 600; }
 .rc-unl p { line-height: 1.4; overflow-wrap: anywhere; }
-.rc-sample { display: block; line-height: 1.4; }
 
 /* four plain tables; a table is ruled and nothing else has an edge */
 .rc-tables { display: flex; flex-direction: column; gap: 20px; }

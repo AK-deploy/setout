@@ -23,7 +23,7 @@ function filled(pair: Pair, vars: (lang: 'en' | 'hi') => Record<string, string |
   return { en: fill(pair.en, vars('en')), hi: fill(pair.hi, vars('hi')) };
 }
 
-/** What a repaired check says about the rest: the passes that need no one, "seen built", not signed off. */
+/** What a repaired check says about the rest: the passes that need no one, "seen built", position and size not checked. */
 export function repairedRest(run: Pick<CheckRun, 'findings'>): Pair {
   const n = countFindings(run.findings).noDifference;
   return filled(WORDS.restRepaired, () => ({ n }));
@@ -46,6 +46,3 @@ export function basisConfidence(f: Pick<Finding, 'confidence'>): Pair {
 export function decidedBy(f: Pick<Finding, 'status' | 'secondLook'>): Pair {
   return looksOf(f) === 2 ? REPAIR_WORDS.basisTwo : REPAIR_WORDS.basisOne;
 }
-
-/** The limit line of a repaired check, for the `extra` lines of the figure. */
-export const repairedLimit: Pair = WORDS.limitRepaired;

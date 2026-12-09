@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
-import { WORDS, plain } from '../../../../shared/words';
+import { plain } from '../../../../shared/words';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import type { Box } from '../../../../shared/findings';
 import type { UnitCheck } from '../../../../shared/unit/types';
 import { useT } from '../../lib/i18n';
 import { AimMark, DesignLines, PictureFrame, Rings, useRunImage, type Box4, type PicWindow, type Pt, type RingItem } from '../draw';
-import { CaptionBand, Header, PhonePage, cx } from '../kit';
+import { Header, PhonePage, cx } from '../kit';
 import { cropBox, cropSize, cells, inCrop } from './geometry';
 import './unit.css';
 
@@ -27,12 +27,6 @@ export function Chars({ text, boxed, diffAt, tail }: { text: string; boxed?: boo
       {tail === 'after' ? hidden : null}
     </span>
   );
-}
-
-/** The caption under a picture of a check made on sample data. */
-function SampleCaption({ sample }: { sample: boolean }) {
-  const { w } = useT();
-  return sample ? <CaptionBand lines={[w(WORDS.sample)]} /> : null;
 }
 
 /** The pixel box of a hull, for a ring: left, top, right, bottom in the picture as drawn. */
@@ -78,7 +72,6 @@ export function PlateCrop({ check, alt }: { check: UnitCheck; alt: string }) {
           </>
         )}
       </PictureFrame>
-      <SampleCaption sample={check.sample} />
     </figure>
   );
 }
@@ -132,7 +125,6 @@ export function ScenePicture({ check, ring, maxH, alt }: { check: UnitCheck; rin
       >
         {draw}
       </PictureFrame>
-      <SampleCaption sample={check.sample} />
     </figure>
   );
 }

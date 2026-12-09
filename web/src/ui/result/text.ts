@@ -144,14 +144,14 @@ export function tokensWords(i: Count, o: Count, t: Say): string {
 /** How a check was made, as the line under its picture. */
 export function sourceWords(source: CheckRun['source'], t: Say): string {
   if (source === 'upload') return t('Uploaded photo', 'अपलोड की गई फ़ोटो');
-  if (source === 'virtual') return t('Virtual site', 'बनावटी साइट');
+  if (source === 'virtual') return t('Virtual site', 'वर्चुअल साइट');
   return t('Live camera', 'लाइव कैमरा');
 }
 
 /** How a check was made, as one word of a list row. */
 export function madeWords(source: CheckRun['source'], t: Say): string {
   if (source === 'upload') return t('photo', 'फ़ोटो');
-  if (source === 'virtual') return t('virtual site', 'बनावटी साइट');
+  if (source === 'virtual') return t('virtual site', 'वर्चुअल साइट');
   return t('live', 'लाइव');
 }
 
@@ -241,7 +241,7 @@ export function leftOutNote(n: number, t: Say): string {
 
 // The fixed vocabulary, through one place
 
-/** The line of the passes that need no one: how many were seen built, what was not checked, and that it is not a sign-off. */
+/** The line of the passes that need no one: how many were seen built, and that position and size were not checked. */
 export const restWords = (run: Pick<CheckRun, 'findings'>, w: (pair: Pair, vars?: Vars) => string) => w(repairedRest(run));
 
 /** "3 of 12 need a person". The repaired build changes this one function. */

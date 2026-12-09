@@ -109,7 +109,8 @@ describe('the record', () => {
     expect(markup).toContain('<section class="a4 ck" data-sheet="record">');
     expect(markup).toContain('Record of one check');
     expect(markup).toContain('3 of 6 need a person');
-    expect(markup).toContain('2 seen built. Position and size not checked. That is not a sign‑off.');
+    expect(markup).toContain('2 seen built. Position and size not checked.');
+    expect(markup).not.toMatch(/sign.off/);
     expect(markup).not.toContain('show no difference');
     expect(markup).toContain('1 not assessed');
     const body = markup.slice(markup.indexOf('<tbody>'), markup.indexOf('</tbody>'));
@@ -138,8 +139,11 @@ describe('the record', () => {
     expect(body([finding(1, { secondLook: 'none' })])).not.toMatch(/<td>(agree|disagree)<\/td>/);
   });
 
-  it('states what the check does and does not check under the picture', () => {
-    expect(markup).toContain('Checks whether each element is there, not where or how big.');
+  it('says no band of limits under the picture of a virtual check', () => {
+    expect(markup).not.toContain('Checks whether each element is there, not where or how big.');
+    expect(markup).not.toContain('Visual check, not a survey.');
+    expect(markup).not.toContain('Simulated site');
+    expect(markup).not.toContain('class="capband"');
   });
 
   it('says when it was made and what was decided, from the check alone', () => {
@@ -152,7 +156,7 @@ describe('the record', () => {
     expect(markup).toContain('False alarm, ');
   });
 
-  it('carries the model, the time, the cost, two shortened hashes and the closing sentence', () => {
+  it('carries the model, the time, the cost and two shortened hashes, and ends there: no closing sentence', () => {
     expect(markup).toContain('claude-test');
     expect(markup).toContain('41 s');
     expect(markup).toContain('9 model calls');
@@ -160,7 +164,8 @@ describe('the record', () => {
     expect(markup).toContain(hashMid(HASH_A));
     expect(markup).toContain(hashMid(HASH_B));
     expect(markup).not.toContain(HASH_A);
-    expect(markup).toContain('A person confirms each finding on site. This is a record of a check, not an approval.');
+    expect(markup).not.toMatch(/not an approval|A person confirms each finding/);
+    expect(markup).not.toContain('ck-person');
   });
 
   it('holds no scale bar and no button on the picture', () => {
@@ -169,10 +174,11 @@ describe('the record', () => {
     expect(markup).not.toContain('data-avoid');
   });
 
-  it('says the same placing line as the screen for a virtual check', () => {
+  it('has no placing line for a virtual check, as the screen has none', () => {
     const view = { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1], photoErrorCm: 17 };
     const withView = render(run({ view } as unknown as Partial<CheckRun>));
-    expect(withView).toContain('Outlines exact. On a photo: about 17 cm at 6 m.');
+    expect(withView).not.toContain('Outlines exact');
+    expect(withView).not.toContain('class="capband"');
     expect(withView).not.toContain('scalebar');
   });
 
@@ -187,7 +193,7 @@ describe('the record', () => {
     expect(hi).toContain('एक जाँच का रिकॉर्ड');
     expect(hi).toContain('फ़ैसला बाकी');
     expect(hi).toContain('मॉडल कॉल');
-    expect(hi).toContain('मंज़ूरी नहीं');
+    expect(hi).not.toContain('मंज़ूरी');
     expect(hi).toContain('दूसरी जाँच');
     expect(hi).toContain('सहमत');
     expect(hi).toContain('बने दिखे');

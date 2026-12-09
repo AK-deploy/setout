@@ -458,7 +458,7 @@ describe('the new sheets', () => {
 
   it('holds the style rules of the revised result and finding', () => {
     const selectors = new Set(decls.filter((d) => d.file === SYSTEM_FILE).map((d) => d.selector));
-    for (const s of ['.quiet-line', '.ctl', '.pair', '.ev-tab', '.hdr-row', '.foot--finding', '.capband--sim li', '.foot .quiet, .capband .quiet']) {
+    for (const s of ['.quiet-line', '.ctl', '.pair', '.ev-tab', '.hdr-row', '.foot--finding', '.foot .quiet, .capband .quiet']) {
       expect([s, [...selectors].some((x) => x === s || x.split(',').map((p) => p.trim()).includes(s))]).toEqual([s, true]);
     }
     expect([...selectors].filter((x) => x.includes('.row--long'))).toEqual([]);

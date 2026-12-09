@@ -319,9 +319,11 @@ describe('plate', () => {
 });
 
 describe('caption band', () => {
-  it('leaves out an empty line', () => {
-    const markup = render(h(CaptionBand, { lines: ['Outline of the drawing.', '', 'Visual check, not a survey.'] }));
-    expect(markup).toBe('<ul class="capband"><li>Outline of the drawing.</li><li>Visual check, not a survey.</li></ul>');
+  it('leaves out an empty line, and draws no band when none is left', () => {
+    const markup = render(h(CaptionBand, { lines: ['Outline of the drawing.', '', 'Not to scale.'] }));
+    expect(markup).toBe('<ul class="capband"><li>Outline of the drawing.</li><li>Not to scale.</li></ul>');
+    expect(render(h(CaptionBand, { lines: [null, '', false] }))).toBe('');
+    expect(render(h(CaptionBand, { lines: [] }))).toBe('');
   });
 });
 

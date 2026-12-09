@@ -19,7 +19,7 @@ export type P = readonly [string, string];
  * (web/src/ui/result/text.ts); only the sentence about a planted defect outside the check, notMarkedOne and notMarkedMany, stays
  * here. waitSecond is truth-fixes item 8, oneMeasured truth-fixes item 5 and willNotLook truth-fixes item 12. Every other pair is said by Live.tsx, CheckControls.tsx or VirtualSite.tsx today, a long
  * one cut at its full stop into what happened and what to do. Three present Hindi sentences (demoHere, no3d, siteAria) and siteTitle
- * name the virtual site as the fixed vocabulary does (WORDS.tryVirtualSite, WORDS.limitSim), not "नक़ली साइट". Two Hindi sentences are
+ * name the virtual site as the fixed vocabulary does (WORDS.tryVirtualSite, WORDS.simSite), not "नक़ली साइट". Two Hindi sentences are
  * proposed and unreviewed: stopped and mayFinish (their English is implementation-map.md, "Stop a check").
  */
 export const CAP = {
@@ -88,13 +88,13 @@ export const CAP = {
   uploadHead: ['Check a photo', 'फ़ोटो जाँचें'],
   uploadMust: ['The photo must show one of this project’s sheets.', 'फ़ोटो में इस प्रोजेक्ट की कोई एक शीट दिखनी चाहिए।'],
   choose: ['Choose a photo', 'फ़ोटो चुनें'],
-  samples: ['Or use a sample view', 'या कोई सैंपल व्यू लें'],
+  samples: ['Or use a view of the virtual site', 'या वर्चुअल साइट का कोई व्यू लें'],
   checkThis: ['Check this photo', 'यह फ़ोटो जाँचें'],
   siteTitle: ['Virtual site', 'वर्चुअल साइट'],
   siteIntro: ['This is the block as it was put up, with defects planted on purpose.', 'यह ब्लॉक वैसा है जैसा बनाया गया, जिसमें जान-बूझकर कुछ गलतियाँ रखी गई हैं।'],
   whereToStand: ['Where to stand', 'कहाँ खड़े हों'],
   dragHint: ['Drag to look around', 'देखने के लिए खींचें'],
-  siteAria: ['Simulated site. Drag, or use the arrow keys, to look around.', 'बनावटी साइट। देखने के लिए खींचें या तीर कुंजियाँ दबाएँ।'],
+  siteAria: ['Virtual site. Drag, or use the arrow keys, to look around.', 'वर्चुअल साइट। देखने के लिए खींचें या तीर कुंजियाँ दबाएँ।'],
   savePhoto: ['Save this view as a photo', 'इस दृश्य को फ़ोटो के रूप में सहेजें'],
   no3d: ['This browser cannot show 3D graphics, so the virtual site cannot run here.', 'यह ब्राउज़र 3D नहीं दिखा सकता, इसलिए वर्चुअल साइट यहाँ नहीं चलेगी।'],
   hiddenNote: ['{n} elements are in view but mostly hidden behind others from this spot, so they were not judged. Check them from a spot that shows them.', '{n} हिस्से दिख तो रहे हैं पर इस जगह से ज़्यादातर दूसरे हिस्सों के पीछे छिपे हैं, इसलिए उन्हें नहीं परखा गया। उन्हें ऐसी जगह से जाँचें जहाँ से वे दिखें।'],

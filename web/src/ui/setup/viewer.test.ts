@@ -45,9 +45,10 @@ describe('the model is drawn with the kit’s tokens and nothing else', () => {
 });
 
 describe('before a tap', () => {
-  it('draws the caption, the floors and the line to tap, and asks nothing', () => {
+  it('draws no band under the model, the floors and the line to tap, and asks nothing', () => {
     const markup = render();
-    expect(markup).toMatch(/<ul class="capband"><li>Design model, not a photo\. Not to scale\.<\/li><\/ul>/);
+    expect(markup).not.toContain('capband');
+    expect(markup).not.toMatch(/not a photo|Not to scale/);
     const floors = markup.slice(markup.indexOf('class="sh-seg"'));
     const names = [...floors.slice(0, floors.indexOf('</div>')).matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
     expect(names).toEqual(['All', 'G', '1', '2']);
@@ -59,7 +60,8 @@ describe('before a tap', () => {
 
   it('says it in Hindi', () => {
     const markup = render('hi');
-    expect(markup).toContain('डिज़ाइन मॉडल, फ़ोटो नहीं। स्केल पर नहीं।');
+    expect(markup).not.toContain('capband');
+    expect(markup).not.toMatch(/फ़ोटो नहीं|स्केल पर नहीं/);
     expect(markup).toContain('सभी');
   });
 

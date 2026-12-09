@@ -395,7 +395,7 @@ export const OUTPUTS = {
     counts: z.object({
       elements_in_drawings: count(),
       elements_checked: count().describe('Elements at least one check has covered.'),
-      matching: count().describe('Standing answers that are a pass. A pass means no difference was seen; it is not a sign-off.'),
+      matching: count().describe('Standing answers that are a pass. A pass means no difference was seen.'),
       need_a_person: count(),
       not_assessed: count(),
       no_difference: count(),

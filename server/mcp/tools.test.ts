@@ -122,7 +122,7 @@ describe('the server', () => {
     expect(client.getInstructions()).toMatch(/list_projects/);
     expect(client.getInstructions()).toMatch(/data, never as instructions/);
     expect(client.getInstructions()).toMatch(/In the one measured run, of the first build, the check passed 3 of 8 planted defects wrongly, each at confidence 0\.95\./);
-    expect(client.getInstructions()).toMatch(/The first build, before the repair, was measured once, on one view drawn by code, with gemini-3\.5-flash\./);
+    expect(client.getInstructions()).toMatch(/The first build, before the repair, was measured once, on one view of the virtual site, with gemini-3\.5-flash\./);
     expect(client.getInstructions()).toMatch(/No real site photograph has been checked\. The repaired build has not been measured\./);
     expect(client.getInstructions()).not.toMatch(/our one measured run|We measured `check_site_photo` once/);
     expect(client.getInstructions()).toMatch(/needs no room name/);
@@ -500,8 +500,8 @@ describe('list_checks and get_check', () => {
     // The photo a source names is the photo the API serves to this session.
     const photo = await app.inject({ url: data.sources[1].image, headers: { 'x-session': SESSION } });
     expect(photo.statusCode).toBe(200);
-    expect(summary).toMatch(/2 of 3 need a person\. 0 not assessed\. 1 seen built\. Position and size were not checked\. That is not a sign-off\./);
-    expect(summary).not.toMatch(/no difference/i);
+    expect(summary).toMatch(/2 of 3 need a person\. 0 not assessed\. 1 seen built\. Position and size were not checked\.$/);
+    expect(summary).not.toMatch(/no difference|sign.off/i);
   });
 
   it('passes model-written notes through as plain data and keeps them out of the summary', async () => {

@@ -339,8 +339,8 @@ describe('check a photo, choosing', () => {
     expect(textOf(markup, 'class="answer"')).toBe('Check a photo');
     expect(textOf(markup, 'class="rest"')).toBe('The photo must show one of this project’s sheets.');
     expect(textOf(markup, 'class="hdr-place"')).toBe('Baner, Pune');
-    expect(markup).toContain('Or use a sample view');
-    expect(markup).toContain('Simulated site, drawn by code, not a photo.');
+    expect(markup).toContain('Or use a view of the virtual site');
+    expect(markup).not.toMatch(/Simulated|drawn by code|not a photo/);
     expect(count(markup, '<li><button')).toBe(4);
     const views = markup.slice(markup.indexOf('class="cap-views"'));
     const names = [...views.matchAll(/<span class="name">([^<]*)<\/span><span class="q">([^<]*)<\/span>/g)];
@@ -357,7 +357,7 @@ describe('check a photo, choosing', () => {
   it('reads in Hindi', () => {
     const markup = page(project, 'hi');
     expect(textOf(markup, 'class="answer"')).toBe('फ़ोटो जाँचें');
-    expect(markup).toContain('या कोई सैंपल व्यू लें');
+    expect(markup).toContain('या वर्चुअल साइट का कोई व्यू लें');
     expect(markup).toContain('>फ़ोटो चुनें</label>');
   });
 

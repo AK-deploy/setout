@@ -195,7 +195,7 @@ export interface FindingCounts {
   lowConfidencePass: number;
   /** Elements the check did not assess. Not part of needPerson. */
   notAssessed: number;
-  /** Passes that are not at low confidence. Not a sign-off. */
+  /** Passes that are not at low confidence. */
   noDifference: number;
   /** Findings that need a person and already carry that person's decision. Counted beside needPerson, never taken from it. */
   decided: number;

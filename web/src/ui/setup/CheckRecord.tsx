@@ -23,7 +23,7 @@ export interface Scorecard {
 /** The width of an A4 page less its 48 px sides, in pixels: the picture is laid out at this width whether or not the page is on screen. */
 const PICTURE_WIDTH = 698;
 
-/** The record of one stored check on A4: what was checked and how, the picture, the count, the findings a person must look at with what was decided, the model, the time and cost, the two hashes, and that this is a record and not an approval. */
+/** The record of one stored check on A4: what was checked and how, the picture, the count, the findings a person must look at with what was decided, the model, the time and cost, and the two hashes. */
 export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard?: Scorecard }) {
   const { run, project, scorecard } = props;
   const { t, w, lang } = useT();
@@ -77,7 +77,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
 
       <figure>
         <RunPicture run={run} need={need} labelFor={label} alt={picAlt(view, need.length, t)} maxH={330} width={PICTURE_WIDTH} design="off" />
-        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}), ...(run.view?.photoErrorCm !== undefined ? { photoErrorCm: run.view.photoErrorCm } : {}), checked: counts.total > 0, extra: [w(WORDS.limitRepaired)] }, t)} />
+        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}) }, t)} />
       </figure>
 
       {need.length > 0 ? (
@@ -138,7 +138,6 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
           <dt>{t('Drawing, SHA-256', 'ड्रॉइंग, SHA-256')}</dt>
           <dd>{hashMid(run.hashes.design)}</dd>
         </dl>
-        <p className="ck-person">{t('A person confirms each finding on site. This is a record of a check, not an approval.', 'हर नतीजे की पुष्टि इंसान साइट पर करता है। यह एक जाँच का रिकॉर्ड है, मंज़ूरी नहीं।')}</p>
       </div>
     </section>
   );

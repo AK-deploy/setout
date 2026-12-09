@@ -9,7 +9,6 @@ import { scoreCheck } from '../check/score';
 import { useT } from '../lib/i18n';
 import { getDemo } from '../lib/project';
 import { navigate, paths } from '../lib/router';
-import { limitLines, PictureCaption } from './draw';
 import { Answer, Button, Field, FootBand, Header, Notice, PhonePage, StateMessage, TextButton, WidePage, useFrame } from './kit';
 import { rememberJustMade } from './result';
 import { useCheckTimes, useNoModel } from './capture/hooks';
@@ -131,9 +130,6 @@ export function VirtualSite() {
           onUnsupported={() => setUnsupported(true)}
         />
       </div>
-      <figcaption>
-        <PictureCaption lines={limitLines({ source: 'virtual', checked: true }, t)} />
-      </figcaption>
     </figure>
   );
 

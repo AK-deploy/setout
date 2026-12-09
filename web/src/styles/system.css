@@ -198,7 +198,7 @@ main[tabindex="-1"]:focus { outline: none; }                                    
 }
 .wide .field input, .wide .field select { min-height: 44px; }
 
-/* notice line: stand-in, simulated, no connection. A solid ink square, then the fact. */
+/* notice line: stand-in, no connection. A solid ink square, then the fact. */
 .notice { position: relative; padding-left: 24px; font-weight: 600; line-height: var(--lh-run); }
 .notice::before { content: ""; position: absolute; left: 0; top: calc((1em * var(--lh-run) - 14px) / 2); width: 14px; height: 14px; background: var(--ink); }
 
@@ -256,7 +256,6 @@ button.row { width: 100%; background: none; border: 0; text-align: left; }      
 /* the ink caption band under the picture: the limits, one fact per line, nothing else (no scale bar anywhere) */
 .capband--tight { padding: 5px var(--side) 6px; }
 .capband--tight li span { display: inline-block; }
-.capband--sim li { font-stretch: 96%; }                          /* the virtual site's three lines: "Outlines exact. On a photo: about 17 cm at 19 m." (revision 1.1 point 3, the shortest wording) fits one line of the 328 px band only a twentieth narrower, as the quiet line is a tenth narrower */
 
 /* the quiet line under the band: model, seconds and rupees on the left; "Show the drawing" on the right, a text control with a 48 px target */
 .quiet-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; min-height: 30px; padding: 0 var(--side); font-stretch: 90%; }   /* the family's own width axis, a tenth narrower: the two halves share one line at 360 px */

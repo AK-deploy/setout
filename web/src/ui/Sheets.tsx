@@ -3,7 +3,6 @@ import { PLANT_PROJECT_ID, SAMPLE_JOB } from '../../../shared/place/sample';
 import { floorSheetPrint, isFloorSheet } from '../../../shared/place/sheet';
 import { anchorLink } from '../../../shared/qr/link';
 import type { Anchor, Project } from '../../../shared/types';
-import { WORDS } from '../../../shared/words';
 import { ApiFailure } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
@@ -130,9 +129,6 @@ function SheetsOf({ project }: { project: Project }) {
             <span>
               <span className="pr-at" lang={lang}>
                 {t('Plates', 'प्लेटें')}
-              </span>
-              <span className="pr-fix" lang={lang}>
-                {t(WORDS.sample.en, WORDS.sample.hi)}
               </span>
             </span>
           </Link>

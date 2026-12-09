@@ -78,7 +78,7 @@ describe('the sentences with figures', () => {
     expect(words.nextWords(2, en)).toBe('Next: 2');
     expect(words.thumbAlt('P1', hi)).toBe('P1 से तस्वीर');
     expect(words.sourceWords('upload', en)).toBe('Uploaded photo');
-    expect(words.sourceWords('virtual', hi)).toBe('बनावटी साइट');
+    expect(words.sourceWords('virtual', hi)).toBe('वर्चुअल साइट');
     expect(words.madeWords('live', en)).toBe('live');
     expect(words.byKindWords(70, (pair, vars) => fill(pair.en, vars ?? {}))).toBe('70 seen built');
   });
@@ -87,8 +87,8 @@ describe('the sentences with figures', () => {
       ...Array.from({ length: 70 }, (_, i) => ({ n: i + 1, status: 'as_designed', confidence: 0.95 })),
       ...Array.from({ length: 5 }, (_, i) => ({ n: 71 + i, status: 'missing', confidence: 0.96 })),
     ] as unknown as Finding[];
-    expect(words.restWords({ findings: seventyFive }, (pair) => pair.en)).toBe('70 seen built. Position and size not checked. That is not a sign\u2011off.');
-    expect(words.restWords({ findings: seventyFive }, (pair) => pair.hi)).toBe('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।');
+    expect(words.restWords({ findings: seventyFive }, (pair) => pair.en)).toBe('70 seen built. Position and size not checked.');
+    expect(words.restWords({ findings: seventyFive }, (pair) => pair.hi)).toBe('70 बने दिखे। जगह और साइज़ नहीं जाँचे गए।');
     expect(words.needWords(1, 12, 'en')).toBe('1 of 12 needs a person');
   });
 });

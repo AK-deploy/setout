@@ -218,7 +218,8 @@ describe('the scoreboard page', () => {
     const tags = [...head.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => text(m[1]!).replace(/\d+ [^\s]+$/, '').trim());
     expect(tags.slice(1)).toEqual(['round1', 'r2-start', 'final']);
     expect(text(markup)).not.toMatch(/[०-९]/);
-    expect(text(markup)).toContain('टेबल मॉडल की हैं और कोड से बनी हैं।');
+    expect(text(markup)).toContain('तस्वीरें 1:50 के टेबल मॉडल और वर्चुअल साइट की हैं। असली साइट की कोई नहीं।');
+    expect(text(markup)).not.toContain('कोड से बनी');
     expect(text(cellsOf(markup, 'stills_wrong')[2]!)).toBe('जवाब वाले 4 में से 1 (5% से 70%)');
   });
 

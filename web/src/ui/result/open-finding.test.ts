@@ -99,11 +99,11 @@ describe('the evidence', () => {
     expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it, within about 17 cm\.<\/span><\/p>/);
   });
 
-  it('on a virtual check names the tabs and says the ring is exact', () => {
+  it('on a virtual check names the tabs and says what the ring is', () => {
     const markup = evidence({ ...run([f]), source: 'virtual' } as CheckRun);
-    expect(markup).toContain('<span class="ev-tab">Simulated site</span>');
+    expect(markup).toContain('<span class="ev-tab">Virtual site</span>');
     expect(markup).toContain('<span class="ev-tab">Drawing</span>');
-    expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it\.<\/span> <span>Exact in a simulated view\.<\/span><\/p>/);
+    expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it\.<\/span><\/p>/);
   });
 
   it('leaves the caption out when there is none and draws nothing for a finding with no mark', () => {

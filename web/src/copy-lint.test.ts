@@ -69,8 +69,8 @@ function tsxFiles(dir: string, out: string[] = []): string[] {
 describe('copy lint', () => {
   it('finds the strings it checks', () => {
     expect(screens.length).toBeGreaterThan(200);
-    // 339 pairs when the floor was set: shared/words.ts, the unit, place, records, message, repair, scoreboard and record words.
-    expect(vocabulary.length).toBeGreaterThan(330);
+    // 337 pairs now (343 before the six disclaimer pairs were cut): shared/words.ts, the unit, place, records, message, repair, scoreboard and record words.
+    expect(vocabulary.length).toBeGreaterThan(324);
   });
 
   it('the vocabulary breaks no rule', () => {

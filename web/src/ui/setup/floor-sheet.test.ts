@@ -53,7 +53,10 @@ describe('the sample room', () => {
     for (const c of floorSheetPrint(project, f3).captions) expect(markup).toContain(c.en);
     expect(markup).toContain('Level 3 plant room');
     expect(markup).toContain('Table model at 1:50');
-    expect(markup).toContain('Sample data');
+    expect(markup).toContain('Plant building, sample job');
+    expect(markup).toContain('प्लांट बिल्डिंग, सैंपल जॉब');
+    expect(markup).not.toContain('Sample data');
+    expect(markup).not.toContain('सैंपल डेटा');
   });
 });
 
@@ -105,8 +108,10 @@ describe('the stand-in plates', () => {
     expect(plates.filter((p) => p[0] === 'WC-350-B' && p[1] === 'K24-09914')).toHaveLength(2);
     for (const p of plates) expect(p[2]).toBe('STAND-IN');
     expect(PLATE_MARK).toBe('STAND-IN');
-    expect(markup).toContain('Sample data');
-    expect(markup).toContain('सैंपल डेटा');
+    expect(markup).toContain('Plant building, sample job');
+    expect(markup).toContain('प्लांट बिल्डिंग, सैंपल जॉब');
+    expect(markup).not.toContain('Sample data');
+    expect(markup).not.toContain('सैंपल डेटा');
     expect(markup).toMatch(/^<section class="a4 pl" data-sheet="plates"/);
   });
 

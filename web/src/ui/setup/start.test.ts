@@ -32,8 +32,9 @@ describe('the start page', () => {
     const markup = render();
     expect(markup).toMatch(/<p class="hdr-proj"><a [^>]*>Setout: is it built where the drawing says\?<\/a><\/p>/);
     expect(markup).toContain('Check what is built against the drawing, on site.');
-    expect(markup.match(/<summary>/g)).toHaveLength(4);
-    expect(markup).toContain('Measured so far only on pictures drawn by code.');
+    expect(markup.match(/<summary>/g)).toBeNull();
+    expect(markup).not.toContain('Measured so far');
+    expect(markup).not.toContain('not yet measured on a real site');
     expect(markup).toContain('<footer class="foot">');
     const stack = markup.slice(markup.indexOf('foot-stack'));
     const site = stack.indexOf('Try the virtual site');
@@ -43,23 +44,17 @@ describe('the start page', () => {
     expect(stack).toContain('href="/site"');
     expect(stack).toContain('href="/new"');
     for (const banned of ['placeholder', 'catches', 'phone exactly', 'looks twice', '12 languages', 'Can’t']) expect(markup).not.toContain(banned);
-    expect(markup).toContain('<summary>Visual check, not a survey.</summary>');
-    expect(markup).toContain('<summary>It says when it cannot judge.</summary>');
+    for (const gone of ['Visual check, not a survey.', 'It says when it cannot judge.', 'Severity comes from a table in code, not the model.', 'A person decides.', 'Each answer states its basis', 'A pass is not a sign', 'Simulated site', 'drawn by code']) expect(markup, gone).not.toContain(gone);
     expect(markup).not.toContain('A visual check');
     expect(markup).not.toContain('cannot tell');
-    expect(markup).toContain('A pass is not a sign‑off.');
-    expect(markup).toContain('Each answer states its basis');
-    expect(markup).toContain('Seen built. Position and size not checked from this photo.');
     expect(markup).not.toContain('That number is not proof');
   });
 
   it('says it in Hindi', () => {
     const markup = render('hi');
     expect(markup).toContain('जो बना है उसे ड्रॉइंग से मिलाएँ, साइट पर ही।');
-    expect(markup).toContain('<summary>यह देखकर की गई जाँच है, सर्वे नहीं।</summary>');
-    expect(markup).toContain('<summary>जब तय नहीं हो पाता, तो बताता है।</summary>');
+    for (const gone of ['यह देखकर की गई जाँच है, सर्वे नहीं।', 'जब तय नहीं हो पाता, तो बताता है।', 'गंभीरता कोड की तालिका से आती है', 'फ़ैसला इंसान करता है।', 'हर उत्तर अपना आधार बताता है', 'अब तक सिर्फ़ कोड से बनी', 'बनावटी']) expect(markup, gone).not.toContain(gone);
     expect(markup).toContain('वर्चुअल साइट आज़माएँ');
-    expect(markup).toContain('हर उत्तर अपना आधार बताता है');
     expect(markup).not.toContain('यह नंबर सबूत नहीं है');
   });
 
@@ -76,10 +71,10 @@ describe('the sample job', () => {
     expect(SAMPLE_JOB_LINKS.map((l) => l.to)).toEqual(['/sheets/plant-sample', '/units/plant-sample/F3', '/records/plant-sample']);
   });
 
-  it('the start page lists it as sample data, in both languages', () => {
+  it('the start page lists it by its name, with no sample-data tag, in both languages', () => {
     const markup = render();
     expect(markup).toContain('Plant building, sample job');
-    expect(markup).toContain('Sample data');
+    expect(markup).not.toContain('Sample data');
     for (const [href, text] of [
       ['/sheets/plant-sample', 'QR sheets'],
       ['/units/plant-sample/F3', 'Planned units'],
@@ -89,7 +84,7 @@ describe('the sample job', () => {
     }
     const hi = render('hi');
     expect(hi).toContain('प्लांट बिल्डिंग, सैंपल जॉब');
-    expect(hi).toContain('सैंपल डेटा');
+    expect(hi).not.toContain('सैंपल डेटा');
     expect(hi).toContain('QR शीट');
     expect(hi).toContain('प्लान की यूनिट');
     expect(hi).toContain('रिकॉर्ड');

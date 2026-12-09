@@ -110,7 +110,7 @@ describe('RunPicture', () => {
 });
 
 describe('PictureCaption', () => {
-  const say = (p: { lines: readonly string[]; tight?: boolean; sim?: boolean }): string => renderToStaticMarkup(h(PictureCaption, p));
+  const say = (p: { lines: readonly string[]; tight?: boolean }): string => renderToStaticMarkup(h(PictureCaption, p));
 
   it('gives nothing without lines', () => {
     expect(say({ lines: [], tight: true })).toBe('');
@@ -126,8 +126,8 @@ describe('PictureCaption', () => {
     );
   });
 
-  it('sim adds capband--sim', () => {
-    expect(say({ lines: ['One.'], tight: true, sim: true })).toContain('class="capband capband--tight capband--sim"');
+  it('carries no class for a virtual picture: the virtual site has no band', () => {
+    expect(say({ lines: ['One.'], tight: true })).not.toContain('capband--sim');
   });
 });
 

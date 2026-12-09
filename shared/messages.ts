@@ -8,7 +8,7 @@ import type { Report } from './api.js';
 import { BRAND } from './brand.js';
 import { type Finding, type FindingStatus, STATUS_LABEL } from './findings.js';
 import { type WordedLanguage, wordedLanguage } from './languages.js';
-import { type Lang, type Pair, WORDS, fill, kindPair, needLine, plain, splitLabel, whereText } from './words.js';
+import { type Lang, type Pair, fill, kindPair, needLine, plain, splitLabel, whereText } from './words.js';
 import { dayMonth, recordWords } from './records.js';
 import type { Proposal, UnitCheck } from './unit/types.js';
 import { UNIT_BASIS, UNIT_WORDS, basisOf, clock, sideAnswer, unitSentences } from './unit/words.js';
@@ -18,8 +18,12 @@ export interface MessageWords {
   stop: string;
   /** Opens an issue: {name} is filled from BRAND.name by the caller, with {project} and {date}. */
   siteCheck: string;
+  /** Opens an issue made from a check on the virtual site: {name}, {project}, {date}. */
+  demoCheck: string;
   /** Opens a day report: {name}, {project}, {date}. */
   dayReport: string;
+  /** The line after the first line of a day report that holds a check made on the virtual site. */
+  demoInReport: string;
   /** Ends in a colon and a space: free text follows. */
   standard: string;
   confirmed: string;
@@ -32,9 +36,7 @@ export interface MessageWords {
   differences: string;
   checked: string;
   unsure: string;
-  pass: string;
   passBuilt: string;
-  confirmOnSite: string;
   check: string;
   severity: Record<'high' | 'medium' | 'low', string>;
   finding: Record<FindingStatus, string>;
@@ -44,7 +46,9 @@ export const MESSAGE_WORDS: Record<WordedLanguage, MessageWords> = {
   en: {
     stop: '.',
     siteCheck: '{name} site check. {project}, {date}.',
+    demoCheck: '{name} demo check on the virtual site. {project}, {date}.',
     dayReport: '{name} site check, day report. {project}, {date}.',
+    demoInReport: 'Includes demo checks on the virtual site.',
     standard: 'Standard: ',
     confirmed: 'Confirmed by a person.',
     notConfirmed: 'Not yet confirmed by a person.',
@@ -54,10 +58,7 @@ export const MESSAGE_WORDS: Record<WordedLanguage, MessageWords> = {
     differences: 'Differences: {n}',
     checked: '{n} elements checked.',
     unsure: 'Cannot judge: {c}. Not assessed: {n}.',
-    // The hyphen of sign‑off is U+2011, the non-breaking hyphen (settled point 8): the word never breaks across a line.
-    pass: 'No difference seen: {n}. That is not a sign‑off.',
     passBuilt: 'Seen built: {n}. Position and size not checked.',
-    confirmOnSite: 'Confirm on site.',
     check: 'Check {id}',
     severity: { high: 'High severity', medium: 'Medium severity', low: 'Low severity' },
     finding: STATUS_LABEL,
@@ -65,7 +66,9 @@ export const MESSAGE_WORDS: Record<WordedLanguage, MessageWords> = {
   hi: {
     stop: '।',
     siteCheck: '{name} साइट जाँच। {project}, {date}।',
+    demoCheck: '{name} डेमो जाँच, वर्चुअल साइट पर। {project}, {date}।',
     dayReport: '{name} साइट जाँच, दिन की रिपोर्ट। {project}, {date}।',
+    demoInReport: 'इसमें वर्चुअल साइट की डेमो जाँचें शामिल हैं।',
     standard: 'स्टैंडर्ड: ',
     confirmed: 'इंसान ने पुष्टि की।',
     notConfirmed: 'इंसान ने अभी पुष्टि नहीं की।',
@@ -75,9 +78,7 @@ export const MESSAGE_WORDS: Record<WordedLanguage, MessageWords> = {
     differences: 'अंतर: {n}',
     checked: '{n} एलिमेंट जाँचे गए।',
     unsure: 'तय नहीं हो सका: {c}। जाँचा नहीं गया: {n}।',
-    pass: 'कोई अंतर नहीं दिखा: {n}। यह मंज़ूरी नहीं है।',
     passBuilt: 'बना हुआ दिखा: {n}। जगह और साइज़ नहीं जाँचे गए।',
-    confirmOnSite: 'साइट पर पुष्टि करें।',
     check: 'जाँच {id}',
     severity: { high: 'गंभीर', medium: 'मध्यम गंभीरता', low: 'कम गंभीरता' },
     finding: {
@@ -160,18 +161,9 @@ export function unsureLine(cannotJudge: number, notAssessed: number, lang: Worde
   return fill(MESSAGE_WORDS[lang].unsure, { c: cannotJudge, n: notAssessed });
 }
 
-/** The line about the elements with no difference: the first build's, or, after the repair, "seen built". */
-export function passLine(count: number, lang: WordedLanguage, seenBuilt = false): string {
-  const w = MESSAGE_WORDS[lang];
-  return fill(seenBuilt ? w.passBuilt : w.pass, { n: count });
-}
-
-export function limitsLine(lang: WordedLanguage): string {
-  return `${WORDS.limitVisual[lang]} ${MESSAGE_WORDS[lang].confirmOnSite}`;
-}
-
-export function simulatedLine(lang: WordedLanguage): string {
-  return WORDS.limitSim[lang];
+/** The line about the elements with no difference, for every build: "Seen built: 70. Position and size not checked." */
+export function passLine(count: number, lang: WordedLanguage): string {
+  return fill(MESSAGE_WORDS[lang].passBuilt, { n: count });
 }
 
 export interface IssueMessageInput {
@@ -202,15 +194,13 @@ export function issueMessage(input: IssueMessageInput): string {
   const severity = [input.finding.severity === 'none' ? '' : `${w.severity[input.finding.severity]}${w.stop}`, std ? `${w.standard}${std}${w.stop}` : ''].filter(Boolean).join(' ');
   const assignee = (input.assignee ?? '').trim();
   const lines = [
-    fill(w.siteCheck, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }),
+    fill(input.simulated ? w.demoCheck : w.siteCheck, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }),
     endSentence(input.title, lang),
     input.seen.trim(),
     severity,
     confirmedState(input.finding, lang),
     w.todo + input.action.trim(),
     assignee ? w.assign + assignee : '',
-    input.simulated ? simulatedLine(lang) : '',
-    limitsLine(lang),
     fill(w.check, { id: shortCheckId(input.checkId) }),
   ];
   return lines.filter(Boolean).join('\n');
@@ -232,7 +222,7 @@ export function reportMessage(input: ReportMessageInput): string {
   const lang = wordedLanguage(input.language);
   const w = MESSAGE_WORDS[lang];
   const r = input.report;
-  const lines = [fill(w.dayReport, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }), r.headline];
+  const lines = [fill(w.dayReport, { name: BRAND.name, project: plain(input.project), date: messageDate(input.day, lang) }), input.simulated ? w.demoInReport : '', r.headline];
   const noCheck = r.safety.length === 0 && r.deviations.length === 0 && r.progress.length === 0 && r.actions.length === 0;
   if (!noCheck) {
     lines.push(fill(w.safety, { n: r.safety.length }), ...r.safety);
@@ -240,8 +230,6 @@ export function reportMessage(input: ReportMessageInput): string {
     lines.push(...r.progress);
     for (const a of r.actions) lines.push(w.todo + a);
   }
-  if (input.simulated) lines.push(simulatedLine(lang));
-  lines.push(limitsLine(lang));
   return lines.filter(Boolean).join('\n');
 }
 
@@ -276,7 +264,7 @@ export const PROPOSAL_ENGLISH_ONLY = {
   padGeometry: 'pad placed by geometry.',
   padBefore: 'pad placed from the photo before this one.',
   plateMatched: 'Plate text matched exactly.',
-  sample: 'Sample data. Photo check on a 1:50 table model. Visual check, not a survey.',
+  sample: 'Sample job, table model at 1:50.',
 } as const;
 
 /** The first sentence of a pair, in the language asked: "Placed by geometry." from the long basis line. */

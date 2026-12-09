@@ -155,9 +155,10 @@ function renderRecords(sample: boolean, lang: UiLanguage = 'en'): string {
 }
 
 describe('the records page', () => {
-  it('says Sample data for the sample job and prints no path of the repository', () => {
+  it('says no Sample data tag for the sample job and prints no path of the repository', () => {
     const html = renderRecords(true);
-    expect(html).toContain('Sample data');
+    expect(html).not.toContain('Sample data');
+    expect(html).not.toContain('सैंपल डेटा');
     expect(html).not.toContain('examples/plant-building');
   });
 

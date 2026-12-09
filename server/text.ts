@@ -3,7 +3,6 @@ import { IssueFieldsSchema, ReportSchema } from '../shared/api.js';
 import { type Finding, STATUS_LABEL, countFindings, isDeviation, reviewOrder } from '../shared/findings.js';
 import { hasWording, languageName, wordedLanguage } from '../shared/languages.js';
 import { countLine, findingLine, findingTitle, passLine, unsureLine } from '../shared/messages.js';
-import { REPAIRED } from '../shared/repair.js';
 import { KIND_LABEL } from '../shared/severity.js';
 import type { BuildingElement } from '../shared/types.js';
 import { TEXT_SCHEMAS } from './ai/schemas.js';
@@ -127,7 +126,7 @@ export interface DayFacts {
   needPerson: number;
   /** Elements the check gave no answer for. */
   notAssessed: number;
-  /** Passes that are not at low confidence. Not a sign-off. */
+  /** Passes that are not at low confidence. */
   noDifference: number;
   /** Elements whose check could not tell. */
   cannotJudge: number;
@@ -172,7 +171,7 @@ export function reportTemplate(facts: DayFacts, language = 'en'): Report {
   if (structural.some((f) => f.severity === 'high')) actions.push(worded(ACT_STRUCTURAL, lang));
   if (facts.deviations.some((f) => f.severity !== 'high')) actions.push(worded(ACT_REMAINING, lang));
   if (facts.unsure) actions.push(worded(`Re-check ${facts.unsure} element${facts.unsure === 1 ? '' : 's'} the photos could not settle, from closer or another angle.`, lang));
-  const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang, REPAIRED)].filter((l): l is string => l !== undefined);
+  const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang)].filter((l): l is string => l !== undefined);
   return {
     headline: countLine(facts.elements, facts.needPerson, lang),
     safety: facts.safety.map((f) => findingLine(f, lang)),

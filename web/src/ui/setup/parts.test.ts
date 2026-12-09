@@ -32,10 +32,12 @@ describe('the parts page', () => {
       expect(en, part).toContain(part);
     }
     expect(en).toContain('5 of 75 need a person');
-    expect(en).toContain('Sample data');
+    expect(en).not.toContain('Sample data');
+    expect(en).not.toMatch(/Simulated site|drawn by code|Visual check, not a survey/);
     const hi = render(createElement(Design), 'hi');
     expect(hi).toContain('75 में से 5 को इंसान देखे');
-    expect(hi).toContain('सैंपल डेटा');
+    expect(hi).not.toContain('सैंपल डेटा');
+    expect(hi).not.toMatch(/बनावटी|सर्वे नहीं/);
   });
 
   it('the revised parts are on the page: the pair, the quiet line with its control, the header row, the tight lines and the finding foot', () => {

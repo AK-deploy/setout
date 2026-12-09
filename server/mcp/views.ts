@@ -160,7 +160,7 @@ export function checkSummary(check: CheckView): string {
   const c = check.counts;
   const head = `Check ${check.check_id} of ${check.project_name}, ${check.created_at}:`;
   if (!check.model_looked_at_photo) return `${head} ${NO_MODEL_NOTICE}`;
-  return `${head} ${c.need_a_person} of ${c.findings} need a person. ${c.not_assessed} not assessed. ${c.no_difference} seen built. Position and size were not checked. That is not a sign-off.`;
+  return `${head} ${c.need_a_person} of ${c.findings} need a person. ${c.not_assessed} not assessed. ${c.no_difference} seen built. Position and size were not checked.`;
 }
 
 export function projectView(project: Project, links: Links): Omit<Result<'get_project'>, 'sources'> {

@@ -30,10 +30,6 @@
 .un-box-ink { stroke: var(--ink); stroke-width: 4px; }
 .un-box-paper { stroke: var(--paper); stroke-width: 1.5px; }
 
-/* one fact per line in the caption band; only the result screen puts the two on one line, because its fold needs the 26 px */
-.un-fold .capband li { display: inline; }
-.un-fold .capband li + li::before { content: " "; }
-
 /* live camera: the picture takes the height the band leaves; the band holds what it needs: the state word and Stop camera,
    the line under it, the action. The video, the overlay canvas, the tags and the centre mark all stand in the picture. */
 .un-live { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
@@ -44,7 +40,6 @@
 .un-live .pic canvas { pointer-events: none; }
 .un-live .pic .un-fail { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); }
 .un-band { position: static; flex: none; display: block; padding: 8px var(--side) calc(16px + env(safe-area-inset-bottom, 0px)); }
-.un-band .capband { padding-left: 0; padding-right: 0; }
 .un-band .cap-top { align-items: flex-start; }
 .un-word { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); margin: 10px 0 2px; }
 .un-sub { font-size: var(--fs-body); line-height: var(--lh-label); min-height: calc(var(--fs-body) * var(--lh-label)); }

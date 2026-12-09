@@ -137,12 +137,12 @@ describe('EvidencePair', () => {
   const make = (source: 'upload' | 'virtual') =>
     ({ id: 'r1', anchorId: 'P1', source, width: 1600, height: 1200, images: { photo: '/p', design: '/d' }, marks: [mark], findings: [] }) as unknown as CheckRun;
 
-  it('a virtual run: Simulated site and Drawing, named group, no switch and no button', () => {
+  it('a virtual run: Virtual site and Drawing, named group, no switch and no button', () => {
     const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3' }));
     expect(markup).toContain('aria-label="Evidence: the site and the drawing, side by side"');
-    expect(markup).toContain('<span class="ev-tab">Simulated site</span>');
+    expect(markup).toContain('<span class="ev-tab">Virtual site</span>');
     expect(markup).toContain('<span class="ev-tab">Drawing</span>');
-    expect(markup).toContain('alt="The simulated site around Column B3');
+    expect(markup).toContain('alt="The virtual site around Column B3');
     expect(markup).toContain('alt="The drawing from the same spot, Column B3 ringed."');
     expect(markup).not.toContain('switch');
     expect(markup).not.toContain('<button');
@@ -156,9 +156,9 @@ describe('EvidencePair', () => {
     expect(markup).toContain('alt="The site around Column B3, ringed where the drawing puts it."');
   });
 
-  it('in Hindi the tabs read बनावटी साइट and ड्रॉइंग', () => {
+  it('in Hindi the tabs read वर्चुअल साइट and ड्रॉइंग', () => {
     const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3' }), 'hi');
-    expect(markup).toContain('<span class="ev-tab">बनावटी साइट</span>');
+    expect(markup).toContain('<span class="ev-tab">वर्चुअल साइट</span>');
     expect(markup).toContain('<span class="ev-tab">ड्रॉइंग</span>');
   });
 

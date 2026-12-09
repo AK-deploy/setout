@@ -29,7 +29,7 @@ export function whenWords(iso: string, timeZone?: string): Two {
 
 /** How the check was made, by its source. */
 export const MADE: Record<CheckRun['source'], Two> = {
-  virtual: ['On the virtual site, one picture', 'बनावटी साइट पर, एक तस्वीर से'],
+  virtual: ['On the virtual site, one picture', 'वर्चुअल साइट पर, एक तस्वीर से'],
   live: ['Live camera', 'लाइव कैमरा'],
   upload: ['Uploaded photo', 'अपलोड की गई फ़ोटो'],
 };

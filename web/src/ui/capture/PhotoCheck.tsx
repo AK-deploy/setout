@@ -1,6 +1,6 @@
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import type { Project } from '../../../../shared/types';
-import { LIMITS, WORDS } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { sendPhotoCheck } from '../../check/photo';
 import { type CheckProblem, problemOf } from '../../check/problem';
 import { fetchPicture, sampleViews } from '../../check/samples';
@@ -156,7 +156,6 @@ export function PhotoCheck(props: { project: Project }) {
             <p className="cap-list-head" ref={heading} tabIndex={-1}>
               {tell(t, CAP.samples)}
             </p>
-            <p className="q">{t(...LIMITS.sim)}</p>
           </div>
           <ul className="cap-views">
             {samples.map((sample) => {

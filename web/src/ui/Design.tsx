@@ -90,7 +90,7 @@ function CheckPictures() {
   const first = need[0] === undefined ? undefined : run.findings.find((f) => f.n === need[0]);
   const sheet = sheetName(undefined, run.anchorId, lang);
   const alt = picAlt(sheet, need.length, t);
-  const lines = limitLines({ source: run.source, scale: scaleOfRun(run), codeDistanceM: run.view?.codeDistanceM, checked: run.mode === 'live' }, t);
+  const lines = limitLines({ source: run.source, scale: scaleOfRun(run), codeDistanceM: run.view?.codeDistanceM }, t);
   return (
     <>
       <RunPicture
@@ -155,8 +155,6 @@ export function Design() {
 
   return (
     <PhonePage title="Shared parts" className="pt-page" mainClassName="pt-main" header={<Header project={project.name} place={place} />}>
-      <Notice className="pt-sample">{w(WORDS.sample)}</Notice>
-
       <Part name=".hdr .hdr-proj .hdr-place .lang">
         <Header project={project.name} place={place} />
       </Part>
@@ -166,12 +164,11 @@ export function Design() {
       </Part>
 
       <Part name=".answer .rest">
-        <Answer rest={w(WORDS.rest, { n: 70 })}>{needLine(5, 75, lang)}</Answer>
+        <Answer rest={w(WORDS.restRepaired, { n: 70 })}>{needLine(5, 75, lang)}</Answer>
       </Part>
 
       <Part name=".capband .quiet-line .quiet .ctl">
-        <CaptionBand lines={[t(...LIMITS.outline(17, 19)), t(...LIMITS.visual)]} />
-        <CaptionBand lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
+        <CaptionBand lines={[t(...LIMITS.outline(17, 19))]} />
         <CaptionBand lines={[t(...LIMITS.code(1.6))]} />
         <QuietRow
           items={[SAMPLE_MODEL, seconds(SAMPLE_RUN_LINE.seconds * 1000), rupees(SAMPLE_RUN_LINE.inr)]}
@@ -227,7 +224,6 @@ export function Design() {
             />
           </Suspense>
         </div>
-        <PictureCaption lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
       </Part>
 
       <Part name=".pic .pu-plate .draw-thumb .pair .ev .ev-tab (the last check of this browser)">
@@ -305,7 +301,6 @@ export function Design() {
       <Part name=".notice">
         <div className="gut">
           <Notice>{`${w(WORDS.noModelHead)} ${w(WORDS.noModelRest)}`}</Notice>
-          <Notice>{t(...LIMITS.sim)}</Notice>
           <Notice>{w(WORDS.offline)}</Notice>
         </div>
       </Part>
@@ -389,11 +384,11 @@ export function Design() {
           <div className="wide pt-mini">
             <div className="wide-pic">
               <div className="pic pt-blank" />
-              <CaptionBand lines={[t(...LIMITS.outline(17, 19)), t(...LIMITS.visual)]} />
+              <CaptionBand lines={[t(...LIMITS.outline(17, 19))]} />
             </div>
             <div className="wide-side">
               <Header project={project.name} place={place} />
-              <Answer rest={w(WORDS.rest, { n: 70 })}>{needLine(5, 75, lang)}</Answer>
+              <Answer rest={w(WORDS.restRepaired, { n: 70 })}>{needLine(5, 75, lang)}</Answer>
               <ListHead left={w(WORDS.worstFirst)} right={w(WORDS.secondLook)} />
               <ol>{findings.slice(0, 3).map(rowOf)}</ol>
               <div className="wide-act">

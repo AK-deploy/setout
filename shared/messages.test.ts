@@ -11,13 +11,11 @@ import {
   findingLine,
   findingTitle,
   issueMessage,
-  limitsLine,
   messageDate,
   proposalMessage,
   passLine,
   reportMessage,
   shortCheckId,
-  simulatedLine,
   standards,
   unitCheckMessage,
   unsureLine,
@@ -37,7 +35,9 @@ describe('message wording', () => {
     expect(MESSAGE_WORDS.en).toEqual({
       stop: '.',
       siteCheck: '{name} site check. {project}, {date}.',
+      demoCheck: '{name} demo check on the virtual site. {project}, {date}.',
       dayReport: '{name} site check, day report. {project}, {date}.',
+      demoInReport: 'Includes demo checks on the virtual site.',
       standard: 'Standard: ',
       confirmed: 'Confirmed by a person.',
       notConfirmed: 'Not yet confirmed by a person.',
@@ -47,9 +47,7 @@ describe('message wording', () => {
       differences: 'Differences: {n}',
       checked: '{n} elements checked.',
       unsure: 'Cannot judge: {c}. Not assessed: {n}.',
-      pass: 'No difference seen: {n}. That is not a sign‑off.',
       passBuilt: 'Seen built: {n}. Position and size not checked.',
-      confirmOnSite: 'Confirm on site.',
       check: 'Check {id}',
       severity: { high: 'High severity', medium: 'Medium severity', low: 'Low severity' },
       finding: {
@@ -65,7 +63,9 @@ describe('message wording', () => {
     expect(MESSAGE_WORDS.hi).toEqual({
       stop: '।',
       siteCheck: '{name} साइट जाँच। {project}, {date}।',
+      demoCheck: '{name} डेमो जाँच, वर्चुअल साइट पर। {project}, {date}।',
       dayReport: '{name} साइट जाँच, दिन की रिपोर्ट। {project}, {date}।',
+      demoInReport: 'इसमें वर्चुअल साइट की डेमो जाँचें शामिल हैं।',
       standard: 'स्टैंडर्ड: ',
       confirmed: 'इंसान ने पुष्टि की।',
       notConfirmed: 'इंसान ने अभी पुष्टि नहीं की।',
@@ -75,9 +75,7 @@ describe('message wording', () => {
       differences: 'अंतर: {n}',
       checked: '{n} एलिमेंट जाँचे गए।',
       unsure: 'तय नहीं हो सका: {c}। जाँचा नहीं गया: {n}।',
-      pass: 'कोई अंतर नहीं दिखा: {n}। यह मंज़ूरी नहीं है।',
       passBuilt: 'बना हुआ दिखा: {n}। जगह और साइज़ नहीं जाँचे गए।',
-      confirmOnSite: 'साइट पर पुष्टि करें।',
       check: 'जाँच {id}',
       severity: { high: 'गंभीर', medium: 'मध्यम गंभीरता', low: 'कम गंभीरता' },
       finding: {
@@ -91,9 +89,9 @@ describe('message wording', () => {
     });
   });
 
-  it('sign-off never breaks', () => {
-    expect(MESSAGE_WORDS.en.pass).toContain('sign‑off');
-    expect(MESSAGE_WORDS.en.pass).not.toContain('sign-off');
+  it('no message word says sign-off, survey or a simulated site', () => {
+    const all = JSON.stringify(MESSAGE_WORDS);
+    for (const gone of ['sign‑off', 'sign-off', 'मंज़ूरी', 'not a survey', 'सर्वे नहीं', 'Simulated', 'बनावटी', 'drawn by code']) expect(all, gone).not.toContain(gone);
   });
 
   it('dates', () => {
@@ -146,17 +144,15 @@ describe('message wording', () => {
     expect(unsureLine(0, 0, 'en')).toBeUndefined();
     expect(unsureLine(3, 39, 'en')).toBe('Cannot judge: 3. Not assessed: 39.');
     expect(unsureLine(3, 39, 'hi')).toBe('तय नहीं हो सका: 3। जाँचा नहीं गया: 39।');
-    expect(passLine(70, 'en')).toBe('No difference seen: 70. That is not a sign‑off.');
-    expect(passLine(70, 'hi')).toBe('कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।');
-    expect(passLine(70, 'en', true)).toBe('Seen built: 70. Position and size not checked.');
-    expect(passLine(70, 'hi', true)).toBe('बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।');
+    expect(passLine(70, 'en')).toBe('Seen built: 70. Position and size not checked.');
+    expect(passLine(70, 'hi')).toBe('बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।');
   });
 
-  it('limits and the simulated site', () => {
-    expect(limitsLine('en')).toBe('Visual check, not a survey. Confirm on site.');
-    expect(limitsLine('hi')).toBe('यह देखकर की गई जाँच है, सर्वे नहीं। साइट पर पुष्टि करें।');
-    expect(simulatedLine('en')).toBe('Simulated site, drawn by code, not a photo.');
-    expect(simulatedLine('hi')).toBe('बनावटी साइट, कोड से बनी, फ़ोटो नहीं।');
+  it('the demo check on the virtual site is named in the opening line, in both languages', () => {
+    expect(MESSAGE_WORDS.en.demoCheck).toBe('{name} demo check on the virtual site. {project}, {date}.');
+    expect(MESSAGE_WORDS.hi.demoCheck).toBe('{name} डेमो जाँच, वर्चुअल साइट पर। {project}, {date}।');
+    expect(MESSAGE_WORDS.en.demoInReport).toBe('Includes demo checks on the virtual site.');
+    expect(MESSAGE_WORDS.hi.demoInReport).toBe('इसमें वर्चुअल साइट की डेमो जाँचें शामिल हैं।');
   });
 
   it('Latin digits, no dots, no arrows, no old name', () => {
@@ -212,7 +208,7 @@ const EN_REPORT = {
     headline: '75 elements checked. 5 of 75 need a person.',
     safety: ['Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.'],
     deviations: ['Slab bay B2-C3, second floor: Not built. Confirmed by a person.', 'Column B3, second floor: Not built. Not yet confirmed by a person.'],
-    progress: ['No difference seen: 70. That is not a sign‑off.'],
+    progress: ['Seen built: 70. Position and size not checked.'],
     actions: ['Send the structural deviations to the structural engineer and hold the next pour in those bays.'],
   },
 };
@@ -221,14 +217,12 @@ describe('the issue as one text', () => {
   it('the issue in English, line for line', () => {
     expect(issueMessage(EN_ISSUE)).toBe(
       [
-        'Setout site check. Shanti Residency Block A, 8 Dec 2026.',
+        'Setout demo check on the virtual site. Shanti Residency Block A, 8 Dec 2026.',
         'Column B3, second floor: Not built.',
         'The drawing shows a column here. The picture shows none.',
         'High severity. Standard: IS 456:2000, IS 13920:2016.',
         'Confirmed by a person.',
         'To do: Inspect on site today and report to the structural engineer or safety officer before work continues here.',
-        'Simulated site, drawn by code, not a photo.',
-        'Visual check, not a survey. Confirm on site.',
         'Check k3f9a2c7',
       ].join('\n'),
     );
@@ -237,14 +231,12 @@ describe('the issue as one text', () => {
   it('the issue in Hindi, line for line', () => {
     expect(issueMessage(HI_ISSUE)).toBe(
       [
-        'Setout साइट जाँच। Shanti Residency Block A, 8 दिसंबर 2026।',
+        'Setout डेमो जाँच, वर्चुअल साइट पर। Shanti Residency Block A, 8 दिसंबर 2026।',
         'कॉलम B3, दूसरी मंज़िल: नहीं बना।',
         'ड्रॉइंग में यहाँ कॉलम है। तस्वीर में नहीं दिखा।',
         'गंभीर। स्टैंडर्ड: IS 456:2000, IS 13920:2016।',
         'इंसान ने पुष्टि की।',
         'करना है: आज साइट पर देखें। यहाँ काम आगे बढ़ने से पहले स्ट्रक्चरल इंजीनियर या सेफ़्टी ऑफ़िसर को बताएँ।',
-        'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।',
-        'यह देखकर की गई जाँच है, सर्वे नहीं। साइट पर पुष्टि करें।',
         'जाँच k3f9a2c7',
       ].join('\n'),
     );
@@ -262,7 +254,8 @@ describe('the issue as one text', () => {
   it('not confirmed, a real photograph, an assignee', () => {
     const en = issueMessage({ ...EN_ISSUE, finding: { ...F19, decision: undefined }, simulated: false, assignee: ' Site supervisor ' }).split('\n');
     expect(en[4]).toBe('Not yet confirmed by a person.');
-    expect(en.some((l) => l.startsWith('Simulated site'))).toBe(false);
+    expect(en[0]).toBe('Setout site check. Shanti Residency Block A, 8 Dec 2026.');
+    expect(en.some((l) => /virtual site|demo/i.test(l))).toBe(false);
     expect(en[5]?.startsWith('To do: ')).toBe(true);
     expect(en[6]).toBe('Assign to: Site supervisor');
     const hi = issueMessage({ ...HI_ISSUE, simulated: false, assignee: ' Site supervisor ' }).split('\n');
@@ -272,7 +265,7 @@ describe('the issue as one text', () => {
 
   it('no severity, no standard', () => {
     const none = issueMessage({ ...EN_ISSUE, finding: { ...F19, severity: 'none', reference: '' } }).split('\n');
-    expect(none).toHaveLength(8);
+    expect(none).toHaveLength(6);
     expect(none.some((l) => l.startsWith('Standard') || l.endsWith('severity.'))).toBe(false);
     const medium = issueMessage({ ...EN_ISSUE, finding: { ...F19, severity: 'medium', reference: '' } }).split('\n');
     expect(medium[3]).toBe('Medium severity.');
@@ -280,7 +273,7 @@ describe('the issue as one text', () => {
 
   it("a language with no wording gets the fixed lines in English and keeps the model's lines", () => {
     const lines = issueMessage({ ...EN_ISSUE, language: 'ta', title: 'தூண் B3: கட்டப்படவில்லை', seen: 'வரைபடத்தில் தூண் உள்ளது.', action: 'இன்று தளத்தில் பார்க்கவும்.' }).split('\n');
-    expect(lines[0]).toBe('Setout site check. Shanti Residency Block A, 8 Dec 2026.');
+    expect(lines[0]).toBe('Setout demo check on the virtual site. Shanti Residency Block A, 8 Dec 2026.');
     expect(lines[1]).toBe('தூண் B3: கட்டப்படவில்லை.');
     expect(lines[2]).toBe('வரைபடத்தில் தூண் உள்ளது.');
     expect(lines[3]).toBe('High severity. Standard: IS 456:2000, IS 13920:2016.');
@@ -297,16 +290,15 @@ describe('the day report as one text', () => {
     expect(reportMessage(EN_REPORT)).toBe(
       [
         'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
+        'Includes demo checks on the virtual site.',
         '75 elements checked. 5 of 75 need a person.',
         'Safety: 1',
         'Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.',
         'Differences: 2',
         'Slab bay B2-C3, second floor: Not built. Confirmed by a person.',
         'Column B3, second floor: Not built. Not yet confirmed by a person.',
-        'No difference seen: 70. That is not a sign‑off.',
+        'Seen built: 70. Position and size not checked.',
         'To do: Send the structural deviations to the structural engineer and hold the next pour in those bays.',
-        'Simulated site, drawn by code, not a photo.',
-        'Visual check, not a survey. Confirm on site.',
       ].join('\n'),
     );
   });
@@ -318,7 +310,7 @@ describe('the day report as one text', () => {
       project: 'Shanti Residency · Block A',
       day: '2026-12-08',
       simulated: false,
-      report: { headline: '75 एलिमेंट जाँचे गए। 75 में से 5 को इंसान देखे।', safety: [], deviations: [line], progress: ['कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।'], actions: ['आज साइट पर देखें।'] },
+      report: { headline: '75 एलिमेंट जाँचे गए। 75 में से 5 को इंसान देखे।', safety: [], deviations: [line], progress: ['बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।'], actions: ['आज साइट पर देखें।'] },
     }).split('\n');
     expect(lines).toEqual([
       'Setout साइट जाँच, दिन की रिपोर्ट। Shanti Residency Block A, 8 दिसंबर 2026।',
@@ -326,15 +318,14 @@ describe('the day report as one text', () => {
       'सेफ़्टी: 0',
       'अंतर: 1',
       line,
-      'कोई अंतर नहीं दिखा: 70। यह मंज़ूरी नहीं है।',
+      'बना हुआ दिखा: 70। जगह और साइज़ नहीं जाँचे गए।',
       'करना है: आज साइट पर देखें।',
-      'यह देखकर की गई जाँच है, सर्वे नहीं। साइट पर पुष्टि करें।',
     ]);
   });
 
   it('a day with no check', () => {
     const lines = reportMessage({ language: 'en', project: 'Shanti Residency · Block A', day: '2026-12-08', simulated: false, report: { headline: '0 elements checked.', safety: [], deviations: [], progress: [], actions: [] } }).split('\n');
-    expect(lines).toEqual(['Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.', '0 elements checked.', 'Visual check, not a survey. Confirm on site.']);
+    expect(lines).toEqual(['Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.', '0 elements checked.']);
   });
 
   it('no check id in a day report', () => {
@@ -509,7 +500,7 @@ describe('the message of a proposal', () => {
       `- ${BRAND.name} unit check k3f9a2c7`,
       '',
       'Basis: pad placed by geometry. Plate text matched exactly.',
-      'Sample data. Photo check on a 1:50 table model. Visual check, not a survey.',
+      'Sample job, table model at 1:50.',
     ]);
   });
 
@@ -551,7 +542,7 @@ describe('the message of a proposal', () => {
       `- ${BRAND.name} unit check k3f9a2c7`,
       '',
       'Basis: pad placed by geometry. Plate text matched exactly.',
-      'Sample data. Photo check on a 1:50 table model. Visual check, not a survey.',
+      'Sample job, table model at 1:50.',
     ]);
     const ok: Proposal = { kind: 'drop_off_confirmed', delivery: 'D-013' };
     const ch01 = checkOf({ status: 'read', model: { text: 'WC-350-A' }, serial: { text: 'K24-07729' } }, placedAt('P-1', 3), 'P-1', { proposals: [ok] });

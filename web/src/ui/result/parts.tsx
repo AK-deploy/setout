@@ -10,7 +10,7 @@ import { useT } from '../../lib/i18n';
 import { cx, ListRow, More, Plate, QuietLine, QuietRow, rupees, seconds, TextControl } from '../kit';
 import { hasDepth, KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun, viewpointOfRun } from '../draw';
 import { secondLookWords, useStatusText } from '../status-words';
-import { basisConfidence, repairedLimit, secondLookCell } from '../unit/repair';
+import { basisConfidence, secondLookCell } from '../unit/repair';
 import { findingNames, sheetName, type notAssessedWhy, type ResultView } from './model';
 import type { JustMade } from './just-made';
 import { useTallPicture } from './room';
@@ -152,9 +152,6 @@ export function ResultFigure(props: {
       source: run.source,
       scale: scaleOfRun(run),
       codeDistanceM: run.view?.codeDistanceM,
-      photoErrorCm: run.view?.photoErrorCm,
-      checked,
-      extra: checked ? [w(repairedLimit)] : [],
     },
     t,
   );
@@ -178,7 +175,7 @@ export function ResultFigure(props: {
         {...(project ? { project } : {})}
       />
       <figcaption {...(end ? { 'data-room-end': '' } : {})}>
-        <PictureCaption tight sim={run.source === 'virtual'} lines={lines} />
+        <PictureCaption tight lines={lines} />
         {checked && mode === 'toggle' ? (
           <QuietRow
             items={[...(source ? [source] : []), run.model, seconds(run.durationMs), rupees(run.costInr)]}

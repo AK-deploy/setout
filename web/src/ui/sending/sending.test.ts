@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
-import { MESSAGE_WORDS, issueMessage, limitsLine, messageDate, simulatedLine } from '../../../../shared/messages';
+import { MESSAGE_WORDS, issueMessage, messageDate } from '../../../../shared/messages';
 import { WORDS } from '../../../../shared/words';
 import { api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
@@ -98,11 +98,10 @@ describe("the message says the interface's words", () => {
       expect(MESSAGE_WORDS.hi.severity[s] + '।').toBe(SEVERITY_SENTENCE[s][1]);
     }
   });
-  it('uses the same limits', () => {
-    expect(limitsLine('en').startsWith(WORDS.limitVisual.en)).toBe(true);
-    expect(limitsLine('hi').startsWith(WORDS.limitVisual.hi)).toBe(true);
-    expect(simulatedLine('en')).toBe(WORDS.limitSim.en);
-    expect(simulatedLine('hi')).toBe(WORDS.limitSim.hi);
+  it('names the virtual site as the interface does', () => {
+    expect(MESSAGE_WORDS.en.demoCheck).toContain('virtual site');
+    expect(MESSAGE_WORDS.hi.demoCheck).toContain(WORDS.simSite.hi);
+    expect(MESSAGE_WORDS.hi.demoInReport).toContain(WORDS.simSite.hi);
   });
 });
 
@@ -273,7 +272,7 @@ const issue = (reply: IssueReply, lang: UiLanguage = 'en', extra: Partial<Parame
   render(h(IssuePage, { run: RUN, n: 19, place: 'P1 front, left corner', initial: reply, ...extra }), lang);
 
 describe('the text of an issue', () => {
-  it('is the message of messages.md with nine lines', () => {
+  it('is the message of messages.md with seven lines', () => {
     const text = composeIssue(RUN, F19, REPLY, '');
     expect(text).toBe(
       issueMessage({
@@ -290,16 +289,16 @@ describe('the text of an issue', () => {
       }),
     );
     const lines = text.split('\n');
-    expect(lines).toHaveLength(9);
-    expect(lines[0]).toBe('Setout site check. Shanti Residency Block A, ' + messageDate(localDay(new Date(RUN.createdAt)), 'en') + '.');
+    expect(lines).toHaveLength(7);
+    expect(lines[0]).toBe('Setout demo check on the virtual site. Shanti Residency Block A, ' + messageDate(localDay(new Date(RUN.createdAt)), 'en') + '.');
     expect(lines[1]).toBe('Column B3, second floor: Not built.');
     expect(lines[4]).toBe('Confirmed by a person.');
-    expect(lines[6]).toBe('Simulated site, drawn by code, not a photo.');
-    expect(lines[8]).toBe('Check k3f9a2c7');
+    expect(lines[6]).toBe('Check k3f9a2c7');
+    expect(text).not.toMatch(/Simulated|drawn by code|not a photo|not a survey/);
   });
   it('adds the assignee after the to-do line', () => {
     const lines = composeIssue(RUN, F19, REPLY, 'Ravi').split('\n');
-    expect(lines).toHaveLength(10);
+    expect(lines).toHaveLength(8);
     expect(lines[6]).toBe(MESSAGE_WORDS.en.assign + 'Ravi');
   });
 });
@@ -342,7 +341,7 @@ describe('the interface follows the page, the message the crew', () => {
   it('reads the message in Hindi on an English page', () => {
     const reply: IssueReply = { ...REPLY, language: 'hi', draft: { ...REPLY.draft, title: 'कॉलम B3, दूसरी मंज़िल: नहीं बना' } };
     const markup = issue(reply, 'en');
-    expect(markup).toContain('<p class="msg-text sd-text" lang="hi">Setout साइट जाँच।');
+    expect(markup).toContain('<p class="msg-text sd-text" lang="hi">Setout डेमो जाँच, वर्चुअल साइट पर।');
     expect(markup).toContain('>Edit<');
   });
 });
@@ -422,7 +421,7 @@ const REPORT: ReportReply = {
     headline: '75 elements checked. 5 of 75 need a person.',
     safety: ['Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.'],
     deviations: ['Column B3, second floor: Not built. Not yet confirmed by a person.'],
-    progress: ['No difference seen: 70. That is not a sign\u2011off.'],
+    progress: ['Seen built: 70. Position and size not checked.'],
     actions: ['Send the structural deviations to the structural engineer and hold the next pour in those bays.'],
   },
   by: 'template',
@@ -441,25 +440,24 @@ const EMPTY: ReportReply = {
 const reportPage = (initial: ReportReply | undefined, lang: UiLanguage = 'en') => render(h(ReportPage, { projectId: 'shanti-a', day: '2026-12-08', ...(initial ? { initial } : {}) }), lang);
 
 describe('the text of a day report', () => {
-  it('is the message of messages.md with ten lines', () => {
+  it('is the message of messages.md with nine lines', () => {
     const lines = composeReport(REPORT).split('\n');
     expect(lines).toEqual([
       'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
+      'Includes demo checks on the virtual site.',
       '75 elements checked. 5 of 75 need a person.',
       'Safety: 1',
       'Edge guardrail C1-C2, second floor slab: Not built. Confirmed by a person.',
       'Differences: 1',
       'Column B3, second floor: Not built. Not yet confirmed by a person.',
-      'No difference seen: 70. That is not a sign\u2011off.',
+      'Seen built: 70. Position and size not checked.',
       'To do: Send the structural deviations to the structural engineer and hold the next pour in those bays.',
-      'Simulated site, drawn by code, not a photo.',
-      'Visual check, not a survey. Confirm on site.',
     ]);
   });
-  it('has no simulated line when no check was on the virtual site', () => {
+  it('has no demo line when no check was on the virtual site', () => {
     const lines = composeReport({ ...REPORT, facts: { ...REPORT.facts, virtualChecks: 0 } }).split('\n');
-    expect(lines).toHaveLength(9);
-    expect(lines.some((l) => l.startsWith('Simulated site'))).toBe(false);
+    expect(lines).toHaveLength(8);
+    expect(lines.some((l) => l.includes('virtual site'))).toBe(false);
   });
 });
 
@@ -482,7 +480,7 @@ describe('the day report page, ready', () => {
     expect(markup.match(/class="msg msg--field"/g)).toHaveLength(1);
     const text = composeReport(REPORT);
     expect(messageOf(markup)).toBe(text);
-    expect(text.split('\n')).toHaveLength(10);
+    expect(text.split('\n')).toHaveLength(9);
     expect(markup).toContain('Fixed template, not written by a model.');
     expect(markup).not.toContain('class="notice"');
     const href = /<a [^>]*href="([^"]*)"/.exec(markup.slice(markup.indexOf('<footer')))?.[1] ?? '';
@@ -511,12 +509,11 @@ describe('checks with no model are said', () => {
 });
 
 describe('a day with no check', () => {
-  it('is a message of three lines with a foot band', () => {
+  it('is a message of two lines with a foot band', () => {
     const markup = reportPage(EMPTY);
     expect(messageOf(markup).split('\n')).toEqual([
       'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
       '0 elements checked.',
-      'Visual check, not a survey. Confirm on site.',
     ]);
     expect(markup).toContain('<footer class="foot sd-foot"');
   });

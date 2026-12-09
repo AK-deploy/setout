@@ -1,5 +1,4 @@
 .pt-main { padding-bottom: 40px; }
-.pt-sample { margin: 12px var(--side) 0; }
 .pt-part { margin-top: 28px; }
 .pt-name { display: block; padding: 0 var(--side) 6px; font-family: var(--face); font-size: 17px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
 .pt-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

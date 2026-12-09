@@ -280,10 +280,10 @@ describe('not assessed', () => {
 describe('the virtual site', () => {
   const markup = page(run([flagged()], { source: 'virtual', view: { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1] } }), 19);
 
-  it('says the picture is simulated, labels the hash as a picture and has no region row', () => {
-    expect(markup).toContain('<figcaption class="ev-cap gut"><span>Ring: where the drawing puts it.</span> <span>Exact in a simulated view.</span></figcaption>');
+  it('names the virtual site on its tab, labels the hash as a picture and has no region row', () => {
+    expect(markup).toContain('<figcaption class="ev-cap gut"><span>Ring: where the drawing puts it.</span></figcaption>');
     const tabs = [...markup.matchAll(/class="ev-tab"[^>]*>([^<]*)</g)].map((m) => m[1]);
-    expect(tabs).toEqual(['Simulated site', 'Drawing']);
+    expect(tabs).toEqual(['Virtual site', 'Drawing']);
     expect(markup).toContain('<dt>Picture, SHA-256</dt>');
     expect(markup).not.toContain('Photo region');
     expect(count(markup, '<dt>')).toBe(8);

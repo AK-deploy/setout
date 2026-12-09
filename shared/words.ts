@@ -19,11 +19,9 @@ export type UnitAnswer = 'right' | 'elsewhere' | 'noOrder' | 'cannotRead';
 export const WORDS = {
   appName: { en: BRAND.name, hi: BRAND.name },
   language: { en: 'Language', hi: 'भाषा' },
-  sample: { en: 'Sample data', hi: 'सैंपल डेटा' },
   need: { en: '{n} of {total} need a person', hi: '{total} में से {n} को इंसान देखे' },
   needOne: { en: '1 of {total} needs a person', hi: '{total} में से 1 को इंसान देखे' },
-  rest: { en: '{n} show no difference. That is not a sign‑off.', hi: '{n} में कोई अंतर नहीं दिखा। यह मंज़ूरी नहीं है।' },
-  restRepaired: { en: '{n} seen built. Position and size not checked. That is not a sign‑off.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।' },
+  restRepaired: { en: '{n} seen built. Position and size not checked.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए।' },
   restRepairedShort: { en: '{n} seen built', hi: '{n} बने दिखे' },
   notAssessed: { en: '{n} not assessed', hi: '{n} जाँचे नहीं गए' },
   startWorst: { en: 'Start with {n}, the worst', hi: '{n} से शुरू करें, सबसे गंभीर' },
@@ -56,21 +54,17 @@ export const WORDS = {
   sendWhatsApp: { en: 'Send on WhatsApp', hi: 'WhatsApp पर भेजें' },
   copy: { en: 'Copy', hi: 'कॉपी करें' },
   back: { en: 'Back', hi: 'वापस' },
-  limitVisual: { en: 'Visual check, not a survey.', hi: 'यह देखकर की गई जाँच है, सर्वे नहीं।' },
   limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm के अंदर।' }, // new
-  limitSim: { en: 'Simulated site, drawn by code, not a photo.', hi: 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।' },
-  limitSimExact: { en: 'Outlines exact. On a photo: about {cm} cm at {m} m.', hi: 'यहाँ आउटलाइन सटीक हैं। फ़ोटो पर: {m} m पर लगभग {cm} cm।' }, // new
-  ringCaptionSim: { en: 'Ring: where the drawing puts it. Exact in a simulated view.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है। बनावटी दृश्य में सटीक।' },
-  simSite: { en: 'Simulated site', hi: 'बनावटी साइट' },
+  ringCaptionSim: { en: 'Ring: where the drawing puts it.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है।' },
+  simSite: { en: 'Virtual site', hi: 'वर्चुअल साइट' },
   evGroup: { en: 'Evidence: the site and the drawing, side by side', hi: 'सबूत: साइट और ड्रॉइंग, साथ-साथ' },
   evAltSite: { en: 'The site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
-  evAltSimSite: { en: 'The simulated site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की बनावटी साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
+  evAltSimSite: { en: 'The virtual site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की वर्चुअल साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
   evAltDrawing: { en: 'The drawing from the same spot, {what} ringed.', hi: 'उसी जगह से ड्रॉइंग, {what} पर घेरा।' },
   notAssessedStop: { en: '{n} not assessed.', hi: '{n} जाँचे नहीं गए।' },
   notAssessedCalls: { en: 'The model did not answer {f} of {c} calls.', hi: 'मॉडल ने {c} में से {f} बार जवाब नहीं दिया।' },
   notAssessedWhich: { en: 'The {n}, by element', hi: 'ये {n}, नाम के अनुसार' },
   limitCode: { en: 'Code {m} m away.', hi: 'कोड {m} m दूर।' }, // new
-  limitRepaired: { en: 'Checks whether each element is there, not where or how big.', hi: 'हर एलिमेंट है या नहीं, यह जाँचता है; कहाँ या कितना बड़ा, यह नहीं।' },
   noModelHead: { en: 'No AI model is connected.', hi: 'कोई AI मॉडल नहीं जुड़ा है।' },
   noModelRest: { en: 'Nothing looked at this picture.', hi: 'इस तस्वीर को किसी ने नहीं देखा।' },
   offline: { en: 'No connection.', hi: 'कनेक्शन नहीं है।' }, // new
@@ -217,10 +211,7 @@ export function pairOf(pair: Pair, vars?: Vars): readonly [string, string] {
 }
 
 export const LIMITS = {
-  visual: pairOf(WORDS.limitVisual),
   outline: (cm: number, m: number) => pairOf(WORDS.limitOutline, { cm, m }),
-  sim: pairOf(WORDS.limitSim),
-  simExact: (cm: number, m: number) => pairOf(WORDS.limitSimExact, { cm, m }),
   code: (m: number) => pairOf(WORDS.limitCode, { m }),
 };
 

@@ -12,7 +12,7 @@ import { useT } from '../../lib/i18n';
 import { useProject } from '../../lib/project';
 import { navigate, paths } from '../../lib/router';
 import { forget, recall } from '../../lib/session';
-import { Button, CaptionBand, FailureState, FootBand, Header, LoadingState, NotFoundState, PhonePage, StateMessage, StatePage, TextButton, useFrame } from '../kit';
+import { Button, FailureState, FootBand, Header, LoadingState, NotFoundState, PhonePage, StateMessage, StatePage, TextButton, useFrame } from '../kit';
 import type { Lock } from '../capture/LiveBand';
 import { LiveStart } from '../capture/LiveStart';
 import { type LiveSession, type LockDetail, startLiveSession } from '../capture/session';
@@ -273,7 +273,6 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
           )
         }
       >
-        {project.sample ? <CaptionBand lines={[w(WORDS.sample)]} /> : null}
         <div className="cap-top">
           <p className="un-word" role="status" data-lock={lock}>
             {tell(t, word, { s: heldLeft })}

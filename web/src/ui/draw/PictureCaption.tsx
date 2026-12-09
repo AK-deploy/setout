@@ -5,12 +5,10 @@ export interface PictureCaptionProps {
   lines: readonly string[];
   /** The tight band of the revision: each sentence of a line stands in its own span. */
   tight?: boolean;
-  /** The band of a simulated picture, with its narrower lines. Used with `tight`. */
-  sim?: boolean;
 }
 
 /** The ink caption band under a picture: one line each, and nothing when there are no lines. */
-export function PictureCaption({ lines, tight, sim }: PictureCaptionProps) {
+export function PictureCaption({ lines, tight }: PictureCaptionProps) {
   if (lines.length === 0) return null;
   if (!tight) {
     return (
@@ -22,7 +20,7 @@ export function PictureCaption({ lines, tight, sim }: PictureCaptionProps) {
     );
   }
   return (
-    <ul className={sim ? 'capband capband--tight capband--sim' : 'capband capband--tight'}>
+    <ul className="capband capband--tight">
       {lines.map((line, i) => (
         <li key={i}>
           {sentences(line).map((s, j) => (
