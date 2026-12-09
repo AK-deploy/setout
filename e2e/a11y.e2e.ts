@@ -26,10 +26,34 @@ const LANGS: readonly Lang[] = ['en', 'hi'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZE = { phone: { width: 360, height: 800 }, wide: { width: FRAME.width, height: FRAME.height } } as const;
 
-/** What a violation is, in one line: the rule, how many places, and the first one. */
+/**
+ * What a violation is, in one line: the rule, how many places, and the first one. No rule is turned off.
+ *
+ * `target-size` (WCAG 2.5.8) is looked at twice. axe measures a target by the part of it that no other control covers, with the
+ * page where it stands, and the foot band is sticky: a list row or a summary that shows only its top edge above the band at
+ * the top of the page is reported as a small target, though the row is 64 px and the summary 48 px (held by `smallTargets` in
+ * probes.ts) and the page scrolls it clear of the band (the page ends above the band; held by `underFoot`). So each place the
+ * rule names is brought to the middle of the screen and the rule is run on it again: it is a violation only if it fails there too.
+ */
 async function violations(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}) e.g. ${v.nodes[0]?.target.join(' ')}`);
+  const out: string[] = [];
+  for (const v of results.violations) {
+    let nodes = v.nodes;
+    if (v.id === 'target-size') {
+      const still: typeof v.nodes = [];
+      for (const node of v.nodes) {
+        const target = String(node.target[0]);
+        await page.locator(target).first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+        const again = await new AxeBuilder({ page }).include(target).withRules(['target-size']).analyze();
+        if (again.violations.length > 0) still.push(node);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      nodes = still;
+    }
+    if (nodes.length > 0) out.push(`${v.id}: ${v.help} (${nodes.length}) e.g. ${nodes[0]?.target.join(' ')}`);
+  }
+  return out;
 }
 
 for (const frame of ['phone', 'wide'] as const) {
