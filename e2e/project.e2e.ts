@@ -150,7 +150,8 @@ test('a project typed in: the bays, the sheets on the plan, what stands today', 
   const save = startingWith(page, W.save, 'en');
   await expect(save).toHaveAttribute('aria-disabled', 'true');
   await expect(save).toContainText(said(W.name, 'en'));
-  await save.click();
+  // a blocked button is `aria-disabled`, which Playwright's click waits out for ever: the press is forced, as a person's finger is
+  await save.click({ force: true });
   await expect(page).toHaveURL(/\/new\?step=sheets$/);
 
   // The plan of the bays is named, and "What stands today" has its four selects.
