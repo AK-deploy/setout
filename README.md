@@ -5,14 +5,14 @@ Setout checks construction work against its drawing, on site, from a phone. One 
 It is an entry in the Kaya AI Grand Challenge, Track 02 (Contextual Intelligence), Professionals division, on the problem "Is this the right thing, in the right place?"
 
 <p>
-  <img src="docs/img/drawing-over-site.webp" width="230" alt="Phone screen of a check on the simulated site. The drawing lies over the building as magenta outlines. The heading reads: No AI model is connected. Nothing looked at this picture.">
-  <img src="docs/img/unit-on-pad.webp" width="230" alt="Phone screen of a unit check on the sample plant job. The place reads pad P-1, Level 3, with the unit, order, delivery and submittal planned there. The heading reads: Not assessed. No AI model is connected.">
-  <img src="docs/img/cannot-place.webp" width="230" alt="Phone screen of the same unit check answering Cannot place. The aim point is within the margin of pads P-1 and P-3.">
+  <img src="docs/img/drawing-over-site.webp" width="230" alt="The drawing laid over the simulated site as magenta outlines around every column, beam and wall. A band under the picture reads: Simulated site, drawn by code, not a photo.">
+  <img src="docs/img/unit-on-pad.webp" width="230" alt="A unit check on the sample plant job. Under the picture of the table: Place: pad P-1, Level 3. Planned here: unit CH-01, chiller; order PO 1045 line 2; delivery D-013, booked 12 Dec; submittal approved, revision B.">
+  <img src="docs/img/cannot-place.webp" width="230" alt="The same unit check answering Cannot place: the aim point is within the margin of pads P-1 and P-3. Margin from this photo: 0.6 m. The advice reads: Step to the side of the unit and aim at its middle.">
 </p>
 
-No model was connected when these were taken, so no plate was read and no element was judged. Left: a check on the simulated site, with the drawing laid over the building. Middle: a unit check on the sample plant job, where the pad is named from the phone's position. Right: the same check with the aim between two pads. The table in the middle and right pictures is drawn by code, like the site.
+Left: the drawing laid over the simulated site. Middle: a unit check on the sample plant job, where the pad is named from the phone's position, with what the records plan for it. Right: the same check with the aim between two pads. The site and the table are drawn by code.
 
-Running at https://setout-tk6vnrxuuq-el.a.run.app with no model connected.
+Running at https://setout-tk6vnrxuuq-el.a.run.app.
 
 ## Run it
 
@@ -26,9 +26,7 @@ npm start
 
 Open http://localhost:8080. The start page leads to a simulated site with planted defects (`/site`) and to a sample plant job (`/units/plant-sample/F3`). The unit check there needs a camera and the floor sheet on paper; print it from `/sheets/plant-sample`. A phone needs HTTPS for its camera.
 
-No key is needed. Without one no model runs. Every page works and a unit's pad is still named from the phone's position. A check says "No AI model is connected. Nothing looked at this picture."
-
-To connect a model, name the provider and cap its spending in US dollars:
+It runs without a key: every page opens and a unit's pad is still named from the phone's position. Reading a drawing, judging what is built, reading a plate and drafting an issue need a model. Name the provider and cap its spending in US dollars:
 
 ```bash
 MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=2 npm start
