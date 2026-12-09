@@ -31,6 +31,10 @@ describe('RunViewSchema', () => {
     expect(RunViewSchema.safeParse(view).success).toBe(true);
     expect(RunViewSchema.safeParse({ ...view, outlineErrorCm: 17, codeDistanceM: 1.6 }).success).toBe(true);
   });
+  it('accepts a photograph figure for a simulated view, and refuses a negative one', () => {
+    expect(RunViewSchema.safeParse({ ...view, photoErrorCm: 17 }).success).toBe(true);
+    expect(RunViewSchema.safeParse({ ...view, photoErrorCm: -1 }).success).toBe(false);
+  });
   it('rejects a zero focal length and a three-number eye', () => {
     expect(RunViewSchema.safeParse({ ...view, focalPx: 0 }).success).toBe(false);
     expect(RunViewSchema.safeParse({ ...view, eye: [3, -8, 1] }).success).toBe(false);

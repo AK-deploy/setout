@@ -186,7 +186,9 @@ export function SiteView(props: {
         v.camera.rotation.set(v.pitch, v.yaw, 0);
         v.camera.updateMatrixWorld();
         const photo = renderToCanvas(v.renderer, v.site.scene, v.camera, W, H);
-        const cap = capture({ renderer: v.renderer, designs: v.designs, camera: v.camera, photo, scope, storey });
+        const built = v.designs.project;
+        const anchor = built.anchors.find((a) => a.id === live.current.spot);
+        const cap = capture({ renderer: v.renderer, designs: v.designs, camera: v.camera, photo, scope, storey, ...(anchor ? { sheet: { anchor, project: built } } : {}) });
         v.draw();
         return cap;
       },

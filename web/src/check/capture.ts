@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import type { BuildingElement, Project } from '../../../shared/types';
+import type { Anchor, BuildingElement, Project } from '../../../shared/types';
 import { buildElements, designLights, designMaterials, gridLines, idMaterials } from '../scene/build';
 import { type ChosenMark, MIN_AREA, type Scope, chooseMarks, convexHull, MIN_VISIBLE } from '../../../shared/check/marks';
 import { readIds } from '../../../shared/check/visible';
 import type { RunView } from '../../../shared/api';
 import { EncodeError } from './problem';
-import { captureView } from './view';
+import { anchorMatrix, poseFromCamera } from '../pose/arCamera';
+import { captureView, focalPx, photoErrorCm } from './view';
 
 /** A chosen element with its distance from the camera. */
 export interface CapturedMark extends ChosenMark {
@@ -142,11 +143,13 @@ export interface CaptureOptions {
   photo: HTMLCanvasElement;
   scope: Scope;
   storey: number | 'all';
+  /** The sheet the camera stands at: with it, a check carries the figure a photograph of the same view would carry. */
+  sheet?: { anchor: Anchor; project: Project };
 }
 
 /** Find what the camera sees of the design, and draw the design from the same position as the photo. */
 export function capture(options: CaptureOptions): Capture {
-  const { renderer, designs, camera, photo, scope, storey } = options;
+  const { renderer, designs, camera, photo, scope, storey, sheet } = options;
   const width = photo.width;
   const height = photo.height;
   camera.updateMatrixWorld();
@@ -169,10 +172,26 @@ export function capture(options: CaptureOptions): Capture {
     return s !== undefined && s.area >= MIN_AREA && (s.whole === undefined || s.pixels / s.whole >= MIN_VISIBLE);
   };
   const inView = designs.project.elements.filter((_, i) => judgeable(i)).map((e) => e.id);
-  const view =
+  const captured =
     marks.length > 0
       ? captureView({ fovDeg: camera.fov, height, eye: [eye.x, eye.y, eye.z], forward: [forward.x, forward.y, forward.z], depths: marks.map((m) => m.depth) })
       : undefined;
+  // The figure a photograph of this view would carry, by the photo check's own error model; only for an upright sheet.
+  let figure: number | undefined;
+  if (captured && sheet && sheet.anchor.kind === 'upright') {
+    const modelToCode = anchorMatrix(sheet.anchor, sheet.project);
+    const centres = marks.map((m) => new THREE.Vector3(...m.element.center));
+    figure = photoErrorCm({
+      pose: poseFromCamera(camera, modelToCode),
+      k: { f: focalPx(camera.fov, height), cx: width / 2, cy: height / 2 },
+      width,
+      height,
+      codeSize: sheet.anchor.codeSize,
+      points: centres.map((c) => c.clone().applyMatrix4(modelToCode).toArray() as [number, number, number]),
+      depths: centres.map((c) => -c.clone().applyMatrix4(camera.matrixWorldInverse).z),
+    });
+  }
+  const view = captured && figure !== undefined ? { ...captured, photoErrorCm: figure } : captured;
   return { width, height, photo, design, marks, ...(view ? { view } : {}), leftOut: chosen.leftOut, hidden: chosen.hidden, inView };
 }
 

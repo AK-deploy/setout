@@ -43,6 +43,20 @@ export function cameraFromPose(pose: Pose): { position: THREE.Vector3; quaternio
   return { position, quaternion };
 }
 
+/**
+ * The inverse of cameraFromPose(): the pose of a renderer camera in the code's frame. Code to renderer camera is the camera's
+ * world-to-camera matrix times the inverse of `modelToCode`; the vision camera is FLIP times that. The caller has called
+ * camera.updateMatrixWorld().
+ */
+export function poseFromCamera(camera: THREE.Camera, modelToCode: THREE.Matrix4): Pose {
+  const m = FLIP.clone().multiply(camera.matrixWorldInverse).multiply(modelToCode.clone().invert());
+  const e = m.elements; // column-major
+  return {
+    r: [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]] as Pose['r'],
+    t: [e[12], e[13], e[14]] as Pose['t'],
+  };
+}
+
 /** Give a camera the field of view of the real one. The principal point is taken as the centre. */
 export function applyIntrinsics(camera: THREE.PerspectiveCamera, k: Intrinsics, width: number, height: number, near: number, far: number) {
   camera.fov = (2 * Math.atan(height / 2 / k.f) * 180) / Math.PI;

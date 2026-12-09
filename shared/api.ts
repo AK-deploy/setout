@@ -39,6 +39,12 @@ export const RunViewSchema = z.object({
   towards: z.tuple([z.number(), z.number()]),
   /** Only for an uploaded photograph. */
   outlineErrorCm: z.number().min(0).max(100000).optional(),
+  /**
+   * Only for a simulated view: how far off the outlines of a photograph taken from this view are expected to be, at atM, by
+   * the photo check's own error model (the code's corners located to 0.15 px at the size of the check's picture). Absent
+   * when the sheet's code is not whole in the picture.
+   */
+  photoErrorCm: z.number().min(0).max(100000).optional(),
   /** The distance to the printed code. */
   codeDistanceM: z.number().min(0).max(100000).optional(),
 });

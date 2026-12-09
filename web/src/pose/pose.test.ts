@@ -4,7 +4,8 @@ import { demoProject } from '../../../shared/demo';
 import { jobProject } from '../../../shared/place/job';
 import { SAMPLE_JOB } from '../../../shared/place/sample';
 import { spotOnSheetMm } from '../../../shared/place/sheet';
-import { anchorMatrix, cameraFromPose, sensorQuaternion } from './arCamera';
+import { anchorMatrix, cameraFromPose, poseFromCamera, sensorQuaternion } from './arCamera';
+import { focalPx } from '../check/view';
 import { FUSION, Fusion } from './fusion';
 import { type Mat3, type V3, det3, mul3, nearestRotation, rodrigues, rotationAngle, solve, transpose3 } from '../../../shared/pose/linalg';
 import { OneEuro } from './oneEuro';
@@ -223,6 +224,39 @@ describe('camera in the code’s frame', () => {
     const front = new THREE.Vector3(d1.position[0], 0, 8.5).applyMatrix4(m);
     expect(front.y).toBeLessThan(base.y);
     expect(front.y).toBeGreaterThan(d1.codeSize / 2);
+  });
+
+  it('poseFromCamera gives back the pose a camera was built from', () => {
+    const pose = view(2.3, 20, -12, 5, [0.1, -0.05, 0.2]);
+    const { position, quaternion } = cameraFromPose(pose);
+    const camera = new THREE.PerspectiveCamera(60, 4 / 3, 0.1, 100);
+    camera.position.copy(position);
+    camera.quaternion.copy(quaternion);
+    camera.updateMatrixWorld();
+    const back = poseFromCamera(camera, new THREE.Matrix4());
+    pose.r.forEach((v, i) => expect(Math.abs(back.r[i] as number - v)).toBeLessThan(1e-6));
+    pose.t.forEach((v, i) => expect(Math.abs(back.t[i] as number - v)).toBeLessThan(1e-6));
+  });
+
+  it('poseFromCamera with an upright sheet projects a model point where the camera does', () => {
+    const p = demoProject();
+    const a = p.anchors.find((x) => x.kind === 'upright' && x.stand);
+    if (!a?.stand) throw new Error('no upright anchor with a stand');
+    const width = 1600;
+    const height = 1200;
+    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 500);
+    camera.position.fromArray(a.stand.eye);
+    camera.lookAt(new THREE.Vector3(...a.stand.target));
+    camera.updateMatrixWorld();
+    const modelToCode = anchorMatrix(a, p);
+    const pose = poseFromCamera(camera, modelToCode);
+    const k: Intrinsics = { f: focalPx(camera.fov, height), cx: width / 2, cy: height / 2 };
+    const model = new THREE.Vector3(a.position[0] + 3, a.position[1] + 4, a.position[2] - 12);
+    const inCode = model.clone().applyMatrix4(modelToCode);
+    const [u, v] = project(pose, k, [inCode.x, inCode.y, inCode.z]);
+    const ndc = model.clone().applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+    expect(Math.abs(u - ((ndc.x + 1) / 2) * width)).toBeLessThan(0.001);
+    expect(Math.abs(v - ((1 - ndc.y) / 2) * height)).toBeLessThan(0.001);
   });
 
   it('a floor sheet is laid out as it is printed', () => {
