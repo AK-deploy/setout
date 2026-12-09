@@ -27,6 +27,7 @@
 .wide .sh-seg { max-width: 420px; }
 .wide .sh-seg button { min-height: 44px; }
 .sh-el-head { padding-top: 12px; }
+.sh-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the page's name as its one heading until an element is picked: for a screen reader, not drawn */
 .sh-dl { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; margin-top: 8px; line-height: var(--lh-label); }
 .sh-dl dt { color: var(--ink2); font-size: var(--fs-q); align-self: baseline; }
 .sh-dl dd { font-weight: 600; }

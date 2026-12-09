@@ -151,9 +151,17 @@ export function Viewer({ projectId }: { projectId: string }) {
     </>
   );
 
+  const title = t('Model', 'मॉडल');
   let panel: ReactNode;
   if (!selected) {
-    panel = <p className="q sh-el-head">{t('Tap an element on the model to see its schedule data.', 'किसी हिस्से का शेड्यूल देखने के लिए मॉडल पर उस पर टैप करें।')}</p>;
+    // Until an element is picked the page has no name to show, and the design draws none: its one heading is the page's own
+    // name, kept for a screen reader only (`.sh-title`). A picked element's name is the heading after that.
+    panel = (
+      <>
+        <h1 className="sh-title">{title}</h1>
+        <p className="q sh-el-head">{t('Tap an element on the model to see its schedule data.', 'किसी हिस्से का शेड्यूल देखने के लिए मॉडल पर उस पर टैप करें।')}</p>
+      </>
+    );
   } else {
     const { what, where } = splitLabel(selected.label);
     const rows = panelRows(selected);
@@ -226,13 +234,13 @@ export function Viewer({ projectId }: { projectId: string }) {
 
   if (frame === 'wide')
     return (
-      <WidePage title={t('Model', 'मॉडल')} className="sh-model" pic={drawing} act={canAsk ? askButton : undefined}>
+      <WidePage title={title} className="sh-model" pic={drawing} act={canAsk ? askButton : undefined}>
         {header}
         <div className="gut sh-panel">{panel}</div>
       </WidePage>
     );
   return (
-    <PhonePage title={t('Model', 'मॉडल')} header={header} foot={canAsk ? <FootBand main={askButton} /> : undefined}>
+    <PhonePage title={title} header={header} foot={canAsk ? <FootBand main={askButton} /> : undefined}>
       {drawing}
       <div className="gut sh-panel">{panel}</div>
     </PhonePage>

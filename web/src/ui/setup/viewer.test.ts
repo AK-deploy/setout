@@ -62,6 +62,13 @@ describe('before a tap', () => {
     expect(markup).toContain('डिज़ाइन मॉडल, फ़ोटो नहीं। स्केल पर नहीं।');
     expect(markup).toContain('सभी');
   });
+
+  it('has one h1 all the same: the page\'s name, for a screen reader', () => {
+    const en = render();
+    expect(en.match(/<h1/g)).toHaveLength(1);
+    expect(en).toContain('<h1 class="sh-title">Model</h1>');
+    expect(render('hi')).toContain('<h1 class="sh-title">मॉडल</h1>');
+  });
 });
 
 describe('the element named in the address', () => {
