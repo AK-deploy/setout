@@ -78,7 +78,7 @@ function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: st
   const place = sheetName(project, run.anchorId, lang);
 
   if (s !== undefined && view.state !== 'no_model') {
-    return s.view === 'issue' ? <IssuePage run={run} n={s.n} place={place} /> : <SentPage run={run} n={s.n} place={place} />;
+    return s.view === 'issue' ? <IssuePage key={`${run.id}:${s.n}`} run={run} n={s.n} place={place} /> : <SentPage key={`${run.id}:${s.n}`} run={run} n={s.n} place={place} />;
   }
 
   if (raw === null) {
@@ -103,7 +103,7 @@ function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: st
     return <RecordWide run={run} finding={finding} view={view} base={base} {...(project ? { project } : {})} {...(notice ? { notice } : {})} />;
   }
   if (frame === 'wide') return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={finding} onRun={onRun} />;
-  return <FindingPhone run={run} finding={finding} project={project} view={view} base={base} onRun={onRun} notice={notice} issueReady />;
+  return <FindingPhone key={finding.n} run={run} finding={finding} project={project} view={view} base={base} onRun={onRun} notice={notice} issueReady />;
 }
 
 /** The laptop's frame with the open finding and its decisions under the list. */
@@ -121,7 +121,7 @@ function Wide(props: {
   const projectProp = project ? { project } : {};
   return (
     <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})}>
-      {open ? <OpenFinding run={run} finding={open} view={view} base={base} onRun={onRun} issueReady recordTo={recordPath(base, open.n)} {...projectProp} /> : null}
+      {open ? <OpenFinding key={open.n} run={run} finding={open} view={view} base={base} onRun={onRun} issueReady recordTo={recordPath(base, open.n)} {...projectProp} /> : null}
     </ResultWide>
   );
 }

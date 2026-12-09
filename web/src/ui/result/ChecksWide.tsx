@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { WORDS, plain, sentences } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
@@ -100,10 +100,10 @@ export function ChecksWide(props: { runs: CheckRun[]; reportReady?: boolean }) {
         <h2 className="answer">{headline}</h2>
         <p className="rest">
           {sentences(rest).map((s, i) => (
-            <span key={i}>
+            <Fragment key={i}>
               {i > 0 ? ' ' : null}
-              {s}
-            </span>
+              <span>{s}</span>
+            </Fragment>
           ))}
         </p>
       </div>

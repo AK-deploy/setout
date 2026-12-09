@@ -167,6 +167,13 @@ describe('the picked check', () => {
     expect(right).not.toContain('need a person');
   });
 
+  it('keeps the space between two sentences of the rest outside the spans', () => {
+    const rest = side(page(set())).match(/<p class="rest">(.*?)<\/p>/)![1]!;
+    expect(rest.split('<span>').length - 1).toBeGreaterThanOrEqual(2);
+    expect(rest).toContain('</span> <span>');
+    expect(rest).not.toContain('<span> ');
+  });
+
   it('puts the day report to the left of the way in, only when it is ready', () => {
     const on = side(page(set(), { reportReady: true }));
     expect(on.indexOf('Day report')).toBeGreaterThan(-1);
