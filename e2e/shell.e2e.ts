@@ -23,8 +23,6 @@ const LANGS: readonly Lang[] = ['en', 'hi'];
 const PHONE_ALWAYS = new Set(['/checks', '/a/shanti-a/P1', '/privacy', '/units/plant-sample/F3', '/nowhere']);
 /** The scoreboard is drawn in the wide frame at any width. */
 const WIDE_ALWAYS = new Set(['/scoreboard']);
-/** Pages whose finished code has no h1 in the state a fresh visitor sees (the model before an element is picked, the drawing reader before a drawing, a state page). */
-const NO_H1 = new Set(['/model/shanti-a', '/new', '/nowhere']);
 
 function frameOf(route: string, width: number): 'phone' | 'wide' {
   if (WIDE_ALWAYS.has(route)) return 'wide';
@@ -51,8 +49,8 @@ for (const lang of LANGS) {
       const width = page.viewportSize()?.width;
       if (width === undefined) throw new Error('The page has no viewport size.');
       await expectShell(page, lang, frameOf(route, width));
-      const problems = (await landmarks(page)).filter((p) => !(NO_H1.has(route) && /^0 h1 headings/.test(p)));
-      expect(problems, `landmarks of ${route}`).toEqual([]);
+      // every route has one h1, with no exception: a page with none gives a screen reader no top heading
+      expect(await landmarks(page), `landmarks of ${route}`).toEqual([]);
     });
   }
 }
@@ -73,15 +71,17 @@ for (const lang of LANGS) {
   });
 }
 
-for (const route of PAGES) {
-  test(`the title of ${route} ends with the job and the old name is nowhere`, async ({ page }) => {
-    for (const lang of LANGS) {
+// One test for each language, each on a page of its own: `chooseLang` writes the language only where none is stored yet, so a
+// second language chosen on the same page would never be shown.
+for (const lang of LANGS) {
+  for (const route of PAGES) {
+    test(`the title of ${route} ends with the job and the old name is nowhere (${lang})`, async ({ page }) => {
       await open(page, route, lang);
       await expect(page).toHaveTitle(new RegExp(`${nameAndLine(lang).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
       expect(await page.title(), `the title of ${route} (${lang})`).not.toMatch(oldName);
       expect(await page.locator('body').innerText(), `the text of ${route} (${lang})`).not.toMatch(oldName);
-    }
-  });
+    });
+  }
 }
 
 test('the manifest names the product and not the old name', async ({ request }) => {
