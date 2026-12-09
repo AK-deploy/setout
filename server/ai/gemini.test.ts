@@ -71,12 +71,42 @@ describe('GeminiProvider', () => {
     expect(slow.calls).toHaveLength(1);
   });
 
-  it('does not retry a request the API calls invalid', async () => {
-    const { p, calls } = provider(['a', 'b'], async () => {
+  it('does not retry a request the API calls invalid, and types it', async () => {
+    const { p, calls, log } = provider(['a', 'b'], async () => {
       throw new ApiError({ status: 400, message: 'bad schema' });
     });
-    await expect(p.text(task, AbortSignal.timeout(1000))).rejects.toBeInstanceOf(ApiError);
+    const err = (await p.text(task, AbortSignal.timeout(1000)).catch((e: unknown) => e)) as ModelCallError;
+    expect(err).toBeInstanceOf(ModelCallError);
+    expect(err).toMatchObject({ outcome: 'invalid', message: 'The model did not accept the request.', detail: { status: 400 } });
     expect(calls).toHaveLength(1);
+    expect(log).toMatchObject([{ model: 'a', outcome: 'invalid', status: 400 }]);
+  });
+
+  it.each([
+    [400, 'API key not valid. Please pass a valid API key.', 'auth', 'The model key was not accepted.'],
+    [400, '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', 'auth', 'The model key was not accepted.'],
+    [401, 'unauthenticated', 'auth', 'The model key was not accepted.'],
+    [403, 'permission denied', 'auth', 'The model key was not accepted.'],
+    [402, 'payment required', 'billing', 'The model account cannot be charged.'],
+    [404, 'model not found', 'invalid', 'The model did not accept the request.'],
+  ])('ends a %i ("%s") as the typed outcome %s with the Claude provider sentence', async (status, message, outcome, sentence) => {
+    const { p, calls, log } = provider(['a', 'b'], async () => {
+      throw new ApiError({ status, message });
+    });
+    const err = (await p.text(task, AbortSignal.timeout(1000)).catch((e: unknown) => e)) as ModelCallError;
+    expect(err).toBeInstanceOf(ModelCallError);
+    expect(err).toMatchObject({ outcome, message: sentence, detail: { status } });
+    expect(calls).toHaveLength(1);
+    expect(log).toMatchObject([{ model: 'a', outcome, status }]);
+  });
+
+  it('still tries the next model after a 503', async () => {
+    const { p, calls } = provider(['a', 'b'], async (r) => {
+      if (r.model === 'a') throw new ApiError({ status: 503, message: 'overloaded' });
+      return ok('{}');
+    });
+    expect((await p.text(task, AbortSignal.timeout(1000))).model).toBe('b');
+    expect(calls).toHaveLength(2);
   });
 
   it('drops the thinking setting for a model that refuses it, and remembers', async () => {

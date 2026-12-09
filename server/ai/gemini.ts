@@ -10,6 +10,20 @@ export type { CallLog };
 /** Statuses worth trying the next model for: busy, overloaded, or timed out upstream. */
 const RETRY_STATUS = new Set([408, 429, 500, 503, 504]);
 
+/**
+ * The typed failure of a client error that is not worth another model: a refused key, a billing stop,
+ * any other 4xx. The sentences are the Claude provider's. Other statuses stay as they are.
+ */
+function failureOfApiError(err: ApiError): ModelCallError | undefined {
+  const detail = { status: err.status };
+  if (err.status === 401 || err.status === 403 || (err.status === 400 && /API_KEY_INVALID|API key not valid/i.test(err.message))) {
+    return new ModelCallError('auth', 'The model key was not accepted.', detail);
+  }
+  if (err.status === 402) return new ModelCallError('billing', 'The model account cannot be charged.', detail);
+  if (err.status >= 400 && err.status < 500) return new ModelCallError('invalid', 'The model did not accept the request.', detail);
+  return undefined;
+}
+
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 
 function imagePart(image: Buffer): Part {
@@ -127,8 +141,9 @@ export class GeminiProvider implements Provider {
             this.log({ kind, model, ms, outcome: 'busy', status: err.status });
             continue;
           }
-          this.log({ kind, model, ms, outcome: 'error', ...(err instanceof ApiError ? { status: err.status } : {}) });
-          throw err;
+          const failure = err instanceof ApiError ? failureOfApiError(err) : undefined;
+          this.log({ kind, model, ms, outcome: failure?.outcome ?? 'error', ...(err instanceof ApiError ? { status: err.status } : {}) });
+          throw failure ?? err;
         }
       }
       if (last instanceof ApiError) throw new ProviderBusyError(`The model is busy (${last.status}).`);
