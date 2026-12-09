@@ -88,8 +88,11 @@ export const W = {
 } as const satisfies Record<string, Pin>;
 
 export const S = {
+  // A pin that is only used under a scope names what is inside the scope and never the scope itself: in a chained locator
+  // (`card.locator(S.scoreHead)`) Playwright does not let the scope element match a part of the selector, so a pin that began
+  // with the scope's own class matched nothing. `tableWhy`, `tableStandard` and the four `score…` pins are short on purpose.
   /** The model line under the picture: how it was made, the model, the seconds and the rupees, one span each. */
-  quietItem: 'p.quiet > span',
+  quietItem: 'p.quiet > span:not(.pr-print *)',
 
   /** The row of the list that is opened in place: its first line, the outcome and the two lines under it. */
   openRow: 'a.row--open',
@@ -113,15 +116,15 @@ export const S = {
   decidedText: '.wx-decided > span',
 
   /** The rule table's reason and standards inside the open finding. */
-  tableWhy: 'p.said .said-why',
-  tableStandard: 'p.said .said-std',
+  tableWhy: '.said-why',
+  tableStandard: '.said-std',
   buttonSub: 'small',
 
   /** The scorecard: its heading, a row's head and number, and the named misses under the table. */
-  scoreHead: '.wx-score h2',
-  scoreHeads: '.wx-score tbody th',
-  scoreNums: '.wx-score td.n',
-  scoreMisses: '.wx-score tr.note li',
+  scoreHead: 'h2',
+  scoreHeads: 'tbody th',
+  scoreNums: 'td.n',
+  scoreMisses: 'tr.note li',
 
   /** The record: the line over the rows, the terms and descriptions, and the caption of the JSON. */
   recMore: 'details.more.wx-rec',

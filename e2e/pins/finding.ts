@@ -81,12 +81,15 @@ export const W = {
 } as const satisfies Record<string, Pin>;
 
 export const S = {
+  // A pin that is only used under a scope names what is inside the scope and never the scope itself: in a chained locator
+  // (`top.locator(S.where)`) Playwright does not let the scope element match a part of the selector, so a pin that began
+  // with the scope's own class matched nothing. `where`, `conf`, `evCell`, `tableWhy` and `tableStandard` are short on purpose.
   /** The name of the element, its place under it, and its outcome line (the outcome of a pass stands below, not in this block). */
   name: 'h1.name',
-  where: '.f-top p.q',
+  where: 'p.q',
   outcome: '.outcome',
   /** The confidence line and the second-look line under the outcome. */
-  conf: '.f-top .conf',
+  conf: '.conf',
   /** The one-sentence reason, shown where the confidence and second-look lines do not already say it. */
   reasonLine: 'p.f-line',
   /** The pass's own sentence of what was not checked, with the outline sentence after it. */
@@ -94,7 +97,7 @@ export const S = {
 
   /** The pair of pictures: the group, each picture with its tab, and the one caption under them. */
   pair: '.pair',
-  evCell: '.pair .ev',
+  evCell: '.ev',
   evTab: '.pair .ev-tab',
   evImage: '.pair .ev img',
   caption: 'figcaption.ev-cap',
@@ -102,8 +105,8 @@ export const S = {
   /** The model's quoted words, and the rule table's three parts. */
   saidQuote: 'p.said q',
   tableSeverity: 'p.said b',
-  tableWhy: 'p.said .said-why',
-  tableStandard: 'p.said .said-std',
+  tableWhy: '.said-why',
+  tableStandard: '.said-std',
 
   /** The numbers that need a person: the open one, and the ones that cannot be judged. */
   stripCurrent: 'nav.strip a[aria-current]',
