@@ -119,7 +119,8 @@ async function writeS2(out: string, seedText: string | undefined): Promise<void>
     try {
       return planS2(seed);
     } catch (error) {
-      return refuse(reason(error));
+      const why = reason(error);
+      return refuse(why.endsWith('no position and view found. Nothing was written.') ? `${why} Choose another seed.` : why);
     }
   })();
   const files: CaseFile[] = plans.map((plan) => toCaseFile(plan, seed));

@@ -2,7 +2,7 @@
 
 This folder holds the cases, the scoring and the runner that ask three builds of Setout the same questions. It holds no result. Results are in `eval/results/` and nowhere else, and every number on a page, in a terminal or in the README is worked out from the rows of one result file there.
 
-Run every command from the top folder of the repository, in bash or zsh. The rules of the week are in the measurement plan (sections 1 to 7); this guide says how to carry them out, command by command.
+Run every command from the top folder of the repository, in bash or zsh. This guide says how to carry out the measuring, command by command.
 
 ## The three sets
 
@@ -72,6 +72,10 @@ npx tsx eval/make-cases.ts --set S2 --seed <whole number>
 ```
 
 Both write into `eval/cases/all/` (`--out <folder>` names another). They refuse when the set is already there, because truth is written once. They print no truth, no seed and no view of a case. The S3 files and pictures are the shooter's and are put in the same folder by hand.
+
+About one seed in five cannot be planned (of 1 to 60: 5, 15, 17, 18, 24, 26, 35, 37, 43, 51 and 54). The command then stops and writes nothing: choose another seed. Drawing the 200 pictures takes tens of minutes.
+
+In the group 'off every pad' the centre of the box is 0.8 m outside every pad. Its footprint may still overlap a pad.
 
 ## Sealing
 
@@ -229,6 +233,14 @@ The tag `r2-start` is made on the best build that exists on Fri 11 Dec, and the 
    npx tsx eval/run.ts --build round1 --set S1 --half sealed --url http://127.0.0.1:8912 --case S1-P3
    npx tsx eval/run.ts --build final --set S1 --half sealed --url http://127.0.0.1:8914 --case S1-P3
    ```
+
+5. `final` on the open structure view `S1-P1`.
+
+   ```
+   npx tsx eval/run.ts --build final --set S1 --half open --url <address> --case S1-P1
+   ```
+
+   The repair page opens on view P1; this run fills its third column.
 
 Keep 10 calls for the rehearsal. If Q minus 10 is under 12, give all of Q to these runs on 15 Dec and rehearse the plate beats on 16 Dec. What is left runs on 16 Dec after the rehearsal, with no code change after the `final` tag. What has still not run is listed as "not run".
 

@@ -10,6 +10,7 @@
  * The pictures in examples/photos are the public pictures of set S1. They are not to be made
  * again once the cases are sealed: a view drawn again is another picture.
  */
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -21,6 +22,10 @@ const at = process.argv.indexOf('--url');
 const url = at >= 0 ? (process.argv[at + 1] ?? '') : '';
 if (!url) {
   console.error('Usage: npx tsx eval/examples.ts --url <address of the running server>');
+  process.exit(2);
+}
+if (existsSync(path.resolve('eval/seal.json'))) {
+  console.error('The cases are sealed. The public pictures are not drawn again.');
   process.exit(2);
 }
 const out = path.resolve('examples');
