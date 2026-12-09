@@ -82,7 +82,7 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --memory 1Gi --cpu 1 --max-instances 1 --concurrency 20 --timeout 180 \
   --execution-environment gen2 \
-  --add-volume "name=data,type=cloud-storage,bucket=${BUCKET}" \
+  --add-volume "name=data,type=cloud-storage,bucket=${BUCKET},mount-options=uid=1000;gid=1000" \
   --add-volume-mount "volume=data,mount-path=/data" \
   ${SECRETS_FLAG[@]+"${SECRETS_FLAG[@]}"} \
   --set-env-vars "$ENV_VARS"
