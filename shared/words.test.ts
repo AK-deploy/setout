@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from './brand.js';
 import { STRUCTURE_KINDS, type ElementKind } from './types.js';
@@ -37,8 +40,8 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 75 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(75);
+  it('has the 72 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(72);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 
@@ -116,8 +119,6 @@ describe('the fixed vocabulary', () => {
   it('the name is the constant', () => {
     expect(WORDS.appName.en).toBe(BRAND.name);
     expect(WORDS.appName.hi).toBe(BRAND.name);
-    expect(WORDS.appLine.en).toBe(BRAND.line.en);
-    expect(WORDS.appLine.hi).toBe(BRAND.line.hi);
     expect(BRAND.name).toBe('Setout');
     expect(BRAND.slug).toBe('setout');
     for (const { table, key, pair } of ENTRIES) {
@@ -137,5 +138,40 @@ describe('the fixed vocabulary', () => {
     expect(kindPair('unit' as unknown as ElementKind)).toBeUndefined();
     expect(kindPair('column')).toBe(KIND.column);
     expect(elementName('unit' as unknown as ElementKind, 'CH-01', 'hi')).toBe('CH-01');
+  });
+
+  it('every fixed word is said somewhere', () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const name of readdirSync(dir)) {
+        if (name === 'node_modules') continue;
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full, out);
+        else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(full);
+      }
+      return out;
+    };
+    const files = ['web/src', 'server', 'shared'].flatMap((d) => walk(resolve(root, d))).filter((f) => relative(root, f) !== 'shared/words.ts');
+    const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    // A word chosen by a key held in data (WORDS[plan.ask]) is named by its key as a quoted literal; a limit is said through LIMITS.
+    const LIMIT_KEY: Record<string, string> = { limitVisual: 'visual', limitOutline: 'outline', limitSim: 'sim', limitSimExact: 'simExact', limitCode: 'code' };
+    const unsaid = Object.keys(WORDS).filter((key) => {
+      if (new RegExp(`WORDS\\.${key}\\b`).test(text) || text.includes(`'${key}'`)) return false;
+      const limit = LIMIT_KEY[key];
+      return !(limit && new RegExp(`LIMITS\\.${limit}\\b`).test(text));
+    });
+    expect(unsaid, 'delete these from shared/words.ts, or say them').toEqual([]);
+    for (const [name, table] of Object.entries({ UNIT_ANSWER, KIND, KIND_MANY, KIND_ONE, WHERE })) {
+      expect(Object.keys(table).length).toBeGreaterThan(0);
+      // KIND_MANY, KIND_ONE and WHERE are said through kindCount, elementName and whereText, which are in words.ts.
+      const through: Record<string, string[]> = {
+        UNIT_ANSWER: ['UNIT_ANSWER'],
+        KIND: ['KIND', 'kindPair', 'elementName'],
+        KIND_MANY: ['kindCount'],
+        KIND_ONE: ['kindCount'],
+        WHERE: ['whereText'],
+      };
+      expect(through[name]!.some((word) => new RegExp(`\\b${word}\\b`).test(text)), `${name} is said nowhere`).toBe(true);
+    }
   });
 });

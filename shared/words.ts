@@ -18,13 +18,11 @@ export type UnitAnswer = 'right' | 'elsewhere' | 'noOrder' | 'cannotRead';
 
 export const WORDS = {
   appName: { en: BRAND.name, hi: BRAND.name },
-  appLine: { en: BRAND.line.en, hi: BRAND.line.hi },
   language: { en: 'Language', hi: 'भाषा' },
   sample: { en: 'Sample data', hi: 'सैंपल डेटा' },
   need: { en: '{n} of {total} need a person', hi: '{total} में से {n} को इंसान देखे' },
   needOne: { en: '1 of {total} needs a person', hi: '{total} में से 1 को इंसान देखे' },
   rest: { en: '{n} show no difference. That is not a sign‑off.', hi: '{n} में कोई अंतर नहीं दिखा। यह मंज़ूरी नहीं है।' },
-  restShort: { en: '{n} show no difference', hi: '{n} में कोई अंतर नहीं दिखा' },
   restRepaired: { en: '{n} seen built. Position and size not checked. That is not a sign‑off.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए। यह मंज़ूरी नहीं है।' },
   restRepairedShort: { en: '{n} seen built', hi: '{n} बने दिखे' },
   notAssessed: { en: '{n} not assessed', hi: '{n} जाँचे नहीं गए' },
@@ -91,7 +89,6 @@ export const WORDS = {
   serverWhat: { en: 'The server cannot be reached', hi: 'सर्वर तक पहुँच नहीं हो रही' },
   serverDo: { en: 'Wait a minute. Nothing was sent.', hi: 'एक मिनट रुकें। कुछ नहीं भेजा गया।' },
   loading: { en: 'Loading', hi: 'लोड हो रहा है' },
-  skip: { en: 'Skip to content', hi: 'सीधे सामग्री पर जाएँ' },
 } as const satisfies Record<string, Pair>;
 
 export const UNIT_ANSWER = {

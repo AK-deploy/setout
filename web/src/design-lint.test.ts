@@ -375,7 +375,6 @@ describe('the new sheets', () => {
     const files = cssFiles();
     expect(files[0]).toBe(TOKENS_CSS);
     expect(files[1]).toBe(SYSTEM_CSS);
-    expect(files.some((f) => f.endsWith('old.css'))).toBe(false);
     expect(decls.length).toBeGreaterThan(150);
   });
 
@@ -455,22 +454,26 @@ describe('fonts and requests', () => {
   const main = readFileSync(join(ROOT, 'web/src/main.tsx'), 'utf8');
   const imports = [...main.matchAll(/import '(@fontsource[^']+)'/g)].map((m) => m[1]!);
   const ANEK = ['@fontsource-variable/anek-latin/wght.css', '@fontsource-variable/anek-devanagari/wght.css'];
-  /** The IBM Plex faces of the old look. Allowed until F19 takes them out with old.css; never grown. */
-  const LEGACY_FONTS = new Set([
-    '@fontsource/ibm-plex-sans/latin-400.css',
-    '@fontsource/ibm-plex-sans/latin-500.css',
-    '@fontsource/ibm-plex-sans/latin-600.css',
-    '@fontsource/ibm-plex-sans/latin-700.css',
-    '@fontsource/ibm-plex-sans-devanagari/devanagari-500.css',
-    '@fontsource/ibm-plex-sans-devanagari/devanagari-600.css',
-    '@fontsource/ibm-plex-sans-devanagari/devanagari-700.css',
-    '@fontsource/ibm-plex-mono/latin-500.css',
-    '@fontsource/ibm-plex-mono/latin-600.css',
-  ]);
+  it('imports the two Anek faces and nothing else', () => {
+    expect(imports).toEqual(ANEK);
+    const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
+    const listed = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(pkg[k] ?? {}));
+    expect(listed.filter((n) => n.startsWith('@fontsource/'))).toEqual([]);
+  });
 
-  it('imports the two Anek faces by weight axis', () => {
-    for (const spec of ANEK) expect(imports, spec).toContain(spec);
-    for (const spec of imports) if (!ANEK.includes(spec)) expect(LEGACY_FONTS.has(spec), `${spec} is not an Anek face and not in LEGACY_FONTS`).toBe(true);
+  it('the sheets are ordinary imports', () => {
+    expect(main).toMatch(/^import '\.\/styles\/tokens\.css';$/m);
+    expect(main).toMatch(/^import '\.\/styles\/system\.css';$/m);
+    expect(main).not.toContain('?inline');
+    const words = ['old' + '.css', 'mount' + 'Looks', 'claim' + 'NewLook', 'data-' + 'look'];
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = resolve(dir, e.name);
+        if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(full);
+        return /\.(tsx?|css|html)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [full] : [];
+      });
+    const found = walk(resolve(ROOT, 'web/src')).flatMap((f) => words.filter((w) => readFileSync(f, 'utf8').includes(w)).map((w) => `${rel(f)}: ${w}`));
+    expect(found).toEqual([]);
   });
 
   it('ships at most 500 KB of Anek font files', () => {
@@ -546,8 +549,8 @@ describe('components', () => {
         if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(full);
         return /\.(tsx?|css|md|html)$/.test(e.name) ? [full] : [];
       });
-    // The frozen old sheet still names it in a comment; it is deleted with the gate in F19. Test files name the words to forbid them.
-    const files = [...walk(resolve(ROOT, 'web/src')), ...walk(resolve(ROOT, 'docs'))].filter((f) => !/\.test\.tsx?$/.test(f) && rel(f) !== 'web/src/styles/old.css');
+    // Test files name the words to forbid them.
+    const files = [...walk(resolve(ROOT, 'web/src')), ...walk(resolve(ROOT, 'docs'))].filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) => words.filter((w) => readFileSync(f, 'utf8').includes(w)).map((w) => `${rel(f)}: ${w}`));
     expect(found).toEqual([]);
   });
@@ -625,7 +628,7 @@ describe('the lint itself', () => {
     {
       rule: 'family',
       run: families,
-      bad: ['.rs-a { font-family: monospace }', '.rs-a { font-family: Georgia, serif }', '.rs-a { font-family: sans-serif }', '.rs-a { font-family: "IBM Plex Mono" }'],
+      bad: ['.rs-a { font-family: monospace }', '.rs-a { font-family: Georgia, serif }', '.rs-a { font-family: sans-serif }', '.rs-a { font-family: "Courier New" }'],
       good: ['.rs-a { font-family: var(--face) } .rs-b { font-family: inherit }'],
     },
     {

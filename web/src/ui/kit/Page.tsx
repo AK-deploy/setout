@@ -1,7 +1,6 @@
-import { type ReactNode, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { BRAND } from '../../../../shared/brand';
 import { useT } from '../../lib/i18n';
-import { claimNewLook } from '../../styles/look';
 import { cx } from './cx';
 
 export type Frame = 'phone' | 'wide';
@@ -36,7 +35,6 @@ export function usePageTitle(title?: string): void {
 export function PhonePage(props: { title?: string; header: ReactNode; foot?: ReactNode; className?: string; mainClassName?: string; children: ReactNode }) {
   const { title, header, foot, className, mainClassName, children } = props;
   usePageTitle(title);
-  useLayoutEffect(() => claimNewLook(), []);
   return (
     <div className={cx('phone', className)}>
       {header}
@@ -56,7 +54,6 @@ export function PhonePage(props: { title?: string; header: ReactNode; foot?: Rea
 export function WidePage(props: { title?: string; pic: ReactNode; act?: ReactNode; className?: string; mainIn?: 'side' | 'pic'; children: ReactNode }) {
   const { title, pic, act, className, mainIn = 'side', children } = props;
   usePageTitle(title);
-  useLayoutEffect(() => claimNewLook(), []);
   const side = (
     <>
       {children}

@@ -79,18 +79,6 @@ function everyFile(dir: string, out: string[] = []): string[] {
 const rel = (file: string) => relative(root, file);
 const SOURCES = ['web/src', 'shared', 'server'].flatMap((dir) => sources(resolve(root, dir)));
 
-/**
- * Files of other workstreams that still hold the old name, by path, when this check was written. Never grown. Each entry
- * is deleted by the task that takes the name out of its file.
- */
-const OLD_NAME_BASELINE: string[] = [
-  'web/src/ui/Checks.tsx',
-  'server/index.ts',
-  'server/mcp/stdio.ts',
-  'server/mcp/tools.ts',
-  'package.json',
-];
-
 /** The old name, in either script. */
 const OLD_NAME = /pramaan|\u092A\u094D\u0930\u092E\u093E\u0923/i;
 
@@ -115,14 +103,7 @@ describe('the name is kept to its one constant', () => {
         if (rel(file) === 'web/src/lib/session.ts') text = text.split('\n').filter((line) => !/^const OLD_PREFIX = /.test(line)).join('\n');
         return OLD_NAME.test(text);
       })
-      .map(rel)
-      .filter((path) => !OLD_NAME_BASELINE.includes(path));
+      .map(rel);
     expect(holding, 'the old name is written in these files').toEqual([]);
-  });
-
-  it('lists baseline files that no longer hold the old name', () => {
-    const gone = OLD_NAME_BASELINE.filter((path) => !OLD_NAME.test(readFileSync(resolve(root, path), 'utf8')));
-    if (gone.length) console.warn(`old-name baseline files that no longer hold it (delete them):\n  ${gone.join('\n  ')}`);
-    expect(Array.isArray(gone)).toBe(true);
   });
 });

@@ -7,9 +7,8 @@ import { ROOT } from './design-md';
 
 /**
  * The copy rules as a lint over every string passed to t(en, hi), every word pair written as an array, and every pair of the
- * fixed vocabulary (shared/words.ts). The rules live here. Every rule is hard: a string that breaks one fails the test unless it
- * is in BASELINE, which records what the old screens broke when the rules were written. BASELINE is never grown: write a new
- * string so that it passes.
+ * fixed vocabulary (shared/words.ts). The rules live here. Every rule is hard: a string that breaks one fails the test. There is no
+ * baseline: write the string so that it passes.
  */
 
 type Rule = (c: CopyString) => boolean;
@@ -43,33 +42,6 @@ const RULES: Record<string, Rule> = {
 const RULE_NAMES = Object.keys(RULES);
 
 /**
- * What the old screens break today, keyed `rule|file|English text`. Never grown. Each entry is deleted by the screen's own
- * task when it moves to the new parts.
- */
-const BASELINE = new Set<string>([
-  'middle-dot|web/src/ui/Checks.tsx|Daily report · {}',
-  'middle-dot|web/src/ui/Live.tsx|Holding on motion sensors · {} s',
-  'arrow|web/src/ui/NewProject.tsx|Bay widths, grid 1 → 2 → 3 …',
-  'arrow|web/src/ui/NewProject.tsx|Bay widths, grid A → B → C …',
-  'retired-word|web/src/ui/Checks.tsx|can’t judge',
-  'retired-word|web/src/ui/Checks.tsx|All {} match the drawing',
-  'retired-word|web/src/ui/Checks.tsx|Can’t judge',
-  'retired-word|web/src/ui/Checks.tsx|A person confirms each finding on site. This page is a record of the check, not an approval or a sign-off.',
-  'retired-word|web/src/ui/Design.tsx|of 9 match the drawing',
-  'retired-word|web/src/ui/Design.tsx|A placeholder picture with its markers.',
-  'capitals|web/src/ui/Sheets.tsx|▲ THIS WAY UP ▲',
-]);
-
-/** Old files whose source holds a middle dot or an arrow written straight into the code or the JSX. Never grown. */
-const SOURCE_BASELINE: string[] = [
-  'web/src/ui/Checks.tsx',
-  'web/src/ui/DrawingReader.tsx',
-  'web/src/ui/Live.tsx',
-  'web/src/ui/NewProject.tsx',
-  'web/src/ui/VirtualSite.tsx',
-];
-
-/**
  * Vocabulary pairs that break a rule on purpose, keyed `rule|name`, each with its reason. Never a whole module. The Round 1 build's
  * own words for a pass (PASS_WORDS_THEN.round1 in eval/core/builds.ts) are quoted as what an old build said: they are in no pair
  * vocabularyStrings() reads, so they need no entry here.
@@ -80,7 +52,6 @@ const VOCABULARY_EXCEPTIONS = new Map<string, string>([
 
 const screens = copyStrings();
 const vocabulary = vocabularyStrings();
-const keyOf = (rule: string, c: CopyString) => `${rule}|${c.file}|${c.en}`;
 const show = (c: CopyString) => `${c.file}:${c.line}  "${c.en}" / "${c.hi}"`;
 
 function tsxFiles(dir: string, out: string[] = []): string[] {
@@ -127,7 +98,7 @@ describe('copy lint', () => {
   });
 
   it.each(RULE_NAMES)('no new string breaks %s', (rule) => {
-    const bad = screens.filter((c) => RULES[rule]!(c) && !BASELINE.has(keyOf(rule, c))).map(show);
+    const bad = screens.filter((c) => RULES[rule]!(c)).map(show);
     expect(bad, `new copy breaks "${rule}"`).toEqual([]);
   });
 
@@ -135,27 +106,12 @@ describe('copy lint', () => {
     const bad: string[] = [];
     for (const file of tsxFiles(join(ROOT, 'web/src'))) {
       const path = relative(ROOT, file);
-      if (SOURCE_BASELINE.includes(path)) continue;
       const lines = sourceText(file).split('\n');
       lines.forEach((line, i) => {
         if (MIDDLE_DOT.test(line) || ARROW.test(line)) bad.push(`${path}:${i + 1}  ${line.trim()}`);
       });
     }
     expect(bad, 'a middle dot or an arrow is written into a screen').toEqual([]);
-  });
-
-  it('lists baseline entries that are gone', () => {
-    const warnings: string[] = [];
-    for (const rule of RULE_NAMES) {
-      for (const c of screens) if (RULES[rule]!(c) && BASELINE.has(keyOf(rule, c))) warnings.push(`${rule} (baseline): ${show(c)}`);
-    }
-    const stale = [...BASELINE].filter((key) => !screens.some((c) => RULE_NAMES.some((rule) => keyOf(rule, c) === key && RULES[rule]!(c))));
-    const staleFiles = SOURCE_BASELINE.filter((path) => !sourceText(join(ROOT, path)).match(new RegExp(`${MIDDLE_DOT.source}|${ARROW.source}`)));
-    if (warnings.length) console.warn(`copy lint, old strings still in the baseline (${warnings.length}):\n  ${warnings.join('\n  ')}`);
-    if (stale.length) console.warn(`copy lint baseline entries no longer in the code (delete them):\n  ${stale.join('\n  ')}`);
-    if (staleFiles.length) console.warn(`copy lint source baseline files that no longer break the rule (delete them):\n  ${staleFiles.join('\n  ')}`);
-    // Warnings never fail the build; this only proves the report ran.
-    expect(Array.isArray(warnings)).toBe(true);
   });
 
   it('catches what it is meant to catch', () => {

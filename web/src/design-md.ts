@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Reads docs/DESIGN.md, the frozen web/src/styles/old.css and the new sheets (tokens.css, system.css and the screen areas' own) for the design tests. Not imported by the app, so it is not bundled.
+ * Reads docs/DESIGN.md and the sheets (tokens.css, system.css and the screen areas' own) for the design tests. Not imported by the app, so it is not bundled.
  *
  * The front matter of DESIGN.md is a small, regular subset of YAML (nested maps, block lists, inline `{}` and `[]`,
  * quoted strings). It is parsed here by hand because the repository takes no YAML dependency.
@@ -11,8 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const DESIGN_MD = resolve(ROOT, 'docs/DESIGN.md');
-/** The frozen old sheet. It leaves in F19 and is never linted. */
-export const OLD_CSS = resolve(ROOT, 'web/src/styles/old.css');
 export const TOKENS_CSS = resolve(ROOT, 'web/src/styles/tokens.css');
 export const SYSTEM_CSS = resolve(ROOT, 'web/src/styles/system.css');
 
@@ -191,7 +189,7 @@ export function readTokens(): Record<string, string> {
 }
 
 /**
- * Every `.css` file under web/src (absolute paths), found by walking the folders, except the frozen old sheet.
+ * Every `.css` file under web/src (absolute paths), found by walking the folders.
  * tokens.css comes first, system.css second, the rest in path order.
  */
 export function cssFiles(): string[] {
@@ -200,7 +198,7 @@ export function cssFiles(): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = resolve(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.isFile() && entry.name.endsWith('.css') && full !== OLD_CSS) found.push(full);
+      else if (entry.isFile() && entry.name.endsWith('.css')) found.push(full);
     }
   };
   walk(resolve(ROOT, 'web/src'));
