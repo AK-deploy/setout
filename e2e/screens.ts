@@ -128,7 +128,8 @@ async function openChecks(page: Page, lang: Lang): Promise<void> {
   await seedPhotoCheck(page, MEASURED);
   await runSiteCheck(page, lang);
   await page.goto('/checks');
-  await expect(page.locator(SEL.row).or(page.locator(SEL.checkRow)).first()).toBeVisible();
+  // a row of the phone's list, or on a laptop the picked row of the table (the table's rows have no class of their own)
+  await expect(page.locator(SEL.checkRow).or(page.locator(SEL.wideListPicked)).first()).toBeVisible();
 }
 
 /** The check made on the virtual site is answered with the fixture, and the page ends on its result. */
