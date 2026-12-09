@@ -93,7 +93,7 @@ describe('the sentences with figures', () => {
   });
 });
 
-describe('code table', () => {
+describe('rule table', () => {
   it('gives the Hindi on a Hindi page, with no lang', () => {
     expect(codeTableText('IS 456:2000 (plain and reinforced concrete)', 'hi')).toEqual({ text: 'IS 456:2000 (सादा और रीइनफ़ोर्स्ड कंक्रीट)' });
   });

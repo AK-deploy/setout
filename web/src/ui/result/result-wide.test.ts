@@ -124,7 +124,7 @@ describe('measured', () => {
   it('lists the five worst first as one list, with no group headings', () => {
     const right = side(markup);
     expect(count(right, 'class="list-head"')).toBe(1);
-    expect(right).toContain('Worst first');
+    expect(right).toContain('Worst first, by severity');
     const head = right.slice(right.indexOf('class="list-head"'));
     const listHead = head.slice(0, head.indexOf('</div>'));
     expect(listHead).toContain('Second look');

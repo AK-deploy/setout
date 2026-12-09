@@ -111,7 +111,7 @@ describe('measured', () => {
     expect(count(markup, 'class="list-head"')).toBe(1);
     const head = markup.slice(markup.indexOf('class="list-head"'));
     const listHead = head.slice(0, head.indexOf('</div>'));
-    expect(listHead).toContain('Worst first');
+    expect(listHead).toContain('Worst first, by severity');
     expect(listHead).toContain('Second look');
     expect(listHead).not.toContain('Confidence');
     expect(count(markup, 'class="row"')).toBe(5);

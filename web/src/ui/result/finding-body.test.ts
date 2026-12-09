@@ -126,10 +126,10 @@ describe('flagged', () => {
     expect(markup).toContain('Ring: where the drawing puts it, within about 17 cm.');
   });
 
-  it('attributes the model and the code table', () => {
+  it('attributes the model and the rule table', () => {
     expect(markup).toContain('gemini-3.5-flash saw:');
     expect(markup).toContain(`<q lang="en">${NOTE}</q>`);
-    expect(markup).toContain('From the code table:');
+    expect(markup).toContain('From the rule table:');
     expect(markup).toContain('<b>High severity.</b>');
     expect(markup).toContain(WHY);
     expect(count(markup, 'class="f-std"')).toBe(2);
@@ -158,7 +158,7 @@ describe('flagged, in Hindi', () => {
     expect(markup).toContain('नहीं बना');
     expect(markup).toContain('भरोसा ऊँचा: आँख से देखा, दोनों जाँच सहमत।');
     expect(markup).not.toContain('0.96');
-    expect(markup).toContain('IS कोड की टेबल से:');
+    expect(markup).toContain('नियम तालिका से:');
     expect(markup).toContain('<b>गंभीर।</b>');
     expect(markup).toContain(CODE_TABLE_HI[WHY]!);
     expect(markup).not.toContain(WHY);
@@ -178,7 +178,7 @@ describe('cannot judge', () => {
     expect(markup).toMatch(/data-cannot=""[^>]*><span>56<\/span>/);
   });
 
-  it('puts only the first sentence of the reason in the code table line', () => {
+  it('puts only the first sentence of the reason in the rule table line', () => {
     expect(markup).toContain('A column may not be there.');
     expect(markup).not.toContain('so this is not flagged');
   });
@@ -209,7 +209,7 @@ describe('a pass', () => {
     expect(markup).not.toContain('aria-current');
     expect(markup).toContain('kp-mark-plain');
     expect(markup).not.toContain('saw:');
-    expect(markup).not.toContain('From the code table:');
+    expect(markup).not.toContain('From the rule table:');
   });
 
   it('has no outline sentence on a check with no view', () => {
@@ -245,10 +245,9 @@ describe('the virtual site', () => {
   const markup = page(run([flagged()], { source: 'virtual', view: { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1] } }), 19);
 
   it('says the picture is simulated, labels the hash as a picture and has no region row', () => {
-    expect(markup).toContain('<figcaption class="f-cap q gut">Simulated site, drawn by code, not a photo.</figcaption>');
+    expect(markup).toContain('<figcaption class="f-cap q gut">Ring: where the drawing puts it. Exact in a simulated view.</figcaption>');
     expect(markup).toContain('<dt>Picture, SHA-256</dt>');
     expect(markup).not.toContain('Photo region');
-    expect(markup).not.toContain('Ring:');
     expect(count(markup, '<dt>')).toBe(5);
   });
 });

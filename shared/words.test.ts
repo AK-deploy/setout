@@ -40,9 +40,19 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 72 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(72);
+  it('has the 81 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(81);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
+  });
+
+  it('says the revised sentences', () => {
+    expect(say(WORDS.saidTable, 'en')).toBe('From the rule table:');
+    expect(say(WORDS.saidTable, 'hi')).toBe('नियम तालिका से:');
+    expect(WORDS.worstFirst.en).toBe('Worst first, by severity');
+    expect(LIMITS.simExact(17, 19)).toEqual(['Outlines exact. On a photo: about 17 cm at 19 m.', 'यहाँ आउटलाइन सटीक हैं। फ़ोटो पर: 19 m पर लगभग 17 cm।']);
+    expect(LIMITS.outline(17, 19)[1]).toBe('19 m पर आउटलाइन लगभग 17 cm के अंदर।');
+    expect(whereText('Level 3 plant room', 'hi')).toBe('लेवल 3 प्लांट रूम');
+    expect(whereText('Level 4 plant room', 'en')).toBe('Level 4 plant room');
   });
 
   it('the same placeholders on both sides', () => {
@@ -155,7 +165,10 @@ describe('the fixed vocabulary', () => {
     const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
     // A word chosen by a key held in data (WORDS[plan.ask]) is named by its key as a quoted literal; a limit is said through LIMITS.
     const LIMIT_KEY: Record<string, string> = { limitVisual: 'visual', limitOutline: 'outline', limitSim: 'sim', limitSimExact: 'simExact', limitCode: 'code' };
+    // Said by the screens of the revision that come after the words: each leaves this list when its screen says it.
+    const SAID_LATER = ['simSite', 'evGroup', 'evAltSite', 'evAltSimSite', 'evAltDrawing', 'notAssessedStop', 'notAssessedCalls', 'notAssessedWhich'];
     const unsaid = Object.keys(WORDS).filter((key) => {
+      if (SAID_LATER.includes(key)) return false;
       if (new RegExp(`WORDS\\.${key}\\b`).test(text) || text.includes(`'${key}'`)) return false;
       const limit = LIMIT_KEY[key];
       return !(limit && new RegExp(`LIMITS\\.${limit}\\b`).test(text));

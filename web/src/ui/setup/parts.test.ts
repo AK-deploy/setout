@@ -74,7 +74,7 @@ describe('the parts page', () => {
     expect(hi).toContain('दूसरी जाँच');
   });
 
-  it('lets the code table speak for itself', () => {
+  it('lets the rule table speak for itself', () => {
     for (const f of sampleFindings()) {
       const { why, reference } = assess(f.kind, f.status);
       expect(f.why).toBe(why);

@@ -28,7 +28,7 @@ export const WORDS = {
   notAssessed: { en: '{n} not assessed', hi: '{n} जाँचे नहीं गए' },
   notAssessedWhy: { en: '{n} not assessed: the model did not answer {f} of {c} calls.', hi: '{n} जाँचे नहीं गए: मॉडल ने {c} में से {f} कॉल का जवाब नहीं दिया।' },
   startWorst: { en: 'Start with {n}, the worst', hi: '{n} से शुरू करें, सबसे गंभीर' },
-  worstFirst: { en: 'Worst first', hi: 'सबसे गंभीर पहले' }, // new
+  worstFirst: { en: 'Worst first, by severity', hi: 'सबसे गंभीर पहले' }, // new
   confidence: { en: 'Confidence', hi: 'भरोसा' },
   secondLook: { en: 'Second look', hi: 'दूसरी जाँच' },
   agree: { en: 'agree', hi: 'सहमत' },
@@ -47,7 +47,7 @@ export const WORDS = {
   nothingSent: { en: 'Nothing is sent until you send it.', hi: 'आपके भेजने तक कुछ नहीं जाता।' },
   undo: { en: 'Undo', hi: 'वापस लें' },
   saidModel: { en: '{model} saw:', hi: '{model} ने देखा:' },
-  saidTable: { en: 'From the code table:', hi: 'IS कोड की टेबल से:' }, // new
+  saidTable: { en: 'From the rule table:', hi: 'नियम तालिका से:' }, // new
   site: { en: 'Site', hi: 'साइट' },
   drawing: { en: 'Drawing', hi: 'ड्रॉइंग' },
   ringCaption: { en: 'Ring: where the drawing puts it, within about {cm} cm.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है, लगभग {cm} cm के अंदर।' }, // new
@@ -60,9 +60,18 @@ export const WORDS = {
   showDrawing: { en: 'Show the drawing', hi: 'ड्रॉइंग दिखाएँ' }, // new
   hideDrawing: { en: 'Hide the drawing', hi: 'ड्रॉइंग छिपाएँ' }, // new
   limitVisual: { en: 'Visual check, not a survey.', hi: 'यह देखकर की गई जाँच है, सर्वे नहीं।' },
-  limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm इधर-उधर।' }, // new
+  limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm के अंदर।' }, // new
   limitSim: { en: 'Simulated site, drawn by code, not a photo.', hi: 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।' },
-  limitSimExact: { en: 'Placing is exact in a simulated view.', hi: 'बनावटी दृश्य में आउटलाइन बिल्कुल सही जगह बैठती है।' }, // new
+  limitSimExact: { en: 'Outlines exact. On a photo: about {cm} cm at {m} m.', hi: 'यहाँ आउटलाइन सटीक हैं। फ़ोटो पर: {m} m पर लगभग {cm} cm।' }, // new
+  ringCaptionSim: { en: 'Ring: where the drawing puts it. Exact in a simulated view.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है। बनावटी दृश्य में सटीक।' },
+  simSite: { en: 'Simulated site', hi: 'बनावटी साइट' },
+  evGroup: { en: 'Evidence: the site and the drawing, side by side', hi: 'सबूत: साइट और ड्रॉइंग, साथ-साथ' },
+  evAltSite: { en: 'The site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
+  evAltSimSite: { en: 'The simulated site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की बनावटी साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
+  evAltDrawing: { en: 'The drawing from the same spot, {what} ringed.', hi: 'उसी जगह से ड्रॉइंग, {what} पर घेरा।' },
+  notAssessedStop: { en: '{n} not assessed.', hi: '{n} जाँचे नहीं गए।' },
+  notAssessedCalls: { en: 'The model did not answer {f} of {c} calls.', hi: 'मॉडल ने {c} में से {f} बार जवाब नहीं दिया।' },
+  notAssessedWhich: { en: 'The {n}, by element', hi: 'ये {n}, नाम के अनुसार' },
   limitCode: { en: 'Code {m} m away.', hi: 'कोड {m} m दूर।' }, // new
   limitRepaired: { en: 'Checks whether each element is there, not where or how big.', hi: 'हर एलिमेंट है या नहीं, यह जाँचता है; कहाँ या कितना बड़ा, यह नहीं।' },
   noModelHead: { en: 'No AI model is connected.', hi: 'कोई AI मॉडल नहीं जुड़ा है।' },
@@ -151,6 +160,9 @@ export const WHERE = {
   'front, right corner': { en: 'front, right corner', hi: 'सामने, दायाँ कोना' },
   'rear face': { en: 'rear face', hi: 'पीछे की ओर' },
   'neighbouring terrace': { en: 'neighbouring terrace', hi: 'पड़ोस की छत' },
+  'Level 1 plant room': { en: 'Level 1 plant room', hi: 'लेवल 1 प्लांट रूम' },
+  'Level 3 plant room': { en: 'Level 3 plant room', hi: 'लेवल 3 प्लांट रूम' },
+  'Level 4 plant room': { en: 'Level 4 plant room', hi: 'लेवल 4 प्लांट रूम' },
 } as const satisfies Record<string, Pair>;
 
 /** Replace every `{name}` with its value. An unknown `{name}` stays as it is. */
@@ -214,7 +226,7 @@ export const LIMITS = {
   visual: pairOf(WORDS.limitVisual),
   outline: (cm: number, m: number) => pairOf(WORDS.limitOutline, { cm, m }),
   sim: pairOf(WORDS.limitSim),
-  simExact: pairOf(WORDS.limitSimExact),
+  simExact: (cm: number, m: number) => pairOf(WORDS.limitSimExact, { cm, m }),
   code: (m: number) => pairOf(WORDS.limitCode, { m }),
 };
 

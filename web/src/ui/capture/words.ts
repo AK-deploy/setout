@@ -143,6 +143,10 @@ const say = (pair: P, vars?: Vars): Line => (vars ? { pair, vars } : { pair });
 /** "P1 · front, left corner" is what "P1" and where "front, left corner" (or "सामने, बायाँ कोना"). */
 export function sheetParts(anchor: Pick<Anchor, 'label'>, lang: Lang): { what: string; where: string } {
   const { what, where } = splitLabel(anchor.label);
+  if (!where && what.includes(', ')) {
+    const at = what.indexOf(', ');
+    return { what: `${what.slice(0, at)}, ${whereText(what.slice(at + 2), lang)}`, where: '' };
+  }
   return { what, where: whereText(where, lang) };
 }
 

@@ -111,14 +111,14 @@ describe('undecided', () => {
     expect(ev.indexOf('keyplan')).toBeLessThan(ev.indexOf('draw-crop'));
   });
 
-  it('puts the model first, then the code table with severity and standards and no reason', () => {
+  it('puts the model first, then the rule table with severity and standards and no reason', () => {
     expect(find).toContain('gemini-3.5-flash saw:');
     expect(find).toContain('<q lang="en">no column inside the outline</q>');
-    expect(find).toContain('From the code table:');
+    expect(find).toContain('From the rule table:');
     expect(find).toContain('High severity.');
     expect(find).toContain('IS 456:2000');
     expect(find).not.toContain('leaves the beams and slab above it');
-    expect(find.indexOf('saw:')).toBeLessThan(find.indexOf('From the code table:'));
+    expect(find.indexOf('saw:')).toBeLessThan(find.indexOf('From the rule table:'));
   });
 
   it('asks, with the outlined decision on paper before the ink one, and says what stays true', () => {
@@ -178,7 +178,7 @@ describe('a pass', () => {
     expect(markup).not.toContain('0.96');
     expect(markup).not.toContain('wx-two');
     expect(markup).not.toContain('Confirm');
-    expect(markup).not.toContain('From the code table');
+    expect(markup).not.toContain('From the rule table');
   });
 });
 

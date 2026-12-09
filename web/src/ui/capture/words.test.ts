@@ -56,6 +56,9 @@ describe('the words of the capture screens', () => {
     expect(sheetLine(anchor('P1'), 'en')).toBe('P1 front, left corner');
     expect(sheetLine(anchor('P1'), 'hi')).toBe('P1 सामने, बायाँ कोना');
     expect(sheetLine({ label: 'Desk' }, 'en')).toBe('Desk');
+    expect(sheetLine({ label: 'F3, Level 3 plant room' }, 'en')).toBe('F3, Level 3 plant room');
+    expect(sheetLine({ label: 'F3, Level 3 plant room' }, 'hi')).toBe('F3, लेवल 3 प्लांट रूम');
+    expect(sheetLine({ label: 'F2, Level 2' }, 'hi')).toBe('F2, Level 2');
     for (const a of demoAnchors()) {
       expect(sheetLine(a, 'en')).not.toContain('·');
       expect(sheetLine(a, 'hi')).not.toContain('·');

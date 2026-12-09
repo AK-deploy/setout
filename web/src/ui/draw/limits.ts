@@ -10,6 +10,8 @@ export interface LimitInput {
   scale?: PictureScale;
   /** The distance to the code, in metres, when a live check carries it. */
   codeDistanceM?: number;
+  /** Only for a virtual check: the figure a photograph of this view would carry, in centimetres. */
+  photoErrorCm?: number;
   /** False when nothing was checked (a result with no model): the visual line is left off. */
   checked: boolean;
   /** Lines of another workstream, appended last in this order. */
@@ -26,7 +28,8 @@ export function limitLines(input: LimitInput, t: Say): string[] {
   if (source === 'upload' && scale && typeof scale.errorCm === 'number') {
     lines.push(t(...LIMITS.outline(Math.round(scale.errorCm), Math.round(scale.atM))));
   } else if (source === 'virtual') {
-    lines.push(t(...LIMITS.sim), t(...LIMITS.simExact));
+    lines.push(t(...LIMITS.sim));
+    if (typeof input.photoErrorCm === 'number' && scale) lines.push(t(...LIMITS.simExact(Math.round(input.photoErrorCm), Math.round(scale.atM))));
   } else if (source === 'live' && typeof codeDistanceM === 'number') {
     lines.push(t(...pairOf(WORDS.limitCode, { m: codeDistanceM.toFixed(1) })));
   }
@@ -35,8 +38,9 @@ export function limitLines(input: LimitInput, t: Say): string[] {
   return lines;
 }
 
-/** The sentence under the ring's swatch: only an upload with a placement error has one. */
+/** The sentence under the ring's swatch: a virtual site says the ring is exact there; an upload with a placement error says the figure. */
 export function ringCaption(source: LimitSource, scale: PictureScale | undefined, t: Say): string | undefined {
+  if (source === 'virtual') return t(...pairOf(WORDS.ringCaptionSim));
   if (source !== 'upload' || !scale || typeof scale.errorCm !== 'number') return undefined;
   return t(...pairOf(WORDS.ringCaption, { cm: Math.round(scale.errorCm) }));
 }

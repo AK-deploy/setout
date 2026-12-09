@@ -25,7 +25,7 @@ export function SaidByModel(props: { model: string; lang?: string; className?: s
   );
 }
 
-/** Severity, reason and standard, always after "From the code table:". The caller passes the severity sentence. */
+/** Severity, reason and standard, always after "From the rule table:". The caller passes the severity sentence. */
 export function SaidByTable(props: { severity?: ReactNode; why?: ReactNode; standard?: ReactNode; lang?: string; className?: string }) {
   const { severity, why, standard, lang, className } = props;
   const { w } = useT();

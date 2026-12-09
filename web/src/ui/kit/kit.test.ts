@@ -384,7 +384,7 @@ describe('the model is quoted and named', () => {
 
   it('puts severity, reason and standard after the table\'s name', () => {
     const markup = render(h(SaidByTable, { severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
-    expect(markup).toContain('From the code table:</span><span><b>High severity.</b> Load path. IS 456</span>');
+    expect(markup).toContain('From the rule table:</span><span><b>High severity.</b> Load path. IS 456</span>');
     expect(render(h(SaidByTable, { severity: 'x' }), 'hi')).toContain(WORDS.saidTable.hi);
   });
 

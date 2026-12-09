@@ -176,7 +176,7 @@ export function Design() {
 
       <Part name=".capband .quiet">
         <CaptionBand lines={[t(...LIMITS.outline(17, 19)), t(...LIMITS.visual)]} />
-        <CaptionBand lines={[t(...LIMITS.sim), t(...LIMITS.simExact), t(...LIMITS.visual)]} />
+        <CaptionBand lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
         <CaptionBand lines={[t(...LIMITS.code(1.6))]} />
         <QuietLine className="gut" items={[SAMPLE_MODEL, seconds(SAMPLE_RUN_LINE.seconds * 1000), rupees(SAMPLE_RUN_LINE.inr)]} />
       </Part>
@@ -235,7 +235,7 @@ export function Design() {
             />
           </Suspense>
         </div>
-        <PictureCaption lines={[t(...LIMITS.sim), t(...LIMITS.simExact), t(...LIMITS.visual)]} />
+        <PictureCaption lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
       </Part>
 
       <Part name=".pic .pic-toggle .pu-plate .scalebar .draw-thumb .draw-evidence (the last check of this browser)">

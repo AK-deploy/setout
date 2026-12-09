@@ -12,14 +12,18 @@ describe('limitLines', () => {
   it('upload with a figure, checked: the outline line then the visual line', () => {
     expect(limitLines({ source: 'upload', scale: view, checked: true }, en)).toEqual(['Outlines within about 17 cm at 19 m.', 'Visual check, not a survey.']);
   });
-  it('virtual, checked: the three simulated lines in order', () => {
-    expect(limitLines({ source: 'virtual', checked: true }, en)).toEqual([
+  it('virtual with the photo figure, checked: the three simulated lines in order', () => {
+    expect(limitLines({ source: 'virtual', scale: view, photoErrorCm: 16.9, checked: true }, en)).toEqual([
       'Simulated site, drawn by code, not a photo.',
-      'Placing is exact in a simulated view.',
+      'Outlines exact. On a photo: about 17 cm at 19 m.',
       'Visual check, not a survey.',
     ]);
   });
-  it('virtual never carries a placement figure, even when a scale is given', () => {
+  it('virtual with no photo figure gets no placing line', () => {
+    expect(limitLines({ source: 'virtual', scale: view, checked: true }, en)).toEqual(['Simulated site, drawn by code, not a photo.', 'Visual check, not a survey.']);
+    expect(limitLines({ source: 'virtual', checked: true }, en)).toEqual(['Simulated site, drawn by code, not a photo.', 'Visual check, not a survey.']);
+  });
+  it('virtual never carries the outline figure or the code distance', () => {
     const lines = limitLines({ source: 'virtual', scale: view, codeDistanceM: 2, checked: true }, en);
     expect(lines.join(' ')).not.toMatch(/17 cm|Code /);
   });
@@ -53,8 +57,11 @@ describe('limitLines', () => {
 });
 
 describe('ringCaption', () => {
-  it('is undefined for a virtual check and for an upload without errorCm', () => {
-    expect(ringCaption('virtual', view, en)).toBeUndefined();
+  it('says the ring is exact on a virtual site', () => {
+    expect(ringCaption('virtual', view, en)).toBe('Ring: where the drawing puts it. Exact in a simulated view.');
+    expect(ringCaption('virtual', undefined, hi)).toBe('घेरा: ड्रॉइंग इसे यहाँ रखती है। बनावटी दृश्य में सटीक।');
+  });
+  it('is undefined for a live check and for an upload without errorCm', () => {
     expect(ringCaption('upload', { focalPx: 1248, atM: 19.2 }, en)).toBeUndefined();
     expect(ringCaption('upload', undefined, en)).toBeUndefined();
     expect(ringCaption('live', view, en)).toBeUndefined();
