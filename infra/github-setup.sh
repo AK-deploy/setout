@@ -36,9 +36,14 @@ repo_id="$(gh api "repos/${GITHUB_REPO}" --jq .id)"
 owner_id="$(gh api "repos/${GITHUB_REPO}" --jq .owner.id)"
 owner="${GITHUB_REPO%%/*}"
 workflow="${GITHUB_REPO}/.github/workflows/deploy.yml@refs/heads/main"
-# The subject of GitHub's token for a run on main. A job that names an environment gets another
-# subject (repo:owner/name:environment:<name>): give it as WIF_SUBJECT if the deploy job ever does.
-SUBJECT="${WIF_SUBJECT:-repo:${GITHUB_REPO}:ref:refs/heads/main}"
+# The subject of GitHub's token for a run on main. GitHub writes it in one of two ways: by name
+# (repo:owner/name:...) or, for a repository set to the form that survives a rename, by name and
+# number (repo:owner@id/name@id:...). The repository says which, so it is asked, not assumed. A job
+# that names an environment gets another subject (...:environment:<name>): give it as WIF_SUBJECT
+# if the deploy job ever does.
+subject_prefix="$(gh api "repos/${GITHUB_REPO}/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null || true)"
+SUBJECT="${WIF_SUBJECT:-${subject_prefix:-repo:${GITHUB_REPO}}:ref:refs/heads/main}"
+echo "Sign-in subject: ${SUBJECT}"
 
 exists gcloud run services describe "$SERVICE" --region "$REGION" \
   || { echo "Service ${SERVICE} does not exist yet. Deploy once by hand first: ./infra/deploy.sh" >&2; exit 1; }
