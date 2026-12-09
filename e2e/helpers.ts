@@ -138,16 +138,6 @@ export async function expectFootOrder(page: Page): Promise<void> {
   expect(second!.x, 'the main control is to the right of the outlined one').toBeGreaterThan(first!.x);
 }
 
-/** After scrolling to it, the thing ends at or above the top of the foot band (settled point 2): nothing is read from under the band. */
-export async function aboveFoot(page: Page, locator: Locator, what: string): Promise<void> {
-  await locator.first().scrollIntoViewIfNeeded();
-  const box = await locator.first().boundingBox();
-  const band = await foot(page).boundingBox();
-  expect(box, `${what} has a box`).not.toBeNull();
-  expect(band, 'the foot band has a box').not.toBeNull();
-  expect(box!.y + box!.height, `${what} ends above the foot band`).toBeLessThanOrEqual(band!.y + 0.5);
-}
-
 /** The text is on the screen: rendered, with a box, inside the width, and not removed from view by a hidden or faded ancestor or a closed `<details>`. */
 export async function onScreen(loc: Locator, what: string, width: number): Promise<void> {
   await expect(loc.first(), `${what} is visible`).toBeVisible();

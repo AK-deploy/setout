@@ -5,6 +5,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["*.ts", "fixtures/*.ts", "pins/*.ts", "../playwright.config.ts"],
-  "exclude": []
+  "include": ["*.ts", "fixtures/*.ts", "pins/*.ts", "../playwright.config.ts"]
 }
