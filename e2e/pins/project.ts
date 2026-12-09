@@ -121,26 +121,28 @@ export const S = {
   run: '.rd-foot p.q',
 
   // the second step: the plan of the bays, one row for every sheet, what stands today
-  planTitle: 'h2.pj-title',
+  planTitle: 'h1.pj-title',
   sideTitle: 'h2.pj-side-title',
   sheetForm: '.pj-sheet',
 
   // the sheets screen
   sheetRow: 'a.pr-row',
-  rowId: '.pr-row b',
+  // the id inside one row: used under the row (`sheetRows.nth(i).locator(S.rowId)`), and a chained locator never matches its own scope
+  rowId: 'b',
   localNotice: '.pr-local',
   previewNote: 'p.pr-note',
   printBox: '.pr-print',
 
-  // the printed pages: every sheet of the project is one `section.a4`; the floor sheet is `section.fs`
-  printed: 'section.a4[data-sheet]',
+  // the printed pages: every sheet of the project is one `section.a4` of the print box (`.pr-print`); the floor sheet is `section.fs`.
+  // The preview on the screen is a sheet too, inside `.pr-screen`, and is not one of these.
+  printed: '.pr-print section.a4[data-sheet]',
   sheetCode: '.qs-code',
   sheetUp: '.qs-up',
   sheetFacts: '.qs-facts',
   sheetBar: 'svg.qs-bar',
   sheetBarLine: '.qs-barline',
   sheetLast: '.qs-last',
-  floorSheet: 'section.fs[data-sheet]',
+  floorSheet: '.pr-print section.fs[data-sheet]',
   floorCode: '.fs-code',
 } as const;
 
