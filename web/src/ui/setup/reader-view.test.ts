@@ -179,7 +179,7 @@ describe('confirming takes one off', () => {
     const m = values(mixed, ['baysX']);
     const row = rowOf(m, 'baysX');
     expect(row).not.toContain('class="mark"');
-    expect(row).toContain('Confirmed by you');
+    expect(row).toContain('Confirmed in this browser');
     expect(row).not.toContain('Confirm</button>');
     expect(row).not.toContain('data-need');
     expect(count(m, /data-need/g)).toBe(3);
@@ -260,6 +260,12 @@ describe('in Hindi', () => {
     expect(m).toContain('3600 + 4200 = 7800। शीट पर कुल 11400 छपा है, 3600 ज़्यादा।');
     expect(m).toContain('मॉडल ने 3300 कहा; उसके बताए अक्षर 3000 कहते हैं। 3000 लिया गया।');
     expect(m).not.toMatch(/[०-९]/);
+  });
+
+  it('says who confirmed, in Hindi', () => {
+    const c = values(mixed, ['baysX'], 'hi');
+    expect(rowOf(c, 'baysX')).toContain('इस ब्राउज़र से पुष्टि हुई');
+    expect(rowOf(c, 'baysX')).not.toContain('आपने पुष्टि की');
   });
 
   it('starts in Hindi too', () => {

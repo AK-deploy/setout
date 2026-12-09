@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { Health } from '../../../shared/api';
 import { WORDS, sentences } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
@@ -133,18 +133,18 @@ export function Privacy() {
   const askSentence =
     checksWords && issuesWords
       ? t(
-          `Erase ${checksWords[0]} and ${issuesWords[0]} from this phone now. Projects stay, so printed sheets keep working.`,
-          `इस फ़ोन से ${checksWords[1]} और ${issuesWords[1]} अभी मिटाएँ। प्रोजेक्ट रहेंगे, ताकि छपी शीट काम करती रहें।`,
+          `Erase ${checksWords[0]} and ${issuesWords[0]} now. Projects stay, so printed sheets keep working.`,
+          `${checksWords[1]} और ${issuesWords[1]} अभी मिटाएँ। प्रोजेक्ट रहेंगे, ताकि छपी शीट काम करती रहें।`,
         )
       : undefined;
   const band =
     askSentence !== undefined ? (
       <FootBand
         ask={sentences(askSentence).map((s, i) => (
-          <span key={i}>
+          <Fragment key={i}>
             {i > 0 ? ' ' : null}
-            {s}
-          </span>
+            <span>{s}</span>
+          </Fragment>
         ))}
         main={
           <Button className="sh-keep" onClick={keep}>

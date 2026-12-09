@@ -115,7 +115,7 @@ export function ReaderValues({ reading, values, confirmed, onChange, onConfirm }
         {kind === 'loud' ? (
           <span className="rd-act1">
             {confirmed.has(key) ? (
-              <span className="rd-done">{t('Confirmed by you', 'आपने पुष्टि की')}</span>
+              <span className="rd-done">{t('Confirmed in this browser', 'इस ब्राउज़र से पुष्टि हुई')}</span>
             ) : (
               <Button kind="paper" className="rd-confirm" onClick={() => onConfirm(key)}>
                 {t('Confirm', 'पुष्टि करें')}

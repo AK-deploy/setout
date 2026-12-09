@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
 import { createElement as h } from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { api } from '../../lib/api';
 import { Privacy } from '../Privacy';
 import { countPhrase, providerNames } from './privacy';
 
@@ -53,5 +57,41 @@ describe('the settings page', () => {
     expect(markup).toContain('सेटिंग');
     expect(markup).toContain('क्या रखा जाता है, क्या नहीं');
     expect(markup).toContain('मेरी जाँचें और इश्यू मिटाएँ');
+  });
+});
+
+describe('the erase question', () => {
+  async function ask(lang: UiLanguage): Promise<string> {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    vi.spyOn(api, 'health').mockResolvedValue({ ok: true } as never);
+    vi.spyOn(api, 'checks').mockResolvedValue([{}, {}, {}] as never);
+    vi.spyOn(api, 'issues').mockResolvedValue([{}] as never);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(h(LanguageProvider, { initial: lang, children: h(Privacy) }));
+    });
+    const open = [...host.querySelectorAll('button')].find((b) => b.className.includes('btn2'));
+    await act(async () => {
+      open?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const band = host.innerHTML;
+    root.unmount();
+    host.remove();
+    return band;
+  }
+
+  it('names what is erased and does not say from where', async () => {
+    const band = await ask('en');
+    expect(band.replace(/<[^>]+>/g, '')).toContain('Erase 3 checks and 1 issue now. Projects stay, so printed sheets keep working.');
+    expect(band).not.toContain('from this phone');
+  });
+
+  it('says the same in Hindi', async () => {
+    const band = await ask('hi');
+    expect(band.replace(/<[^>]+>/g, '')).toContain('3 जाँचें और 1 इश्यू अभी मिटाएँ। प्रोजेक्ट रहेंगे, ताकि छपी शीट काम करती रहें।');
+    expect(band).not.toContain('इस फ़ोन से');
   });
 });
