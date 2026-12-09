@@ -539,7 +539,7 @@ describe('the sent state', () => {
     expect(markup).toContain('<p class="q">second floor</p>');
     expect(markup).toContain('<p class="outcome">Not built</p>');
     const conf = /<p class="conf">([^<]*)<\/p>/.exec(markup)?.[1] ?? '';
-    expect(conf).toBe('Confidence high: seen by eye, two looks agree.');
+    expect(conf).toBe('Confidence high: seen by eye.');
     expect(conf).not.toMatch(/\d/);
     const state = lines(markup);
     expect(state).toContain('Confirmed 3:41 pm');

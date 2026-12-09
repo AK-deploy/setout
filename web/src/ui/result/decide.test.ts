@@ -27,12 +27,12 @@ const decision = (verdict: Decision['verdict']): Decision => ({ verdict, at: '20
 const plan = (f: Finding, others: Finding[] = [], issue = false) => footPlan(f, resultOf({ mode: 'live', findings: [f, ...others] }), { issue });
 
 describe('an undecided deviation', () => {
-  it('high severity: the person is asked to confirm on site, both decisions, both lines', () => {
+  it('high severity: the person is asked to confirm on site, both decisions, the line that both can be undone', () => {
     const p = plan(finding(19, 'missing'));
     expect(p.ask).toBe('personAsk');
     expect(p.other).toEqual({ kind: 'falseAlarm' });
     expect(p.main).toEqual({ kind: 'confirm' });
-    expect(p.after).toEqual(['eitherUndone', 'nothingSent']);
+    expect(p.after).toEqual(['eitherUndone']);
   });
 
   it('medium severity: the other ask', () => {
@@ -58,7 +58,7 @@ describe('confirmed', () => {
     const p = plan(confirmed(), [open()], true);
     expect(p.main).toEqual({ kind: 'issue' });
     expect(p.other).toEqual({ kind: 'next', n: 68 });
-    expect(p.after).toEqual(['nothingSent']);
+    expect(p.after).toEqual([]);
     expect(p.ask).toBeUndefined();
   });
 

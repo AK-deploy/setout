@@ -26,7 +26,7 @@ export function footPlan(f: Finding, view: ResultView, can: { issue: boolean }):
   if (verdict === 'confirmed') {
     const next = nextToDecide(view, f.n);
     if (can.issue) {
-      return { main: { kind: 'issue' }, ...(next ? { other: { kind: 'next', n: next.n } satisfies Act } : {}), after: ['nothingSent'] };
+      return { main: { kind: 'issue' }, ...(next ? { other: { kind: 'next', n: next.n } satisfies Act } : {}), after: [] };
     }
     return { main: next ? { kind: 'next', n: next.n } : { kind: 'back' }, after: [] };
   }
@@ -37,7 +37,7 @@ export function footPlan(f: Finding, view: ResultView, can: { issue: boolean }):
   switch (findingMode(f)) {
     case 'decide': {
       const ask = askKey(f);
-      return { ...(ask ? { ask } : {}), other: { kind: 'falseAlarm' }, main: { kind: 'confirm' }, after: ['eitherUndone', 'nothingSent'] };
+      return { ...(ask ? { ask } : {}), other: { kind: 'falseAlarm' }, main: { kind: 'confirm' }, after: ['eitherUndone'] };
     }
     case 'cannot':
       return { ask: 'personAskCannot', other: { kind: 'again' }, main: { kind: 'confirmOnSite' }, after: [] };

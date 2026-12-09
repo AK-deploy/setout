@@ -89,11 +89,23 @@ describe('undecided', () => {
   const band = foot(markup);
 
   it('asks, offers both decisions and says what stays true', () => {
-    expect(band).toContain('class="foot"');
+    expect(band).toContain('class="foot foot--finding"');
     expect(band).toContain('<p class="foot-ask">Confirm on site today, then tell the structural engineer or safety officer.</p>');
     const two = band.slice(band.indexOf('class="foot-two"'));
     expect(two).toMatch(/<button type="button" class="btn btn--alt">False alarm<small>off the day report<\/small><\/button><button type="button" class="btn">Confirm<\/button>/);
-    expect(band).toMatch(/<p class="foot-after"><span>Either can be undone\.<\/span><span> Nothing is sent until you send it\.<\/span><\/p>/);
+    expect(band).toMatch(/<p class="foot-after"><span>Either can be undone\.<\/span><\/p>/);
+    expect(band.indexOf('False alarm')).toBeLessThan(band.indexOf('>Confirm<'));
+    expect(band).toContain('btn btn--alt');
+  });
+
+  it('has a one-row header with the sheet and the language, and the project name nowhere', () => {
+    expect(markup).toMatch(/<header class="hdr-row"><p class="hdr-place">P1[^<]*<\/p>/);
+    expect(markup).not.toContain('class="hdr"');
+    expect(markup).not.toContain('Shanti');
+  });
+
+  it('does not say that nothing is sent', () => {
+    expect(markup).not.toContain('Nothing is sent until you send it.');
   });
 
   it('has no decided line', () => {
@@ -119,7 +131,8 @@ describe('confirmed at 15:42 today', () => {
   it('with the issue page ready, drafts the issue and keeps the next one beside it', () => {
     const band = foot(page(f, [open()], { issueReady: true }));
     expect(band).toMatch(/<a href="\/checks\/x\?n=68" class="btn btn--alt">Next: 68<\/a><a href="\/checks\/x\?n=19&amp;issue=1" class="btn">Draft the issue<\/a>/);
-    expect(band).toMatch(/<p class="foot-after"><span>Nothing is sent until you send it\.<\/span><\/p>/);
+    expect(band).not.toContain('foot-after');
+    expect(band).not.toContain('Nothing is sent until you send it.');
     expect(band).not.toContain('Either can be undone');
   });
 
@@ -132,7 +145,7 @@ describe('dismissed', () => {
   const markup = page(finding(19, 'missing', { decision: decision('dismissed') }), [open()], { issueReady: true });
 
   it('says what it did, with its time, and offers Undo', () => {
-    expect(markup).toMatch(/<p class="f-decided gut" data-decided="dismissed" tabindex="-1"><span>False alarm, off the day report<span class="q">3:42 pm<\/span><\/span><button type="button" class="btn-text">Undo<\/button><\/p>/);
+    expect(markup).toMatch(/<p class="f-decided gut" data-decided="dismissed" tabindex="-1"><span>False alarm, off the day report <span class="q">3:42 pm<\/span><\/span><button type="button" class="btn-text">Undo<\/button><\/p>/);
   });
 
   it('offers the way on and no issue', () => {
@@ -169,7 +182,8 @@ describe('not assessed and a pass', () => {
 describe('in Hindi', () => {
   it('says the decisions and the lines under them in Hindi', () => {
     const band = foot(page(finding(19, 'missing'), [], { lang: 'hi' }));
-    for (const s of ['पुष्टि करें', 'ग़लत चेतावनी', 'रिपोर्ट से बाहर', 'दोनों बदले जा सकते हैं।', 'आपके भेजने तक कुछ नहीं जाता।']) expect(band).toContain(s);
+    for (const s of ['पुष्टि करें', 'ग़लत चेतावनी', 'रिपोर्ट से बाहर', 'दोनों बदले जा सकते हैं।']) expect(band).toContain(s);
+    expect(band).not.toContain('आपके भेजने तक कुछ नहीं जाता।');
   });
 
   it('says the decided line and Undo in Hindi', () => {

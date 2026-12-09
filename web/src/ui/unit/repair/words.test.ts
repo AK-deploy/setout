@@ -16,15 +16,17 @@ describe('a row says agree or disagree only when that happened', () => {
 });
 
 describe('the confidence line has a band and no number', () => {
-  it('says the band for two looks that agree', () => {
+  it('says the band and "seen by eye" for two looks that agree', () => {
     const line = basisConfidence(finding({ confidence: 0.96, secondLook: 'agreed' }));
-    expect(line.en).toBe('Confidence high: seen by eye, two looks agree.');
-    expect(line.hi).toBe('भरोसा ऊँचा: आँख से देखा, दोनों जाँच सहमत।');
+    expect(line.en).toBe('Confidence high: seen by eye.');
+    expect(line.hi).toBe('भरोसा ऊँचा: आँख से देखा।');
     expect(line.en).not.toMatch(/\d/);
     expect(line.hi).not.toMatch(/\d/);
   });
-  it('says the other two lines', () => {
-    expect(basisConfidence(finding({ confidence: 0.7, secondLook: 'disagreed' })).en).toBe('Confidence medium: seen by eye, two looks disagree.');
+  it('says the same for every second look, and the old agree and disagree lines are gone', () => {
+    expect(basisConfidence(finding({ confidence: 0.7, secondLook: 'disagreed' })).en).toBe('Confidence medium: seen by eye.');
+    expect(REPAIR_WORDS).not.toHaveProperty('confAgree');
+    expect(REPAIR_WORDS).not.toHaveProperty('confDisagree');
     expect(basisConfidence(finding({ confidence: 0.2, secondLook: 'none' })).en).toBe('Confidence low: seen by eye.');
     expect(REPAIR_WORDS.confSeen.hi).toBe('भरोसा {band}: आँख से देखा।');
   });

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { CheckRun } from '../../../../../shared/api';
 import type { Finding } from '../../../../../shared/findings';
 import { sentences, WORDS } from '../../../../../shared/words';
@@ -12,10 +13,10 @@ export function RepairedRest({ run }: { run: Pick<CheckRun, 'findings'> }) {
   return (
     <p className="rest">
       {sentences(w(repairedRest(run))).map((s, i) => (
-        <span key={i}>
+        <Fragment key={i}>
           {i > 0 ? ' ' : null}
-          {s}
-        </span>
+          <span>{s}</span>
+        </Fragment>
       ))}
     </p>
   );
@@ -28,14 +29,14 @@ export function SecondLookCell({ finding }: { finding: Pick<Finding, 'secondLook
   return word ? <>{w(word)}</> : null;
 }
 
-/** The confidence line of a finding: the band, never the number. A second look that settled nothing is said on its own line. */
+/** The confidence line of a finding, the band and "seen by eye", never the number; under it, on its own line, what the second look did. */
 export function BasisConfidence({ finding }: { finding: Pick<Finding, 'status' | 'confidence' | 'secondLook'> }) {
   const { t, w } = useT();
-  const looks = finding.secondLook === 'agreed' || finding.secondLook === 'disagreed' ? undefined : secondLookWords(finding);
+  const looks = secondLookWords(finding);
   return (
     <>
       <p className="conf">{w(basisConfidence(finding))}</p>
-      {looks ? <p className="conf">{t(looks[0], looks[1])}</p> : null}
+      {looks ? <p className={finding.secondLook === 'unfinished' || finding.secondLook === 'unsure' ? 'conf conf--wrap' : 'conf'}>{t(looks[0], looks[1])}</p> : null}
     </>
   );
 }

@@ -67,7 +67,8 @@ describe('the parts page', () => {
   it('the list says "Second look", and the page shows no confidence number', () => {
     const en = render(createElement(Design), 'en');
     expect(en).toMatch(/class="list-head"><span>[^<]*<\/span><span>Second look<\/span>/);
-    expect(en).toContain('Confidence high: seen by eye, two looks agree.');
+    expect(en).toContain('Confidence high: seen by eye.');
+    expect(en).toContain('Two looks agree');
     for (const number of ['0.96', '0.93', '0.90']) expect(en, number).not.toContain(number);
     const hi = render(createElement(Design), 'hi');
     expect(hi).toContain('दूसरी जाँच');

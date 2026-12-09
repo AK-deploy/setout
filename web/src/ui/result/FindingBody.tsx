@@ -1,17 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { needsPerson, type Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
-import { LIMITS, sentences, WORDS } from '../../../../shared/words';
+import { sentences, WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Link } from '../../lib/router';
-import { EvidencePicture, KeyPlan, planGrid, planMarkOf, ringCaption, scaleOfRun, SiteDrawingSwitch, viewpointOfRun } from '../draw';
+import { EvidencePair, KeyPlan, planGrid, planMarkOf, ringCaption, scaleOfRun, viewpointOfRun } from '../draw';
 import { More, Plate, rupees, SaidByModel, SaidByTable, Strip } from '../kit';
 import { SEVERITY_SENTENCE, useStatusText } from '../status-words';
-import { BasisConfidence, DecidedBy, PassRepaired } from '../unit/repair';
+import { BasisConfidence, decidedBy, PassRepaired } from '../unit/repair';
 import { regionPx, shortHash, whenFull } from './format';
 import { findingMode, findingNames, findingPath, type ResultView } from './model';
 import { codeTableText, reasonText, regionWords, sourceRowLabels, sourcesAndRecord } from './text';
+import { usePairHeight } from './pair-fit';
 import './finding.css';
 
 /** The arrow of the back control: two strokes in the current ink. */
@@ -26,14 +27,14 @@ function BackArrow() {
 
 /**
  * One finding on the phone, for the `<main>` of its page: back and the numbers that need a person, the element with its
- * outcome, the key plan, the evidence picture, the model's words, the code table's words and the sources. `children`
- * stand under the top block (the decided line, a failed decision).
+ * outcome, its confidence and its second look, the key plan, the site and the drawing side by side, the model's words,
+ * the rule table's words and the sources. `children` stand under the top block (the decided line, a failed decision).
  */
 export function FindingBody(props: { run: CheckRun; finding: Finding; project?: Project; view: ResultView; base: string; children?: ReactNode }) {
   const { run, finding: f, project, view, base, children } = props;
   const { t, w, lang } = useT();
   const statusText = useStatusText();
-  const [which, setWhich] = useState<'site' | 'drawing'>('site');
+  const h = usePairHeight([f.n, lang, run.id]);
 
   const { what, where } = findingNames(f, lang);
   const cannot = f.status === 'cannot_judge';
@@ -41,7 +42,7 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
   const element = project?.elements.find((e) => e.id === f.elementId);
   const plan =
     project && element ? (
-      <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={136} viewpoint={viewpointOfRun(run)} plain={!needsPerson(f)} />
+      <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={128} viewpoint={viewpointOfRun(run)} plain={!needsPerson(f)} />
     ) : null;
 
   const reason = reasonText(f, lang);
@@ -49,10 +50,17 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
 
   const virtual = run.source === 'virtual';
   const hasPicture = run.marks.some((m) => m.n === f.n);
-  const caption = ringCaption(run.source, scale, t) ?? (virtual ? t(...LIMITS.sim) : undefined);
+  const caption = ringCaption(run.source, scale, t);
+  const showsBasis = !pass && f.status !== 'not_assessed';
 
   const labels = sourceRowLabels(t);
-  const rows: [string, string][] = [[labels.element, f.elementId]];
+  const rows: [ReactNode, ReactNode][] = [];
+  if (showsBasis) rows.push([w(WORDS.decidedBy).replace(/:$/, ''), w(decidedBy(f))]);
+  for (const s of f.reference.split('; ').filter((x) => x.length > 0)) {
+    const c = codeTableText(s, lang);
+    rows.push([labels.standard, <span lang={c.lang}>{c.text}</span>]);
+  }
+  rows.push([labels.element, f.elementId]);
   if (f.box && !virtual) rows.push([labels.region, regionWords(regionPx(f.box, run.width, run.height), t)]);
   rows.push([virtual ? labels.picture : labels.photoSha, shortHash(run.hashes.photo)]);
   rows.push([labels.model, run.model], [labels.time, whenFull(run.createdAt, lang)], [labels.cost, rupees(run.costInr)]);
@@ -76,7 +84,7 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
         ) : null}
       </div>
 
-      <div className="f-top gut" data-outcome={f.status}>
+      <div className="elem f-top gut" data-outcome={f.status}>
         <div>
           <h1 className="name">{what}</h1>
           <p className="q">{where}</p>
@@ -86,12 +94,7 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
               {statusText(f.status)}
             </p>
           )}
-          {pass || f.status === 'not_assessed' ? null : (
-            <>
-              <BasisConfidence finding={f} />
-              <DecidedBy finding={f} />
-            </>
-          )}
+          {showsBasis ? <BasisConfidence finding={f} /> : null}
         </div>
         {plan}
       </div>
@@ -110,40 +113,41 @@ export function FindingBody(props: { run: CheckRun; finding: Finding; project?: 
 
       {hasPicture ? (
         <figure>
-          <EvidencePicture run={run} n={f.n} which={which} what={what} />
-          <div className="f-switch gut">
-            <SiteDrawingSwitch which={which} onChange={setWhich} />
-          </div>
-          {caption ? <figcaption className="f-cap q gut">{caption}</figcaption> : null}
+          <EvidencePair run={run} n={f.n} what={what} height={h} />
+          {caption ? (
+            <figcaption className="ev-cap gut">
+              {sentences(caption).map((x, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? ' ' : null}
+                  <span>{x}</span>
+                </Fragment>
+              ))}
+            </figcaption>
+          ) : null}
         </figure>
       ) : null}
 
       {f.note ? (
-        <SaidByModel model={run.model} lang="en" className="f-said gut">
+        <SaidByModel tight className="gut" model={run.model} lang="en">
           {f.note}
         </SaidByModel>
       ) : null}
 
       {why ? (
         <SaidByTable
-          className="f-said gut"
+          tight
+          className="gut"
           severity={t(...SEVERITY_SENTENCE[f.severity as 'high' | 'medium' | 'low'])}
           why={<span lang={why.lang}>{why.text}</span>}
           standard={f.reference
             .split('; ')
-            .filter((s) => s.length > 0)
-            .map((s) => {
-              const c = codeTableText(s, lang);
-              return (
-                <span key={s} className="f-std" lang={c.lang}>
-                  {c.text}
-                </span>
-              );
-            })}
+            .filter((x) => x.length > 0)
+            .map((x) => x.replace(/\s*\(.*\)$/, ''))
+            .join(', ')}
         />
       ) : null}
 
-      <More className="gut f-end" summary={sourcesAndRecord(t)} rows={rows} />
+      <More className="gut more--end" summary={sourcesAndRecord(t)} rows={rows} />
     </>
   );
 }

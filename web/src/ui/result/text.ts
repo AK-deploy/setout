@@ -80,6 +80,7 @@ export const sourcesAndRecord = (t: Say) => t('Sources and record', 'स्र�
 /** The labels of the sources list of one finding. `picture` is the photo's label for a check of the virtual site. */
 export function sourceRowLabels(t: Say) {
   return {
+    standard: t('Standard', 'मानक'),
     element: t('Element record', 'एलिमेंट रिकॉर्ड'),
     region: t('Photo region', 'फ़ोटो का हिस्सा'),
     photoSha: t('Photo SHA-256', 'फ़ोटो SHA-256'),

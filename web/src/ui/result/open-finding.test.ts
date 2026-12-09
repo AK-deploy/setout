@@ -95,7 +95,8 @@ describe('undecided', () => {
     expect(find).toMatch(/<section class="wx-find" aria-label="[^"]+" data-outcome="missing">/);
     const top = find.slice(find.indexOf('<div class="wx-top"'), find.indexOf('</div>'));
     expect(top).toContain('Not built');
-    expect(top).toContain('Confidence high: seen by eye, two looks agree.');
+    expect(top).toContain('Confidence high: seen by eye.');
+    expect(top).toContain('Two looks agree');
     expect(top).toContain('class="btn-text"');
     expect(top).not.toContain('plate');
     expect(find).toContain('Decided by:');
@@ -125,7 +126,7 @@ describe('undecided', () => {
     expect(act).toContain('<p class="wx-ask">Confirm on site today, then tell the structural engineer or safety officer.</p>');
     const two = block(act, 'class="wx-two"');
     expect(two).toMatch(/<button type="button" class="btn2">False alarm<small>off the day report<\/small><\/button><button type="button" class="btn">Confirm<\/button>/);
-    expect(two).toMatch(/<p class="q"><span>Either can be undone\.<\/span><span> Nothing is sent until you send it\.<\/span><\/p>/);
+    expect(two).toMatch(/<p class="q"><span>Either can be undone\.<\/span><\/p>/);
     expect(act).not.toContain('wx-decided');
   });
 });

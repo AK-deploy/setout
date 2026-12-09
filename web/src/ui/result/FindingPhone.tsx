@@ -1,11 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
 import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { Button, FootBand, Header, Notice, PhonePage, TextButton } from '../kit';
+import { Button, FootBand, HeaderRow, Notice, PhonePage, TextButton } from '../kit';
 import { SentLines, sentRecord } from '../sending';
 import { useStatusText } from '../status-words';
 import { footPlan, type Act } from './decide';
@@ -97,7 +97,12 @@ export function FindingPhone(props: {
     <p className="f-decided gut" data-decided={f.decision.verdict} tabIndex={-1} ref={line}>
       <span>
         {decidedWords(f.decision, t)}
-        {f.decision.verdict === 'dismissed' ? <span className="q">{clock(f.decision.at)}</span> : null}
+        {f.decision.verdict === 'dismissed' ? (
+          <>
+            {' '}
+            <span className="q">{clock(f.decision.at)}</span>
+          </>
+        ) : null}
       </span>
       <TextButton onClick={() => undo(f.n)}>{w(WORDS.undo)}</TextButton>
     </p>
@@ -118,9 +123,18 @@ export function FindingPhone(props: {
       </Notice>
     ) : null;
 
-  const after = plan.after.length > 0 ? plan.after.map((key, i) => <span key={key}>{i > 0 ? ' ' : ''}{w(WORDS[key])}</span>) : undefined;
+  const after =
+    plan.after.length > 0
+      ? plan.after.map((key, i) => (
+          <Fragment key={key}>
+            {i > 0 ? ' ' : null}
+            <span>{w(WORDS[key])}</span>
+          </Fragment>
+        ))
+      : undefined;
   const foot = plan.main ? (
     <FootBand
+      className="foot--finding"
       {...(plan.ask ? { ask: w(WORDS[plan.ask]) } : {})}
       main={button(plan.main)}
       {...(plan.other ? { other: button(plan.other, 'alt') } : {})}
@@ -132,7 +146,7 @@ export function FindingPhone(props: {
     <PhonePage
       className="f-page"
       title={`${what}, ${statusText(f.status)}`}
-      header={<Header project={run.projectName} place={sheetName(project, run.anchorId, lang)} />}
+      header={<HeaderRow place={sheetName(project, run.anchorId, lang)} />}
       {...(foot ? { foot } : {})}
     >
       <FindingBody run={run} finding={f} view={view} base={base} {...(project ? { project } : {})}>

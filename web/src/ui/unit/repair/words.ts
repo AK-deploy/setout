@@ -10,8 +10,6 @@ import { CONFIDENCE_BAND_TEXT } from '../../status-words';
  * Hindi marked "new" has not been read by a native reviewer.
  */
 export const REPAIR_WORDS = {
-  confAgree: { en: 'Confidence {band}: seen by eye, two looks agree.', hi: 'भरोसा {band}: आँख से देखा, दोनों जाँच सहमत।' }, // new
-  confDisagree: { en: 'Confidence {band}: seen by eye, two looks disagree.', hi: 'भरोसा {band}: आँख से देखा, दोनों जाँच सहमत नहीं।' }, // new
   confSeen: { en: 'Confidence {band}: seen by eye.', hi: 'भरोसा {band}: आँख से देखा।' }, // new
   basisTwo: {
     en: 'Two looks at a close-up of this element. Code does not measure position or size from a photo.',
@@ -38,11 +36,10 @@ export function secondLookCell(f: Pick<Finding, 'secondLook'>): Pair | undefined
   return undefined;
 }
 
-/** The confidence line of a finding: the band word, never the number, and what the looks did. */
-export function basisConfidence(f: Pick<Finding, 'confidence' | 'secondLook'>): Pair {
-  const line = f.secondLook === 'agreed' ? REPAIR_WORDS.confAgree : f.secondLook === 'disagreed' ? REPAIR_WORDS.confDisagree : REPAIR_WORDS.confSeen;
+/** The confidence line of a finding: the band word, never the number, and "seen by eye". What the looks did is the next line. */
+export function basisConfidence(f: Pick<Finding, 'confidence'>): Pair {
   const [en, hi] = CONFIDENCE_BAND_TEXT[confidenceBand(f.confidence)];
-  return filled(line, (lang) => ({ band: lang === 'hi' ? hi : en }));
+  return filled(REPAIR_WORDS.confSeen, (lang) => ({ band: lang === 'hi' ? hi : en }));
 }
 
 /** What a finding rests on: two looks, or one, at a close-up. */
