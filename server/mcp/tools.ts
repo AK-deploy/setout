@@ -27,7 +27,7 @@ import { indiaDay } from '../limits.js';
 import { PLANT_PROJECT_ID, createProject, loadProject, toProject } from '../projects.js';
 import { type Store, safeId } from '../store.js';
 import { startUnitCheck } from '../unit/check.js';
-import { unitCheckView, unitSummary } from '../unit/view.js';
+import { readOrigins, unitCheckView, unitSummary } from '../unit/view.js';
 import { ask, draftIssue, draftReport, elementFacts } from '../text.js';
 import { type ErrorCode, type HandoffView, OUTPUTS, type Result, type ToolName } from './schemas.js';
 import {
@@ -696,7 +696,7 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
       }
       // The plate part is bounded by its own timer, so this settles; a model that did not answer is a part not assessed.
       const finished = await started.done;
-      const view = unitCheckView(finished, links);
+      const view = unitCheckView(finished, links, await readOrigins(finished, (id) => store.getUnitCheck(owner, id)));
       return { summary: unitSummary(view), result: view };
     },
   );

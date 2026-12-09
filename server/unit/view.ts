@@ -101,7 +101,38 @@ function plannedHere(check: UnitCheck): UnitView['planned_here'] {
   };
 }
 
-function proposalView(p: Proposal): UnitView['handoffs'][number]['proposal'] {
+/**
+ * The proposals of a check as they stand now. One that only points at an earlier check's (`sameAs`) takes its
+ * withdrawal and its decision from that check's proposal of the same kind and delivery, read just now; the stored
+ * pointer is not changed. `read` is false for a pointer whose origin was not given or holds no such proposal: its
+ * state is then not known.
+ */
+function standing(check: UnitCheck, origins: ReadonlyMap<string, UnitCheck> | undefined): { proposal: Proposal; read: boolean }[] {
+  return check.proposals.map((p) => {
+    if (p.sameAs === undefined) return { proposal: p, read: true };
+    const held = origins?.get(p.sameAs)?.proposals.find((o) => o.kind === p.kind && o.delivery === p.delivery);
+    if (held === undefined) return { proposal: p, read: false };
+    const { decision: _decision, withdrawn: _withdrawn, ...rest } = p;
+    return { proposal: { ...rest, ...(held.decision ? { decision: held.decision } : {}), ...(held.withdrawn ? { withdrawn: held.withdrawn } : {}) }, read: true };
+  });
+}
+
+/** The ids of the checks the proposals of a check point at, once each. */
+export function originIds(check: Pick<UnitCheck, 'proposals'>): string[] {
+  return [...new Set(check.proposals.flatMap((p) => (p.sameAs === undefined ? [] : [p.sameAs])))];
+}
+
+/** The checks a check points at, read through `get`; one that is no longer stored is left out. */
+export async function readOrigins(check: Pick<UnitCheck, 'proposals'>, get: (id: string) => Promise<UnitCheck | undefined>): Promise<Map<string, UnitCheck>> {
+  const out = new Map<string, UnitCheck>();
+  for (const id of originIds(check)) {
+    const origin = await get(id);
+    if (origin !== undefined) out.set(id, origin);
+  }
+  return out;
+}
+
+function proposalView(p: Proposal, read: boolean): UnitView['handoffs'][number]['proposal'] {
   return {
     kind: p.kind,
     delivery: p.delivery,
@@ -111,9 +142,9 @@ function proposalView(p: Proposal): UnitView['handoffs'][number]['proposal'] {
     booked_delivery: p.kind === 'drop_off_not_free' ? p.delivery : null,
     booked_unit: p.bookedUnit ?? null,
     booked_date: p.bookedDate === undefined ? null : dayMonth(p.bookedDate, 'en'),
-    approved: p.decision?.verdict === 'confirmed',
-    dismissed: p.decision?.verdict === 'dismissed',
-    withdrawn: p.withdrawn !== undefined,
+    approved: read ? p.decision?.verdict === 'confirmed' : null,
+    dismissed: read ? p.decision?.verdict === 'dismissed' : null,
+    withdrawn: read ? p.withdrawn !== undefined : null,
     same_as_check: p.sameAs ?? null,
   };
 }
@@ -163,9 +194,14 @@ function sourcesOf(check: UnitCheck, links: Links): Source[] {
   return out;
 }
 
-/** The answer of one stored unit check, as `check_unit_here` returns it. */
-export function unitCheckView(check: UnitCheck, links: Links): UnitView {
-  const said = unitSentences(check);
+/**
+ * The answer of one stored unit check, as `check_unit_here` returns it. `origins` holds the checks this one points
+ * at, by id: a repeat's hand-off reports the state of the proposal it points at. A pointer whose check is not in the
+ * map says null for approved, dismissed and withdrawn, and its text says only what the pointer itself holds.
+ */
+export function unitCheckView(check: UnitCheck, links: Links, origins?: ReadonlyMap<string, UnitCheck>): UnitView {
+  const shown = standing(check, origins);
+  const said = unitSentences({ ...check, proposals: shown.map((s) => s.proposal) });
   const side = sideAnswer(check);
   // The sentence after the outcome; for an answer with none, what the record says instead.
   // A place that cannot be stated is said first, whether or not a model answered about the plate.
@@ -206,12 +242,12 @@ export function unitCheckView(check: UnitCheck, links: Links): UnitView {
     })),
     records: recordsView(check),
     planned_here: plannedHere(check),
-    handoffs: check.proposals.map((p, i) => {
+    handoffs: shown.map(({ proposal, read }, i) => {
       const lines = said.proposals[i];
       return {
         to: 'a person' as const,
         text: [lines?.head === undefined ? undefined : `${lines.head.en}.`, ...(lines?.lines.map((l) => l.en) ?? [])].filter((t): t is string => t !== undefined).join(' '),
-        proposal: proposalView(p),
+        proposal: proposalView(proposal, read),
       };
     }),
     withdrawn: check.withdrew.map((w, i) => ({ check_id: w.check, pad: w.pad, at: w.at, text: said.withdrew[i]?.en ?? '' })),

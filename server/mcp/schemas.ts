@@ -222,9 +222,9 @@ const ProposalSchema = z.object({
   booked_delivery: z.string().nullable(),
   booked_unit: z.string().nullable(),
   booked_date: z.string().nullable(),
-  approved: z.boolean(),
-  dismissed: z.boolean(),
-  withdrawn: z.boolean(),
+  approved: z.boolean().nullable().describe('null: the check this points at is no longer stored'),
+  dismissed: z.boolean().nullable().describe('null: the check this points at is no longer stored'),
+  withdrawn: z.boolean().nullable().describe('null: the check this points at is no longer stored'),
   same_as_check: z.string().nullable().describe('The earlier check that raised the same proposal. This one only points at it.'),
 });
 

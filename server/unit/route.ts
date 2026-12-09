@@ -11,7 +11,7 @@ import { MAX_PHOTO_BYTES } from '../photo/check.js';
 import type { RefusalReason } from '../photo/locate.js';
 import type { Store } from '../store.js';
 import { decideProposal, settled, startUnitCheck } from './check.js';
-import { unitCheckView } from './view.js';
+import { readOrigins, unitCheckView } from './view.js';
 
 /**
  * `POST /api/unit-checks`: the check of one unit from one photograph of a floor sheet lying on a
@@ -225,7 +225,7 @@ export const unitChecks: FastifyPluginAsync<UnitRouteOptions> = async (app, opti
     const stored = await store.getUnitCheck(session, req.params.id);
     const check = stored ? await settled(deps, session, stored) : undefined;
     if (!check) return reply.status(404).send(NO_CHECK);
-    return unitCheckView(check, { publicUrl: config.publicUrl });
+    return unitCheckView(check, { publicUrl: config.publicUrl }, await readOrigins(check, (id) => store.getUnitCheck(session, id)));
   });
 
   /** A person's decision on a proposal of a check, or its undoing. A check that is not the session's is not there. */

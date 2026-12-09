@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { DEMO_PROJECT_ID } from '../../shared/demo.js';
 import { PLANT_PROJECT_ID } from '../../shared/place/sample.js';
-import { REPLY_CH02 } from '../../shared/unit/replies.js';
+import { REPLY_CH02, REPLY_G01 } from '../../shared/unit/replies.js';
 import type { UnitCheck } from '../../shared/unit/types.js';
 import { ModelCallError, type ModelReply, type Provider } from '../ai/provider.js';
 import { CheckError } from '../check.js';
@@ -23,7 +23,7 @@ const OTHER = 'session-bbbbbbbbbbbbbbbb';
 
 const photos = {} as Record<TablePhotoName, TablePhoto>;
 beforeAll(async () => {
-  for (const name of ['ch02-on-p1', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
+  for (const name of ['ch02-on-p1', 'empty-p3', 'g01-on-p1', 'g01-on-p3'] as const) photos[name] = await tablePhoto(name);
 }, 120_000);
 
 /** The plugin on a Fastify instance of its own, with the error handling the product's app gives it. */
@@ -236,6 +236,25 @@ describe('what an agent receives, over HTTP', () => {
     expect(body).toEqual(JSON.parse(JSON.stringify(unitCheckView(stored as UnitCheck, { publicUrl: config.publicUrl }))));
     expect(() => OUTPUTS.check_unit_here.result.parse(body)).not.toThrow();
     expect(body).toMatchObject({ check_id: record.id, outcome: 'right_model_planned_elsewhere', place: { pad: 'P-1', model_calls: 0 }, plate: { status: 'read' } });
+  });
+
+  it('says a repeat’s proposal is withdrawn once the check it points at is', async () => {
+    const { app, store } = await build(plateProvider(REPLY_G01));
+    const first = (await post(app, 'g01-on-p1')).json<UnitCheck>();
+    const repeat = (await post(app, 'g01-on-p1')).json<UnitCheck>();
+    const dropOff = (body: { handoffs: { proposal: { kind: string } }[] }) => body.handoffs.find((h) => h.proposal.kind === 'drop_off_not_free');
+    expect(repeat.proposals.find((p) => p.kind === 'drop_off_not_free')?.sameAs).toBe(first.id);
+
+    const before = (await get(app, `/api/unit-checks/${repeat.id}/tool-result`)).json();
+    expect(dropOff(before)?.proposal).toMatchObject({ same_as_check: first.id, withdrawn: false, approved: false, dismissed: false });
+
+    // The check that moves the unit withdraws the first proposal; the repeat's own record is not rewritten.
+    await post(app, 'g01-on-p3');
+    const after = (await get(app, `/api/unit-checks/${repeat.id}/tool-result`)).json();
+    expect(() => OUTPUTS.check_unit_here.result.parse(after)).not.toThrow();
+    expect(dropOff(after)?.proposal).toMatchObject({ same_as_check: first.id, withdrawn: true, approved: false, dismissed: false });
+    expect((dropOff(after) as { text: string }).text).toMatch(/^Withdrawn /);
+    expect((await store.getUnitCheck(SESSION, repeat.id))?.proposals.find((p) => p.kind === 'drop_off_not_free')?.withdrawn).toBeUndefined();
   });
 
   it('is not there for another session or an unknown check', async () => {

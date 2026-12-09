@@ -7,7 +7,7 @@ import { OUTPUTS } from '../mcp/schemas.js';
 import { ScriptedProvider, testConfig } from '../testing.js';
 import { MemoryStore } from '../store.js';
 import { ModelCallError, type Provider } from '../ai/provider.js';
-import { type UnitDeps, startUnitCheck } from './check.js';
+import { type UnitDeps, decideProposal, startUnitCheck } from './check.js';
 import { type TablePhoto, type TablePhotoName, noModel, plateProvider, tablePhoto } from './testing.js';
 import { type UnitView, unitCheckView, unitSummary } from './view.js';
 
@@ -158,6 +158,52 @@ describe('the view of a unit check', () => {
     const withdrawn = firstAgain.handoffs.find((h) => h.proposal.kind === 'drop_off_not_free');
     expect(withdrawn?.proposal).toMatchObject({ withdrawn: true, approved: false });
     expect(withdrawn?.text).toMatch(/^Withdrawn \d{1,2}:\d{2} [ap]m: pad P-1 is free again\./);
+  });
+
+  it('a repeat check’s hand-off follows the check it points at', async () => {
+    const store = new MemoryStore();
+    const now = ticking();
+    const first = (await make('g01-on-p1', plateProvider(REPLY_G01), { store, now })).check;
+    const repeat = (await make('g01-on-p1', plateProvider(REPLY_G01), { store, now })).check;
+    const pointer = repeat.proposals.find((p) => p.kind === 'drop_off_not_free');
+    expect(pointer).toMatchObject({ sameAs: first.id });
+    const dropOff = (view: UnitView) => view.handoffs.find((h) => h.proposal.kind === 'drop_off_not_free');
+    const origins = async () => new Map([[first.id, (await store.getUnitCheck(SESSION, first.id)) as UnitCheck]]);
+
+    // The origin was read and is still waiting.
+    const waiting = unitCheckView(repeat, LINKS, await origins());
+    parses(waiting);
+    expect(dropOff(waiting)?.proposal).toMatchObject({ same_as_check: first.id, approved: false, dismissed: false, withdrawn: false });
+    expect(dropOff(waiting)?.text).toMatch(/Waiting for a person\.$/);
+
+    // The origin was not given: nothing is said about its state.
+    const unread = unitCheckView(repeat, LINKS);
+    parses(unread);
+    expect(dropOff(unread)?.proposal).toMatchObject({ same_as_check: first.id, approved: null, dismissed: null, withdrawn: null });
+    expect(dropOff(unread)?.text).toBe(dropOff(waiting)?.text);
+    // A check that points at nothing is not affected by the map.
+    expect(unitCheckView(first, LINKS, new Map()).handoffs.every((h) => h.proposal.approved === false && h.proposal.withdrawn === false)).toBe(true);
+
+    // The origin is approved: the repeat says so, and the stored repeat was not rewritten.
+    await decideProposal({ store, now }, SESSION, first.id, 'drop_off_not_free', 'confirmed');
+    const approved = unitCheckView(repeat, LINKS, await origins());
+    parses(approved);
+    expect(dropOff(approved)?.proposal).toMatchObject({ approved: true, dismissed: false, withdrawn: false });
+    expect((await store.getUnitCheck(SESSION, repeat.id))?.proposals.find((p) => p.kind === 'drop_off_not_free')?.decision).toBeUndefined();
+
+    // The origin is dismissed.
+    await decideProposal({ store, now }, SESSION, first.id, 'drop_off_not_free', 'dismissed');
+    const dismissed = unitCheckView(repeat, LINKS, await origins());
+    expect(dropOff(dismissed)?.proposal).toMatchObject({ approved: false, dismissed: true, withdrawn: false });
+
+    // The unit is moved and the pad photographed again: the origin is withdrawn, and the repeat says it with the same words.
+    await decideProposal({ store, now }, SESSION, first.id, 'drop_off_not_free', 'undo');
+    await make('g01-on-p3', plateProvider(REPLY_G01), { store, now });
+    const withdrawn = unitCheckView(repeat, LINKS, await origins());
+    parses(withdrawn);
+    expect(dropOff(withdrawn)?.proposal).toMatchObject({ same_as_check: first.id, withdrawn: true, approved: false, dismissed: false });
+    expect(dropOff(withdrawn)?.text).toMatch(/^Withdrawn \d{1,2}:\d{2} [ap]m: pad P-1 is free again\. The proposal of \d{1,2}:\d{2} [ap]m was not sent\.$/);
+    expect(unitSummary(withdrawn)).toContain(dropOff(withdrawn)?.text);
   });
 
   it('refusals', async () => {

@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { BuyerRecords } from '../../shared/records.js';
-import { REPLY_CH01, REPLY_CH02 } from '../../shared/unit/replies.js';
+import { REPLY_CH01, REPLY_CH02, REPLY_G01 } from '../../shared/unit/replies.js';
 import { ModelCallError, type Provider } from '../ai/provider.js';
 import { indiaDay } from '../limits.js';
 import { PLANT_PROJECT_ID, jobRecords } from '../projects.js';
 import { ScriptedProvider } from '../testing.js';
+import { OUTPUTS } from './schemas.js';
 import { unitSummary } from '../unit/view.js';
 import { type TablePhoto, type TablePhotoName, noModel, plateProvider, tablePhoto } from '../unit/testing.js';
 import { type Rig, SESSION, call, rig } from './testing.js';
@@ -13,7 +14,7 @@ import { type Rig, SESSION, call, rig } from './testing.js';
 
 const photos = {} as Record<TablePhotoName, TablePhoto>;
 beforeAll(async () => {
-  for (const name of ['ch02-on-p1', 'empty-p3', 'no-sheet'] as const) photos[name] = await tablePhoto(name);
+  for (const name of ['ch02-on-p1', 'empty-p3', 'no-sheet', 'g01-on-p1'] as const) photos[name] = await tablePhoto(name);
 }, 120_000);
 
 async function withRig<T>(options: Parameters<typeof rig>[0], run: (r: Rig) => Promise<T>): Promise<T> {
@@ -63,6 +64,17 @@ describe('check_unit_here', () => {
       const stored = await r.app.inject({ method: 'GET', url: `/api/unit-checks/${data.check_id}/tool-result`, headers: { 'x-session': SESSION } });
       expect(stored.statusCode).toBe(200);
       expect(stored.json()).toEqual(data);
+    });
+  }, 60_000);
+
+  it('a repeat photo points at the first check, and its hand-off says the state read from that check', async () => {
+    await withRig({ provider: plateProvider(REPLY_G01) }, async (r) => {
+      const first = await call(r.client, 'check_unit_here', args('g01-on-p1'));
+      const repeat = await call(r.client, 'check_unit_here', args('g01-on-p1'));
+      expect(repeat.isError).toBe(false);
+      expect(() => OUTPUTS.check_unit_here.result.parse(repeat.data)).not.toThrow();
+      const drop = repeat.data.handoffs.find((h: { proposal: { kind: string } }) => h.proposal.kind === 'drop_off_not_free');
+      expect(drop.proposal).toMatchObject({ same_as_check: first.data.check_id, approved: false, dismissed: false, withdrawn: false });
     });
   }, 60_000);
 
