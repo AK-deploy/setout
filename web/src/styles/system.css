@@ -23,7 +23,7 @@ main[tabindex="-1"]:focus { outline: none; }                                    
 .phone > main { flex: 1; }
 
 /* page header: project, place, the two-language switch */
-.hdr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 4px var(--side) 0; max-height: 96px; }
+.hdr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 4px var(--side) 0; }   /* no height and no cap: the header grows with its text (WCAG 1.4.12); 96 px is what it measures at most at normal spacing */
 .hdr-proj { grid-column: 1 / -1; font-weight: 600; line-height: 1.3; }
 .hdr-place { color: var(--ink2); font-size: var(--fs-q); line-height: 1.3; }
 .lang { display: flex; margin: -8px -10px -8px 0; }
@@ -273,7 +273,7 @@ figure + .list-head { padding-top: 4px; }
 /* ── finding ── */
 
 /* the header is one row: the sheet on the left, the language on the right. No project name. */
-.hdr-row { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 var(--side); }
+.hdr-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 var(--side); }
 .hdr-row .hdr-place { line-height: 1.3; }
 
 /* element, outcome, confidence and "Two looks agree" on the left; the key plan on the right. 8 px clear under the strip, so the grid bubbles do not touch it. */

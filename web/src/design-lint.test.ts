@@ -444,6 +444,13 @@ describe('the new sheets', () => {
     expect(areaOwn(decls)).toEqual([]);
   });
 
+  it('lets a header grow with its text', () => {
+    // WCAG 1.4.12: with wider text spacing a header's lines wrap, so neither header may be a fixed or a capped height.
+    const header = decls.filter((d) => !d.inPrint && d.selectors.some((s) => /(^|[\s>])\.hdr(-row)?$/.test(s.trim())));
+    expect(header.filter((d) => d.prop === 'height' || (d.prop === 'max-height' && d.value !== 'none')).map(where)).toEqual([]);
+    expect(header.filter((d) => d.selector === '.hdr-row' && d.prop === 'min-height').map((d) => d.value)).toEqual(['48px']);
+  });
+
   it('has its focus ring', () => {
     const ring = decls.filter((d) => d.file === SYSTEM_FILE && d.selector === ':focus-visible' && d.prop === 'outline');
     expect(ring.map((d) => d.value)).toContain('3px solid var(--ink)');
