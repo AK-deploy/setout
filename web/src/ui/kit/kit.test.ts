@@ -264,6 +264,20 @@ describe('states', () => {
     expect(markup.startsWith('<div class="phone"><header class="hdr">')).toBe(true);
     expect(markup).toContain('<main id="main" tabindex="-1" class="state-page"><section class="state"');
   });
+
+  it('a state that is the whole page is its one h1; a state inside a page stays an h2', () => {
+    const page = render(h(StatePage, { children: h(NotFoundState, {}) }));
+    expect(page).toContain('<h1 class="state-what">Page not found</h1>');
+    expect(page.match(/<h1/g)).toHaveLength(1);
+    expect(page).not.toContain('<h2');
+    const own = render(h(StatePage, { children: h(FailureState, { failure: new ApiFailure('No such check.', 404, 'not_found') }) }));
+    expect(own).toContain('<h1 class="state-what" lang="en">No such check.</h1>');
+    const loading = render(h(StatePage, { children: h(LoadingState, {}) }));
+    expect(loading).toContain('>Loading</h1>');
+    const inside = render(h(NotFoundState, {}));
+    expect(inside).toContain('<h2 class="state-what">Page not found</h2>');
+    expect(inside).not.toContain('<h1');
+  });
 });
 
 describe('error boundary', () => {

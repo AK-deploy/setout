@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, createContext, useContext } from 'react';
 import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
@@ -6,17 +6,23 @@ import { Button } from './Button';
 import { Header } from './Header';
 import { PhonePage } from './Page';
 
+/** True inside a `StatePage`: the message is then the only thing on the page, and its sentence is the page's one heading. */
+const WholePage = createContext(false);
+
 /**
  * The one message pattern for every empty, failed and missing state: what happened, what to do, one button.
  * Nothing moves, nothing spins. `alert` is for a failure the person must see now; the rest is a status.
+ * The sentence is an `h1` on a page that holds only the state (`StatePage`) and an `h2` inside a page that has its own
+ * heading; the look is the class's, the same for both.
  */
 export function StateMessage(props: { what: ReactNode; todo?: ReactNode; action?: ReactNode; alert?: boolean; busy?: boolean; lang?: string }) {
   const { what, todo, action, alert, busy, lang } = props;
+  const What = useContext(WholePage) ? 'h1' : 'h2';
   return (
     <section className="state" role={alert ? 'alert' : 'status'} aria-busy={busy || undefined}>
-      <h2 className="state-what" lang={lang}>
+      <What className="state-what" lang={lang}>
         {what}
-      </h2>
+      </What>
       {todo ? <p>{todo}</p> : null}
       {action}
     </section>
@@ -28,7 +34,7 @@ export function StatePage(props: { project?: string; place?: string; title?: str
   const { project, place, title, children } = props;
   return (
     <PhonePage title={title} header={<Header project={project} place={place} />} mainClassName="state-page">
-      {children}
+      <WholePage.Provider value={true}>{children}</WholePage.Provider>
     </PhonePage>
   );
 }
