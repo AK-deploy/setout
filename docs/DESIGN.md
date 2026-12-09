@@ -49,7 +49,7 @@ spacing:
   header-max: 96px
   foot-band: 96px
   row-min: 64px
-  picture-max: 300px    # phone result
+  picture-min: 250px    # phone result: the picture is at least this tall
   wide-picture: 760px
   wide-side: 520px
 components:
@@ -103,7 +103,7 @@ Five roles: answer, element name, body, qualifier, button. A control on paper us
 
 ## Layout
 
-**Phone, 360 x 800.** Header of at most 96 px: project, place, language. Then the answer, the picture, the list. On a result the picture is at most 300 px tall, so three list rows show above the foot band. The foot band holds one 64 px button, or a sentence above two.
+**Phone, 360 x 800.** Header of at most 96 px: project, place, language. Then the answer, the picture, the list. On a result the picture is at least 250 px tall, cropped around the elements that need a person, and at least two whole list rows show above the foot band, in English and in Hindi. The foot band holds one 64 px button, or a sentence above two.
 
 **Wide, 1280 x 720, recorded at 150%.** Picture on the left, 760 px. List and open finding on the right, 520 px. No foot band: the action is an ink button under the right column.
 
@@ -118,17 +118,18 @@ On a picture the design line is a 1.25 px magenta core in 3 px solid ink. A flag
 - **Language switch.** "English" and "हिन्दी", the other one underlined. On every screen.
 - **Answer line.** On a check: "5 of 75 need a person". On a unit, one of "Right unit, right place", "Right model, planned elsewhere", "On no order", "Cannot read the plate", "Cannot place".
 - **Rest line.** Under the answer on every result: "70 show no difference. That is not a sign-off." "39 not assessed" stands apart, never in the count.
-- **Picture frame.** After a check, draw only the elements that need a person. "Show the drawing" is one tap away.
+- **Picture frame.** After a check, draw only the elements that need a person. Only rings and number plates lie on the picture: no button, no box. No scale bar is drawn on any screen.
 - **Number plate.** Red, with the product's own finding number. On the picture and on its row. Never on a pass.
 - **Cannot-judge plate.** White, dashed ink edge.
-- **Caption band.** Ink band under the picture, one limit per line. The last is "Visual check, not a survey."
-- **Scale bar.** "{len} m at {at} m", both filled by the product, with a tick for the placement error. Only where the product has that figure.
-- **List.** Header "Worst first". A row has the plate, the name, the place, the outcome and a key plan. Passes are a count, not rows.
+- **Caption band.** The ink band of limits under the picture, one fact per line. On the virtual site: "Simulated site, drawn by code, not a photo." then "Outlines exact. On a photo: about 17 cm at 19 m." (the figures come from the view), then "Visual check, not a survey." On an uploaded photograph: "Outlines within about 17 cm at 19 m." in place of the middle line.
+- **Quiet line.** Under the band, one line: the model, the seconds and the rupees on the left, wherever a model ran; "Show the drawing" on the right as a text control, in ink at weight 600, with a 48 px target.
+- **List.** Header "Worst first, by severity" on the left and "Confidence" on the right. A row has the plate, the name, the place, the outcome and a key plan 56 px wide, whose marked cell is never thinner than 10 px. Passes are a count, not rows.
 - **Number strip.** Tops a finding: the numbers that need a person, the current one filled.
-- **Site and Drawing switch.** One picture, two views at the same registration. On wide, show both.
-- **Attributed sentence.** "gemini-3.5-flash saw:" before the model's words. "From the code table:" before severity and standard.
+- **Evidence.** On a finding, Site and Drawing stand side by side, edge to edge, on the phone and on wide, with the ring on both. Their names are small ink tabs in the lower left corner of each picture. There is no switch. On the virtual site the tabs are "Simulated site" and "Drawing".
+- **Attributed sentence.** "gemini-3.5-flash saw:" before the model's words. "From the rule table:" before severity and standard.
 - **Basis line.** First build: "Confidence high, 0.96". After the repair, no number: "Placed by geometry", "Text matched exactly" or "Seen by eye".
-- **Foot band.** White button on ink: "Start with 51, the worst". On a finding: "Confirm" and "False alarm", then "Nothing is sent until you send it."
+- **Foot band.** White button on ink: "Start with 51, the worst". On a finding it is the one ink area: the sentence for a person, "Confirm" and "False alarm", then "Either can be undone." The issue page, where sending happens, says "Nothing is sent until you send it."
+- **Finding.** A one-row header: the sheet on the left, the language on the right, no project name. Under the strip, the element with its key plan, the outcome and the confidence, with "Two looks agree" under the confidence in ink. Then the evidence side by side, the model's words in full, the rule table's line (severity, the reason, the standard on its own line) and the foot. A finding takes its state from the check it belongs to, so one check never shows two figures for placing. On the virtual site the caption under the evidence is "Ring: where the drawing puts it. Exact in a simulated view."
 - **Notice line.** An ink square, then the fact: no model, simulated site, no connection. Never a toast. With no model: "No AI model is connected. Nothing looked at this picture." No findings are listed. No screen says "placeholder".
 - **Record.** A closed `details`: model, time, cost, hashes, repairs. Never for something a person must act on.
 - **Reader table and dimension chain.** Ruled rows. Only "check this" and "not found" are loud. The chain shows its gap in red pen.
@@ -162,7 +163,7 @@ On a picture the design line is a 1.25 px magenta core in 3 px solid ink. A flag
 ## Words
 
 - The name is `BRAND.name` in `shared/brand.ts`. It is written nowhere else.
-- The fixed words are in `shared/words.ts` and are said with `w()`.
+- The fixed words are in four files: `shared/words.ts` (said with `w()`), `shared/findings.ts`, `web/src/ui/status-words.ts` and `shared/unit/words.ts`.
 - Every other string is `t(english, hindi)`.
 - The copy lint holds every string to these rules, one line each:
   - both languages are present;

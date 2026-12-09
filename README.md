@@ -17,7 +17,7 @@ Example from the sample job: a chiller with the plate of CH-02 stands on pad P-1
 
 A unit on a pad that is booked for another delivery also gets "Drop-off not free." and a proposal for Amber. In the sample job, pad P-1 is booked for delivery D-013 (CH-01) on 12 Dec, so CH-02 on pad P-1 gets this too. The proposal reads "Proposed for Amber: move delivery D-013 or clear pad P-1. Waiting for a person." Nothing is sent: a person approves or dismisses it in the web app. It is withdrawn when the unit is moved.
 
-The Round 1 structure check is still here, with one repair. In Round 1 it passed three defects wrongly at confidence 0.95. All three were defects of position or size. The model no longer gives a verdict on position or size. A pass now reads "Seen built. Position and size not checked from this photo." The model's own confidence number is no longer shown. The repair does not find those three defects. It stops the check from passing them.
+The Round 1 structure check is still here, with one repair. The first build, before the repair, was measured once: it passed three defects wrongly at confidence 0.95. All three were defects of position or size. The model no longer gives a verdict on position or size. A pass now reads "Seen built. Position and size not checked from this photo." The model's own confidence number is no longer shown. The repair does not find those three defects. It stops the check from passing them. The repaired build has not been measured.
 
 Every step is also a tool on an MCP server, over stdio and HTTP. The new tool is `check_unit_here`.
 
@@ -37,23 +37,23 @@ With no model key, a check returns no findings. The screen says "No AI model is 
 
 ## What we measured, including what it missed
 
-Every picture was drawn by code. None was taken on a real site.
+Every picture was drawn by code. None was taken on a real site. The as-built row is of the first build, before the repair.
 
 | What we ran | Result | Time and cost |
 |---|---|---|
 | Drawing reader, gemini-3.5-flash-lite, sample sheet | 13 of 13 fields right | 4 to 12 s, about ₹0.24 |
-| As-built check, gemini-3.5-flash, one run of one view: 75 elements, 8 planted defects | 5 caught, 3 passed wrongly at confidence 0.95, 0 false alarms | 96 s, 6 model calls, ₹3.97 |
+| As-built check of the first build, before the repair, gemini-3.5-flash, one run of one view: 75 elements, 8 planted defects | 5 caught, 3 passed wrongly at confidence 0.95, 0 false alarms | 96 s, 6 model calls, ₹3.97 |
 | The 5 it caught | All 5 were elements that were not built | |
 | The 3 it passed wrongly | A column 400 mm off its grid line. A column 450 mm off the column below it. A beam cast 230 mm deep, not 450 mm. | |
 | A real site photograph | Not measured | |
 
-It finds elements that are not built. It does not yet find elements built in the wrong place or at the wrong size. The full table, with the commands, is under "What we measured" below.
+The first build, before the repair, was measured once. It found elements that were not built. It did not find elements built in the wrong place or at the wrong size. The repaired build has not been measured. The full table, with the commands, is under "What we measured" below.
 
 ## What it cannot do yet
 
 - The unit check has been run only on a table model at 1:50 and on pictures drawn by code. No real plant room and no real site has been photographed.
 - The plates are sample plates that we printed. No plate on real equipment has been read.
-- No accuracy of the place or of the plate reading has been measured yet. The only measured run is the one of the structure check below.
+- No accuracy of the place or of the plate reading has been measured yet. The only measured run of the model is the one of the structure check below (the table below it also gives the drawing reader, the pose error and the live outline error).
 - The structure check does not check position or size. It says so on every pass.
 - The place needs the floor sheet in the photo. Without it the answer is "Cannot place".
 - The records are sample JSON. There is no live link to Amber.
@@ -134,7 +134,7 @@ It is made for a site engineer outdoors, with one hand free, often reading Hindi
 - **No green.** A pass is unmarked and counted. "Cannot judge" is a dashed plate, told apart by shape and not by hue.
 - **One type family.** Anek Latin with Anek Devanagari, served by the app, with tabular figures on every number.
 - **The foot of a phone screen is the ink band where a person acts.** The top is for reading.
-- **Every string has an English and a Hindi text.**
+- **Every fixed string has both languages.** The model's words, the rule table's reasons, the standards' names and the server's refusals are English, and are marked as English on a Hindi screen.
 
 What holds each rule, in a unit test:
 
@@ -166,7 +166,7 @@ claude mcp add --transport http setout http://localhost:8080/mcp
 | `create_project` | Create a project from a column grid. Use the values from read_drawing after a person has confirmed them. |
 | `find_elements` | Find elements on the drawings with their size, concrete, steel and levels. Narrow by kind, storey or grid reference such as B2. |
 | `ask_element` | Ask a question about one element. The answer uses only that element’s own drawing fields. When the fields do not hold the answer, it says so and hands off. |
-| `check_site_photo` | Check one site photo against the drawings. The photo must show one of the project’s printed sheets. As measured, it finds missing elements and misses wrong position and size. |
+| `check_site_photo` | Check one site photo against the drawings. The photo must show one of the project’s printed sheets. The first build, before the repair, was measured once: it flagged missing elements and passed wrong position and size. The repaired build has not been measured. |
 | `check_unit_here` | Check one photo of an equipment nameplate, taken with the printed floor sheet in view. Says which pad the phone is aimed at and whether this unit is planned there. |
 | `list_checks` | List the photo checks stored under a session, newest first, with counts, findings, cost and any decision a person made. |
 | `get_check` | Get one photo check in full: every finding with its outcome, severity, Indian Standard, hand-off and the decision a person made. |
@@ -174,7 +174,7 @@ claude mcp add --transport http setout http://localhost:8080/mcp
 | `draft_issue` | Write an issue from one finding, in the crew’s language. Returns a draft only. Nothing is stored or sent. Refuses a pass and a finding that was not assessed. |
 | `daily_report` | Write the day report for one project from that day’s checks. Code counts the numbers. Returns a draft for the site engineer to read and sign. |
 
-We measured `check_site_photo` once, on one view drawn by code, with gemini-3.5-flash. The view had 75 elements and 8 planted defects. The check caught 5. All five were missing elements. It passed 3 wrongly, each at confidence 0.95. One was a column 400 mm off its grid line. One was a column 450 mm off the column below it. One was a beam cast 230 mm deep, not 450 mm. It raised 0 false alarms. It took 96 s, 6 model calls and ₹3.97. No real site photograph has been checked.
+The first build, before the repair, was measured once, on one view drawn by code, with gemini-3.5-flash. The view had 75 elements and 8 planted defects. The check caught 5. All five were missing elements. It passed 3 wrongly, each at confidence 0.95. One was a column 400 mm off its grid line. One was a column 450 mm off the column below it. One was a beam cast 230 mm deep, not 450 mm. It raised 0 false alarms. It took 96 s, 6 model calls and ₹3.97. No real site photograph has been checked. The repaired build has not been measured.
 
 Every result carries `sources` (the project record, the drawing fields, the photo with its region and SHA-256, the check, the drawing file). Every finding carries a `confidence_band`, a `basis` and a `handoff` when a person must look, and its `confidence` is null: the model's number is not passed on. A reading of a drawing and an answer about an element carry a `confidence`. `check_unit_here` needs no room name: the place comes from the printed floor sheet in the photo, by geometry, with no model call, and each part of its answer states its basis. Errors are structured too: a code a program can branch on and a plain message. With no model, or when the model fails, the draft from `draft_issue` or `daily_report` is a fixed template written by code, and the result says so. A check made with no model connected has no findings: `model_looked_at_photo` is false and `notice` says so. A check's `counts` give `need_a_person`, `not_assessed` and `no_difference`, which add up to `findings`.
 
@@ -182,7 +182,7 @@ Every result carries `sources` (the project record, the drawing fields, the phot
 
 ## What we measured
 
-Everything in this table was run on 8 Dec 2026; the commands are in the last column. Every picture is drawn by code. None of this is accuracy on a real site.
+Everything in this table was run on 8 Dec 2026; the commands are in the last column. Every picture is drawn by code. None of this is accuracy on a real site. The as-built rows are of the first build, before the repair. The repaired build has not been measured.
 
 | What | Result | How |
 |---|---|---|
@@ -203,7 +203,7 @@ Everything in this table was run on 8 Dec 2026; the commands are in the last col
 
 **`gemini-3.5-flash` did clearly better on the one view it finished, and has the same blind spot.** From view P1 it flagged all five planted defects that are a missing element (a column, a guardrail, a slab bay, starter bars, a chajja), both looks agreed on each, and it raised no false alarm over 75 elements. It passed the other three at 0.95 confidence: the column 400 mm off its grid, the column 450 mm off the one below it, and the beam cast 230 mm deep instead of 450 mm. Its note on each says the element is “inside the outline”. This is one run of one view, so it is not a rate.
 
-**What that means.** As measured, the check finds elements that are not there. It does not find an element that is there but in the wrong place or the wrong size by less than half a metre, on any model we ran. The camera position from one sheet is itself good to about 15 cm at 16 m, so a shift of that order is near the limit of what one photograph can show.
+**What that means.** As measured on the first build, the check found elements that are not there. It did not find an element that is there but in the wrong place or the wrong size by less than half a metre, on any model we ran. The camera position from one sheet is itself good to about 15 cm at 16 m, so a shift of that order is near the limit of what one photograph can show.
 
 **Not measured.**
 
@@ -225,14 +225,16 @@ The figures in this table are Gemini's. Nothing here was measured on Claude.
 | Draft an issue, write the report, answer a question | same | 1 | a few seconds | well under ₹0.10 |
 | Any job, on `claude-opus-5-5` | Claude | Not measured | Not measured | Not measured |
 
-The cost shown with each check is an estimate from the tokens the API reports. For Gemini the prices are `PRICE_IN_PER_M_USD` and `PRICE_OUT_PER_M_USD` in `.env`, and `USD_INR` turns dollars into rupees; set them from the provider's current price list. Thinking is set low (`GEMINI_THINKING`). Batch sizes are settings (`LOOK_BATCH`, `SECOND_LOOK_BATCH`): larger batches make fewer calls, which matters on a small quota, and each call takes longer, so raise `LOOK_ATTEMPT_MS` with them (one call of 16 elements took 10 to 78 s on `gemini-3.5-flash`).
+The cost shown with each check is an estimate from the tokens the API reports. For Gemini the prices are the settings `PRICE_IN_PER_M_USD` and `PRICE_OUT_PER_M_USD`, and `USD_INR` turns dollars into rupees; set them from the provider's current price list. Thinking is set low (`GEMINI_THINKING`). Batch sizes are settings (`LOOK_BATCH`, `SECOND_LOOK_BATCH`): larger batches make fewer calls, which matters on a small quota, and each call takes longer, so raise `LOOK_ATTEMPT_MS` with them (one call of 16 elements took 10 to 78 s on `gemini-3.5-flash`).
 
 **Choosing the model, and what it may spend.**
+
+Copy .env.example to .env and start with `npm run start:env`, or export the values in your shell.
 
 - The provider is chosen by `MODEL_PROVIDER`: `anthropic`, `gemini` or `none`. It has no default. The server never picks one from which key is present, and never tries the other provider when a call fails.
 - The default Claude model is `claude-opus-5-5` (`ANTHROPIC_MODEL`), at effort `low` (`ANTHROPIC_EFFORT`).
 - Every call is written to `DATA_DIR/ledger/model-calls.jsonl`, with its tokens and cost.
-- `MODEL_SPEND_CAP_USD` must be set. The call that would pass it is refused with `budget_reached`.
+- `MODEL_SPEND_CAP_USD` must be set. The spending cap needs room for one worst-case call (about $0.2). A call that does not fit beside the calls in flight waits; it is refused only when the cap is spent, with `budget_reached`.
 - Claude's prices come from the table in `server/ai/prices.ts`, with the date it was read. `PRICE_IN_PER_M_USD` and `PRICE_OUT_PER_M_USD` are Gemini's.
 - `npx tsx server/ai/smoke.ts` makes one real call through the whole stack and prints what it cost. It spends money, is run by hand, and no test runs it.
 
@@ -246,8 +248,8 @@ npm test             # unit tests: shared code, server, MCP tools, pose and chec
 npm run build && npm run test:e2e   # browser tests on the built app
 ```
 
-- **Unit tests** (1377) cover the frame generator, the answer repair, the two-look rules, the drawing reader's parsing and arithmetic, the pose solver against synthetic views with corner noise, the pattern refinement, the sensor fusion, the software rasteriser and the photo route against synthetic photographs with a known camera, every API route with a scripted model, every MCP tool through a real MCP client, the model providers with a faked client, the cost ledger and the spending cap, and the stylesheet and the copy against `docs/DESIGN.md` (token values, contrast of every colour pair, the style rules, the wording rules).
-- **Browser tests** (Playwright, `e2e/`) were rewritten for the new screens and have not been run on this branch. They were written by reading the finished code. They are written to cover the screens that are built, and to start the server with no model connected: the check flow from the virtual site through review, issue and report; decisions and undoing them; the start page, the sheets and the project builder; the drawing reader; the model viewer; the live view with a camera that plays the virtual site, QR sheet and all; checking an uploaded photo and its refusals; the words of both languages on every screen; layout, tap targets and reflow in English and Hindi; the axe accessibility rules; and the proof screenshots.
+- **Unit tests** (1999: 1998 pass and 1 is skipped, in a fresh `npx vitest run`) cover the frame generator, the answer repair, the two-look rules, the drawing reader's parsing and arithmetic, the pose solver against synthetic views with corner noise, the pattern refinement, the sensor fusion, the software rasteriser and the photo route against synthetic photographs with a known camera, every API route with a scripted model, every MCP tool through a real MCP client, the model providers with a faked client, the cost ledger and the spending cap, and the stylesheet and the copy against `docs/DESIGN.md` (token values, contrast of every colour pair, the style rules, the wording rules).
+- **Browser tests** (Playwright, `e2e/`): the browser tests in e2e/ were written for the first build's screens. They have not been run against this build and fail against it; e2e/static-check.ts lists what they still expect.
 - **Settings** are all in [.env.example](.env.example).
 - **Docker**: `docker build -t setout . && docker run -p 8080:8080 -e MODEL_PROVIDER=... -e MODEL_SPEND_CAP_USD=... -e ANTHROPIC_API_KEY=... -v setout-data:/data setout`. Use `GEMINI_API_KEY` in place of `ANTHROPIC_API_KEY` for `MODEL_PROVIDER=gemini`.
 - **Cloud Run** (Mumbai): [infra/deploy.sh](infra/deploy.sh) builds from source, keeps the key in Secret Manager and mounts a bucket as the data directory. It has not been run against a live project.
@@ -271,7 +273,7 @@ npm run build && npm run test:e2e   # browser tests on the built app
 ## Limits
 
 - Accuracy on real site photographs has not been measured. Every picture in this repository is drawn by code. See *What we measured* for what has been.
-- As measured, the check finds elements that are missing. An element that is built but shifted or sized wrong by less than half a metre was passed by every model we ran (see *What we measured*).
+- The first build, before the repair, found elements that are missing. An element that is built but shifted or sized wrong by less than half a metre was passed by every model we ran. The repaired build has not been measured (see *What we measured*).
 - The frame generator makes a regular reinforced-concrete frame: one column size, one beam size, rectangular bays. Irregular grids, shear walls, stairs and services are not modelled.
 - The check sees what a careful eye would from that spot. A shift straight towards or away from the camera, an element hidden behind another, and anything smaller than about a tenth of a percent of the frame are beyond it.
 - The pose comes from one printed code. With the pattern refinement the outline error in the tests is about 2 px, but those use clean pictures; glare, motion blur and a sheet that is not flat will do worse. For a single photograph the server reports its own estimate: 15 to 18 cm at 16 to 20 m for the sample views, and it refuses a photo it cannot place.

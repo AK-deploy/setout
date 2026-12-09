@@ -131,7 +131,7 @@ There is no login. A project can be read by anyone who knows its id, as in the w
 
 Checks, their pictures and saved issues belong to a browser session. The tools that read checks take that session's id as `session_id`.
 
-The web app makes the id the first time it opens and keeps it in the browser's local storage under the key `setout.session`. A browser that used the first build kept the id under `pramaan.session`; the app moves it to the new key the first time it opens. To read it, open the web app, open the browser's developer console and run:
+The web app makes the id the first time it opens and keeps it in the browser's local storage under the key `setout.session`. A browser that used an earlier build has its id moved to the new key the first time it opens. To read it, open the web app, open the browser's developer console and run:
 
 ```js
 localStorage.getItem('setout.session')
@@ -159,7 +159,7 @@ A tool result has three parts:
 
 `image` is a path on the web server, or a full URL when `PUBLIC_URL` is set. Fetch it with the session id in an `x-session` header. The pictures are not sent through MCP.
 
-**Confidence.** A finding's `confidence` is `null`: the model's own number is not passed on, and neither is any position or size taken from a photo. `confidence_band` is `high` from 0.85, `medium` from 0.6, `low` below that, on the model's own number. A finding carries `basis: "seen_by_eye"`: a model looked at the photo and nothing was measured. A band is not proof: in one measured run of the first build, which gave a number, three wrong passes each carried 0.95. For an answer from `ask_element` the number is set by a rule in code, not by the model, and `confidence_basis` says which rule applied. Where a result sums up several findings (`site_status`, `daily_report`), its `confidence` is the lowest among them.
+**Confidence.** A finding's `confidence` is `null`: the model's own number is not passed on, and neither is any position or size taken from a photo. `confidence_band` is `high` from 0.85, `medium` from 0.6, `low` below that, on the model's own number. A finding carries `basis: "seen_by_eye"`: a model looked at the photo and nothing was measured. A band is not proof: in one measured run of the first build, which gave a number, three wrong passes each carried 0.95. For an answer from `ask_element` the number is set by a rule in code, not by the model, and `confidence_basis` says which rule applied. A summed result gives no confidence number. Each item carries a confidence band.
 
 **Handoff.** `handoff` is `{ "reason", "ask" }`: why a person is needed and what that person should do. Every finding that is not a clean pass has one. A photo check cannot measure, so a flagged deviation is a reason for someone to look, not a fact to act on. `handoff` is `null` only when there is nothing to hand over.
 
@@ -190,7 +190,7 @@ Summary line: `not_found: No check with this id in this session. Call list_check
 | `invalid_session` | `session_id` is not a session id. |
 | `not_found` | No such project, element, check or finding. Also the answer for a check that belongs to another session. |
 | `bad_request` | A value is malformed, for example a day that is not `YYYY-MM-DD`. |
-| `nothing_to_report` | `draft_issue` was asked about a clean pass, or about an element no model assessed. |
+| `nothing_to_report` | `draft_issue` was asked about a clean pass, an element no model assessed, or a finding marked a false alarm. |
 | `no_model` | `read_drawing` or `ask_element` was called with no AI model connected. |
 | `photo_refused` | `check_site_photo` could not use the photo. The message starts with a reason a program can branch on. |
 | `daily_cap` | Today's shared limit for questions and drafts, or for checks, is used up. It resets at midnight IST. |
@@ -217,7 +217,7 @@ With no model connected, nothing looks at a picture, and the server makes up no 
 - `site_status` counts the elements of such a check as `not_checked` and says how many checks had no model.
 - `daily_report` leaves such checks out and says how many.
 - `ask_element` and `read_drawing` answer with the error `no_model`.
-- A check stored by an earlier build with placeholder answers is read the same way: its placeholders are never passed on.
+- A check stored by an earlier build with answers made with no model is read the same way: those answers are never passed on.
 
 This is `get_check` for a check made with no model:
 
@@ -774,7 +774,7 @@ Summary line: `Column C2 · ground floor: The data for this column does not name
 
 ### check_site_photo
 
-Check one photograph of the site against a project's drawings, with no browser involved. The photo must have one of the project's printed QR sheets in view.
+Check one site photo against the drawings. The photo must show one of the project’s printed sheets. The first build, before the repair, was measured once: it flagged missing elements and passed wrong position and size. The repaired build has not been measured.
 
 | Argument | |
 |---|---|
@@ -784,7 +784,7 @@ Check one photograph of the site against a project's drawings, with no browser i
 | `anchor_id` | Optional. When given, the sheet in the photo must be this one. |
 | `scope` | `auto` (everything in view), `structure`, `safety` or `masonry`. |
 | `storey` | Optional. Only this storey; 0 is the ground storey. |
-| `horizontal_fov_deg` | Optional. The camera's field of view across the picture, used when the photo carries no focal length in its EXIF. |
+| `horizontal_fov_deg` | Optional. The camera's field of view across the picture, from 10 to 140 degrees, used when the photo carries no focal length in its EXIF. |
 | `findings` | `attention` (default), `all` or `none`. |
 
 What the server does: finds the code in the photo and reads the sheet it names; locates the code's corners to a few hundredths of a pixel by fitting its whole printed pattern; solves where the camera stood; draws the design from there with its own software renderer; works out which elements are in view and leaves out any that are mostly hidden behind others; then runs the same check the web app runs, and stores it under `session_id`.
@@ -949,7 +949,7 @@ Check one photograph of an equipment nameplate, taken with a printed floor sheet
 | `aim_at` | `unit` (default) or `pad`. `pad` asks only what is planned at the pad under the aim point: no plate is read and no model is called. |
 | `records` | Optional. Order lines, submittals, deliveries and schedule activities as JSON, in the shape `GET /api/projects/:id/records` returns. The sample job's records when left out and the project is the sample job. |
 | `anchor_id` | Optional. When given, the sheet in the photo must be this one, for example `F3`. |
-| `horizontal_fov_deg` | Optional. The camera's field of view across the picture, used when the photo carries no focal length in its EXIF. |
+| `horizontal_fov_deg` | Optional. The camera's field of view across the picture, from 10 to 140 degrees, used when the photo carries no focal length in its EXIF. |
 
 What the server does: finds the sheet's code in the photo, solves where the camera stood, and finds the pad the aim point is on. The model is then asked for the model text and the serial printed on the plate and for nothing else. Code compares them with every order line, character for character: O and 0 are never treated as the same. A refusal that costs nothing is made before the model is asked, and only a call that reaches the model counts against the daily cap for checks. The plate part is bounded by its own timer, so a call always settles.
 
@@ -1001,7 +1001,7 @@ A photo the tool cannot read at all is an error, not an answer: `photo_refused` 
 | `seen_by_eye` | Seen by eye. A model looked at the photo. Nothing was measured. (Findings of `check_site_photo`.) |
 | `placed_from_photo_before` | Placed from the photo before this one. The sheet is in that photo, not in this one. (Only when a place is carried from an earlier photo.) |
 
-**What else the result holds.** `place.margin_m` is the margin this photo's own error model gives, in metres in the room, and `place.margin_on_sheet_mm` is the same on the printed sheet. It is not a measured accuracy. `compared` lists every comparison made. `records` holds the records of the unit the plate is the plate of, and `planned_here` what the records plan at the pad the aim point is on. `handoffs` is a list: each has `to` and `text` and a `proposal` for the buyer's system, with `approved: false` until a person approves it in the web app. Nothing is sent. `sources` are typed like every other tool's, and each has a `text`.
+**What else the result holds.** `place.reason_text` is the reason in words when the place cannot be stated, and `place.pads` names the pad or pads it concerns: one for the edge of a pad, two for between two pads, empty otherwise. `place.basis_text` is `null` when no sheet was found, because nothing was placed from a code. `place.margin_m` is the margin this photo's own error model gives, in metres in the room, and `place.margin_on_sheet_mm` is the same on the printed sheet. It is not a measured accuracy. `compared` lists every comparison made. `records` holds the records of the unit the plate is the plate of, and `planned_here` what the records plan at the pad the aim point is on. `handoffs` is a list: each has `to` and `text` and a `proposal` for the buyer's system, with `approved: false` until a person approves it in the web app. A pointer's `approved`, `dismissed` and `withdrawn` are `null` when the check it points at is no longer stored. Nothing is sent. `sources` are typed like every other tool's, and each has a `text`.
 
 The example is the output of the test harness: a photo of the sample table, a scripted model that reads the plate of CH-02 (`model` reads `scripted`), and the sample job's records. A chiller with the plate of CH-02 stands on pad P-1, which is planned for its twin CH-01. The two serials differ only in the last two characters.
 
@@ -1026,6 +1026,8 @@ Summary line: `Right model, planned elsewhere. You are at pad P-1, Level 3. CH-0
     "room": "Level 3 plant room",
     "sheet": "F3",
     "reason": null,
+    "reason_text": null,
+    "pads": [],
     "next_step": null,
     "margin_m": 0.36,
     "margin_on_sheet_mm": 7.2,
@@ -1045,6 +1047,7 @@ Summary line: `Right model, planned elsewhere. You are at pad P-1, Level 3. CH-0
       300
     ],
     "reason": null,
+    "reason_text": null,
     "hidden": null,
     "next_step": null,
     "basis": "text_matched_exactly",
@@ -1281,7 +1284,7 @@ Summary line: `2 checks. Check 67deb9917e2c48aa8837 of Shanti Residency · Block
 
 Returns the whole check:
 
-- `findings`: one per element in view. Each has the element, `status` (`as_designed`, `missing`, `shifted`, `different`, `cannot_judge`, `not_assessed`), `confidence` (`null`) and its band, `severity`, `why`, `reference`, what the second look said, the `basis` (always `seen_by_eye`: a model looked at the photo and nothing was measured), the model's `note`, the `handoff`, a person's `decision` if there is one, and two sources: the photo with the region to look at, and the element's drawing record.
+- `findings`: one per element in view. Each has the element, `status` (`as_designed`, `missing`, `shifted`, `different`, `cannot_judge`, `not_assessed`), `confidence` (`null`) and its band, `severity`, `why`, `reference`, what the second look said, the `basis` (`seen_by_eye`: a model looked at the photo and nothing was measured; `null` for a not-assessed finding, which no model looked at), the model's `note`, the `handoff`, a person's `decision` if there is one, and two sources: the photo with the region to look at, and the element's drawing record.
 - `counts`: findings, `as_designed`, `deviating`, `cannot_judge` and `not_assessed`; `need_a_person` (assessed elements that differ, cannot be judged, or passed at low confidence); `no_difference` (passes that are not at low confidence, so `need_a_person` + `not_assessed` + `no_difference` = findings); `handed_to_person` (kept from the first build: every finding with a handoff, the not assessed ones included); and `reviewed_by_person`.
 - `ledger`: the model, `mode` (`live` when a model answered, `standin` when no model was connected: such a check holds no findings), model calls, tokens in and out, the estimated cost in US dollars and rupees, and the seconds it took.
 - `repairs`: every change the server made to the model's answer.
@@ -1398,7 +1401,7 @@ Returns where the site stands against the drawings:
 
 - `counts`: elements on the drawings, covered by a check, `matching` (standing answers that are a pass: no difference was seen, which is not a sign-off), `need_a_person`, `not_assessed`, `no_difference`, deviating, unjudged, dismissed by a person, and not checked at all.
 - `checks`: how many checks, when, and `without_a_model`: checks made with no AI model connected. They hold no findings and judge nothing.
-- `safety` and `deviations`: the open items, most severe first, each with its photo, its drawing record and its handoff. An uncast slab bay is a fall hazard and a structural deviation, so it is in both lists; `counts.deviating` counts it once.
+- `safety` and `deviations`: the open items, most severe first, each with its photo, its drawing record and its handoff. An uncast slab bay is a fall hazard: it is listed under `safety` only.
 - `unjudged`: elements a check covered but no model could judge.
 - `unreviewed`: open flags and unjudged elements that no person has decided on.
 - `handoff`: what a person has to do before anyone acts on this.
@@ -1516,7 +1519,7 @@ Summary line: `Shanti Residency · Block A: 2 checks covered 5 of 141 elements o
     ]
   },
   "confidence": null,
-  "confidence_basis": "The lowest confidence among the 4 elements a model judged. Each item carries its own.",
+  "confidence_basis": "No confidence number is given. Each item carries a confidence band.",
   "handoff": {
     "reason": "2 open deviations and 1 unjudged element. A photo check cannot measure, and a flag is a prompt to look, not a finding of fact.",
     "ask": "Have the site engineer confirm each open item on site today. High-severity items go to the structural engineer or the safety officer before work continues there."
@@ -1647,7 +1650,7 @@ Summary line: `nothing_to_report: No difference was seen on this element, so the
 | `tz_offset_minutes` | Optional, as in `site_status`. |
 | `language` | Optional, `en` by default. |
 
-Returns a draft report: a headline, then safety, deviations, progress and actions. The numbers in `facts` are counted by code. A model may reword the lines, but a draft that lists fewer hazards than the code counted is thrown away and the server's own wording is used. A day with no checks returns a report that says so, and costs nothing against the cap.
+Returns a draft report: a headline, then safety, deviations, progress and actions. The numbers in `facts` are counted by code. An uncast slab bay is a fall hazard: it is listed under `safety` only. `facts` also carries `need_a_person`, `not_assessed` and `no_difference`, with the same meaning as the counts of `get_check`. `matched` counts passes and low-confidence passes together. The result gives no confidence number: `confidence` is `null`, and each item carries a confidence band. A model may reword the lines, but a draft that lists fewer hazards than the code counted is thrown away and the server's own wording is used. A day with no checks returns a report that says so, and costs nothing against the cap.
 
 In this example the scripted model's draft cannot be used, so the server's own wording stands and `written_by` is `template`.
 
@@ -1682,10 +1685,13 @@ Summary line: `Draft daily report for Shanti Residency · Block A, 2026-12-09, n
     "unsure": 1,
     "flagged": 2,
     "safety": 1,
-    "deviations": 1
+    "deviations": 1,
+    "need_a_person": 3,
+    "not_assessed": 0,
+    "no_difference": 2
   },
   "confidence": null,
-  "confidence_basis": "The lowest confidence among the 2 flags the report lists.",
+  "confidence_basis": "No confidence number is given. Each item carries a confidence band.",
   "handoff": {
     "reason": "A draft written from photo checks. A photo cannot measure, and flags stay open until someone confirms them on site.",
     "ask": "Have the site engineer read it, confirm the open items on site, and sign it before it goes out."
@@ -1721,6 +1727,8 @@ Summary line: `Draft daily report for Shanti Residency · Block A, 2026-12-09, n
 
 ## Limits of this interface
 
+- `POST /mcp` takes a body of up to 24 MB. A larger one is answered with status 413 and a JSON-RPC error.
+- `GET /api/health` carries `commit`, the commit the running build was made from, or `null` when none was given.
 - It reads, and it checks a photo or a nameplate. Recording or undoing a decision and saving an issue are done in the web app.
 - Pictures are named, hashed and located, but not sent. To see one, fetch `image` from the web server with the `x-session` header.
 - The stdio server and the web server can share one `DATA_DIR`. The daily cap is then counted in a file that both write, without a lock between the two processes, so under load it can be passed by a call or two.
