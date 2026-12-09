@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { Home } from '../Home';
-import { startActions } from './start';
+import { SAMPLE_JOB_LINKS, startActions } from './start';
 
 function render(lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(Home) }));
@@ -62,6 +62,31 @@ describe('the start page', () => {
     expect(markup).toContain('href="/checks"');
     expect(markup).toContain('href="/model/shanti-a"');
     expect(markup).toContain('href="/privacy"');
+  });
+});
+
+describe('the sample job', () => {
+  it('links the sheet, the planned units and the records', () => {
+    expect(SAMPLE_JOB_LINKS.map((l) => l.to)).toEqual(['/sheets/plant-sample', '/units/plant-sample/F3', '/records/plant-sample']);
+  });
+
+  it('the start page lists it as sample data, in both languages', () => {
+    const markup = render();
+    expect(markup).toContain('Plant building, sample job');
+    expect(markup).toContain('Sample data');
+    for (const [href, text] of [
+      ['/sheets/plant-sample', 'QR sheets'],
+      ['/units/plant-sample/F3', 'Planned units'],
+      ['/records/plant-sample', 'Records'],
+    ]) {
+      expect(markup).toMatch(new RegExp(`<a [^>]*href="${href}"[^>]*>${text}</a>`));
+    }
+    const hi = render('hi');
+    expect(hi).toContain('प्लांट बिल्डिंग, सैंपल जॉब');
+    expect(hi).toContain('सैंपल डेटा');
+    expect(hi).toContain('QR शीट');
+    expect(hi).toContain('प्लान की यूनिट');
+    expect(hi).toContain('रिकॉर्ड');
   });
 });
 

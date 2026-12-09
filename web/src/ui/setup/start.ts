@@ -1,4 +1,6 @@
 import { DEMO_PROJECT_ID } from '../../../../shared/demo';
+import { PLANT_PROJECT_ID } from '../../../../shared/place/sample';
+import { paths } from '../../lib/router';
 import type { OwnProject } from '../../lib/project';
 
 export type StartLink = 'drawing' | 'checks' | 'model' | 'settings';
@@ -19,3 +21,10 @@ export function startActions(mine: readonly OwnProject[]): StartActions {
   }
   return { main: { kind: 'continue', project: latest }, other: { kind: 'site' }, links: ['drawing', 'checks', 'model', 'settings'], modelProject: latest.id };
 }
+
+/** The sample plant building and the three pages that open from the start page. */
+export const SAMPLE_JOB_LINKS = [
+  { key: 'sheet', to: paths.sheets(PLANT_PROJECT_ID) },
+  { key: 'units', to: paths.units(PLANT_PROJECT_ID, 'F3') },
+  { key: 'records', to: paths.records(PLANT_PROJECT_ID) },
+] as const;

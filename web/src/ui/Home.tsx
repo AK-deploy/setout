@@ -8,7 +8,7 @@ import { useT } from '../lib/i18n';
 import { type OwnProject, getDemo, ownProjects } from '../lib/project';
 import { Link, paths } from '../lib/router';
 import { Button, CaptionBand, FootBand, Header, More, Notice, PhonePage, TextButton, WidePage, useFrame } from './kit';
-import { type StartActions, type StartLink, startActions } from './setup/start';
+import { SAMPLE_JOB_LINKS, type StartActions, type StartLink, startActions } from './setup/start';
 import './setup/shell.css';
 
 // Loaded only when the wide frame needs it, so the phone page and the first paint never wait for three.js.
@@ -60,6 +60,11 @@ export function StartBody(props: { actions: StartActions; mine: readonly OwnProj
     model: { to: paths.model(actions.modelProject), text: t('3D model', '3D मॉडल') },
     settings: { to: paths.settings, text: t('Settings', 'सेटिंग') },
   };
+  const SAMPLE_WORDS: Record<(typeof SAMPLE_JOB_LINKS)[number]['key'], string> = {
+    sheet: t('QR sheets', 'QR शीट'),
+    units: t('Planned units', 'प्लान की यूनिट'),
+    records: t('Records', 'रिकॉर्ड'),
+  };
   return (
     <>
       <h1 className="sh-job">{t('Check what is built against the drawing, on site.', 'जो बना है उसे ड्रॉइंग से मिलाएँ, साइट पर ही।')}</h1>
@@ -79,6 +84,15 @@ export function StartBody(props: { actions: StartActions; mine: readonly OwnProj
         {actions.links.map((link) => (
           <TextButton key={link} to={LINK_WORDS[link].to}>
             {LINK_WORDS[link].text}
+          </TextButton>
+        ))}
+      </p>
+      <p className="sh-links sh-sample">
+        <span>{t('Plant building, sample job', 'प्लांट बिल्डिंग, सैंपल जॉब')}</span>
+        <span>{w(WORDS.sample)}</span>
+        {SAMPLE_JOB_LINKS.map((link) => (
+          <TextButton key={link.key} to={link.to}>
+            {SAMPLE_WORDS[link.key]}
           </TextButton>
         ))}
       </p>
