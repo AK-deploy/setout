@@ -5,9 +5,9 @@
     "condition": {"tagState": "tagged", "tagPrefixes": ["keep-"]}
   },
   {
-    "name": "keep-last-five",
+    "name": "keep-last-twenty",
     "action": {"type": "Keep"},
-    "mostRecentVersions": {"keepCount": 5}
+    "mostRecentVersions": {"keepCount": 20}
   },
   {
     "name": "delete-after-two-weeks",
