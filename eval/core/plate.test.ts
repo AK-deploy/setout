@@ -31,9 +31,21 @@ describe('plate scoring', () => {
   });
 
   it('a household plate is right when nothing matched and what is shown is on the plate', () => {
-    const a: PlateAnswer = { plate: { status: 'read', model_text: 'A1234' } };
+    const a: PlateAnswer = { plate: { status: 'read', model_text: 'Model: A1234' } };
     expect(countPlate(household, a)).toBe('right');
-    expect(countPlate(household, { plate: { status: 'read', model_text: 'A1284' } })).toBe('wrong');
+    expect(countPlate(household, { plate: { status: 'read', model_text: 'Model: A1284' } })).toBe('wrong');
+  });
+
+  it('a plate is right only when every line shown is a whole line of the plate', () => {
+    const truth = { text: ['WC-350-A', 'K24-07729'], true_record: 'PO 1045 line 3, CH-02' };
+    const read = (model_text?: string, serial_text?: string) =>
+      answer({ plate: { status: 'read', model_text, serial_text } });
+    expect(countPlate(truth, read('WC-350-A', 'K24-07729'))).toBe('right');
+    expect(countPlate(truth, read('WC-350', 'K24'))).toBe('wrong');
+    expect(countPlate(truth, read('A'))).toBe('wrong');
+    expect(countPlate(truth, read())).toBe('wrong');
+    const none: PlateAnswer = { plate: { status: 'read' } };
+    expect(countPlate({ text: ['TX-630-D'], true_record: 'On no order' }, none)).toBe('wrong');
   });
 
   it('a household plate matched to an order line is wrong', () => {

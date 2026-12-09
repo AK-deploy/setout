@@ -59,6 +59,8 @@ export function countPlate(
   if (!a || !a.plate || a.plate.status === 'not_assessed') return 'no_answer';
   if (a.plate.status === 'cannot_read') return 'refused';
   if (matchedRecord(a) !== truth.true_record) return 'wrong';
-  const onPlate = shownCharacters(a).every((shown) => truth.text.some((line) => line.includes(shown)));
-  return onPlate ? 'right' : 'wrong';
+  const shown = shownCharacters(a);
+  if (shown.length === 0) return 'wrong';
+  // Right only when every string shown is a whole line of the plate: a part of a line is not a read.
+  return shown.every((s) => truth.text.includes(s)) ? 'right' : 'wrong';
 }
