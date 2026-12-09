@@ -9,6 +9,7 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('../dist/web', import.meta.url)),
     emptyOutDir: true,
     sourcemap: true,
+    assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
   },
   server: {
