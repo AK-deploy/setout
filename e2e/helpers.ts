@@ -57,6 +57,14 @@ export async function chooseLang(page: Page, lang: Lang): Promise<void> {
   );
 }
 
+/**
+ * A project's name as a screen writes it. The record keeps "Shanti Residency · Block A"; no screen joins two facts with a middle
+ * dot (the brief's rule), so the product's `plain()` writes a space in its place, and so does this.
+ */
+export function shownName(name: string): string {
+  return name.replace(/\s*·\s*/g, ' ');
+}
+
 /** Switches the language with the two links of the header, and waits for the page to follow. */
 export async function switchLang(page: Page, to: Lang): Promise<void> {
   await page.locator(to === 'hi' ? SEL.langHi : SEL.langEn).first().click();

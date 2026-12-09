@@ -12,7 +12,7 @@ import type { CheckRun } from '../shared/api';
 import { DEMO, FIXTURE_MODEL } from './env';
 import { HARD, HARD_REVIEW } from './fixtures/hard';
 import { ALL_PASS, MEASURED, REVIEW_ORDER } from './fixtures/measured';
-import { act, chooseLang, expectShell, foot, openCheck, type Lang } from './helpers';
+import { act, chooseLang, expectShell, foot, openCheck, shownName, type Lang } from './helpers';
 import { S, W } from './pins/result';
 import { numberOf, seedPhotoCheck, tally, type AnswerSet } from './seed';
 import { SEL } from './selectors';
@@ -93,7 +93,7 @@ test.describe('an uploaded photograph: the count, the picture with rings, the li
       const order = REVIEW_ORDER.map((id) => numberOf(run, id));
 
       // the header: the project with no middle dot, and the sheet
-      await expect(page.locator(SEL.projectLink)).toHaveText(run.projectName);
+      await expect(page.locator(SEL.projectLink)).toHaveText(shownName(run.projectName));
       await expect(page.locator(SEL.place)).toHaveText(`P1 ${said(W.whereP1, lang)}`);
       await expect(page.locator(SEL.header)).not.toContainText('·');
 

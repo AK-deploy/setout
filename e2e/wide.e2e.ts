@@ -13,7 +13,7 @@ import type { CheckRun } from '../shared/api';
 import type { FindingStatus } from '../shared/findings';
 import { FIXTURE_MODEL } from './env';
 import { MEASURED, PLANTED, REVIEW_ORDER } from './fixtures/measured';
-import { act, CHECK_URL, chooseLang, expectShell, foot, openCheck, runSiteCheck, useSession, type Lang } from './helpers';
+import { act, CHECK_URL, chooseLang, expectShell, foot, openCheck, runSiteCheck, shownName, useSession, type Lang } from './helpers';
 import { S, W } from './pins/wide';
 import { answerNextCheck, numberOf, seedPhotoCheck, storedRun, tally } from './seed';
 import { SEL } from './selectors';
@@ -133,7 +133,7 @@ for (const lang of LANGS) {
 
     // the left pane: the header with the sheet, the picture with its rings and plates, the limits, no scale bar, and the model line
     const left = page.locator(SEL.widePic);
-    await expect(left.locator(SEL.projectLink)).toHaveText(run.projectName);
+    await expect(left.locator(SEL.projectLink)).toHaveText(shownName(run.projectName));
     await expect(left.locator(SEL.place)).toHaveText(`P1 ${said(W.whereP1, lang)}`);
     await expect(left.locator(SEL.header)).not.toContainText('·');
     const rings = (await ringsOf(page)).map((r) => r.n);

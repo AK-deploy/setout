@@ -15,7 +15,7 @@ import type { Finding } from '../shared/findings';
 import { FIXTURE_MODEL } from './env';
 import { HARD, HARD_REVIEW } from './fixtures/hard';
 import { MEASURED, REVIEW_ORDER } from './fixtures/measured';
-import { act, chooseLang, expectFootOrder, expectShell, foot, openCheck, type Lang } from './helpers';
+import { act, chooseLang, expectFootOrder, expectShell, foot, openCheck, shownName, type Lang } from './helpers';
 import { S, W } from './pins/finding';
 import { underFoot } from './probes';
 import { numberOf, seedPhotoCheck, storedRun, tally, type AnswerSet } from './seed';
@@ -116,6 +116,12 @@ async function expectPair(page: Page, { run, f }: Open, lang: Lang, what: string
   expect(run.marks.some((m) => m.n === f.n), 'the finding has a mark to ring').toBe(true);
 }
 
+/**
+ * A grid reference as a heading writes it. The project gives a bay as "B1-C1"; the product joins the two with a non-breaking
+ * hyphen (U+2011, `elementName` in shared/words.ts) so that a bay reference never breaks across two lines. A single reference ("B3") is unchanged.
+ */
+const shownGrid = (grid: string): string => grid.replace(/([A-Z]\d)-([A-Z]\d)/g, '$1\u2011$2');
+
 /** The number is nowhere on the page: not as the stored figure and not rounded to two places. */
 async function noConfidenceNumber(page: Page, f: Finding): Promise<void> {
   for (const shown of new Set([String(f.confidence), f.confidence.toFixed(2)])) {
@@ -126,7 +132,8 @@ async function noConfidenceNumber(page: Page, f: Finding): Promise<void> {
 /** The page's header is the one row with the sheet, and it carries no project name. */
 async function expectHeaderRow(page: Page, run: CheckRun): Promise<void> {
   await expect(page.locator(SEL.headerRow)).toHaveCount(1);
-  await expect(page.locator(SEL.headerRow)).not.toContainText(run.projectName);
+  // the name as a screen would write it (no middle dot); the stored name, with its dot, could never be on a screen
+  await expect(page.locator(SEL.headerRow)).not.toContainText(shownName(run.projectName));
   await expect(page.locator(SEL.headerRow)).not.toContainText('·');
 }
 
@@ -294,7 +301,7 @@ test.describe('"Cannot judge" says so and asks for a closer look', () => {
       // the top block: the dashed plate, "Cannot judge", the low band, and the second look that settled nothing
       const top = page.locator(SEL.findingTop);
       await expect(top).toHaveAttribute('data-outcome', 'cannot_judge');
-      await expect(top.locator(S.name)).toContainText(grid);
+      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
       if (lang === 'en') await expect(top.locator(S.name)).toHaveText(f.label.split(' · ')[0]!);
       await expect(top.locator(SEL.plateCannot), 'the plate is the dashed one').toHaveCount(1);
       await expect(top.locator(SEL.plateCannot)).toHaveText(String(f.n));
@@ -349,7 +356,7 @@ test.describe('a pass opened never says position was looked at', () => {
       // the top block names the element and holds no outcome of its own; the outcome and what it means stand under it
       const top = page.locator(SEL.findingTop);
       await expect(top).toHaveAttribute('data-outcome', 'as_designed');
-      await expect(top.locator(S.name)).toContainText(grid);
+      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
       await expect(top.locator(S.outcome)).toHaveCount(0);
       await expect(top.locator(S.conf), 'a pass shows no confidence line').toHaveCount(0);
       await expect(page.locator(S.outcome)).toHaveCount(1);
@@ -395,7 +402,7 @@ test.describe('"Not assessed" has its reason and no confidence', () => {
 
       const top = page.locator(SEL.findingTop);
       await expect(top).toHaveAttribute('data-outcome', 'not_assessed');
-      await expect(top.locator(S.name)).toContainText(grid);
+      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
       await expect(top.locator(S.outcome)).toHaveText(said(OUTCOME.not_assessed, lang));
       await expect(top.locator(SEL.plateCannot)).toHaveCount(0);
 
@@ -447,7 +454,7 @@ test.describe('a low-confidence pass is in the list of those that need a person'
       // it opens as a pass, with the reason it was handed to a person, and no confidence figure
       const top = page.locator(SEL.findingTop);
       await expect(top).toHaveAttribute('data-outcome', 'as_designed');
-      await expect(top.locator(S.name)).toContainText(grid);
+      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
       await expect(page.locator(S.outcome)).toHaveText(said(OUTCOME.as_designed, lang));
       await expect(page.locator(S.passLine)).toHaveText(`${said(W.passSeen, lang)} ${said(W.passOutline, lang, { cm: outlineCm(run) })}`);
       await expect(page.locator(S.reasonLine)).toHaveText(said(W.reasonPassLow, lang));
