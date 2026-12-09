@@ -1,14 +1,26 @@
 name: Deploy
 
-# Every push to main that changes what runs is deployed to Cloud Run by infra/deploy.sh:
-# build the pushed commit, start it with no traffic, test it, move traffic only if that
-# passes, then test the live address. A failed test leaves traffic where it was, and the
-# run's summary says how to go back.
+# Every push to main that changes what runs is tested and then deployed to Cloud Run by
+# infra/deploy.sh: build the pushed commit on this runner, start it with no traffic, test it
+# there (reads and one write), move traffic only if that passes, then test the live address.
+# A candidate that fails its test never gets traffic. If the live address fails its test after
+# traffic moved, traffic goes back to the revision before. The run's summary says which
+# happened. The deploy job does not start unless the type check and the unit tests pass; the
+# browser tests (ci.yml) do not gate a deploy yet.
 #
 # Sign-in is keyless. GitHub's identity token for this workflow on main is exchanged for an
-# account that may build and deploy this one service (infra/github-setup.sh sets that up once
-# and stores the names below as repository variables). A fork has no variables, so the job
-# does nothing there.
+# account that may push images to one store and deploy this one service (infra/github-setup.sh
+# sets that up once and stores the names below as repository variables). Only the deploy job
+# may ask for that token; the test job, which installs packages, may not. A fork has no
+# variables, so the jobs do nothing there.
+#
+# The model is chosen by two repository variables, MODEL_PROVIDER and MODEL_SPEND_CAP_USD, and
+# nowhere else. The other variables below are optional: one that is not set leaves the
+# server's own default.
+#
+# Every action is pinned to a commit, with its tag beside it. To move one, look up the commit
+# its tag names (git ls-remote https://github.com/<owner>/<name> refs/tags/<tag>) and read what
+# changed first.
 on:
   push:
     branches: [main]
@@ -37,31 +49,65 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
+  test:
+    if: vars.GCP_PROJECT != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   deploy:
+    needs: test
     if: vars.GCP_PROJECT != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT }}
       REGION: ${{ vars.GCP_REGION }}
       MODEL_PROVIDER: ${{ vars.MODEL_PROVIDER }}
       MODEL_SPEND_CAP_USD: ${{ vars.MODEL_SPEND_CAP_USD }}
+      # Optional settings of the server, each a repository variable of the same name.
+      ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+      ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
+      GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
+      GEMINI_THINKING: ${{ vars.GEMINI_THINKING }}
+      RETENTION_DAYS: ${{ vars.RETENTION_DAYS }}
+      CHECKS_PER_IP_PER_HOUR: ${{ vars.CHECKS_PER_IP_PER_HOUR }}
+      CHECKS_PER_DAY: ${{ vars.CHECKS_PER_DAY }}
+      TEXT_PER_DAY: ${{ vars.TEXT_PER_DAY }}
+      STORED_PER_DAY: ${{ vars.STORED_PER_DAY }}
       DEPLOY_CI: "true"
     steps:
       # Into src/, so the sign-in file the next step writes stays outside the checkout and
-      # the working tree stays clean.
-      - uses: actions/checkout@v4
+      # the working tree stays clean. The whole history, so the script can tell whether the
+      # commit that serves now is an ancestor of this one. No token is left in the checkout.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: src
-      - uses: google-github-actions/auth@v2
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           project_id: ${{ vars.GCP_PROJECT }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+        with:
+          version: 591.0.0
       - name: Build, test the candidate, move traffic, test the live address
         working-directory: src
         run: ./infra/deploy.sh
