@@ -9,6 +9,10 @@
  *    issue page (REVISION-1, F4);
  *  - a second look that settled nothing ('unsure') says the not-settled sentence under the confidence line, in English in both
  *    languages, because no Hindi for it has been approved;
+ *  - a decision (BT-10): the decided line is "Confirmed {time}" ("पुष्टि हुई, {time}"), a dismissal "False alarm, off the day report" with
+ *    its clock beside it, and Undo is a text button inside the line; after a decision the foot band holds "Next: {n}" and "Draft the
+ *    issue" (after a confirmation) or "Next: {n}" alone (after a dismissal), with no line under them; a decision the server refuses
+ *    is a notice with role alert under the finding ("The decision could not be saved." and the server's message), the buttons stay;
  *  - the pass is "Seen built" (the repaired build), with the sentence of what was not checked and the outline sentence.
  */
 import type { Pin } from '../words';
@@ -66,6 +70,14 @@ export const W = {
   sourcesAndRecord: { en: 'Sources and record', hi: 'स्रोत और रिकॉर्ड', in: 'web/src/ui/result/text.ts' },
   checkAgainFromHere: { en: 'Check again from here', hi: 'यहाँ से फिर जाँचें', in: 'web/src/ui/result/text.ts' },
   confirmOnSite: { en: 'Confirm on site', hi: 'साइट पर पुष्टि करें', in: 'web/src/ui/result/text.ts' },
+
+  // deciding (web/src/ui/result/text.ts: decidedWords, nextWords, draftTheIssue, decisionNotSaved)
+  // A confirmation says when: the machine's clock, "3:42 pm", in Latin digits in both languages. The Hindi puts a comma, not "पर", after the words.
+  confirmedAt: { en: 'Confirmed {time}', hi: 'पुष्टि हुई, {time}', in: 'web/src/ui/result/text.ts' },
+  falseAlarmDecided: { en: 'False alarm, off the day report', hi: 'ग़लत चेतावनी, रिपोर्ट से बाहर', in: 'web/src/ui/result/text.ts' },
+  next: { en: 'Next: {n}', hi: 'अगला: {n}', in: 'web/src/ui/result/text.ts' },
+  draftIssue: { en: 'Draft the issue', hi: 'इश्यू ड्राफ़्ट करें', in: 'web/src/ui/result/text.ts' },
+  notSaved: { en: 'The decision could not be saved.', hi: 'निर्णय सहेजा नहीं जा सका।', in: 'web/src/ui/result/text.ts' },
 } as const satisfies Record<string, Pin>;
 
 export const S = {
@@ -101,6 +113,10 @@ export const S = {
   sourcesSummary: 'details.more > summary',
   sourcesTerm: 'details.more dt',
   sourcesDesc: 'details.more dd',
+
+  /** The decided line: its words (a dismissal's clock stands beside them in `.q`). */
+  decidedText: '.f-decided[data-decided] > span',
+  decidedClock: '.f-decided[data-decided] .q',
 
   /** The small line inside a button of the foot band ("off the day report"). */
   buttonSub: 'small',
