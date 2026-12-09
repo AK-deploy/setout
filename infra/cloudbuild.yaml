@@ -1,0 +1,11 @@
+# Builds the image from the Dockerfile and pushes it to Artifact Registry.
+# infra/deploy.sh passes the image name and the account the build runs as.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_IMAGE}", .]
+images: ["${_IMAGE}"]
+substitutions:
+  _IMAGE: ""
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

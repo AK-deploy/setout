@@ -1,0 +1,17 @@
+# Cloud Build gets only what the Dockerfile copies. A leading slash means the top folder only.
+/.git
+/.github
+/.gitignore
+/.env
+/.env.*
+/node_modules
+/dist
+/data
+/deck
+/docs
+/e2e
+/infra
+/scripts
+/playwright.config.ts
+/README.md
+*.log

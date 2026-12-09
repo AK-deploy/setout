@@ -1,0 +1,17 @@
+[
+  {
+    "name": "keep-named",
+    "action": {"type": "Keep"},
+    "condition": {"tagState": "tagged", "tagPrefixes": ["keep-"]}
+  },
+  {
+    "name": "keep-last-five",
+    "action": {"type": "Keep"},
+    "mostRecentVersions": {"keepCount": 5}
+  },
+  {
+    "name": "delete-after-two-weeks",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "any", "olderThan": "14d"}
+  }
+]
