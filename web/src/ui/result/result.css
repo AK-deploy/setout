@@ -50,3 +50,6 @@
 .rg-act { padding-top: 14px; padding-bottom: 16px; }
 .rg-note { padding-top: 6px; line-height: 1.4; }
 .rg-main { padding-bottom: 12px; }
+
+/* the page and its printed record side by side: on a screen the wrapper adds no box, so the page lays out as it did; the print rules are setup's (print.css) */
+@media screen { .rg-screen { display: contents; } }

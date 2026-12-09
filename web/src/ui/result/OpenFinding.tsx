@@ -7,6 +7,7 @@ import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { EvidencePicture, KeyPlan, planGrid, planMarkOf, scaleOfRun, viewpointOfRun } from '../draw';
 import { Button, Notice, Plate, SaidByModel, SaidByTable, TextButton } from '../kit';
+import { SentLines, sentRecord } from '../sending';
 import { SEVERITY_SENTENCE, secondLookWords, useConfidenceText, useStatusText } from '../status-words';
 import { footPlan, type Act } from './decide';
 import { clock } from './format';
@@ -122,6 +123,9 @@ export function OpenFinding(props: {
     </p>
   ) : null;
 
+  // What this browser knows about the message of this finding, under its decision line.
+  const sent = sentRecord(run.id, f.n) ? <SentLines key={f.n} run={run} n={f.n} /> : null;
+
   const failed =
     failure instanceof ApiFailure ? (
       <Notice alert>
@@ -198,9 +202,10 @@ export function OpenFinding(props: {
         ) : null}
       </section>
 
-      {decided || failed || plan.ask || main || other || after ? (
+      {decided || sent || failed || plan.ask || main || other || after ? (
         <div className="wx-act">
           {decided}
+          {sent}
           {failed}
           {plan.ask ? <p className="wx-ask">{w(WORDS[plan.ask])}</p> : null}
           {main || other ? (

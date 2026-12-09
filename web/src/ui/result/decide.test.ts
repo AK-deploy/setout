@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Decision, Finding, FindingStatus } from '../../../../shared/findings';
 import { footPlan } from './decide';
-import { resultOf } from './model';
+import { paths } from '../../lib/router';
+import { sendingLinks } from '../sending';
+import { issuePath, reportPath, resultOf } from './model';
 
 function finding(n: number, status: FindingStatus, over: Partial<Finding> = {}): Finding {
   const deviation = status === 'missing' || status === 'shifted' || status === 'different';
@@ -106,5 +108,12 @@ describe('the rest', () => {
     expect(p.main).toEqual({ kind: 'again' });
     expect(p.other).toBeUndefined();
     expect(p.after).toEqual([]);
+  });
+});
+
+describe('the addresses result builds are the ones sending reads', () => {
+  it('the issue and the day report', () => {
+    expect(issuePath(paths.check('k3f9a2c7'), 19)).toBe(sendingLinks.issue('k3f9a2c7', 19));
+    expect(reportPath('shanti-a')).toBe(sendingLinks.report('shanti-a'));
   });
 });

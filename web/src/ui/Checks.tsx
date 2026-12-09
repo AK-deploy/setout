@@ -3,14 +3,22 @@ import type { CheckRun } from '../../../shared/api';
 import { WORDS } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { paths } from '../lib/router';
+import { paths, useQuery } from '../lib/router';
 import { Button, FailureState, LoadingState, StateMessage, StatePage, useFrame } from './kit';
+import { ReportPage, reportAsked } from './sending';
 import { CheckResult, ChecksPhone, ChecksWide, allChecks, justMade, onlyThisBrowser } from './result';
+
+/** The project's name from the list of checks, once the list is loaded; nothing before. */
+function nameOf(runs: readonly CheckRun[] | undefined, projectId: string): { projectName?: string } {
+  const name = runs?.find((r) => r.projectId === projectId)?.projectName;
+  return name === undefined ? {} : { projectName: name };
+}
 
 /** The checks made in this browser: the list, or the kit's state for none, loading and failure. */
 export function Checks() {
   const { w } = useT();
   const frame = useFrame();
+  const q = useQuery();
   const [runs, setRuns] = useState<CheckRun[]>();
   const [failure, setFailure] = useState<unknown>();
   const [turn, setTurn] = useState(0);
@@ -26,6 +34,12 @@ export function Checks() {
       alive = false;
     };
   }, [turn]);
+
+  // The day report is a state of this route: it asks the server for its own data and needs only the project's name from the list.
+  const r = reportAsked(q);
+  if (r !== undefined) {
+    return <ReportPage projectId={r.projectId} {...(r.day ? { day: r.day } : {})} {...nameOf(runs, r.projectId)} />;
+  }
 
   if (failure !== undefined) {
     return (
@@ -56,7 +70,7 @@ export function Checks() {
       </StatePage>
     );
   }
-  return frame === 'wide' ? <ChecksWide runs={runs} /> : <ChecksPhone runs={runs} />;
+  return frame === 'wide' ? <ChecksWide runs={runs} reportReady /> : <ChecksPhone runs={runs} reportReady />;
 }
 
 /**

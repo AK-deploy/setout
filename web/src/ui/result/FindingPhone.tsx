@@ -6,6 +6,7 @@ import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { Button, FootBand, Header, Notice, PhonePage, TextButton } from '../kit';
+import { SentLines, sentRecord } from '../sending';
 import { useStatusText } from '../status-words';
 import { footPlan, type Act } from './decide';
 import { FindingBody } from './FindingBody';
@@ -102,6 +103,13 @@ export function FindingPhone(props: {
     </p>
   ) : null;
 
+  // What this browser knows about the message of this finding, under its decision line.
+  const sent = sentRecord(run.id, f.n) ? (
+    <div className="gut">
+      <SentLines key={f.n} run={run} n={f.n} />
+    </div>
+  ) : null;
+
   const failed =
     failure instanceof ApiFailure ? (
       <Notice alert className="gut">
@@ -129,6 +137,7 @@ export function FindingPhone(props: {
     >
       <FindingBody run={run} finding={f} view={view} base={base} {...(project ? { project } : {})}>
         {decided}
+        {sent}
         {failed}
       </FindingBody>
       {notice}
