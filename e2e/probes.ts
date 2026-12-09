@@ -274,8 +274,15 @@ export function smallTargets(page: Page): Promise<string[]> {
 }
 
 /**
- * Hindi text whose line height is too tight. Running text (an element with class `run`) needs 1.6 or more, the answer line
- * (`h1.answer`) and an outcome line (`.outcome`) 1.4 or more, and no Devanagari text at all may have less than 1.3.
+ * Hindi text whose line height is too tight. The floors are the ones the design states, not more:
+ *  - running text (an element with class `run`): 1.6 (FINAL-DIRECTION section 3, "1.6 running Hindi");
+ *  - the answer line (`h1.answer`) and an outcome line (`.outcome`) on a phone: 1.3, the reference sheet's own figure
+ *    (`:lang(hi) .answer, :lang(hi) .outcome { line-height: 1.3; }`);
+ *  - any other Devanagari text, on a phone and inside the wide frame: 1.2, the tightest line the design states
+ *    (FINAL-DIRECTION, "1.2 headings"; the reference notes say the row lines are 1.2 to 1.3 so that two whole rows stand
+ *    above the foot band, REVISION-1 R4). No screen may draw Hindi tighter than that, and the wide frame is no exception.
+ * This probe first asked for 1.4 on the answer and 1.3 on everything else, from the token table of docs/DESIGN.md; the design
+ * overrules that table and never promised those figures.
  */
 export function tightHindi(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -295,7 +302,7 @@ export function tightHindi(page: Page): Promise<string[]> {
       if (Number.isNaN(lh)) continue;
       // The class says what the text is: the nearest of these around the text decides the floor.
       const holder = el.closest('.run, h1.answer, .outcome');
-      const need = holder?.matches('.run') ? 1.6 : holder ? 1.4 : 1.3;
+      const need = holder?.matches('.run') ? 1.6 : holder && !el.closest('.wide') ? 1.3 : 1.2;
       if (lh / fs < need - 0.005) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} line-height ${(lh / fs).toFixed(2)} under ${need} "${text.slice(0, 24)}"`);
     }
     return out;
@@ -305,6 +312,9 @@ export function tightHindi(page: Page): Promise<string[]> {
 /**
  * The landmarks and names of the page, one line per problem: exactly one `main` with id `main`, exactly one `h1`, every `nav`
  * named, at most one foot band, every `img` with an `alt` (empty is a decision, absent is not), every `svg[role="img"]` labelled.
+ * Only an `h1` that is rendered is counted. A page of one check keeps a second copy of itself for the printer (`.pr-print`,
+ * `display: none` on the screen), and its `h1` is not in the accessibility tree: a screen reader meets one heading, and so does
+ * the count. A heading clipped to a pixel for a screen reader is rendered, and is counted.
  */
 export function landmarks(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -312,7 +322,7 @@ export function landmarks(page: Page): Promise<string[]> {
     const mains = document.querySelectorAll('main');
     if (mains.length !== 1) out.push(`${mains.length} main landmarks, expected 1`);
     else if (mains[0]!.id !== 'main') out.push(`the main landmark has id "${mains[0]!.id}", expected "main"`);
-    const h1 = document.querySelectorAll('h1').length;
+    const h1 = Array.from(document.querySelectorAll('h1')).filter((h) => h.checkVisibility({ checkVisibilityCSS: true })).length;
     if (h1 !== 1) out.push(`${h1} h1 headings, expected 1`);
     const named = (el: Element): boolean => {
       if ((el.getAttribute('aria-label') ?? '').trim()) return true;
@@ -340,6 +350,9 @@ export function landmarks(page: Page): Promise<string[]> {
  * a picture or a control, inside the screen, whose box meets the band's. Then the band's height must be what `--foot-h` on `html`
  * says, to the pixel, because the page's bottom padding and its scroll padding are made from it. A page with no band must not
  * have `--foot-h` set.
+ * A box is measured by the part of it a person can see: what an ancestor that clips cuts off is not on the screen. An evidence
+ * picture is the whole photograph placed inside a 150 px cell with `overflow: hidden`; the part of it the cell hides is not
+ * under the band (settled point 2 is about what is seen).
  */
 export function underFoot(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
@@ -370,11 +383,22 @@ export function underFoot(page: Page): Promise<string[]> {
       if (s.display === 'none' || s.visibility === 'hidden' || s.position === 'fixed' || s.position === 'sticky') continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      // Only the part that is inside the screen can be under the band.
-      const top = Math.max(r.top, 0);
-      const bottom = Math.min(r.bottom, vh);
-      if (bottom <= top) continue;
-      const w = Math.min(r.right, b.right) - Math.max(r.left, b.left);
+      // Only the part that is inside the screen, and inside every ancestor that clips, can be under the band.
+      let top = Math.max(r.top, 0);
+      let bottom = Math.min(r.bottom, vh);
+      let left = r.left;
+      let right = r.right;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const as = getComputedStyle(a);
+        if (as.overflowX === 'visible' && as.overflowY === 'visible') continue;
+        const ar = a.getBoundingClientRect();
+        top = Math.max(top, ar.top);
+        bottom = Math.min(bottom, ar.bottom);
+        left = Math.max(left, ar.left);
+        right = Math.min(right, ar.right);
+      }
+      if (bottom <= top || right <= left) continue;
+      const w = Math.min(right, b.right) - Math.max(left, b.left);
       const h = Math.min(bottom, b.bottom) - Math.max(top, b.top);
       if (w > 1 && h > 1) out.push(`${el.tagName.toLowerCase()}.${String(el.getAttribute('class') ?? '').split(' ')[0]} "${(el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 24)}" is under the foot band by ${Math.round(h)}px`);
     }
