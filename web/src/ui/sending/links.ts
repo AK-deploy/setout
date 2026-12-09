@@ -1,4 +1,5 @@
 import { MAX_MARKS } from '../../../../shared/api';
+import { isRealDay } from '../../../../shared/day';
 import { paths, withQuery } from '../../lib/router';
 
 /** The addresses of the issue, the sent state and the day report. They are states of the two check routes, read with useQuery() by the screen that owns the route. */
@@ -23,10 +24,10 @@ export function checkSending(query: URLSearchParams): CheckSending | undefined {
   return undefined;
 }
 
-/** The day report the address asks for, or undefined. The day is passed on only when it has the form YYYY-MM-DD. */
+/** The day report the address asks for, or undefined. The day is passed on only when it is a real calendar day; otherwise the page uses today. */
 export function reportAsked(query: URLSearchParams): { projectId: string; day?: string } | undefined {
   const projectId = query.get('report');
   if (projectId === null || !/^[A-Za-z0-9_-]{1,64}$/.test(projectId)) return undefined;
   const day = query.get('day');
-  return day !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { projectId, day } : { projectId };
+  return day !== null && isRealDay(day) ? { projectId, day } : { projectId };
 }

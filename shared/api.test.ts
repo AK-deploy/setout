@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CheckMetaSchema, MarkSchema, ProjectCreateSchema, RunViewSchema } from './api.js';
+import { CheckMetaSchema, MarkSchema, ProjectCreateSchema, ReportRequestSchema, RunViewSchema } from './api.js';
 import { DEMO_SPEC } from './demo.js';
 
 const mark = {
@@ -95,5 +95,16 @@ describe('ProjectCreateSchema equipment and floor sheets', () => {
     const many = (n: number) => Array.from({ length: n }, () => sheet);
     expect(ProjectCreateSchema.safeParse({ ...body, floorSheets: many(9) }).success).toBe(false);
     expect(ProjectCreateSchema.safeParse({ ...body, floorSheets: many(8) }).success).toBe(true);
+  });
+});
+
+describe('ReportRequestSchema day', () => {
+  const request = { projectId: 'shanti-a', language: 'en', tzOffsetMinutes: -330 };
+  it('refuses a day that is not a calendar day', () => {
+    expect(ReportRequestSchema.safeParse({ ...request, day: '2026-13-45' }).success).toBe(false);
+    expect(ReportRequestSchema.safeParse({ ...request, day: '2026-02-31' }).success).toBe(false);
+  });
+  it('accepts a real day', () => {
+    expect(ReportRequestSchema.safeParse({ ...request, day: '2026-12-09' }).success).toBe(true);
   });
 });

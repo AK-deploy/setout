@@ -5,6 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { AnchorError } from '../../shared/anchors.js';
 import { ProjectCreateSchema } from '../../shared/api.js';
 import { DEMO_SPEC } from '../../shared/demo.js';
+import { isRealDay } from '../../shared/day.js';
 import { SCAFFOLD_FACES, SpecError } from '../../shared/frame.js';
 import { FIELD_LABEL, type FieldKey } from '../../shared/reading.js';
 import { type BuyerRecords, validateRecords } from '../../shared/records.js';
@@ -79,7 +80,6 @@ export class ToolError extends Error {
 }
 
 /** The same pattern the HTTP API holds a session id to (`SESSION` in `server/app.ts`). */
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const GRID = /^[A-Z]{1,2}\d{1,2}(-[A-Z]{1,2}\d{1,2})?$/;
 
 /** The name each form field of the drawing reader has as a create_project argument. */
@@ -241,9 +241,8 @@ export function registerTools(server: McpServer, deps: McpDeps): void {
   const localDay = (iso: string, tzOffsetMinutes: number) => new Date(Date.parse(iso) - tzOffsetMinutes * 60000).toISOString().slice(0, 10);
 
   const dayOf = (day: string): string => {
-    const time = DAY.test(day) ? Date.parse(`${day}T00:00:00Z`) : Number.NaN;
-    // The round trip refuses a day the calendar does not have, such as 31 February.
-    if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== day) throw new ToolError('bad_request', 'day must be a calendar day written YYYY-MM-DD.');
+    // The calendar test refuses a day the calendar does not have, such as 31 February.
+    if (!isRealDay(day)) throw new ToolError('bad_request', 'day must be a calendar day written YYYY-MM-DD.');
     return day;
   };
 

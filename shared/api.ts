@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ELEMENT_KINDS } from './types.js';
 import { LANGUAGE_CODES } from './languages.js';
+import { isRealDay } from './day.js';
 import { EquipmentSchema, FloorSheetPlacementSchema } from './equipment.js';
 import type { Finding } from './findings.js';
 
@@ -175,7 +176,7 @@ export const ReportRequestSchema = z.object({
   projectId: z.string().min(1).max(64),
   language: z.enum(LANGUAGE_CODES).default('en'),
   /** Local calendar day, `YYYY-MM-DD`, and the browser's offset from UTC in minutes. */
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, 'The day is not a calendar day.'),
   tzOffsetMinutes: z.number().int().min(-840).max(840).default(-330),
   weather: z.string().max(80).optional(),
   labour: z.string().max(200).optional(),

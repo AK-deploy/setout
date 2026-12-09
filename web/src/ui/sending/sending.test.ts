@@ -39,6 +39,9 @@ describe('reading the address', () => {
     expect(reportAsked(new URLSearchParams('report=shanti-a'))).toEqual({ projectId: 'shanti-a' });
     expect(reportAsked(new URLSearchParams('report=shanti-a&day=2026-12-08'))).toEqual({ projectId: 'shanti-a', day: '2026-12-08' });
     expect(reportAsked(new URLSearchParams('report=shanti-a&day=tomorrow'))).toEqual({ projectId: 'shanti-a' });
+    expect(reportAsked(new URLSearchParams('report=shanti-a&day=2026-13-45'))).toEqual({ projectId: 'shanti-a' });
+    expect(reportAsked(new URLSearchParams('report=shanti-a&day=2026-02-31'))).toEqual({ projectId: 'shanti-a' });
+    expect(reportAsked(new URLSearchParams('report=shanti-a&day=2026-12-09'))).toEqual({ projectId: 'shanti-a', day: '2026-12-09' });
     expect(reportAsked(new URLSearchParams('report=a b'))).toBeUndefined();
     expect(reportAsked(new URLSearchParams(''))).toBeUndefined();
   });
