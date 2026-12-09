@@ -9,7 +9,11 @@
 .f-strip .strip::-webkit-scrollbar { display: none; }
 .f-strip .strip a { flex: none; }
 
-/* the element block is .elem's (system.css); its confidence line keeps its line whole, the not-settled sentence does not */
+/* the element block is .elem's (system.css), where a confidence line keeps its line whole and may run under the key plan.
+   That held for the reference's "Confidence high"; the product's line is longer ("Confidence medium: seen by eye.") and
+   the plan of a front view reaches down to it with its arrow and sheet name. So on the finding the confidence lines stay
+   in their own column, beside the plan, and break there when they are longer than it. */
+.elem.f-top .conf { white-space: normal; text-wrap: balance; }
 .elem .conf--wrap { white-space: normal; }
 .f-line { padding-top: 6px; padding-bottom: 10px; line-height: var(--lh-run); }
 .f-decided { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-bottom: 6px; }
