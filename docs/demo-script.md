@@ -12,6 +12,6 @@ One realistic example from start to finish: a block in Pune, built from 2D drawi
 | 6 | 3:00–3:30 | *Confirm* on one, *False alarm* on another, *Undo* on one of them; *Draft issue* in Hindi; *Send on WhatsApp* | A person decides. The draft is in the crew's language and goes where the crew already is. |
 | 7 | 3:30–4:15 | A terminal: an MCP client lists the tools, calls `check_site_photo` on `examples/photos/shanti-a-P4.jpg`, then `site_status` | "Amber cannot see the site. This is how it can." Show the JSON: findings with their band and basis, sources, handoff. Show the refusal for a photo with no code in it. |
 | 8 | 4:15–4:45 | The live view on a phone with the desk sheet (or the recorded fake-camera run) | The same design locked to a printed code, held on the motion sensors. |
-| 9 | 4:45–5:00 | README, *What we measured, including what it missed* and *What it cannot do yet* | What was measured, and what was not: no real site photographs yet. |
+| 9 | 4:45–5:00 | README, *Measured* and *What it cannot do* | What was measured, and what was not: no real site photographs yet. |
 
-Before recording: `npm run build`, start the server with a key, run `npx tsx eval/examples.ts` so the sample files match the running build, and run one check first so the model is warm.
+Before recording: `npm run build`, start the server with a key, run `npx tsx eval/examples.ts --url http://localhost:8080` so the sample files match the running build, and run one check first so the model is warm.

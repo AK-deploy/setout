@@ -1,4 +1,4 @@
-// The facts the deck states, in one place. Each number here is in the README's "What we measured"
+// The facts the deck states, in one place. Each number here is in docs/measured.md
 // with the command that produced it. Change them there first.
 const TOOLS = [
   ['read_drawing', 'a 2D column layout, as grid, sizes and grades, each with the text it was read from'],
