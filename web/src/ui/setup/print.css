@@ -63,12 +63,13 @@
 .pr-row[aria-current="true"] .pr-fix { color: var(--paper); }
 .pr-local { margin: 14px var(--side) 0; font-size: var(--fs-q); }
 .pr-more { padding: 0 var(--side); }
-.pr-note { margin-top: 14px; }
+.pr-note { margin-top: 14px; padding: 0 var(--side); }
 .pr-wide .wide-act .btn { flex: 1; }
 .pr-wide .wide-act .btn2 { white-space: nowrap; flex: none; }
 .pr-prev { width: calc(210mm * var(--pr-scale, 0.55)); height: calc(297mm * var(--pr-scale, 0.55)); outline: 1.5px solid var(--ink); overflow: hidden; }
 .pr-prev-page { width: 210mm; transform: scale(var(--pr-scale, 0.55)); transform-origin: 0 0; }
 .pr-phone .pr-fit { padding: 0 16px; }
+.pr-wide .pr-fit { align-self: stretch; display: flex; justify-content: center; min-width: 0; }
 
 /* The floor sheet: A4 landscape, drawn in millimetres by FloorSheet.tsx. */
 .a4.a4--land { width: 297mm; height: 210mm; page: floor; }
@@ -86,7 +87,8 @@
 .pl { padding: 12mm 14mm 0; }
 .a4 .pl-note { font-size: 16px; }
 .pl-grid { display: grid; grid-template-columns: repeat(3, 45mm); gap: 7mm 12mm; margin-top: 6mm; }
-.pl-plate { width: 45mm; height: 26mm; display: grid; grid-template-rows: repeat(3, 8mm); align-content: center; justify-items: center; outline: 0.25mm solid var(--ink); font-size: 7.2mm; font-weight: 700; line-height: 8mm; font-variant-numeric: tabular-nums slashed-zero; }
+.pl-plate { width: 45mm; height: 26mm; display: grid; grid-template-rows: 8mm 8mm 4mm; align-content: center; justify-items: center; outline: 0.25mm solid var(--ink); font-size: 7.2mm; font-weight: 700; line-height: 8mm; font-variant-numeric: tabular-nums slashed-zero; }
+.pl-plate span:nth-child(3) { font-size: 3mm; font-weight: 400; line-height: 4mm; }
 .a4 .pl-for { margin-top: 1mm; font-size: 16px; color: var(--ink2); }
 
 /* The record of one check: A4 at 794 px, and it runs on to a second page when it is long. The sizes are sizes on paper. */

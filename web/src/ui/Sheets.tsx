@@ -4,10 +4,11 @@ import { floorSheetPrint, isFloorSheet } from '../../../shared/place/sheet';
 import { anchorLink } from '../../../shared/qr/link';
 import type { Anchor, Project } from '../../../shared/types';
 import { WORDS } from '../../../shared/words';
+import { ApiFailure } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { Link, paths, useQuery, withQuery } from '../lib/router';
-import { Answer, Button, FootBand, Header, LoadingState, Notice, PhonePage, StatePage, TextButton, WidePage, FailureState, useFrame } from './kit';
+import { Answer, Button, FootBand, Header, LoadingState, NotFoundState, Notice, PhonePage, StatePage, TextButton, WidePage, FailureState, useFrame } from './kit';
 import { A4Sheet } from './setup/A4Sheet';
 import { FloorSheet } from './setup/FloorSheet';
 import { Plates } from './setup/Plates';
@@ -44,7 +45,7 @@ function Preview({ label, land, fit, children }: { label: string; land: boolean;
     return () => observer.disconnect();
   }, [fit, land]);
   return (
-    <div className="pr-fit" ref={box}>
+    <div className="pr-fit" ref={box} data-fit={fit ? '' : undefined}>
       <div className={land ? 'pr-prev pr-prev--land' : 'pr-prev'} role="img" aria-label={label} style={fit && scale !== undefined ? ({ '--pr-scale': scale } as CSSProperties) : undefined}>
         <div className="pr-prev-page" aria-hidden="true">
           {children}
@@ -65,9 +66,7 @@ export function Sheets({ projectId }: { projectId: string }) {
     );
   if (loaded.state === 'error')
     return (
-      <StatePage>
-        <FailureState failure={loaded.failure} onRetry={() => location.reload()} />
-      </StatePage>
+      <StatePage>{loaded.failure instanceof ApiFailure && loaded.failure.status === 404 ? <NotFoundState /> : <FailureState failure={loaded.failure} onRetry={() => location.reload()} />}</StatePage>
     );
   return <SheetsOf project={loaded.project} />;
 }
@@ -155,7 +154,7 @@ function SheetsOf({ project }: { project: Project }) {
           <Plates boxes={boxes} />
         </Preview>
       ) : (
-        <Preview label={t(`Preview of sheet ${chosen.id}`, `शीट ${chosen.id} का प्रीव्यू`)} land={isFloorSheet(chosen)} fit={frame === 'phone'}>
+        <Preview label={t(`Preview of sheet ${chosen.id}`, `शीट ${chosen.id} का प्रीव्यू`)} land={isFloorSheet(chosen)} fit={frame === 'phone' || isFloorSheet(chosen)}>
           <PrintedSheet project={project} anchor={chosen} link={link(chosen)} printed={printed} />
         </Preview>
       )}
