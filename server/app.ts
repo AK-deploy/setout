@@ -277,7 +277,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!Number.isInteger(n)) throw new HttpError(400, 'bad_request', 'The finding number is not valid.');
     const decision = { verdict: body.verdict, at: now().toISOString(), ...(body.note ? { note: body.note } : {}) };
     const stored = await store.getRun(session, req.params.id).catch(() => undefined);
-    if (!stored || !shownRun(stored).findings.some((f) => f.n === n)) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
+    const target = stored ? shownRun(stored).findings.find((f) => f.n === n) : undefined;
+    if (!stored || !target) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
+    if (target.status === 'as_designed' || target.status === 'not_assessed') {
+      throw new HttpError(400, 'nothing_to_decide', 'This element takes no decision.');
+    }
+    if (target.status === 'cannot_judge' && body.verdict === 'dismissed') {
+      throw new HttpError(400, 'nothing_to_decide', 'A finding that cannot be judged can be confirmed on site. It cannot be marked a false alarm.');
+    }
     const run = await store.setDecision(session, req.params.id, n, decision).catch(() => undefined);
     if (!run) throw new HttpError(404, 'no_check', 'No such finding in this browser’s session.');
     return shownRun(run);
@@ -306,6 +313,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if (!isDeviation(finding.status) && finding.status !== 'cannot_judge') {
       throw new HttpError(400, 'nothing_to_report', 'No difference was seen on this element, so there is no issue to draft.');
+    }
+    if (finding.decision?.verdict === 'dismissed') {
+      throw new HttpError(400, 'nothing_to_report', 'This finding was marked a false alarm, so there is no issue to draft.');
     }
     if (provider.mode === 'live') await spendText(req);
     const draft = await draftIssue(provider, finding, body.language, AbortSignal.timeout(30000));

@@ -273,6 +273,62 @@ describe('API', () => {
     expect((await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict: 'maybe' } })).statusCode).toBe(400);
   });
 
+  it('stores a decision only on a finding that takes one', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const h = { 'x-session': SESSION };
+    const decide = (n: number, verdict: string) => app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/${n}/decision`, headers: h, payload: { verdict } });
+    const pass = run.findings.find((f) => f.status === 'as_designed');
+    expect(pass).toBeDefined();
+    for (const verdict of ['dismissed', 'confirmed']) {
+      const res = await decide(pass!.n, verdict);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('nothing_to_decide');
+      expect(res.json().message).toBe('This element takes no decision.');
+    }
+    const cannot = run.findings.find((f) => f.status === 'cannot_judge');
+    expect(cannot).toBeDefined();
+    const refused = await decide(cannot!.n, 'dismissed');
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().error).toBe('nothing_to_decide');
+    expect(refused.json().message).toBe('A finding that cannot be judged can be confirmed on site. It cannot be marked a false alarm.');
+    const stored = (await app.inject({ url: `/api/checks/${run.id}`, headers: h })).json() as CheckRun;
+    expect(stored.findings.find((f) => f.n === pass!.n)?.decision).toBeUndefined();
+    expect(stored.findings.find((f) => f.n === cannot!.n)?.decision).toBeUndefined();
+    expect((await decide(cannot!.n, 'confirmed')).statusCode).toBe(200);
+    const missing = run.findings.find((f) => f.status === 'missing');
+    expect(missing).toBeDefined();
+    expect((await decide(missing!.n, 'confirmed')).statusCode).toBe(200);
+    expect((await decide(missing!.n, 'dismissed')).statusCode).toBe(200);
+  });
+
+  it('takes no decision on an element that was not assessed', async () => {
+    const { ModelCallError } = await import('./ai/provider.js');
+    await build(new ScriptedProvider({ look: () => new ModelCallError('timeout', 'The model did not answer in time.') }));
+    const run = (await postCheck(app)).json() as CheckRun;
+    expect(run.findings.every((f) => f.status === 'not_assessed')).toBe(true);
+    for (const verdict of ['dismissed', 'confirmed']) {
+      const res = await app.inject({ method: 'POST', url: `/api/checks/${run.id}/findings/1/decision`, headers: { 'x-session': SESSION }, payload: { verdict } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('nothing_to_decide');
+    }
+    const stored = (await app.inject({ url: `/api/checks/${run.id}`, headers: { 'x-session': SESSION } })).json() as CheckRun;
+    expect(stored.findings[0]?.decision).toBeUndefined();
+  });
+
+  it('gives no issue draft for a false alarm until the decision is cleared', async () => {
+    const run = (await postCheck(app)).json() as CheckRun;
+    const h = { 'x-session': SESSION };
+    const url = `/api/checks/${run.id}/findings/1/decision`;
+    const draft = () => app.inject({ method: 'POST', url: '/api/issues/draft', headers: h, payload: { runId: run.id, n: 1, language: 'en' } });
+    expect((await app.inject({ method: 'POST', url, headers: h, payload: { verdict: 'dismissed' } })).statusCode).toBe(200);
+    const refused = await draft();
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().error).toBe('nothing_to_report');
+    expect(refused.json().message).toBe('This finding was marked a false alarm, so there is no issue to draft.');
+    expect((await app.inject({ method: 'DELETE', url, headers: h })).statusCode).toBe(200);
+    expect((await draft()).statusCode).toBe(200);
+  });
+
   it('clears a person’s decision, and a new one can be recorded after', async () => {
     const run = (await postCheck(app)).json() as CheckRun;
     const url = `/api/checks/${run.id}/findings/1/decision`;
