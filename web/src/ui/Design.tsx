@@ -13,7 +13,7 @@ import {
   SaidByModel, SaidByTable, ServerState, StateMessage, Strip, Switch, TextButton, rupees, seconds,
 } from './kit';
 import {
-  DimensionChain, EvidencePicture, KeyPlan, LineSwatch, PictureCaption, RingThumb, RunPicture, ScaleBar, SiteDrawingSwitch, limitLines, planGrid, planMarkOf, scaleOfRun,
+  DimensionChain, EvidencePicture, KeyPlan, LineSwatch, PictureCaption, RingThumb, RunPicture, SiteDrawingSwitch, limitLines, planGrid, planMarkOf, scaleOfRun,
 } from './draw';
 import { LiveBand } from './capture/LiveBand';
 import { ProblemBody, ProblemFoot } from './capture/ProblemBody';
@@ -102,7 +102,6 @@ function CheckPictures() {
         maxH={204}
         phone
         design="toggle"
-        scaleBar
       />
       <PictureCaption lines={lines} />
       <p className="gut pt-row">
@@ -202,12 +201,6 @@ export function Design() {
         </p>
       </Part>
 
-      <Part name=".scalebar .scalebar--flow">
-        <div className="gut">
-          <ScaleBar flow scale={{ focalPx: 1248, atM: 19.2, errorCm: 16.9 }} pictureWidth={1600} imgW={360} frameW={360} />
-        </div>
-      </Part>
-
       <Part name=".keyplan .keyplan--small .kp-mark">
         <div className="pt-plans">
           <KeyPlan {...planGrid(project)} mark={planMarkOf(col)} grid={col.grid} size={150} />
@@ -238,7 +231,7 @@ export function Design() {
         <PictureCaption lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
       </Part>
 
-      <Part name=".pic .pic-toggle .pu-plate .scalebar .draw-thumb .draw-evidence (the last check of this browser)">
+      <Part name=".pic .pu-plate .draw-thumb .draw-evidence (the last check of this browser)">
         <CheckPictures />
       </Part>
 

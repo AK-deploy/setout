@@ -46,7 +46,6 @@ describe('the parts page', () => {
     expect(en.match(/<svg class="chain"/g)).toHaveLength(2);
     expect(en).toContain('data-state="closed"');
     expect(en).toContain('data-state="short"');
-    expect(en).toContain('class="scalebar scalebar--flow');
     expect(en).toContain('class="swatch"');
     expect(en).toContain('class="swatch swatch--ring"');
   });

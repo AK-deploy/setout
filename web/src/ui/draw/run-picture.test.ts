@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CheckRun, Mark, RunView } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import { LanguageProvider } from '../../lib/i18n';
+import type { Project } from '../../../../shared/types';
+import { PictureCaption } from './PictureCaption';
 import { RingThumb } from './RingThumb';
 import { RunPicture, type RunPictureProps } from './RunPicture';
 
@@ -50,52 +52,82 @@ function draw(r: CheckRun, props: Partial<RunPictureProps> = {}): string {
 const count = (markup: string, needle: string): number => markup.split(needle).length - 1;
 
 describe('RunPicture', () => {
-  it('an upload with five numbers: five plates, a scale bar with an error block, the toggle, no design', () => {
+  it('an upload with five numbers: five plates, no button, no scale bar, no design', () => {
     const markup = draw(run());
     expect(count(markup, 'class="pu-plate"')).toBe(5);
-    expect(count(markup, 'class="scalebar"')).toBe(1);
-    const bar = markup.slice(markup.indexOf('class="scalebar"'));
-    expect(count(bar.slice(0, bar.indexOf('</div>')), '<svg')).toBe(2);
-    expect(count(markup, 'class="pic-toggle"')).toBe(1);
-    expect(markup).toContain('Show the drawing');
-    expect(markup).not.toContain('pu-design');
-    expect(markup).toContain('aria-pressed="false"');
-  });
-
-  it('a virtual run has a bar with no error block and rings with no mask stroke', () => {
-    const markup = draw(run({ source: 'virtual' }));
-    const bar = markup.slice(markup.indexOf('class="scalebar'));
-    expect(count(bar.slice(0, bar.indexOf('</div>')), '<svg')).toBe(1);
-    expect(markup).toContain('stroke-width="0"');
-  });
-
-  it('marks with no depth offer no toggle', () => {
-    const markup = draw(run({ marks: five.map((n) => mark(n)) }));
     expect(markup).not.toContain('pic-toggle');
+    expect(markup).not.toContain('scalebar');
+    expect(markup).not.toContain('data-avoid');
+    expect(markup).not.toContain('Show the drawing');
+    expect(markup).not.toContain('<button');
     expect(markup).not.toContain('pu-design');
   });
 
-  it("design 'on' with nothing in need draws the design, no plates and no toggle", () => {
+  it('a virtual run has rings with no mask stroke and no scale bar', () => {
+    const markup = draw(run({ source: 'virtual' }));
+    expect(markup).toContain('stroke-width="0"');
+    expect(markup).not.toContain('scalebar');
+  });
+
+  it("design 'toggle' draws the design only when the caller says shown", () => {
+    expect(draw(run())).not.toContain('pu-design');
+    expect(draw(run(), { shown: false })).not.toContain('pu-design');
+    expect(draw(run(), { shown: true })).toContain('pu-design');
+  });
+
+  it('marks with no depth never draw the design', () => {
+    const markup = draw(run({ marks: five.map((n) => mark(n)) }), { shown: true });
+    expect(markup).not.toContain('pu-design');
+  });
+
+  it("design 'on' with nothing in need draws the design and no plates", () => {
     const markup = draw(run(), { need: [], design: 'on' });
     expect(markup).toContain('pu-design');
     expect(markup).not.toContain('pu-plate');
-    expect(markup).not.toContain('pic-toggle');
   });
 
-  it("design 'off' draws neither the design nor the toggle", () => {
-    const markup = draw(run(), { design: 'off' });
-    expect(markup).not.toContain('pu-design');
-    expect(markup).not.toContain('pic-toggle');
+  it("design 'off' draws no design, even when shown", () => {
+    expect(draw(run(), { design: 'off', shown: true })).not.toContain('pu-design');
   });
 
-  it('a run with no view has no scale bar', () => {
-    const markup = draw(run({ view: undefined }));
-    expect(markup).not.toContain('scalebar');
+  it('a check with no model: one outline for each mark when the project is given, none without it', () => {
+    const project = { elements: five.map((n) => ({ id: `E${n}`, kind: 'column' })) } as unknown as Pick<Project, 'elements'>;
+    const bare = run({ findings: [] });
+    const withProject = draw(bare, { need: [], design: 'on', project });
+    expect(count(withProject, '<polygon')).toBe(five.length);
+    expect(withProject).toContain('pu-design');
+    expect(count(draw(bare, { need: [], design: 'on' }), '<polygon')).toBe(0);
   });
 
   it('rings only what the caller lists', () => {
     const markup = draw(run(), { need: [2, 4] });
     expect(count(markup, 'class="pu-plate"')).toBe(2);
+  });
+
+  it('passes its class to the frame', () => {
+    expect(draw(run(), { className: 'pic--x' })).toContain('pic--x');
+  });
+});
+
+describe('PictureCaption', () => {
+  const say = (p: { lines: readonly string[]; tight?: boolean; sim?: boolean }): string => renderToStaticMarkup(h(PictureCaption, p));
+
+  it('gives nothing without lines', () => {
+    expect(say({ lines: [], tight: true })).toBe('');
+  });
+
+  it('keeps the plain markup without tight', () => {
+    expect(say({ lines: ['One. Two.'] })).toBe('<ul class="capband"><li>One. Two.</li></ul>');
+  });
+
+  it('tight puts each sentence in a span, the space outside', () => {
+    expect(say({ lines: ['One. Two.', 'Three.'], tight: true })).toBe(
+      '<ul class="capband capband--tight"><li><span>One.</span> <span>Two.</span></li><li><span>Three.</span></li></ul>',
+    );
+  });
+
+  it('sim adds capband--sim', () => {
+    expect(say({ lines: ['One.'], tight: true, sim: true })).toContain('class="capband capband--tight capband--sim"');
   });
 });
 

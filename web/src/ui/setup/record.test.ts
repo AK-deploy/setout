@@ -163,6 +163,19 @@ describe('the record', () => {
     expect(markup).toContain('A person confirms each finding on site. This is a record of a check, not an approval.');
   });
 
+  it('holds no scale bar and no button on the picture', () => {
+    expect(markup).not.toContain('scalebar');
+    expect(markup).not.toContain('pic-toggle');
+    expect(markup).not.toContain('data-avoid');
+  });
+
+  it('says the same placing line as the screen for a virtual check', () => {
+    const view = { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1], photoErrorCm: 17 };
+    const withView = render(run({ view } as unknown as Partial<CheckRun>));
+    expect(withView).toContain('Outlines exact. On a photo: about 17 cm at 6 m.');
+    expect(withView).not.toContain('scalebar');
+  });
+
   it('shows no scorecard that was not passed, no sample line and no brand line', () => {
     expect(markup).not.toContain('Scorecard');
     expect(markup).not.toContain('Sample data');

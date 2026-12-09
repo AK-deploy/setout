@@ -57,8 +57,6 @@ export const WORDS = {
   sendWhatsApp: { en: 'Send on WhatsApp', hi: 'WhatsApp पर भेजें' },
   copy: { en: 'Copy', hi: 'कॉपी करें' },
   back: { en: 'Back', hi: 'वापस' },
-  showDrawing: { en: 'Show the drawing', hi: 'ड्रॉइंग दिखाएँ' }, // new
-  hideDrawing: { en: 'Hide the drawing', hi: 'ड्रॉइंग छिपाएँ' }, // new
   limitVisual: { en: 'Visual check, not a survey.', hi: 'यह देखकर की गई जाँच है, सर्वे नहीं।' },
   limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm के अंदर।' }, // new
   limitSim: { en: 'Simulated site, drawn by code, not a photo.', hi: 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।' },

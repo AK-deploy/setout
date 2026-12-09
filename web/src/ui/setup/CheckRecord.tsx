@@ -76,8 +76,8 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
       )}
 
       <figure>
-        <RunPicture run={run} need={need} labelFor={label} alt={picAlt(view, need.length, t)} maxH={330} width={PICTURE_WIDTH} design="off" scaleBar />
-        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}), checked: counts.total > 0, extra: [w(WORDS.limitRepaired)] }, t)} />
+        <RunPicture run={run} need={need} labelFor={label} alt={picAlt(view, need.length, t)} maxH={330} width={PICTURE_WIDTH} design="off" />
+        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}), ...(run.view?.photoErrorCm !== undefined ? { photoErrorCm: run.view.photoErrorCm } : {}), checked: counts.total > 0, extra: [w(WORDS.limitRepaired)] }, t)} />
       </figure>
 
       {need.length > 0 ? (
