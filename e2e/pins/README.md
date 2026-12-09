@@ -1,0 +1,3 @@
+Each test area keeps the words and selectors of its own screens in `e2e/pins/<area>.ts`: `export const W = { … } as const satisfies Record<string, Pin>;` and `export const S = { … } as const;` (import `Pin` from `../words` and nothing else from the product).
+`e2e/words.ts` and `e2e/selectors.ts` hold what every test shares (the shell, the outcomes, the decisions, the limits, the kit classes); `e2e/static-check.ts` reads them and every `.ts` file in this folder, and applies the same checks to all of them.
+Run `npx tsx e2e/static-check.ts` from the product's root: it fails when a pinned word or class is not in the finished source, when a test file uses an old name, or when a fixture disagrees with the product's own table.
