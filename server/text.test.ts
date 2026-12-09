@@ -9,6 +9,8 @@ import { ask, dayFacts, draftIssue, draftReport, issueTemplate, reportTemplate, 
 import { readFileSync } from 'node:fs';
 
 let counter = 0;
+const ACT_BARRICADE_TEXT = 'Barricade and make safe every fall hazard listed under Safety before work resumes near it.';
+const ACT_STRUCTURAL_TEXT = 'Send the structural deviations to the structural engineer and hold the next pour in those bays.';
 
 function finding(over: Partial<Finding> = {}): Finding {
   return {
@@ -165,6 +167,30 @@ describe('the counts of a day', () => {
     const column = own({ status: 'missing', severity: 'high' });
     const facts = dayFacts([run([chajja, column])]);
     expect(facts.deviations.map((f) => f.elementId)).toEqual([column.elementId, chajja.elementId]);
+  });
+});
+
+describe('a missing slab', () => {
+  const slab = () => own({ kind: 'slab', label: 'Slab bay B2 · first floor', status: 'missing', severity: 'high' });
+
+  it('stands under safety only, with the guardrail; the column alone is a deviation', () => {
+    const bay = slab();
+    const guardrail = own({ kind: 'guardrail', label: 'Edge guardrail C1-C2 · second floor slab', status: 'missing', severity: 'high' });
+    const column = own({ status: 'missing' });
+    const facts = dayFacts([run([bay, guardrail, column])]);
+    expect(facts.safety.map((f) => f.elementId).sort()).toEqual([bay.elementId, guardrail.elementId].sort());
+    expect(facts.deviations.map((f) => f.elementId)).toEqual([column.elementId]);
+    expect(facts.safety.some((f) => facts.deviations.includes(f))).toBe(false);
+    const report = reportTemplate(facts);
+    expect(report.safety.filter((l) => l.includes('Slab bay B2'))).toHaveLength(1);
+    expect(report.deviations.some((l) => l.includes('Slab bay B2'))).toBe(false);
+  });
+
+  it('as the only flag leaves no deviation line, and the barricade then the structural engineer action are due', () => {
+    const facts = dayFacts([run([slab()])]);
+    expect(facts.deviations).toEqual([]);
+    expect(facts.safety).toHaveLength(1);
+    expect(reportTemplate(facts).actions).toEqual([ACT_BARRICADE_TEXT, ACT_STRUCTURAL_TEXT]);
   });
 });
 

@@ -146,6 +146,8 @@ export function dayFacts(runs: CheckRun[]): DayFacts {
   const all = [...latest.values()].filter(live);
   const counts = countFindings(all);
   const flagged = all.filter((f) => isDeviation(f.status));
+  // A finding stands in one list: a missing slab is a fall hazard and stays under safety only.
+  const safety = reviewOrder(flagged.filter((f) => SAFETY_KINDS.has(f.kind) || (f.kind === 'slab' && f.status === 'missing')));
   return {
     checks: runs.length,
     elements: all.length,
@@ -156,8 +158,8 @@ export function dayFacts(runs: CheckRun[]): DayFacts {
     noDifference: counts.noDifference,
     cannotJudge: counts.cannotJudge,
     virtualChecks: runs.filter((r) => r.source === 'virtual').length,
-    safety: reviewOrder(flagged.filter((f) => SAFETY_KINDS.has(f.kind) || (f.kind === 'slab' && f.status === 'missing'))),
-    deviations: reviewOrder(flagged.filter((f) => !SAFETY_KINDS.has(f.kind))),
+    safety,
+    deviations: reviewOrder(flagged.filter((f) => !safety.includes(f))),
   };
 }
 
@@ -165,7 +167,9 @@ export function reportTemplate(facts: DayFacts, language = 'en'): Report {
   const lang = wordedLanguage(language);
   const actions: string[] = [];
   if (facts.safety.length) actions.push(worded(ACT_BARRICADE, lang));
-  if (facts.deviations.some((f) => f.severity === 'high')) actions.push(worded(ACT_STRUCTURAL, lang));
+  // A missing slab is also a structural deviation: its action stays due though its line stands under safety.
+  const structural = [...facts.deviations, ...facts.safety.filter((f) => !SAFETY_KINDS.has(f.kind))];
+  if (structural.some((f) => f.severity === 'high')) actions.push(worded(ACT_STRUCTURAL, lang));
   if (facts.deviations.some((f) => f.severity !== 'high')) actions.push(worded(ACT_REMAINING, lang));
   if (facts.unsure) actions.push(worded(`Re-check ${facts.unsure} element${facts.unsure === 1 ? '' : 's'} the photos could not settle, from closer or another angle.`, lang));
   const progress = facts.checks === 0 ? [] : [unsureLine(facts.cannotJudge, facts.notAssessed, lang), passLine(facts.noDifference, lang, REPAIRED)].filter((l): l is string => l !== undefined);

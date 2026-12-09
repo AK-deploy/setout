@@ -405,7 +405,7 @@ export const OUTPUTS = {
       not_checked: count().describe('On the drawings, in no check. Their state is unknown.'),
     }),
     safety: z.array(StatusItemSchema).describe('Open fall and collapse hazards, most severe first.'),
-    deviations: z.array(StatusItemSchema).describe('Open structural and finishing deviations, most severe first. An uncast slab bay is in both lists.'),
+    deviations: z.array(StatusItemSchema).describe('Open structural and finishing deviations, most severe first.'),
     unjudged: z.object({ count: count(), capped: z.boolean(), items: z.array(StatusItemSchema) }),
     unreviewed: z.object({
       count: count().describe('Open flags and unjudged elements no person has decided on yet.'),
@@ -543,7 +543,7 @@ export const OUTPUTS = {
       elements: count(),
       matched: count(),
       unsure: count(),
-      flagged: count().describe('Elements with an open flag. An uncast slab bay is listed under both safety and deviations, so this can be less than the two added up.'),
+      flagged: count().describe('Elements with an open flag.'),
       safety: count(),
       deviations: count(),
       need_a_person: count().describe('Assessed elements that differ, cannot be judged, or passed at low confidence.'),

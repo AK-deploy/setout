@@ -91,6 +91,7 @@ describe('the server', () => {
     for (const tool of tools) {
       expect(tool.description?.length, tool.name).toBeGreaterThan(40);
       expect(tool.description, tool.name).not.toMatch(/match(es)? the drawing/i);
+      expect(JSON.stringify(tool), tool.name).not.toMatch(/both lists|both safety and deviations/);
       expect(tool.inputSchema.type).toBe('object');
       const out = tool.outputSchema as { type: string; required: string[]; properties: Record<string, unknown>; anyOf: { required: string[] }[]; definitions: Record<string, unknown> };
       expect(out.type).toBe('object');
@@ -663,11 +664,11 @@ describe('site_status', () => {
       not_checked: demo.elements.length - 6,
     });
 
-    // The uncast slab bay is a fall hazard and a structural deviation, so it is in both lists.
+    // The uncast slab bay is a fall hazard: it stands under safety only.
     expect(data.safety.map((f: { element_id: string }) => f.element_id)).toEqual(['SLB-S1-B2', 'GRD-S1-A4-B4']);
     // High severity before medium; within a severity, the least sure first.
-    expect(data.deviations.map((f: { element_id: string }) => f.element_id)).toEqual(['COL-S0-C2', 'SLB-S1-B2', 'WAL-S0-A2-A3']);
-    expect(data.deviations.map((f: { severity: string }) => f.severity)).toEqual(['high', 'high', 'medium']);
+    expect(data.deviations.map((f: { element_id: string }) => f.element_id)).toEqual(['COL-S0-C2', 'WAL-S0-A2-A3']);
+    expect(data.deviations.map((f: { severity: string }) => f.severity)).toEqual(['high', 'medium']);
 
     // The second photo could not judge the column, so the first check's flag still stands, with its own photo.
     const column = data.deviations[0];
@@ -710,7 +711,7 @@ describe('site_status', () => {
 
     const { data } = await status(client);
     expect(data.counts).toMatchObject({ elements_checked: 6, matching: 2, deviating: 2, unjudged: 1, dismissed_by_person: 1 });
-    expect(data.deviations.map((f: { element_id: string }) => f.element_id)).toEqual(['SLB-S1-B2']);
+    expect(data.deviations.map((f: { element_id: string }) => f.element_id)).toEqual([]);
     expect(data.safety.map((f: { element_id: string }) => f.element_id)).toEqual(['SLB-S1-B2', 'GRD-S1-A4-B4']);
     expect(data.safety[1].decision).toMatchObject({ verdict: 'confirmed' });
     // Confirmed by a person, so it is open but no longer waiting for review.
@@ -874,11 +875,11 @@ describe('daily_report', () => {
     expect(await store.used('text', today())).toBe(1);
   });
 
-  it('counts an uncast slab bay once, though it is listed under both safety and deviations', async () => {
+  it('lists an uncast slab bay under safety only', async () => {
     const { client, app } = await start({ provider: scripted({ 'SLB-S1-B2': { status: 'missing', confidence: 0.88, note: 'Bay not cast.' } }) });
     await postCheck(app, SESSION, { ...META, marks: marksFor(['SLB-S1-B2', 'CHJ-S0-C2-C3']) });
     const { data } = await report(client);
-    expect(data.facts).toEqual({ checks: 1, elements: 2, matched: 1, unsure: 0, flagged: 1, safety: 1, deviations: 1, need_a_person: 1, not_assessed: 0, no_difference: 1 });
+    expect(data.facts).toEqual({ checks: 1, elements: 2, matched: 1, unsure: 0, flagged: 1, safety: 1, deviations: 0, need_a_person: 1, not_assessed: 0, no_difference: 1 });
     expect(data.confidence).toBeNull();
     expect(data.confidence_basis).toBe('No confidence number is given. Each item carries a confidence band.');
   });
