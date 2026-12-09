@@ -29,9 +29,9 @@ export const W = {
   noModelRest: { en: 'Nothing looked at this picture.', hi: 'इस तस्वीर को किसी ने नहीं देखा।', in: 'shared/words.ts' },
 
   limitVisual: { en: 'Visual check, not a survey.', hi: 'यह देखकर की गई जाँच है, सर्वे नहीं।', in: 'shared/words.ts' },
-  limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm इधर-उधर।', in: 'shared/words.ts' },
+  limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm के अंदर।', in: 'shared/words.ts' },
   limitSim: { en: 'Simulated site, drawn by code, not a photo.', hi: 'बनावटी साइट, कोड से बनी, फ़ोटो नहीं।', in: 'shared/words.ts' },
-  limitSimExact: { en: 'Placing is exact in a simulated view.', hi: 'बनावटी दृश्य में आउटलाइन बिल्कुल सही जगह बैठती है।', in: 'shared/words.ts' },
+  limitSimExact: { en: 'Outlines exact. On a photo: about {cm} cm at {m} m.', hi: 'यहाँ आउटलाइन सटीक हैं। फ़ोटो पर: {m} m पर लगभग {cm} cm।', in: 'shared/words.ts' },
 
   check: { en: 'Check as-built', hi: 'निर्माण की जाँच करें', in: 'shared/words.ts' },
   confirm: { en: 'Confirm', hi: 'पुष्टि करें', in: 'shared/words.ts' },
@@ -41,7 +41,7 @@ export const W = {
   nothingSent: { en: 'Nothing is sent until you send it.', hi: 'आपके भेजने तक कुछ नहीं जाता।', in: 'shared/words.ts' },
   undo: { en: 'Undo', hi: 'वापस लें', in: 'shared/words.ts' },
   saidModel: { en: '{model} saw:', hi: '{model} ने देखा:', in: 'shared/words.ts' },
-  saidTable: { en: 'From the code table:', hi: 'IS कोड की टेबल से:', in: 'shared/words.ts' },
+  saidTable: { en: 'From the rule table:', hi: 'नियम तालिका से:', in: 'shared/words.ts' },
 } as const satisfies Record<string, Pin>;
 
 /**

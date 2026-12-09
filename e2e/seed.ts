@@ -9,13 +9,13 @@
  * Only types come from the product here. Values the tests may compare against are typed out in the fixtures and held equal to the
  * product by `e2e/static-check.ts`.
  */
-import { randomUUID } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type APIRequestContext, type Page, type Route, expect } from '@playwright/test';
 import type { CheckRun } from '../shared/api';
 import type { Direction, Finding, FindingStatus, SecondLook, Severity } from '../shared/findings';
-import { DATA_DIR, DEMO, FIXTURE_MODEL, STORAGE } from './env';
+import { DATA_DIR, DEMO, FIXTURE_MODEL } from './env';
+import { newSession, useSession } from './helpers';
 
 export interface Answer {
   status: FindingStatus;
@@ -38,26 +38,6 @@ export interface AnswerSet {
   table: Readonly<Record<string, { severity: Severity; why: string; reference: string }>>;
   /** Fields of the check itself, such as `modelFailures` or `firstLooks`. `warnings` are added after the ones the server wrote. */
   record?: Partial<CheckRun>;
-}
-
-/** A session id as the browser makes one: 16 to 64 characters of letters, digits, underscore and hyphen. */
-export function newSession(): string {
-  return randomUUID();
-}
-
-/** Puts a session in the page before any script of the page runs, under the key the product reads. */
-export async function useSession(page: Page, id: string = newSession()): Promise<string> {
-  await page.addInitScript(
-    ([key, value]) => {
-      try {
-        localStorage.setItem(key as string, value as string);
-      } catch {
-        /* private mode: the page then makes a session of its own and the seeded check is not in it */
-      }
-    },
-    [STORAGE.session, id],
-  );
-  return id;
 }
 
 interface ProjectElement {

@@ -2,12 +2,42 @@ import type { Page } from '@playwright/test';
 
 /**
  * Page probes for the accessibility and layout proof tests. Each function runs inside the page through
- * page.evaluate, so each one is self-contained: it may not use anything declared outside its own body.
- * They report strings, one per problem, and an empty list means the page is clean.
+ * page.evaluate, so each one is self-contained: it may not use anything declared outside its own body, and so it names its own
+ * selectors. They report strings, one per problem, and an empty list means the page is clean.
  */
 
-/** Rendered text nodes whose computed size is under 14 px (docs/DESIGN.md 3.2: 14 px is the floor). */
-export function textUnder14(page: Page): Promise<string[]> {
+/**
+ * Every class the probes below name. `static-check.ts` proves each one is in `web/src`, so a probe cannot go on testing for a
+ * class the product has dropped.
+ */
+export const PROBE_CLASSES: readonly string[] = [
+  'wide', // the wide frame: its own text floor (16) and target floor (24)
+  'a4', // a sheet of paper: not measured as a screen
+  'pr-print', // the printed pages the screen keeps for the printer
+  'keyplan', // the key plan's letters (15 px, a drawn lettering)
+  'chain', // the dimension chain's figures (16 px, a drawn lettering)
+  'pic', // a picture: its marks are placed by the drawing
+  'cap-stage', // the live camera view
+  'cap-site-pic', // the virtual site's view
+  'skip', // the skip link
+  'btn', // the main button
+  'pu-hit', // a plate's hit area
+  'pj-hit', // a column's hit area on the plan of bays
+  'hdr', // the header
+  'hdr-row', // the header of a finding
+  'foot', // the foot band
+  'run', // running text
+  'answer', // the answer line
+  'outcome', // the outcome line
+  'phone', // the phone frame
+];
+
+/**
+ * Rendered text nodes under the floor (tokens.css and the design lint): 17 px on a phone, 18 px for Devanagari, 16 px inside
+ * `.wide`. Text inside an `svg` is measured by its rendered height; the two drawn letterings the lint names are allowed down to
+ * their own sizes (`.keyplan text` 15 px, `.chain text` 16 px). The printed sheets are paper and are skipped.
+ */
+export function textUnderFloor(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -15,10 +45,10 @@ export function textUnder14(page: Page): Promise<string[]> {
       const text = (n.textContent ?? '').trim();
       const el = n.parentElement;
       if (!text || !el) continue;
-      if (el.closest('script, style, noscript, .sheet, [hidden]')) continue;
+      if (el.closest('script, style, noscript, .a4, .pr-print, [hidden]')) continue;
       const s = getComputedStyle(el);
       if (!el.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true }) || s.display === 'none' || s.visibility === 'hidden') continue;
-      // Text for screen readers only, clipped to a pixel on purpose (Home keeps its link descriptions that way on a phone).
+      // Text clipped to a pixel on purpose (a file input's name, a link's description for a screen reader) is not on screen.
       let pixel = false;
       for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
         const ar = a.getBoundingClientRect();
@@ -29,12 +59,13 @@ export function textUnder14(page: Page): Promise<string[]> {
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
       if (r.width <= 1.5 || r.height <= 1.5) continue;
-      // The visually hidden text for screen readers is not on screen.
-      if (el.closest('.sr-only')) continue;
       // Text inside a figure's SVG is scaled with the drawing; its rendered height is what a person sees.
       const svg = el.closest('svg');
       const px = svg ? r.height / 1.2 : Number.parseFloat(s.fontSize);
-      if (px < 13.95) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${px.toFixed(1)}px "${text.slice(0, 30)}"`);
+      let floor = el.closest('.wide') ? 16 : /[ऀ-ॿ]/.test(text) ? 18 : 17;
+      if (el.closest('.keyplan')) floor = 15;
+      else if (el.closest('.chain')) floor = 16;
+      if (px < floor - 0.05) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${px.toFixed(1)}px under ${floor}px "${text.slice(0, 30)}"`);
     }
     return out;
   });
@@ -50,10 +81,10 @@ export function clippedText(page: Page): Promise<string[]> {
       const text = (n.textContent ?? '').trim();
       const el = n.parentElement;
       if (!text || !el || seen.has(el)) continue;
-      if (el.closest('script, style, noscript, .sheet, svg, canvas, .sr-only, [hidden]')) continue;
+      if (el.closest('script, style, noscript, .a4, .pr-print, svg, canvas, [hidden]')) continue;
       const s = getComputedStyle(el);
       if (!el.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true }) || s.display === 'none' || s.visibility === 'hidden') continue;
-      // Text for screen readers only, clipped to a pixel on purpose (Home keeps its link descriptions that way on a phone).
+      // Text clipped to a pixel on purpose is not on screen.
       let pixel = false;
       for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
         const ar = a.getBoundingClientRect();
@@ -101,18 +132,18 @@ export function overlappingText(page: Page): Promise<string[]> {
       const text = (n.textContent ?? '').trim();
       const el = n.parentElement;
       if (!text || !el) continue;
-      // Text in a picture is placed by the drawing (marker numbers, plates); it is checked by eye in the proof shots.
-      if (el.closest('script, style, noscript, .sheet, svg, canvas, .sr-only, [hidden], .vsite-view, .figure-frame, .hero-model, .live-stage')) continue;
+      // Text in a picture is placed by the drawing (plates, numbers); it is checked by eye in the proof shots.
+      if (el.closest('script, style, noscript, .a4, .pr-print, svg, canvas, [hidden], .pic, .cap-stage, .cap-site-pic')) continue;
       const s = getComputedStyle(el);
       if (!el.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true }) || s.display === 'none' || s.visibility === 'hidden') continue;
-      // A fixed bar or a bottom sheet sits over the page on purpose; whether it hides the focused element is the focus test.
+      // The foot band sits over the page on purpose; whether it hides the focused element is the focus test.
       let floats = false;
       for (let a: Element | null = el; a; a = a.parentElement) {
         const pos = getComputedStyle(a).position;
         if (pos === 'fixed' || pos === 'sticky') floats = true;
       }
       if (floats) continue;
-      // Text for screen readers only, clipped to a pixel on purpose (Home keeps its link descriptions that way on a phone).
+      // Text clipped to a pixel on purpose is not on screen.
       let pixel = false;
       for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
         const ar = a.getBoundingClientRect();
@@ -144,15 +175,20 @@ export function overlappingText(page: Page): Promise<string[]> {
   });
 }
 
-/** Sideways scroll, and any visible box that sticks out of the right edge of the screen. */
+/**
+ * Sideways scroll, and any visible box that sticks out of the sides of the screen. The roots are the main landmark, the header
+ * (both forms of it) and the foot band; an svg, a canvas, a hidden box, the printed sheets and a box inside a container that
+ * scrolls on purpose are exempt. The frame itself (`.phone`, `.wide`) clips with `overflow: hidden`, which hides a box that
+ * sticks out, so it is not taken for a container that scrolls.
+ */
 export function sidewaysOverflow(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
     const root = document.documentElement;
     const vw = root.clientWidth;
     if (root.scrollWidth - vw > 1) out.push(`the page is ${root.scrollWidth}px wide in a ${vw}px screen`);
-    for (const el of document.querySelectorAll<HTMLElement>('#main *, .topbar *, footer *')) {
-      if (el.closest('.sheet, svg, canvas, [hidden]')) continue;
+    for (const el of document.querySelectorAll<HTMLElement>('#main *, header.hdr *, header.hdr-row *, footer.foot *')) {
+      if (el.closest('.a4, .pr-print, svg, canvas, [hidden]')) continue;
       const s = getComputedStyle(el);
       if (s.display === 'none' || s.visibility === 'hidden' || s.position === 'fixed') continue;
       const r = el.getBoundingClientRect();
@@ -160,6 +196,7 @@ export function sidewaysOverflow(page: Page): Promise<string[]> {
       // A box inside a container that scrolls on purpose may be wider than the screen.
       let scrolls = false;
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (a.matches('.phone, .wide')) continue;
         const as = getComputedStyle(a);
         if (as.overflowX === 'auto' || as.overflowX === 'scroll' || as.overflowX === 'hidden' || as.overflowX === 'clip') {
           scrolls = true;
@@ -180,9 +217,11 @@ export const TEXT_SPACING_CSS = `
 `;
 
 /**
- * Targets on screen that are too small for a thumb (docs/DESIGN.md 3.5): 48 px each way, 56 px high for a primary
- * button (a filled accent button), and 44 px for a marker's hit area. A link in the middle of a sentence is exempt, as
- * in WCAG 2.5.8. Returns one line per problem.
+ * Targets on screen that are too small. On a phone every control is 48 px each way and the main button (`.btn`) is 64 px high;
+ * a plate on a picture is measured by its hit area (`.pu-hit`, 48 px), a column of the plan of bays by `.pj-hit`, and a link
+ * whose hit area is drawn by its ::after (the project line of the header) by that. Inside `.wide` the floor is 24 px (WCAG 2.5.8),
+ * because the design sets 48 px for a phone only. The skip link is exempt while it is off the screen, and a link inside running
+ * text is exempt. Returns one line per problem.
  */
 export function smallTargets(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -190,7 +229,7 @@ export function smallTargets(page: Page): Promise<string[]> {
     const sel = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=switch], [tabindex]:not([tabindex="-1"])';
     const seen = new Set<Element>();
     for (const el of document.querySelectorAll<HTMLElement>(sel)) {
-      if (el.closest('.sheet, [hidden], .sr-only, .visually-hidden') || el.matches('.visually-hidden, .skip-link, a[href="#main"]')) continue;
+      if (el.closest('.a4, .pr-print, [hidden]')) continue;
       if (!el.checkVisibility({ checkVisibilityCSS: true })) continue;
       // A native checkbox or radio is a small box inside a label; the label is what a thumb meets.
       const target: HTMLElement = el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') ? (el.closest('label') ?? el) : el;
@@ -199,18 +238,35 @@ export function smallTargets(page: Page): Promise<string[]> {
       const cs = getComputedStyle(target);
       // A link inside running text.
       if (target.tagName === 'A' && cs.display === 'inline') continue;
-      // A box that is only there to hold the picture's focus (the drawing view) is not a button.
-      if (target.matches('.vsite-view, .inspector, .model-view') || target.closest('svg')?.contains(target)) {
-        if (!target.matches('.marker, [class*="marker"]')) continue;
+      // A box that only holds the picture's focus and keys (the drawing view, the model view) is not a button.
+      if (target.matches('[role=application]')) continue;
+      let r = target.getBoundingClientRect();
+      // The skip link waits above the screen until it is focused.
+      if (target.matches('.skip') && r.bottom <= 0) continue;
+      // A control clipped to a pixel (a file input behind its label) is not on screen.
+      if (r.width <= 2 && r.height <= 2) continue;
+      let width = r.width;
+      let height = r.height;
+      // In a drawing, the hit area is the child that is drawn for it.
+      const hit = target.closest('svg') ? target.querySelector('.pu-hit, .pj-hit') : null;
+      if (hit) {
+        r = hit.getBoundingClientRect();
+        width = r.width;
+        height = r.height;
       }
-      const r = target.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      const bg = cs.backgroundColor;
-      const primary = bg === 'rgb(168, 55, 10)' || bg === 'rgb(143, 45, 8)';
-      const minH = target.matches('.marker, [class*="marker"]') ? 44 : primary ? 56 : 48;
-      const minW = target.matches('.marker, [class*="marker"]') ? 44 : 48;
-      if (r.height < minH - 0.5 || r.width < minW - 0.5) {
-        out.push(`${target.tagName.toLowerCase()}.${String(target.className).split(' ')[0]} "${(target.getAttribute('aria-label') ?? target.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 26)}" ${Math.round(r.width)}x${Math.round(r.height)} (needs ${minW}x${minH})`);
+      // A link that draws a bigger hit area with ::after (the project line) is measured by it.
+      const after = getComputedStyle(target, '::after');
+      if (after.position === 'absolute' && after.content !== 'none' && after.content !== 'normal') {
+        height = Math.max(height, Number.parseFloat(after.height) || 0);
+        width = Math.max(width, Number.parseFloat(after.width) || 0);
+      }
+      if (width === 0 || height === 0) continue;
+      const wide = target.closest('.wide') !== null;
+      const main = !wide && target.matches('.btn');
+      const minW = wide ? 24 : 48;
+      const minH = wide ? 24 : main ? 64 : 48;
+      if (height < minH - 0.5 || width < minW - 0.5) {
+        out.push(`${target.tagName.toLowerCase()}.${String(target.getAttribute('class') ?? '').split(' ')[0]} "${(target.getAttribute('aria-label') ?? target.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 26)}" ${Math.round(width)}x${Math.round(height)} (needs ${minW}x${minH})`);
       }
     }
     return out;
@@ -218,10 +274,8 @@ export function smallTargets(page: Page): Promise<string[]> {
 }
 
 /**
- * Hindi running text whose line height is under 1.6 times its size (docs/DESIGN.md section 6 rule 6). Running text is a
- * paragraph, list item, definition, caption or any other text that wraps onto a second line. Headings (1.3 to 1.35 so
- * that matras are not clipped), claim lines (1.5) and one-line labels such as the eyebrow (1.4) are set tighter on
- * purpose in section 3.2; buttons and segmented cells are measured by the clipping probes.
+ * Hindi text whose line height is too tight. Running text (an element with class `run`) needs 1.6 or more, the answer line
+ * (`h1.answer`) and an outcome line (`.outcome`) 1.4 or more, and no Devanagari text at all may have less than 1.3.
  */
 export function tightHindi(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -231,20 +285,101 @@ export function tightHindi(page: Page): Promise<string[]> {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       const text = (n.textContent ?? '').trim();
-      if (!el || !text || seen.has(el) || !/[\u0900-\u097F]/.test(text)) continue;
+      if (!el || !text || seen.has(el) || !/[ऀ-ॿ]/.test(text)) continue;
       seen.add(el);
-      if (el.closest('.sheet, svg, canvas, [hidden], .sr-only, h1, h2, h3, h4, legend, button, .btn, .seg, summary, .status, .severity, .marker, .disc, .eyebrow, .claim, .ledger-empty-line, .blank-word')) continue;
+      if (el.closest('.a4, .pr-print, svg, canvas, [hidden]')) continue;
       if (!el.checkVisibility({ checkVisibilityCSS: true })) continue;
       const s = getComputedStyle(el);
       const lh = Number.parseFloat(s.lineHeight);
       const fs = Number.parseFloat(s.fontSize);
       if (Number.isNaN(lh)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(n);
-      const tops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top / 4)));
-      const running = el.matches('p, li, dd, dt, figcaption, td, blockquote') || tops.size > 1;
-      if (running && lh / fs < 1.595) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} line-height ${(lh / fs).toFixed(2)} "${text.slice(0, 24)}"`);
+      // The class says what the text is: the nearest of these around the text decides the floor.
+      const holder = el.closest('.run, h1.answer, .outcome');
+      const need = holder?.matches('.run') ? 1.6 : holder ? 1.4 : 1.3;
+      if (lh / fs < need - 0.005) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} line-height ${(lh / fs).toFixed(2)} under ${need} "${text.slice(0, 24)}"`);
     }
     return out;
+  });
+}
+
+/**
+ * The landmarks and names of the page, one line per problem: exactly one `main` with id `main`, exactly one `h1`, every `nav`
+ * named, at most one foot band, every `img` with an `alt` (empty is a decision, absent is not), every `svg[role="img"]` labelled.
+ */
+export function landmarks(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const mains = document.querySelectorAll('main');
+    if (mains.length !== 1) out.push(`${mains.length} main landmarks, expected 1`);
+    else if (mains[0]!.id !== 'main') out.push(`the main landmark has id "${mains[0]!.id}", expected "main"`);
+    const h1 = document.querySelectorAll('h1').length;
+    if (h1 !== 1) out.push(`${h1} h1 headings, expected 1`);
+    const named = (el: Element): boolean => {
+      if ((el.getAttribute('aria-label') ?? '').trim()) return true;
+      const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+      return ids.some((id) => (document.getElementById(id)?.textContent ?? '').trim() !== '');
+    };
+    for (const nav of document.querySelectorAll('nav')) {
+      if (!named(nav)) out.push(`a nav with no accessible name: nav.${String(nav.className).split(' ')[0]}`);
+    }
+    const foots = document.querySelectorAll('footer.foot').length;
+    if (foots > 1) out.push(`${foots} foot bands, expected at most 1`);
+    for (const img of document.querySelectorAll('img')) {
+      if (!img.hasAttribute('alt')) out.push(`an img with no alt: ${(img.getAttribute('src') ?? '').slice(0, 40)}`);
+    }
+    for (const svg of document.querySelectorAll('svg[role="img"]')) {
+      const titled = Array.from(svg.children).some((c) => c.tagName.toLowerCase() === 'title' && (c.textContent ?? '').trim() !== '');
+      if (!named(svg) && !titled) out.push(`an svg with role img and no label: svg.${String(svg.getAttribute('class') ?? '').split(' ')[0]}`);
+    }
+    return out;
+  });
+}
+
+/**
+ * Scrolls the page to its end and reports anything of the main landmark that lies under the foot band: a box that holds text,
+ * a picture or a control, inside the screen, whose box meets the band's. Then the band's height must be what `--foot-h` on `html`
+ * says, to the pixel, because the page's bottom padding and its scroll padding are made from it. A page with no band must not
+ * have `--foot-h` set.
+ */
+export function underFoot(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const out: string[] = [];
+    const root = document.documentElement;
+    // The window and every box that scrolls inside the main landmark go to their end.
+    window.scrollTo(0, root.scrollHeight);
+    for (const el of document.querySelectorAll<HTMLElement>('#main, #main *, .wide-side, .wide-pic')) {
+      const s = getComputedStyle(el);
+      if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const band = document.querySelector<HTMLElement>('footer.foot');
+    const declared = getComputedStyle(root).getPropertyValue('--foot-h').trim();
+    if (!band) {
+      if (declared !== '') out.push(`--foot-h is ${declared} and there is no foot band`);
+      return out;
+    }
+    const b = band.getBoundingClientRect();
+    const vh = root.clientHeight;
+    const own = (el: Element): boolean => Array.from(el.childNodes).some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== '');
+    const holds = (el: Element): boolean => own(el) || /^(img|svg|canvas|input|button|select|textarea|video)$/i.test(el.tagName) || el.matches('a[href], summary');
+    for (const el of document.querySelectorAll<HTMLElement>('#main *')) {
+      if (band.contains(el) || el.closest('[hidden]')) continue;
+      if (el.parentElement?.closest('svg')) continue;
+      if (!holds(el)) continue;
+      const s = getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.position === 'fixed' || s.position === 'sticky') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      // Only the part that is inside the screen can be under the band.
+      const top = Math.max(r.top, 0);
+      const bottom = Math.min(r.bottom, vh);
+      if (bottom <= top) continue;
+      const w = Math.min(r.right, b.right) - Math.max(r.left, b.left);
+      const h = Math.min(bottom, b.bottom) - Math.max(top, b.top);
+      if (w > 1 && h > 1) out.push(`${el.tagName.toLowerCase()}.${String(el.getAttribute('class') ?? '').split(' ')[0]} "${(el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 24)}" is under the foot band by ${Math.round(h)}px`);
+    }
+    const height = band.offsetHeight;
+    if (declared !== `${height}px`) out.push(`--foot-h is "${declared}", the foot band is ${height}px high`);
+    return [...new Set(out)].slice(0, 12);
   });
 }

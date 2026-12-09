@@ -8,6 +8,7 @@ export const SEL = {
   phone: '.phone',
   wide: '.wide',
   header: 'header.hdr',
+  headerRow: 'header.hdr-row',
   projectLink: '.hdr-proj a',
   place: '.hdr-place',
   lang: 'nav.lang',
