@@ -28,8 +28,8 @@ case "$MODEL_PROVIDER" in
   gemini) : "${GEMINI_API_KEY:?Set GEMINI_API_KEY to a Gemini API key}" ;;
 esac
 REGION="${REGION:-asia-south1}"
-SERVICE="${SERVICE:-pramaan}"
-BUCKET="${BUCKET:-${PROJECT_ID}-pramaan-data}"
+SERVICE="${SERVICE:-setout}"
+BUCKET="${BUCKET:-${PROJECT_ID}-setout-data}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 
 gcloud config set project "$PROJECT_ID" >/dev/null
@@ -49,7 +49,7 @@ SECRET_NAME=""
 SECRETS_FLAG=()
 ENV_VARS="DATA_DIR=/data,REGION=${REGION},RETENTION_DAYS=${RETENTION_DAYS},MODEL_PROVIDER=${MODEL_PROVIDER}"
 if [ "$MODEL_PROVIDER" = gemini ]; then
-  SECRET_NAME="pramaan-gemini-key"
+  SECRET_NAME="setout-gemini-key"
   put_secret "$SECRET_NAME" "$GEMINI_API_KEY"
   SECRETS_FLAG=(--set-secrets "GEMINI_API_KEY=${SECRET_NAME}:latest")
 elif [ "$MODEL_PROVIDER" = anthropic ]; then
@@ -64,8 +64,8 @@ else
 fi
 
 # A service account that can read the key and use the bucket, and nothing else.
-SA="pramaan-run@${PROJECT_ID}.iam.gserviceaccount.com"
-gcloud iam service-accounts describe "$SA" >/dev/null 2>&1 || gcloud iam service-accounts create pramaan-run --display-name="Setout Cloud Run"
+SA="setout-run@${PROJECT_ID}.iam.gserviceaccount.com"
+gcloud iam service-accounts describe "$SA" >/dev/null 2>&1 || gcloud iam service-accounts create setout-run --display-name="Setout Cloud Run"
 if [ -n "$SECRET_NAME" ]; then
   gcloud secrets add-iam-policy-binding "$SECRET_NAME" --member="serviceAccount:${SA}" --role=roles/secretmanager.secretAccessor >/dev/null
 fi
