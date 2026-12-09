@@ -4,7 +4,9 @@ import { DATA_DIR, FOOTAGE, PORT } from './e2e/env';
 /**
  * End-to-end tests drive the built web app on the real server, with no AI model connected and a
  * throwaway data directory. Build first: `npm run build`. Tests that need findings complete the
- * server's stored record from a fixture (e2e/seed.ts).
+ * server's stored record from a fixture (e2e/seed.ts). With no model every unit check is stored
+ * without one and counts, like every new project, against STORED_PER_DAY: the test server allows
+ * as many of those a day as it allows checks.
  */
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
@@ -51,6 +53,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 30_000,
-    env: { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR, WEB_DIR: 'dist/web', MODEL_PROVIDER: 'none', GEMINI_API_KEY: '', ANTHROPIC_API_KEY: '', CHECKS_PER_IP_PER_HOUR: '500', CHECKS_PER_DAY: '5000', TEXT_PER_DAY: '5000', NODE_ENV: 'production' },
+    env: { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR, WEB_DIR: 'dist/web', MODEL_PROVIDER: 'none', GEMINI_API_KEY: '', ANTHROPIC_API_KEY: '', CHECKS_PER_IP_PER_HOUR: '500', CHECKS_PER_DAY: '5000', TEXT_PER_DAY: '5000', STORED_PER_DAY: '5000', NODE_ENV: 'production' },
   },
 });
