@@ -6,15 +6,24 @@
  * answers of a fixture written into it. Every later request is the real server working on that record. The record names the
  * fixture as the model that answered: `e2e-fixture`.
  *
- * Only types come from the product here. Values the tests may compare against are typed out in the fixtures and held equal to the
- * product by `e2e/static-check.ts`.
+ * Only types come from the product here, with one exception: `seedUnitCheck` completes a stored unit check the way the server
+ * does when a model has read the plate, and so uses the product's own shared rules (`readPlate`, `decideUnit`, `proposalsFor`) on a
+ * plate reading written by hand (`shared/unit/replies.ts`). Values the tests may compare against are typed out in the fixtures and
+ * held equal to the product by `e2e/static-check.ts`.
  */
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type APIRequestContext, type Page, type Route, expect } from '@playwright/test';
 import type { CheckRun } from '../shared/api';
 import type { Direction, Finding, FindingStatus, SecondLook, Severity } from '../shared/findings';
-import { DATA_DIR, DEMO, FIXTURE_MODEL } from './env';
+import type { Project } from '../shared/types';
+import type { BuyerRecords } from '../shared/records';
+import { decideUnit } from '../shared/unit/compare';
+import { readPlate } from '../shared/unit/plate';
+import { proposalsFor } from '../shared/unit/proposals';
+import { REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_HIDDEN, REPLY_SIZE, type PlateReply } from '../shared/unit/replies';
+import type { UnitCheck, UnitOutcome } from '../shared/unit/types';
+import { DATA_DIR, DEMO, FIXTURE_MODEL, PLANT } from './env';
 import { newSession, useSession } from './helpers';
 
 export interface Answer {
@@ -205,4 +214,113 @@ export function tally(run: CheckRun): { need: number[]; notAssessed: number; sam
     else need.push(f.n);
   }
   return { need, notAssessed, same, total: run.findings.length };
+}
+
+/**
+ * The unit checks a test can reach. Four of them need a plate read by a model, which the test server does not have; the fifth
+ * ("no_sheet") needs none: the place cannot be stated and the plate part is what the server stores with no model.
+ */
+export type UnitSeed = 'right' | 'elsewhere' | 'no_order' | 'cannot_read' | 'no_sheet';
+
+/** The plate readings written by hand (SAMPLE-STORY section 2), and the answer each one must give on the still of CH-01 on pad P-1. */
+const PLATES: Record<Exclude<UnitSeed, 'no_sheet'>, { reply: PlateReply; outcome: UnitOutcome }> = {
+  // CH-01's own plate, K24-07729, on the pad it is planned for
+  right: { reply: REPLY_CH01, outcome: 'right_unit_right_place' },
+  // CH-02's plate, K24-07731, on pad P-1: the headline case
+  elsewhere: { reply: REPLY_CH02, outcome: 'right_model_planned_elsewhere' },
+  // the judge's own device: the model differs from WC-350-A at the last character
+  no_order: { reply: REPLY_DEVICE, outcome: 'on_no_order' },
+  // the last characters of the serial are covered
+  cannot_read: { reply: REPLY_HIDDEN, outcome: 'cannot_read_plate' },
+};
+
+const STILLS = { table: 'table-CH-01-on-P-1.jpg', noSheet: 'table-no-sheet.jpg' } as const;
+
+/** The aim point both stills are made for, from the README that sits beside them (`Aim point: 0.3625, 0.4571`). */
+export async function stillAim(): Promise<[number, number]> {
+  const readme = await readFile(path.resolve('examples/plant-building/README.md'), 'utf8');
+  const found = /Aim point: ([0-9.]+), ([0-9.]+)/.exec(readme);
+  if (!found) throw new Error('The README of the stills in examples/plant-building gives no aim point.');
+  return [Number(found[1]), Number(found[2])];
+}
+
+/** The building's bays from its grid lines, as the server works them out for the room a planned pad stands in. */
+function baysOf(gridX: number[], gridZ: number[]): { baysX: number[]; baysZ: number[] } {
+  const step = (grid: number[]): number[] => grid.slice(1).map((v, i) => v - (grid[i] as number));
+  return { baysX: step(gridX), baysZ: step(gridZ) };
+}
+
+/**
+ * A unit check of the sample job, made through `POST /api/unit-checks` from one of the two checked-in stills of the table
+ * (`examples/plant-building/`): the server places the camera and states the place from the still alone, stores the photograph and the
+ * record. The test server has no model, so the record holds `plate.status` "not_assessed" with the reason "no_model".
+ *
+ * For "no_sheet" that is the record the page shows: nothing is added. For the four others the stored file
+ * (`DATA_DIR/units/<session>/<id>.json`, written to a temporary file and renamed, as the store does) is completed by hand the way the
+ * server finishes a check after the plate was read: a plate part from a hand-written reading through the product's `readPlate`,
+ * the answer from its `decideUnit` and the proposals from its `proposalsFor`, under the model name `e2e-fixture`. No plate picture is
+ * cut (`images.plate` stays absent, and the page then draws the plate boxes on the photograph). Every later request is the real
+ * server working on that record. Returns the record as the server now answers it.
+ */
+export async function seedUnitCheck(page: Page, what: UnitSeed, session?: string): Promise<{ check: UnitCheck; session: string }> {
+  const id = await useSession(page, session ?? newSession());
+  const aim = await stillAim();
+  const still = await readFile(path.resolve('examples/plant-building', what === 'no_sheet' ? STILLS.noSheet : STILLS.table));
+  const made = await page.request.post('/api/unit-checks', {
+    headers: { 'x-session': id },
+    multipart: {
+      meta: JSON.stringify({ projectId: PLANT.project, anchorId: PLANT.sheet, aim, aimAt: 'unit', wait: true }),
+      photo: { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: still },
+    },
+  });
+  expect(made.status(), 'POST /api/unit-checks').toBe(201);
+  const stored = (await made.json()) as UnitCheck;
+  expect(stored.plate, 'with no model the plate part is not assessed').toMatchObject({ status: 'not_assessed', reason: 'no_model' });
+  if (what === 'no_sheet') {
+    expect(stored.place, 'the still with no floor sheet cannot be placed').toMatchObject({ status: 'cannot_place', reason: 'no_sheet_in_view' });
+    return { check: stored, session: id };
+  }
+  expect(stored.place, 'the still of CH-01 on pad P-1 is placed on pad P-1').toMatchObject({ status: 'placed', pad: { id: 'P-1', level: 3 } });
+
+  const projectRes = await page.request.get(`/api/projects/${PLANT.project}`);
+  expect(projectRes.status(), `GET /api/projects/${PLANT.project}`).toBe(200);
+  const project = (await projectRes.json()) as Project;
+  const recordsRes = await page.request.get(`/api/projects/${PLANT.project}/records`);
+  expect(recordsRes.status(), `GET /api/projects/${PLANT.project}/records`).toBe(200);
+  const records = ((await recordsRes.json()) as { records: BuyerRecords }).records;
+  const equipment = project.equipment;
+  if (!equipment) throw new Error(`The project ${PLANT.project} holds no equipment list.`);
+
+  const { reply, outcome } = PLATES[what];
+  const plate = readPlate(reply, REPLY_SIZE);
+  const decided = decideUnit({ place: stored.place, plate, ...(stored.planned ? { planned: stored.planned } : {}), records, equipment, spec: baysOf(project.gridX, project.gridZ) });
+  expect(decided.outcome, `the hand-written reading "${what}" gives the answer the story says`).toBe(outcome);
+
+  const finished: UnitCheck = {
+    ...stored,
+    mode: 'live',
+    model: FIXTURE_MODEL,
+    plate: decided.compared.length > 0 ? { ...plate, basis: 'text_matched_exactly' } : plate,
+    outcome: decided.outcome,
+    candidates: decided.candidates,
+    compared: decided.compared,
+    nearest: decided.nearest,
+  };
+  if (decided.why !== undefined) finished.why = decided.why;
+  if (decided.unit !== undefined) finished.unit = decided.unit;
+  if (decided.unitRecords !== undefined) finished.unitRecords = decided.unitRecords;
+  if (decided.submittalApproved !== undefined) finished.submittalApproved = decided.submittalApproved;
+  finished.proposals = proposalsFor(finished, records, equipment, []);
+  finished.withdrew = [];
+
+  const file = path.join(DATA_DIR, 'units', id, `${stored.id}.json`);
+  const tmp = `${file}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(finished));
+  await rename(tmp, file);
+
+  const res = await page.request.get(`/api/unit-checks/${stored.id}`, { headers: { 'x-session': id } });
+  expect(res.status(), `GET /api/unit-checks/${stored.id}`).toBe(200);
+  const shown = (await res.json()) as UnitCheck;
+  expect(shown.outcome).toBe(outcome);
+  return { check: shown, session: id };
 }
