@@ -186,7 +186,8 @@ function listedOf(file: ResultFile, build: BuildId): Listed[] {
 export function buildBoard(files: readonly ResultFile[], seal?: SealFile): Board {
   const boardFiles = files.filter(isBoardFile);
   const builds = BUILD_IDS.map((id) => {
-    const stamp = files.find((f) => f.origin === 'runner' && f.build.id === id)?.build;
+    // A date belongs to a build only when a sealed run of it is on the board: an open run stamps nothing.
+    const stamp = boardFiles.find((f) => f.build.id === id)?.build;
     return stamp === undefined ? { id } : { id, commit: stamp.commit, committedAt: stamp.committedAt };
   });
   const rows = BOARD_ROWS.map((row) => {

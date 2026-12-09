@@ -8,6 +8,7 @@
 .sb-page .rest { margin: 0 0 10px; }
 .sb-table.tbl th, .sb-table.tbl td { height: 42px; padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-body); white-space: normal; }
 .sb-table.tbl thead th { height: 36px; font-size: var(--fs-q); }
+.sb-table thead th .q { display: block; }
 .sb-table.tbl tbody th { font-weight: 400; }
 .sb-table.tbl td { font-weight: 600; }
 .sb-table.tbl td.sb-no { font-weight: 400; color: var(--ink2); }

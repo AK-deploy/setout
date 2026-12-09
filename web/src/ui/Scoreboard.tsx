@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { BOARD_ROWS, buildBoard } from '../../../eval/core/board';
 import { cellLines, listedText } from '../../../eval/core/cells';
-import { ResultFileSchema, isBoardFile, type ResultFile } from '../../../eval/core/result';
+import { ResultFileSchema, type ResultFile } from '../../../eval/core/result';
 import { SealFileSchema, type SealFile } from '../../../eval/core/seal';
 import { PASS_WORDS_THEN } from '../../../eval/core/builds';
 import { VIEW_IDS, type ViewId } from '../../../eval/core/case';
@@ -69,9 +69,6 @@ export function ScoreboardView(props: { files: readonly ResultFile[]; seal?: Sea
     </>
   );
 
-  // A date stands over a column only when a sealed run of that build is on the board: an open run changes nothing on the page.
-  const dated = new Set<string>(files.filter(isBoardFile).map((f) => f.build.id));
-
   const record = board.record;
   let recordLine: string | undefined;
   if (record !== undefined && record.confidences.length > 0) {
@@ -105,7 +102,7 @@ export function ScoreboardView(props: { files: readonly ResultFile[]; seal?: Sea
                 {board.builds.map((b) => (
                   <th key={b.id} scope="col" data-build={b.id}>
                     {b.id}
-                    {b.committedAt === undefined || !dated.has(b.id) ? null : <span className="q">{dayMonth(b.committedAt.slice(0, 10), lang)}</span>}
+                    {b.committedAt === undefined ? null : <span className="q">{dayMonth(b.committedAt.slice(0, 10), lang)}</span>}
                   </th>
                 ))}
               </tr>

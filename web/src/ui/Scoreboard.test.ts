@@ -140,6 +140,17 @@ describe('the scoreboard page', () => {
     expect(names).toEqual(['Measure', 'round1', 'r2-start', 'final']);
   });
 
+  it('the head of a dated column holds the tag and a span.q with the date; an open run gives no date', () => {
+    const sealed = file('final', 'S3', stills(), { build: { id: 'final', commit: 'c', committedAt: '2026-12-09T00:00:00.000Z', dirty: false } });
+    const open = file('round1', 'S1', [], { half: 'open', build: { id: 'round1', commit: 'c', committedAt: '2026-12-02T00:00:00.000Z', dirty: false } });
+    const markup = page({ files: [sealed, open] });
+    const head = /<thead><tr>(.*?)<\/tr><\/thead>/.exec(markup)![1]!;
+    expect(head).toContain('>final<span class="q">9 Dec</span></th>');
+    const round1 = /<th[^>]*data-build="round1"[^>]*>(.*?)<\/th>/.exec(head)![1]!;
+    expect(round1).toBe('round1');
+    expect(round1).not.toContain('class="q"');
+  });
+
   it('eleven measures as rows, in the order of the plan', () => {
     const markup = page();
     const ids = [...markup.matchAll(/<tr data-row="([a-z_]+)"/g)].map((m) => m[1]);
@@ -207,6 +218,7 @@ describe('the scoreboard page', () => {
     const tags = [...head.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => text(m[1]!).replace(/\d+ [^\s]+$/, '').trim());
     expect(tags.slice(1)).toEqual(['round1', 'r2-start', 'final']);
     expect(text(markup)).not.toMatch(/[०-९]/);
+    expect(text(markup)).toContain('टेबल मॉडल की हैं और कोड से बनी हैं।');
     expect(text(cellsOf(markup, 'stills_wrong')[2]!)).toBe('जवाब वाले 4 में से 1 (5% से 70%)');
   });
 

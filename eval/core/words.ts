@@ -6,7 +6,7 @@ import type { Pair } from '../../shared/words.js';
 
 export const BOARD_WORDS = {
   title: { en: 'Same sealed cases, three builds.', hi: 'वही सील किए केस, तीन बिल्ड।' },
-  rest: { en: 'The pictures are a 1:{scale} table model and pictures drawn by code. No real site.', hi: 'तस्वीरें 1:{scale} के टेबल मॉडल की हैं या कोड से बनी हैं। कोई असली साइट नहीं।' }, // new
+  rest: { en: 'The pictures are a 1:{scale} table model and pictures drawn by code. No real site.', hi: 'तस्वीरें 1:{scale} के टेबल मॉडल की हैं और कोड से बनी हैं। कोई असली साइट नहीं।' }, // new
   measure: { en: 'Measure', hi: 'माप' },
   notMeasured: { en: 'not measured yet', hi: 'अभी मापा नहीं गया' },
   couldNotBeAsked: { en: 'Could not be asked', hi: 'पूछा नहीं जा सका' }, // new

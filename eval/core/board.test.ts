@@ -1,4 +1,9 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { boardText } from '../board-text.js';
+import { loadAllResults } from '../io/results.js';
 import { BOARD_ROWS, buildBoard, type Cell } from './board.js';
 import { BUILD_IDS, type BuildId, type ResultSet } from './builds.js';
 import type { DefectRow } from './structure.js';
@@ -258,6 +263,38 @@ describe('board', () => {
       open: { S1: 2, S2: 3, S3: 4 },
     };
     expect(buildBoard([], seal).seal).toBe(seal);
+  });
+});
+
+describe('the date of a build', () => {
+  it('with only an open-half file there is no date; with a sealed file it is that file\'s stamp', () => {
+    const open = file('round1', 'S1', [], { half: 'open', build: { id: 'round1', commit: 'open-commit', committedAt: '2026-12-02T00:00:00.000Z', dirty: false } });
+    const onlyOpen = buildBoard([open]).builds.find((b) => b.id === 'round1')!;
+    expect(onlyOpen.committedAt).toBeUndefined();
+    expect(onlyOpen.commit).toBeUndefined();
+    const sealed = file('round1', 'S1', [], { build: { id: 'round1', commit: 'sealed-commit', committedAt: '2026-12-03T00:00:00.000Z', dirty: false } });
+    const both = buildBoard([open, sealed]).builds.find((b) => b.id === 'round1')!;
+    expect(both.committedAt).toBe('2026-12-03T00:00:00.000Z');
+    expect(both.commit).toBe('sealed-commit');
+  });
+});
+
+describe('the table over an empty results folder', () => {
+  it('prints not measured yet in every cell and does not throw', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'board-'));
+    try {
+      await writeFile(join(dir, '.gitkeep'), '');
+      const files = await loadAllResults(dir);
+      expect(files).toEqual([]);
+      const text = boardText(buildBoard(files), 'text');
+      expect(text).toContain('not measured yet');
+      for (const form of ['text', 'markdown'] as const) {
+        const table = boardText(buildBoard(files), form);
+        expect(table.split('\n').filter((l) => l.includes('not measured yet')).length).toBeGreaterThan(0);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
