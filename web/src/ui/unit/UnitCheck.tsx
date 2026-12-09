@@ -3,17 +3,18 @@ import { TWO_PHOTO_PLACE } from '../../../../shared/place/carry';
 import { placeWords } from '../../../../shared/place/words';
 import type { UnitCheck as UnitCheckRecord } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
-import type { Pair } from '../../../../shared/words';
+import { plain, type Pair } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { useQuery } from '../../lib/router';
-import { Answer, FailureState, LoadingState, NotFoundState, StatePage, usePageTitle } from '../kit';
+import { Answer, FailureState, Header, LoadingState, NotFoundState, StatePage, WidePage, useFrame, usePageTitle, type Frame } from '../kit';
 import { PlannedList, ScenePicture, UnitShell } from './parts';
 import { DropOffPage } from './DropOff';
 import { screenOf } from './state';
 import { UnitAnswer } from './UnitAnswer';
 import { CannotRead, NoOrder, NotAssessed, SideAnswer } from './UnitNoMatch';
 import { CannotPlace, PadPlanned } from './UnitPlace';
+import { UnitRoom } from './UnitRoom';
 import { unitApi } from './unitApi';
 
 /** The page asks again this often while the plate is being read. The server settles a read that hangs, so the asking ends. */
@@ -22,8 +23,8 @@ const ASK_AGAIN_MS = 1000;
 /**
  * `/unit/:id`: one unit check. The place is shown as soon as it is known and the plate part when it arrives; while the
  * plate is being read the page asks again every second and shows the place only, never a provisional answer. When the
- * plate part is final it stops asking. `?show=dropoff` is the proposal 'drop-off not free' of the check. The wide room
- * view (unit-22) is mounted by its own task.
+ * plate part is final it stops asking. `?show=dropoff` is the proposal 'drop-off not free' of the check. On the wide frame,
+ * with no `show`, the screen is the room view (`UnitRoom`), except while the plate is being read.
  */
 export function UnitCheck({ id }: { id: string }) {
   const [check, setCheck] = useState<UnitCheckRecord>();
@@ -79,13 +80,16 @@ export function UnitCheck({ id }: { id: string }) {
 /** The screen of one stored check: the page title is the outcome word, the body is the screen its state names. */
 function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (check: UnitCheckRecord) => void }) {
   const { w } = useT();
+  const frame = useFrame();
   const screen = screenOf(check);
   const sentences = unitSentences(check);
   usePageTitle(sentences.outcome ? w(sentences.outcome) : w(UNIT_WORDS.unitCheck));
 
+  if (frame === 'wide' && screen !== 'reading') return <UnitRoom check={check} />;
+
   switch (screen) {
     case 'reading':
-      return <Reading check={check} />;
+      return <Reading check={check} frame={frame} />;
     case 'right':
     case 'elsewhere':
       return <UnitAnswer check={check} onChange={onChange} />;
@@ -104,9 +108,9 @@ function UnitScreen({ check, onChange }: { check: UnitCheckRecord; onChange: (ch
   }
 }
 
-/** The place as soon as it is known, then the plate part under its word. No foot band, no outcome. */
-function Reading({ check }: { check: UnitCheckRecord }) {
-  const { w } = useT();
+/** The place as soon as it is known, then the plate part under its word. No foot band, no outcome. On the wide frame the same, on WidePage. */
+function Reading({ check, frame }: { check: UnitCheckRecord; frame: Frame }) {
+  const { lang, w } = useT();
   const s = unitSentences(check);
   const place = placeWords(check.place, { twoPhotos: TWO_PHOTO_PLACE });
   let answer: { head: Pair; rest?: Pair };
@@ -116,6 +120,21 @@ function Reading({ check }: { check: UnitCheckRecord }) {
   } else {
     if (!s.placeLine) throw new Error('The unit check is placed but holds no place sentence.');
     answer = { head: s.placeLine };
+  }
+  if (frame === 'wide') {
+    const room = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
+    return (
+      <WidePage pic={<ScenePicture check={check} alt={w(UNIT_WORDS.unitCheck)} />}>
+        <Header project={plain(check.projectName)} place={room ?? w(UNIT_WORDS.unitCheck)} />
+        <Answer {...(answer.rest ? { rest: w(answer.rest) } : {})}>{w(answer.head)}</Answer>
+        {s.plannedList.length > 0 ? (
+          <div className="gut">
+            <PlannedList check={check} />
+          </div>
+        ) : null}
+        <LoadingState />
+      </WidePage>
+    );
   }
   return (
     <UnitShell check={check}>

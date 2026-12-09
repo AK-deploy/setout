@@ -67,20 +67,21 @@
 .un-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: stretch; }
 .un-btns > a, .un-btns > button { flex: 1; min-height: 48px; }
 
-/* room view, 1280 x 720: the same result on a laptop, in the two-pane frame (picture left, the answer and the action right) */
-.un-room .un-hdr { flex: none; height: 40px; padding: 0 24px; display: flex; align-items: center; gap: 18px; }
-.un-room .un-hdr .hdr-proj { font-weight: 600; }
-.un-room .un-hdr .lang { margin: 0 -10px 0 auto; }
-.un-room .wide-side { padding-top: 56px; }
-.un-room .answer { line-height: 1.2; }
-.un-room .rest { margin-top: 4px; }
-.un-room .un-b { margin-top: 20px; }
-.un-room .un-t th, .un-room .un-t td { height: 60px; }
+/* room view, 1280 x 720, for a shared screen: the header, the word and the sentence span the page; the picture and the rows stand
+   side by side; the proposal and the quiet line span it again. `.wide-side` stands aside so the parts are cells of the page's grid. */
+.un-room.wide { grid-template-columns: 520px 1fr; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 40px; padding: 0 var(--side); overflow: auto; }
+.un-room .wide-side { display: contents; }
+.un-room .hdr { grid-column: 1 / -1; grid-row: 1; margin: 0 calc(-1 * var(--side)); }
+.un-room .answer { grid-column: 1 / -1; grid-row: 2; margin-top: 12px; font-size: 72px; line-height: 1.2; }
+.un-room:lang(hi) .answer { font-size: 64px; }
+.un-room .un-place { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; font-size: 24px; line-height: 1.4; }
+.un-room .wide-pic { grid-column: 1; grid-row: 4; height: auto; margin-top: 24px; align-self: start; }
+.un-room .un-rows { grid-column: 2; grid-row: 4; margin-top: 24px; min-width: 0; }
+.un-room .un-prop { grid-column: 1 / -1; grid-row: 5; margin-top: 24px; font-size: 20px; line-height: 1.5; }
+.un-room .un-prop span { display: block; }
+.un-room .un-quiet { grid-column: 1 / -1; grid-row: 6; align-self: end; margin: 16px 0 12px; }
+.un-room .un-t th, .un-room .un-t td { height: 70px; }
+.un-room .un-t tr.note td { height: auto; }
 .un-room .un-t col:first-child { width: 150px; }
-.un-room .un-chars span { max-width: 26px; height: 36px; font-size: 20px; }
 .un-room .un-chars { gap: 3px; }
-.un-room .wide-act { flex-wrap: wrap; row-gap: 8px; }
-.un-room .wide-act .btn, .un-room .wide-act .btn2 { width: auto; min-width: 160px; flex: none; min-height: 60px; flex-direction: column; }
-.un-room .wide-act .btn2 small { display: block; font-size: var(--fs-q); font-weight: 400; line-height: 1.3; }
-.un-room .wide-act .un-after { flex-basis: 100%; }
-.un-room .un-after span { display: inline-block; margin-right: 12px; }
+.un-room .un-chars span { min-width: 20px; max-width: 40px; height: 58px; font-size: 26px; }

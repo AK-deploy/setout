@@ -4,6 +4,7 @@ import { openProposals } from '../../../../shared/unit/proposals';
 import type { Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, sideAnswer, unitSentences, type Said } from '../../../../shared/unit/words';
 import { paths } from '../../lib/router';
+import { rupees, seconds } from '../kit/format';
 
 /**
  * Which screen a stored unit check is. Pure: the record decides, nothing else. While the plate is being read there is
@@ -210,4 +211,15 @@ export function dropOffView(check: UnitCheck, first?: UnitCheck, later?: UnitChe
   }
   if (repeat) return { ...view, state: 'repeat' };
   return { ...view, state: proposal.decision ? 'decided' : 'waiting' };
+}
+
+/**
+ * The quiet line of the room view: only what was measured for this check. The model, when a model was asked (not for a
+ * pad with no plate part, not when no model was connected, not when the budget was reached, which called nothing); the
+ * seconds the check took; the rupees, when the record holds a cost.
+ */
+export function quietItems(check: Pick<UnitCheck, 'plate' | 'model' | 'durationMs' | 'costInr'>): string[] {
+  const { status, reason } = check.plate;
+  const asked = status === 'read' || status === 'cannot_read' || (status === 'not_assessed' && reason !== 'no_model' && reason !== 'budget_reached');
+  return [...(asked && check.model !== '' ? [check.model] : []), seconds(check.durationMs), ...(check.costInr !== undefined ? [rupees(check.costInr)] : [])];
 }

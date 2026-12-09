@@ -8,7 +8,7 @@ import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
-import { answerProposal, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, retakePath, screenOf } from './state';
+import { answerProposal, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, quietItems, retakePath, screenOf } from './state';
 
 const { records, equipment, spec } = SAMPLE_JOB;
 
@@ -276,5 +276,24 @@ describe('the drop-off page', () => {
     expect(dropOffView(gone, undefined, elsewhere)).toMatchObject({ state: 'withdrawn', by: 'u3' });
     expect(dropOffView(gone, undefined, elsewhere)).not.toHaveProperty('standsAt');
     expect(() => dropOffView(gone, undefined, { ...elsewhere, id: 'u8' })).toThrow(/withdrawn by check u3/);
+  });
+});
+
+describe('the quiet line of the room view', () => {
+  it('the quiet line holds only what was measured', () => {
+    const read = checkOf(REPLY_CH01, placedAt('P-1', 3), 'P-1', { durationMs: 4200 });
+    expect(quietItems({ ...read, costInr: 0.06 })).toEqual(['gemini-3.5-flash', '4 s', '₹0.06']);
+    expect(quietItems(read)).toEqual(['gemini-3.5-flash', '4 s']);
+    const pad = checkOf({ status: 'not_asked' }, placedAt('P-3', 3), 'P-3', { outcome: null, model: '', durationMs: 900 });
+    expect(quietItems(pad)).toEqual(['1 s']);
+  });
+
+  it('no model is named when none was asked', () => {
+    const none = checkOf({ status: 'not_assessed', reason: 'no_model' }, noSheet, undefined, { model: 'gemini-3.5-flash', durationMs: 100 });
+    expect(quietItems(none)).toEqual(['0 s']);
+    const budget = checkOf({ status: 'not_assessed', reason: 'budget_reached' }, noSheet, undefined, { durationMs: 100 });
+    expect(quietItems(budget)).toEqual(['0 s']);
+    const timeout = checkOf({ status: 'not_assessed', reason: 'timeout' }, noSheet, undefined, { durationMs: 100 });
+    expect(quietItems(timeout)).toEqual(['gemini-3.5-flash', '0 s']);
   });
 });
