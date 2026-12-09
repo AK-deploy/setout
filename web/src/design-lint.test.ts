@@ -448,12 +448,20 @@ describe('the new sheets', () => {
     const ring = decls.filter((d) => d.file === SYSTEM_FILE && d.selector === ':focus-visible' && d.prop === 'outline');
     expect(ring.map((d) => d.value)).toContain('3px solid var(--ink)');
   });
+
+  it('holds the style rules of the revised result and finding', () => {
+    const selectors = new Set(decls.filter((d) => d.file === SYSTEM_FILE).map((d) => d.selector));
+    for (const s of ['.quiet-line', '.ctl', '.pair', '.ev-tab', '.hdr-row', '.foot--finding', '.capband--sim li', '.foot .quiet, .capband .quiet']) {
+      expect([s, [...selectors].some((x) => x === s || x.split(',').map((p) => p.trim()).includes(s))]).toEqual([s, true]);
+    }
+    expect([...selectors].filter((x) => x.includes('.row--long'))).toEqual([]);
+  });
 });
 
 describe('fonts and requests', () => {
   const main = readFileSync(join(ROOT, 'web/src/main.tsx'), 'utf8');
   const imports = [...main.matchAll(/import '(@fontsource[^']+)'/g)].map((m) => m[1]!);
-  const ANEK = ['@fontsource-variable/anek-latin/wght.css', '@fontsource-variable/anek-devanagari/wght.css'];
+  const ANEK = ['@fontsource-variable/anek-latin/wdth.css', '@fontsource-variable/anek-devanagari/wdth.css'];
   it('imports the two Anek faces and nothing else', () => {
     expect(imports).toEqual(ANEK);
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
@@ -476,7 +484,7 @@ describe('fonts and requests', () => {
     expect(found).toEqual([]);
   });
 
-  it('ships at most 500 KB of Anek font files', () => {
+  it('ships at most 1100 KB of Anek font files (the width axis is in the files)', () => {
     const seen = new Map<string, number>();
     for (const spec of ANEK) {
       const cssFile = resolve(ROOT, 'node_modules', spec);
@@ -489,7 +497,7 @@ describe('fonts and requests', () => {
     const total = [...seen.values()].reduce((sum, n) => sum + n, 0);
     console.info(`Anek font bytes: ${(total / 1024).toFixed(0)} KB in ${seen.size} woff2 files`);
     expect(seen.size).toBeGreaterThan(2);
-    expect(total).toBeLessThanOrEqual(500 * 1024);
+    expect(total).toBeLessThanOrEqual(1100 * 1024);   // the weight axis alone was 390 KB; the width axis (R2-02) makes the Devanagari file 726 KB
   });
 
   it('requests nothing from another host', () => {

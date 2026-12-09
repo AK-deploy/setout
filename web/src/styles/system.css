@@ -11,6 +11,7 @@ a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+main[tabindex="-1"]:focus { outline: none; }                                               /* the main landmark takes focus from code; it is not a control */
 .foot :focus-visible, .capband :focus-visible { outline-color: var(--paper); }
 
 .q { color: var(--ink2); font-size: var(--fs-q); }          /* qualifier, caption */
@@ -42,6 +43,7 @@ button { cursor: pointer; }
 .conf { font-size: var(--fs-body); line-height: var(--lh-label); }                           /* confidence line */
 .name { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }                    /* element name */
 .quiet { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; display: flex; flex-wrap: wrap; column-gap: 18px; }
+.foot .quiet, .capband .quiet { color: inherit; }
 
 /* picture frame: an image cropped to a window, an SVG of marks over it */
 .pic { position: relative; width: 100%; height: var(--pic-h); max-height: 300px; overflow: hidden; background: var(--paper); }
@@ -93,19 +95,14 @@ button { cursor: pointer; }
 .swatch--ring { height: 3px; background: var(--paper); }
 
 /* list header and rows */
-.list-head { display: flex; justify-content: space-between; padding: 8px calc(var(--side) + 54px) 0 var(--side); font-size: var(--fs-q); line-height: 1.4; color: var(--ink2); }
+.list-head { display: flex; justify-content: space-between; gap: 12px; padding: 8px calc(var(--side) + 66px) 0 var(--side); font-size: var(--fs-q); line-height: 1.4; color: var(--ink2); }
 .row {
-  display: grid; grid-template-columns: 36px 1fr 44px; column-gap: 10px; align-items: start;
+  display: grid; grid-template-columns: 36px 1fr 56px; column-gap: 10px; align-items: start;
   min-height: 64px; padding: 2px var(--side) 2px; text-decoration: none;
 }
 .row .plate { margin-top: 1px; }
-.row--long .row-main { display: grid; grid-template-columns: 1fr auto; }                /* a long outcome keeps the confidence on the line of the place */
-.row--long .row-what, .row--long .row-out b { grid-column: 1 / -1; }
-.row--long .row-out { display: contents; }
-.row--long .row-where { grid-row: 2; grid-column: 1; }
-.row--long .row-conf { grid-row: 2; grid-column: 2; align-self: baseline; }
-.row--long .row-out b { grid-row: 3; }
 .row-main { min-width: 0; }
+:lang(en) .row-main { font-stretch: 95%; }
 .row-what { display: block; font-size: var(--fs-name); font-weight: 600; line-height: 1.2; }
 .row-where { display: block; color: var(--ink2); font-size: var(--fs-q); line-height: 1.25; }
 .row-out { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-body); line-height: 1.3; }
@@ -168,12 +165,13 @@ button { cursor: pointer; }
 
 /* secondary button: on paper */
 .btn2 {
-  display: flex; align-items: center; justify-content: center; text-align: center; width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: 100%;
   min-height: 56px; padding: 6px 12px; background: var(--paper); color: var(--ink);
   border: 2px solid var(--ink); border-radius: var(--radius);
   font-size: var(--fs-body); font-weight: 600; line-height: 1.3; text-decoration: none;
 }
 .btn2:active { background: var(--ink); color: var(--paper); }
+.btn2 small { display: block; font-size: var(--fs-q); font-weight: 400; line-height: 1.3; }
 .wide .btn2 { width: auto; padding: 4px 18px; }
 .wide .btn, .wide .btn2 { min-height: 48px; }
 /* on the wide layout the main action is an ink button at the foot of the right column */
@@ -224,8 +222,8 @@ button { cursor: pointer; }
 .wide .field input, .wide .field select { min-height: 44px; }
 
 /* notice line: stand-in, simulated, no connection. A solid ink square, then the fact. */
-.notice { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; font-weight: 600; line-height: var(--lh-run); }
-.notice::before { content: ""; width: 14px; height: 14px; background: var(--ink); margin-top: calc((1em * var(--lh-run) - 14px) / 2); }
+.notice { position: relative; padding-left: 24px; font-weight: 600; line-height: var(--lh-run); }
+.notice::before { content: ""; position: absolute; left: 0; top: calc((1em * var(--lh-run) - 14px) / 2); width: 14px; height: 14px; background: var(--ink); }
 
 /* details with a definition list */
 details:not([open]) > :not(summary) { display: none; }
@@ -263,5 +261,71 @@ html { scroll-padding-bottom: var(--foot-h, 0px); }                             
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; animation-iteration-count: 1 !important; }
 }
-.hdr-proj a { text-decoration: none; }                                                    /* the project line is the link to the start page */
+.hdr-proj a { position: relative; display: inline-block; text-decoration: none; }
+.hdr-proj a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%); }   /* a 48 px target without moving the header */
+.hdr .lang { position: relative; z-index: 1; }                                             /* the switch stays above the link's hit area */                                                    /* the project line is the link to the start page */
 button.row { width: 100%; background: none; border: 0; text-align: left; }               /* a list row that acts without leaving the page */
+
+
+/* ═══ Revision 1 (kit/REVISION-1.md with revision 1.1): the result and the finding ═══
+   One set of parts for every result and every finding. How to use them: NOTES.md, section "Revision 1". */
+
+/* ── result ── */
+
+/* the picture: the largest thing on the screen. PU.result gives it all the room that still leaves two whole rows above the foot, never under 250 px.
+   Nothing lies on it but rings and number plates. */
+.pic--tall.pic { max-height: none; }
+
+/* the ink caption band under the picture: the limits, one fact per line, nothing else (no scale bar anywhere) */
+.capband--tight { padding: 5px var(--side) 6px; }
+.capband--tight li span { display: inline-block; }
+.capband--sim li { font-stretch: 96%; }                          /* the virtual site's three lines: "Outlines exact. On a photo: about 17 cm at 19 m." (revision 1.1 point 3, the shortest wording) fits one line of the 328 px band only a twentieth narrower, as the quiet line is a tenth narrower */
+
+/* the quiet line under the band: model, seconds and rupees on the left; "Show the drawing" on the right, a text control with a 48 px target */
+.quiet-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; min-height: 30px; padding: 0 var(--side); font-stretch: 90%; }   /* the family's own width axis, a tenth narrower: the two halves share one line at 360 px */
+.quiet-line .quiet { flex-wrap: nowrap; column-gap: 10px; padding: 0; white-space: nowrap; }
+.ctl {                                                                                       /* an underlined text control, in ink at weight 600, a 48 px target */
+  flex: none; min-height: 48px; min-width: 48px; margin: -9px -8px -9px 0; padding: 0 8px; background: none; border: 0;
+  font-size: var(--fs-q); font-weight: 600; line-height: 1.4; white-space: nowrap; color: var(--ink);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px;
+}
+figure + .list-head { padding-top: 4px; }
+.list-head > :first-child { text-wrap: balance; }                                         /* a header that takes two lines (Hindi) breaks evenly */                                                   /* the quiet line sits over the list header */
+:lang(hi) figure + .list-head { padding-top: 2px; }
+
+/* ── finding ── */
+
+/* the header is one row: the sheet on the left, the language on the right. No project name. */
+.hdr-row { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 var(--side); }
+.hdr-row .hdr-place { line-height: 1.3; }
+
+/* element, outcome, confidence and "Two looks agree" on the left; the key plan on the right. 8 px clear under the strip, so the grid bubbles do not touch it. */
+.elem { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: start; margin-top: 4px; padding-bottom: 2px; }
+.elem .q { line-height: 1.3; }
+.elem .outcome { margin-top: 2px; text-wrap: balance; }
+.elem .conf { line-height: 1.3; white-space: nowrap; }                /* "Confidence medium, 0.66" stays on one line and runs under the key plan when it must (the plan ends above it on the hard check's views) */
+.elem > :first-child { min-width: 0; }
+
+/* the evidence: two pictures side by side, edge to edge, one registration, the ring on both. Each is named by a small ink tab in its lower left corner. No switch. */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ev { position: relative; height: 150px; overflow: hidden; background: var(--paper); }
+.ev img { position: absolute; display: block; max-width: none; height: auto; }
+.ev svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ev-tab { position: absolute; left: 0; bottom: 0; padding: 1px 8px 2px; background: var(--ink); color: var(--paper); font-size: var(--fs-q); line-height: 1.3; }
+.ev:first-child .ev-tab { padding-left: var(--side); }          /* the first tab's word stands on the edge every text line shares */
+.ev-cap { padding-top: 4px; color: var(--ink2); font-size: var(--fs-q); font-stretch: 90%; line-height: 1.3; text-wrap: balance; }   /* the one plain caption under the pair, not a band */
+.ev-cap span { display: inline-block; }                          /* a break falls between the two sentences */
+
+/* attributed lines of a finding, tightened: who is speaking, then the words */
+.said--tight { padding-top: 6px; line-height: 1.3; }
+.said--tight .said-who { line-height: 1.3; }
+.said--tight .said-inline { display: inline; }                   /* "From the rule table:" shares its line with the severity */
+.said-why, .said-std { display: block; }                         /* the reason at body size; the standards on their own line */
+.said-std { color: var(--ink2); font-size: var(--fs-q); }
+.more--end { padding-top: 12px; padding-bottom: 16px; }          /* "Sources and record" under a finding */
+
+/* the foot of a finding: the one ink area. The sentence for a person, the two decisions, one line. */
+.foot--finding { padding: 7px var(--side) 7px; }
+.foot--finding .foot-ask { margin: 0 0 6px; line-height: 1.3; }
+.foot--finding .foot-two .btn { text-wrap: balance; }
+.foot--finding .foot-after { margin: 3px 0 0; line-height: 1.3; }

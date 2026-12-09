@@ -183,7 +183,7 @@ On a picture the design line is a 1.25 px magenta core in 3 px solid ink. A flag
 - `design-lint.test.ts`: no capitals as a style, no letter spacing, one family.
 - `design-lint.test.ts`: every phone control is at least 48 px, no opacity as a tint, no motion for long and none under reduced motion.
 - `design-lint.test.ts`: a screen area's sheet stays inside its own classes, and the focus ring is 3 px ink.
-- `design-lint.test.ts`: the two Anek faces are imported by weight axis, at most 500 KB of font files, nothing requested from another host.
+- `design-lint.test.ts`: the two Anek faces are imported with the width axis (wdth.css), at most 1100 KB of font files, nothing requested from another host.
 - `design-lint.test.ts`: a component writes no colour, and no icon library comes in.
 - `copy-lint.test.ts`: the fixed words and every string of a screen pass the copy rules above, and no screen source holds a dot or an arrow.
 - `design-tokens.test.ts`: this document names the product by its constant, and has the five colours and the one alias.

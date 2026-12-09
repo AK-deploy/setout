@@ -138,7 +138,7 @@ It is made for a site engineer outdoors, with one hand free, often reading Hindi
 
 What holds each rule, in a unit test:
 
-- `web/src/design-lint.test.ts`: a colour is written only in `tokens.css`, and only the five. No colour by word, shadow, gradient, pill or bar down one side of a box. No text under 17 px on the phone, 18 px in Hindi, 16 px on wide. No capitals as a style, no letter spacing, one family. Every phone control at least 48 px high. The two Anek faces come from the app, within 500 KB, and nothing is requested from another host. A component writes no colour, and no icon library comes in.
+- `web/src/design-lint.test.ts`: a colour is written only in `tokens.css`, and only the five. No colour by word, shadow, gradient, pill or bar down one side of a box. No text under 17 px on the phone, 18 px in Hindi, 16 px on wide. No capitals as a style, no letter spacing, one family. Every phone control at least 48 px high. The two Anek faces come from the app, within 1100 KB, and nothing is requested from another host. A component writes no colour, and no icon library comes in.
 - `web/src/design-tokens.test.ts`: `tokens.css` carries the five colours of `docs/DESIGN.md` and no other, with its type sizes, spacing and radius; every pair that carries text or a line holds its contrast.
 - `web/src/copy-lint.test.ts`: the fixed words and every string of a screen pass the copy rules, and no screen source holds a dot or an arrow between facts.
 - `shared/words.test.ts`: every fixed word has both languages and the same placeholders, and no retired word is used.

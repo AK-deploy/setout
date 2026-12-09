@@ -1,5 +1,5 @@
-import '@fontsource-variable/anek-latin/wght.css';
-import '@fontsource-variable/anek-devanagari/wght.css';
+import '@fontsource-variable/anek-latin/wdth.css';
+import '@fontsource-variable/anek-devanagari/wdth.css';
 import './styles/tokens.css';
 import './styles/system.css';
 import { StrictMode } from 'react';
