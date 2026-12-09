@@ -84,7 +84,7 @@ export function ServerState(props: { onRetry: () => void }) {
 /**
  * A failure shown as what it is. No connection: the offline words. A 502 to 504 with no body of the server's
  * (code 'error'): the no-server words. Any other answer of the server: its own sentence, marked as English, with the
- * next step the calling screen gives. A thing that is not an ApiFailure is a fault of the page, not a state of the
+ * next step the calling screen gives. A 404 never offers "Try again": asking again will not make the thing exist. A thing that is not an ApiFailure is a fault of the page, not a state of the
  * service, and is thrown again.
  */
 export function FailureState(props: { failure: unknown; onRetry?: () => void; todo?: ReactNode; action?: ReactNode }) {
@@ -92,5 +92,6 @@ export function FailureState(props: { failure: unknown; onRetry?: () => void; to
   if (!(failure instanceof ApiFailure)) throw failure;
   if (failure.status === 0 || failure.code === 'offline') return <Offline onRetry={onRetry} />;
   if (failure.code === 'error' && failure.status >= 502 && failure.status <= 504) return <Server onRetry={onRetry} />;
-  return <StateMessage alert lang="en" what={failure.message} todo={todo} action={action ?? (onRetry ? <TryAgain onRetry={onRetry} /> : null)} />;
+  const retry = failure.status === 404 ? null : onRetry ? <TryAgain onRetry={onRetry} /> : null;
+  return <StateMessage alert lang="en" what={failure.message} todo={todo} action={action ?? retry} />;
 }

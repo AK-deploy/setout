@@ -25,8 +25,9 @@ export function ListRow(props: {
   conf?: ReactNode;
   plan?: ReactNode;
   current?: boolean;
+  dataN?: number;
 }) {
-  const { to, onClick, plate, what, where, outcome, conf, plan, current } = props;
+  const { to, onClick, plate, what, where, outcome, conf, plan, current, dataN } = props;
   const inner = (
     <>
       {plate}
@@ -45,11 +46,11 @@ export function ListRow(props: {
   return (
     <li>
       {to !== undefined ? (
-        <Link className="row" to={to} aria-current={aria} onClick={onClick ? () => onClick() : undefined}>
+        <Link className="row" to={to} aria-current={aria} data-n={dataN} onClick={onClick ? () => onClick() : undefined}>
           {inner}
         </Link>
       ) : (
-        <button type="button" className="row" aria-current={aria} onClick={onClick ? () => onClick() : undefined}>
+        <button type="button" className="row" aria-current={aria} data-n={dataN} onClick={onClick ? () => onClick() : undefined}>
           {inner}
         </button>
       )}

@@ -78,3 +78,20 @@ export function TextButton(props: { to?: string; onClick?: () => void; className
     </button>
   );
 }
+
+/** An underlined text control at the end of a quiet line: `aria-pressed` only when `pressed` is given. */
+export function TextControl(props: { pressed?: boolean; onClick?: () => void; to?: string; children: ReactNode }) {
+  const { pressed, onClick, to, children } = props;
+  if (to !== undefined) {
+    return (
+      <Link to={to} className="ctl" onClick={onClick ? () => onClick() : undefined}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className="ctl" aria-pressed={pressed} onClick={onClick ? () => onClick() : undefined}>
+      {children}
+    </button>
+  );
+}

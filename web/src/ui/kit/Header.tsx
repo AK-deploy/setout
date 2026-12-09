@@ -20,3 +20,14 @@ export function Header(props: { project?: string; place?: string; className?: st
     </header>
   );
 }
+
+/** The header of a finding: the sheet and the language, no project. */
+export function HeaderRow(props: { place?: string }) {
+  const { place } = props;
+  return (
+    <header className="hdr-row">
+      <p className="hdr-place">{place ? plain(place) : ''}</p>
+      <LangSwitch />
+    </header>
+  );
+}

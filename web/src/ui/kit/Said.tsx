@@ -15,20 +15,29 @@ export function Said(props: { who: ReactNode; quote?: boolean; lang?: string; cl
 }
 
 /** The model's words, always quoted and always after "{model} saw:". Plain text, never HTML. */
-export function SaidByModel(props: { model: string; lang?: string; className?: string; children: string }) {
-  const { model, lang, className, children } = props;
+export function SaidByModel(props: { model: string; lang?: string; tight?: boolean; className?: string; children: string }) {
+  const { model, lang, tight, className, children } = props;
   const { w } = useT();
   return (
-    <Said who={w(WORDS.saidModel, { model })} quote lang={lang} className={className}>
+    <Said who={w(WORDS.saidModel, { model })} quote lang={lang} className={cx(tight && 'said--tight', className)}>
       {children}
     </Said>
   );
 }
 
 /** Severity, reason and standard, always after "From the rule table:". The caller passes the severity sentence. */
-export function SaidByTable(props: { severity?: ReactNode; why?: ReactNode; standard?: ReactNode; lang?: string; className?: string }) {
-  const { severity, why, standard, lang, className } = props;
+export function SaidByTable(props: { severity?: ReactNode; why?: ReactNode; standard?: ReactNode; lang?: string; tight?: boolean; className?: string }) {
+  const { severity, why, standard, lang, tight, className } = props;
   const { w } = useT();
+  if (tight) {
+    return (
+      <p className={cx('said', 'said--tight', className)}>
+        <span className="said-who said-inline">{w(WORDS.saidTable)}</span> <b>{severity}</b>
+        {why ? <span className="said-why">{why}</span> : null}
+        {standard ? <span className="said-std">{standard}</span> : null}
+      </p>
+    );
+  }
   return (
     <Said who={w(WORDS.saidTable)} lang={lang} className={className}>
       <b>{severity}</b> {why} {standard}

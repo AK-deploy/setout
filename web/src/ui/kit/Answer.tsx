@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { sentences } from '../../../../shared/words';
 import { cx } from './cx';
 
@@ -15,10 +15,10 @@ export function Answer(props: { children: ReactNode; rest?: ReactNode; className
         <p className="rest">
           {typeof rest === 'string'
             ? sentences(rest).map((s, i) => (
-                <span key={i}>
+                <Fragment key={i}>
                   {i > 0 ? ' ' : null}
-                  {s}
-                </span>
+                  <span>{s}</span>
+                </Fragment>
               ))
             : rest}
         </p>

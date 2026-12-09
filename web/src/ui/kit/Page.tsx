@@ -22,12 +22,17 @@ export function useFrame(): Frame {
   );
 }
 
+/** The tab title: a closing full stop of the page's title goes, so no mark stands twice before the name. */
+export function pageTitle(title: string | undefined, name: string): string {
+  if (!title) return name;
+  return `${title.replace(/[.\u0964]$/, '')}, ${name}`;
+}
+
 /** The tab title: the name is always followed by the job (settled point 16). */
 export function usePageTitle(title?: string): void {
   const { lang } = useT();
   useEffect(() => {
-    const name = `${BRAND.name}: ${BRAND.line[lang]}`;
-    document.title = title ? `${title}, ${name}` : name;
+    document.title = pageTitle(title, `${BRAND.name}: ${BRAND.line[lang]}`);
   }, [title, lang]);
 }
 

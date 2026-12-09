@@ -12,3 +12,21 @@ export function QuietLine(props: { items: readonly ReactNode[]; className?: stri
     </p>
   );
 }
+
+/**
+ * The quiet line of a picture with its control on the same row: the items in quiet type at the left, then the control
+ * (a TextControl) at the right.
+ */
+export function QuietRow(props: { items: readonly ReactNode[]; control?: ReactNode; className?: string }) {
+  const { items, control, className } = props;
+  return (
+    <div className={cx('quiet-line', className)}>
+      <p className="quiet">
+        {items.map((item, i) => (
+          <span key={i}>{item}</span>
+        ))}
+      </p>
+      {control}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import {
-  Answer, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, INK, INK2, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, WidePage, cx, rupees, seconds, whatsappLink,
+  Answer, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, HeaderRow, INK, INK2, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, QuietRow, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, TextControl, WidePage, cx, pageTitle, rupees, seconds, whatsappLink,
 } from './index';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
@@ -247,6 +247,12 @@ describe('states', () => {
     expect(markup).toContain('>Try again</button>');
   });
 
+  it('a 404 never offers Try again, and a given action still shows', () => {
+    const missing = new ApiFailure('No such check.', 404, 'not_found');
+    expect(render(h(FailureState, { failure: missing, onRetry: retry }))).not.toContain('Try again');
+    expect(render(h(FailureState, { failure: missing, onRetry: retry, action: h('a', { href: '/checks' }, 'All checks') }))).toContain('>All checks</a>');
+  });
+
   it('keeps a caller\'s own action in place of Try again', () => {
     const markup = render(h(FailureState, { failure: new ApiFailure('No such check.', 404, 'not_found'), onRetry: retry, action: h('a', { href: '/checks' }, 'All checks') }));
     expect(markup).toContain('>All checks</a>');
@@ -281,7 +287,7 @@ describe('answer', () => {
   it('has the h1 and the rest in one span per sentence', () => {
     const markup = render(h(Answer, { rest: '70 show no difference. That is not a sign\u2011off.', children: '5 of 75 need a person' }));
     expect(markup).toContain('<h1 class="answer">5 of 75 need a person</h1>');
-    expect(markup).toContain('<p class="rest"><span>70 show no difference.</span><span> That is not a sign\u2011off.</span></p>');
+    expect(markup).toContain('<p class="rest"><span>70 show no difference.</span> <span>That is not a sign\u2011off.</span></p>');
     expect(markup.match(/<span>/g)).toHaveLength(2);
   });
 
@@ -313,6 +319,38 @@ describe('quiet line', () => {
   });
 });
 
+describe('quiet row, text control, header row', () => {
+  it('QuietRow is div.quiet-line with p.quiet, one span per item, then the control', () => {
+    const control = h(TextControl, { pressed: false, children: 'Show the drawing' });
+    const markup = render(h(QuietRow, { items: ['gemini-3.5-flash', '96 s'], control }));
+    expect(markup).toBe('<div class="quiet-line"><p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span></p><button type="button" class="ctl" aria-pressed="false">Show the drawing</button></div>');
+    expect(render(h(QuietRow, { items: ['a'], className: 'x' }))).toBe('<div class="quiet-line x"><p class="quiet"><span>a</span></p></div>');
+  });
+
+  it('TextControl is a button, or a link with `to`; aria-pressed only when given', () => {
+    expect(render(h(TextControl, { pressed: true, children: 'x' }))).toBe('<button type="button" class="ctl" aria-pressed="true">x</button>');
+    expect(render(h(TextControl, { children: 'x' }))).toBe('<button type="button" class="ctl">x</button>');
+    expect(render(h(TextControl, { to: '/new', children: 'Check again' }))).toBe('<a href="/new" class="ctl">Check again</a>');
+  });
+
+  it('HeaderRow is the sheet and the language, no project', () => {
+    const markup = render(h(HeaderRow, { place: 'P1 front' }));
+    expect(markup.startsWith('<header class="hdr-row"><p class="hdr-place">P1 front</p>')).toBe(true);
+    expect(markup).toContain('class="lang');
+    expect(markup).not.toContain('hdr-proj');
+    expect(render(h(HeaderRow, {}))).toContain('<p class="hdr-place"></p>');
+  });
+});
+
+describe('page title', () => {
+  it('drops one closing full stop before the name', () => {
+    expect(pageTitle('Same sealed cases, three builds.', 'Setout: x')).toBe('Same sealed cases, three builds, Setout: x');
+    expect(pageTitle('\u0924\u0940\u0928 \u092c\u093f\u0932\u094d\u0921\u0964', 'N')).toBe('\u0924\u0940\u0928 \u092c\u093f\u0932\u094d\u0921, N');
+    expect(pageTitle('Checks', 'N')).toBe('Checks, N');
+    expect(pageTitle(undefined, 'N')).toBe('N');
+  });
+});
+
 describe('list row', () => {
   const parts = { plate: h(Plate, { n: 51 }), what: 'Column B3', where: 'second floor', outcome: 'Missing', conf: 'sure', plan: h('i', null, 'plan') };
 
@@ -323,6 +361,12 @@ describe('list row', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(markup.startsWith('<li><a href="/a/p/51" class="row">')).toBe(true);
     expect(markup).not.toContain('aria-current');
+  });
+
+  it('writes data-n on the link and on the button', () => {
+    expect(render(h(ListRow, { to: '/a/p/51', dataN: 51, ...parts }))).toContain('<a href="/a/p/51" class="row" data-n="51">');
+    expect(render(h(ListRow, { onClick: () => undefined, dataN: 51, ...parts }))).toContain('<button type="button" class="row" data-n="51">');
+    expect(render(h(ListRow, { to: '/x', ...parts }))).not.toContain('data-n');
   });
 
   it('marks the current row, and is a button with only onClick', () => {
@@ -386,6 +430,13 @@ describe('the model is quoted and named', () => {
     const markup = render(h(SaidByTable, { severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
     expect(markup).toContain('From the rule table:</span><span><b>High severity.</b> Load path. IS 456</span>');
     expect(render(h(SaidByTable, { severity: 'x' }), 'hi')).toContain(WORDS.saidTable.hi);
+  });
+
+  it('tight: the table\'s name shares the line with the severity, why and standard in their own spans', () => {
+    const markup = render(h(SaidByTable, { tight: true, severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
+    expect(markup).toBe('<p class="said said--tight"><span class="said-who said-inline">From the rule table:</span> <b>High severity.</b><span class="said-why">Load path.</span><span class="said-std">IS 456</span></p>');
+    expect(render(h(SaidByTable, { tight: true, severity: 'x' }))).not.toContain('said-why');
+    expect(render(h(SaidByModel, { model: 'm', tight: true, children: 'x' }))).toContain('<p class="said said--tight">');
   });
 
   it('Said without quote is a plain span', () => {
