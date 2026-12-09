@@ -129,7 +129,7 @@ export const NO_MODEL = { head: 'No AI model is connected.', rest: 'Nothing look
 
 /**
  * A check as it leaves the server. With no model (`mode` 'standin') no finding leaves, whatever the stored file holds: a check
- * stored by an earlier build may hold placeholder answers, and those and the repairs made to them are not shown. A run with no
+ * stored by an earlier build may hold answers made with no model, and those and the repairs made to them are not shown. A run with no
  * model and no findings is as it is: its warnings may hold the placement note of an uploaded photo. A live run's findings have
  * their handoff worked out again from their stored facts.
  */
@@ -156,14 +156,6 @@ export function confidenceBand(confidence: number): ConfidenceBand {
   if (confidence >= CONFIDENCE.high) return 'high';
   if (confidence >= CONFIDENCE.medium) return 'medium';
   return 'low';
-}
-
-export function confidenceText(confidence: number): string {
-  const band = confidenceBand(confidence);
-  const n = confidence.toFixed(2);
-  if (band === 'high') return `High · ${n}`;
-  if (band === 'medium') return `Medium · ${n}`;
-  return `Low · ${n} — take a closer look`;
 }
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2, none: 3 };

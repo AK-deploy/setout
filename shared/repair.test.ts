@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mark } from './api.js';
 import { demoProject } from './demo.js';
-import { confidenceBand, confidenceText, reviewOrder } from './findings.js';
+import { confidenceBand, reviewOrder } from './findings.js';
 import { readFileSync } from 'node:fs';
 import { FINDING_BASIS, LOOK_STATUSES, type MarkedElement, REPAIRED, looksOf, passedOn, repairCheck } from './repair.js';
 import { assess } from './severity.js';
@@ -195,7 +195,6 @@ describe('confidence and review order', () => {
     expect(confidenceBand(0.849)).toBe('medium');
     expect(confidenceBand(0.6)).toBe('medium');
     expect(confidenceBand(0.59)).toBe('low');
-    expect(confidenceText(0.55)).toBe('Low · 0.55 — take a closer look');
   });
 
   it('puts deviations first, most severe first, then the least sure', () => {

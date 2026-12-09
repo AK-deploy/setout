@@ -1,4 +1,4 @@
-import { confidenceBand, type ConfidenceBand, type Finding, HANDOFF_REASON, type HandoffReasonKey, type FindingStatus, isDeviation, STATUS_LABEL, type Severity } from '../../../shared/findings';
+import { type ConfidenceBand, type Finding, HANDOFF_REASON, type HandoffReasonKey, type FindingStatus, isDeviation, STATUS_LABEL } from '../../../shared/findings';
 import { useT } from '../lib/i18n';
 
 /** The Hindi word of each status. The English words are STATUS_LABEL in shared/findings.ts. */
@@ -9,14 +9,6 @@ export const STATUS_HI: Record<FindingStatus, string> = {
   different: 'ड्रॉइंग से अलग',
   cannot_judge: 'तय नहीं हो सका',
   not_assessed: 'जाँचा नहीं गया',
-};
-
-/** The level word of each severity, English then Hindi. "severity" / "गंभीरता" follows it. */
-export const SEVERITY_TEXT: Record<Severity, [string, string]> = {
-  high: ['High', 'गंभीर'],
-  medium: ['Medium', 'मध्यम'],
-  low: ['Low', 'कम'],
-  none: ['', ''],
 };
 
 export function useStatusText() {
@@ -37,16 +29,6 @@ export const CONFIDENCE_BAND_TEXT: Record<ConfidenceBand, [string, string]> = {
   medium: ['medium', 'मध्यम'],
   low: ['low', 'कम'],
 };
-
-/** "Confidence high, 0.96": the band word and the number, in the chosen language. */
-export function useConfidenceText() {
-  const { t } = useT();
-  return (confidence: number) => {
-    const [en, hi] = CONFIDENCE_BAND_TEXT[confidenceBand(confidence)];
-    const v = confidence.toFixed(2);
-    return t(`Confidence ${en}, ${v}`, `भरोसा ${hi}, ${v}`);
-  };
-}
 
 /**
  * What the second look said, English then Hindi. `notSettled` is the sentence of `looks_not_settled`, said for a second
