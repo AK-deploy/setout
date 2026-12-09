@@ -179,6 +179,13 @@ describe('rows', () => {
 });
 
 describe('what is not known is not shown', () => {
+  it('has no basis row for a not-assessed finding, whose record holds no basis', () => {
+    const v = { ...view(), status: 'not_assessed', status_label: 'Not assessed', basis: null, basis_text: null };
+    const l = labels(rows(run(), v));
+    expect(l.filter((x) => /basis|seen by eye/i.test(x))).toEqual([]);
+    expect(recordJson(v)).toContain('"basis": null');
+  });
+
   it('has no placement row when the check stored no view', () => {
     expect(labels(rows(run({ view: undefined }), view()))).not.toContain('Placement');
     expect(labels(rows(run({ view: { focalPx: 1, atM: 5, eye: [0, 0], towards: [0, 1] } }), view()))).not.toContain('Placement');

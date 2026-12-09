@@ -100,8 +100,9 @@ export function findingView(run: CheckRun, finding: Finding, project: Project | 
     second_look: finding.secondLook,
     offset_cm: null,
     direction: null,
-    basis: FINDING_BASIS,
-    basis_text: FINDING_BASIS_TEXT,
+    // A finding no model answered about was not seen by eye, whatever an older stored check holds.
+    basis: finding.status === 'not_assessed' ? null : FINDING_BASIS,
+    basis_text: finding.status === 'not_assessed' ? null : FINDING_BASIS_TEXT,
     note: orNull(finding.note),
     handoff: finding.handoff ?? null,
     decision: finding.decision ? { verdict: finding.decision.verdict, at: finding.decision.at, note: finding.decision.note ?? null } : null,
@@ -282,7 +283,6 @@ export function siteStatus(project: Project, runs: CheckRun[], day: string | nul
     };
   }
 
-  const lowest = judged.length > 0 ? Math.min(...judged.map((f) => f.confidence)) : null;
   return {
     project_id: project.id,
     project_name: project.name,
@@ -309,7 +309,7 @@ export function siteStatus(project: Project, runs: CheckRun[], day: string | nul
       items: unreviewed.slice(0, STATUS_CAP).map((f) => ({ element_id: f.elementId, label: f.label, status: f.status, severity: f.severity, check_id: runOf(f).id, finding_n: f.n })),
     },
     confidence: null,
-    confidence_basis: lowest === null ? 'No element has been judged by a model, so there is no confidence to give.' : `The lowest confidence among the ${plural(judged.length, 'element')} a model judged. Each item carries its own.`,
+    confidence_basis: judged.length === 0 ? 'No element has been judged by a model, so there is no confidence to give.' : 'No confidence number is given. Each item carries a confidence band.',
     handoff,
     notice: notices.length > 0 ? notices.join(' ') : null,
     sources: [projectSource(project.id, links), ...[...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(checkSource)],

@@ -418,6 +418,16 @@ describe('list_checks and get_check', () => {
     expect(data.findings[0]).toMatchObject({ status: 'shifted', status_label: STATUS_LABEL.shifted, offset_cm: null, confidence: null, confidence_band: 'high', direction: null, basis: 'seen_by_eye' });
   });
 
+  it('gives no basis for a not-assessed finding, whatever an older stored check holds', async () => {
+    const { client, app, store } = await start();
+    const run = await postCheck(app);
+    const finding = { ...run.findings[0], status: 'not_assessed' as const, basis: 'seen_by_eye' as const };
+    const stored: CheckRun = { ...run, id: 'notassessednotassessed', findings: [finding] };
+    await store.saveRun(SESSION, JSON.parse(JSON.stringify(stored)) as CheckRun, { photo: Buffer.alloc(1), design: Buffer.alloc(1) });
+    const { data } = await call(client, 'get_check', { session_id: SESSION, check_id: stored.id });
+    expect(data.findings[0]).toMatchObject({ status: 'not_assessed', basis: null, basis_text: null });
+  });
+
   it('returns a check finding by finding, with the photo region and drawing fields each rests on', async () => {
     const { client, app } = await start();
     const run = await postCheck(app);
@@ -680,7 +690,7 @@ describe('site_status', () => {
     expect(data.unreviewed.items[0]).toEqual({ element_id: 'COL-S0-C2', label: 'Column C2 · ground floor', status: 'missing', severity: 'high', check_id: first.id, finding_n: 1 });
 
     expect(data.confidence).toBeNull();
-    expect(data.confidence_basis).toMatch(/lowest confidence among the 5 elements a model judged/);
+    expect(data.confidence_basis).toBe('No confidence number is given. Each item carries a confidence band.');
     expect(data.handoff.reason).toMatch(/^4 open deviations and 1 unjudged element\./);
     expect(data.handoff.ask).toMatch(/structural engineer or the safety officer/);
     expect(data.notice).toBe(`${demo.elements.length - 6} of ${demo.elements.length} elements on the drawings are in no check. Their state is unknown.`);

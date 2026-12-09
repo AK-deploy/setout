@@ -85,6 +85,17 @@ describe('runCheck', () => {
     for (const f of r.findings) expect(f.basis).toBe('seen_by_eye');
   });
 
+  it('leaves the basis off a finding no model answered about, and says seen by eye on the others', async () => {
+    const r = await run(provider((items, call) => (call === 2 ? new ProviderBusyError('busy') : answered(items))).p, 20);
+    const unanswered = r.findings.filter((f) => f.status === 'not_assessed');
+    const answeredOnes = r.findings.filter((f) => f.status !== 'not_assessed');
+    expect(unanswered.length).toBeGreaterThan(0);
+    expect(answeredOnes.length).toBeGreaterThan(0);
+    for (const f of unanswered) expect(f.basis).toBeUndefined();
+    for (const f of unanswered) expect('basis' in f).toBe(false);
+    for (const f of answeredOnes) expect(f.basis).toBe('seen_by_eye');
+  });
+
   it('passes the purpose of each look', async () => {
     const { p, seen } = provider((items, _call, purpose) =>
       purpose === 'first_look' ? { findings: items.map((i) => ({ mark: i.target.mark.n, status: i.target.mark.n === 1 ? 'shifted' : 'as_designed', confidence: 0.9, offset_cm: 5, direction: 'left', note: '' })) } : answered(items),

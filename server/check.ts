@@ -169,7 +169,11 @@ export async function runCheck(deps: Deps, project: Project, meta: CheckMeta, pi
     if (failed > 0) warnings.push(`${failed} second look${failed === 1 ? '' : 's'} did not finish; any flag that depended on ${failed === 1 ? 'it' : 'them'} is shown as “Cannot judge”.`);
   }
 
-  const findings: Finding[] = marked.map((me) => ({ ...toFinding(me, judgements.get(me.mark.n), looks.get(me.mark.n) ?? 'none'), basis: FINDING_BASIS }));
+  const findings: Finding[] = marked.map((me) => {
+    const finding = toFinding(me, judgements.get(me.mark.n), looks.get(me.mark.n) ?? 'none');
+    // An element no model answered about was not seen by eye: it carries no basis.
+    return finding.status === 'not_assessed' ? finding : { ...finding, basis: FINDING_BASIS };
+  });
   const unanswered = findings.filter((f) => f.status === 'not_assessed').length;
   if (unanswered > 0) warnings.push(`${unanswered} element${unanswered === 1 ? ' was' : 's were'} not answered and ${unanswered === 1 ? 'is' : 'are'} shown as “not assessed”.`);
 
