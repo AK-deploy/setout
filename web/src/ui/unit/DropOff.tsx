@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dayMonth, recordWords } from '../../../../shared/records';
 import { WORDS, fill, plain, type Pair } from '../../../../shared/words';
 import type { Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, clock, unitSentences, type ProposalSentences } from '../../../../shared/unit/words';
@@ -248,6 +249,19 @@ function HandoffText({ load, holderId }: { load: { value?: UnitToolResult; failu
   );
 }
 
+/**
+ * The booking row of the wide table: 'Dropoff Location: pad P-1, Level 3. Booked 12 Dec.' The pad is the one the unit stands
+ * on, and its level is the level the photo was placed on; a check that was not placed on that pad has no level to say.
+ */
+function bookingCell(holder: UnitCheck, proposal: Proposal): Pair {
+  const pad = required(proposal.pad, 'its pad');
+  const day = required(proposal.bookedDate, 'the booked day');
+  const at = holder.place.status === 'placed' ? holder.place.pad : undefined;
+  if (at === undefined || at.id !== pad) throw new Error(`The unit check ${holder.id} was not placed on pad ${pad}, so the level of the drop-off location cannot be said.`);
+  const where = recordWords.dropoff({ pad, level: at.level });
+  return { en: `${where.en}. Booked ${dayMonth(day, 'en')}.`, hi: `${where.hi}। ${dayMonth(day, 'hi')} को बुक।` };
+}
+
 /** The wide frame: the picture left with the pad ringed, and right the sentence, the two record rows, the proposal, the buttons and what an agent receives. */
 export function DropOffWide(props: {
   holder: UnitCheck;
@@ -265,14 +279,16 @@ export function DropOffWide(props: {
   const room = lang === 'hi' ? (holder.place.roomHi ?? holder.place.room) : holder.place.room;
   const stands = view.standsAt !== undefined ? filled(UNIT_WORDS.nowStands, { u: standing, p: view.standsAt }) : undefined;
   const picture = withdrawn ? (
-    <ScenePicture check={required(later, 'the check that withdrew the proposal')} maxH="css" alt={w(UNIT_WORDS.unitCheck)} />
+    <ScenePicture check={required(later, 'the check that withdrew the proposal')} maxH={360} alt={w(UNIT_WORDS.unitCheck)} />
   ) : (
-    <ScenePicture check={holder} ring={standing} maxH="css" alt={w(UNIT_WORDS.unitCheck)} />
+    <ScenePicture check={holder} ring={standing} maxH={360} alt={w(UNIT_WORDS.unitCheck)} />
   );
   const act = withdrawn ? undefined : view.state === 'repeat' ? undefined : <WideAct holder={holder} proposal={view.proposal} onChange={onChange} />;
+  // The booking row says the delivery's drop-off in the buyer's label, then the booked day.
+  const booking = bookingCell(holder, view.proposal);
   const decided = withdrawn || view.state === 'repeat' ? decidedItems(view.proposal, w) : [];
   return (
-    <WidePage title={w(UNIT_WORDS.dropoffHead)} pic={picture} {...(act ? { act } : {})}>
+    <WidePage title={w(UNIT_WORDS.dropoffHead)} pic={picture}>
       <Header project={plain(holder.projectName)} place={room ?? w(UNIT_WORDS.unitCheck)} />
       {withdrawn ? <Answer>{w(required(first, 'the withdrawn sentence'))}</Answer> : <Answer rest={w(required(first, 'its line'))}>{w(UNIT_WORDS.dropoffHead)}</Answer>}
       <div className="gut">
@@ -283,7 +299,7 @@ export function DropOffWide(props: {
             <col />
           </colgroup>
           <tbody>
-            <Row row={view.rows[0]} />
+            <Row row={{ head: view.rows[0].head, cells: [booking] }} />
             <Row row={view.rows[1]} />
           </tbody>
         </table>
@@ -297,6 +313,9 @@ export function DropOffWide(props: {
         )}
         {decided.length > 0 ? <QuietLine className="un-b" items={decided} /> : null}
         <p className="un-q un-b">{w(UNIT_WORDS.decidedInCode)}</p>
+      </div>
+      {act ? <div className="wide-act un-act">{act}</div> : null}
+      <div className="gut">
         <HandoffText load={handoff} holderId={holder.id} />
       </div>
     </WidePage>

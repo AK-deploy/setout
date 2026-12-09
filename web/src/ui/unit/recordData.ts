@@ -1,14 +1,14 @@
 import { padById } from '../../../../shared/equipment';
-import { dayMonth, orderLineId, orderLineIdHi, recordWords, recordsOfUnit, type LinkReport } from '../../../../shared/records';
+import { RECORD_LABELS, dayMonth, orderLineId, orderLineIdHi, recordWords, recordsOfUnit, type LinkReport, type Submittal } from '../../../../shared/records';
 import type { Project } from '../../../../shared/types';
 import { UNIT_WORDS } from '../../../../shared/unit/words';
 import { say, type Lang, type Pair } from '../../../../shared/words';
 import type { ProjectRecordsResponse } from './unitApi';
 
 /**
- * The words of the buyer's records page, in both languages. The buyer's own labels and texts (an order line's id, an
- * item, an activity's name) are never in this table: they are shown as the records have them. Hindi marked "new" has
- * not been read by a native reviewer.
+ * The words of the buyer's records page, in both languages. The buyer's own texts (an order line's id, an activity's
+ * name) are never in this table: they are shown as the records have them. The buyer's own labels (`RECORD_LABELS`) are
+ * Latin in both languages and stand here only as heads. Hindi marked "new" has not been read by a native reviewer.
  */
 export const REC = {
   link: { en: '{o} order lines, {l} linked to a delivery, {n} with no delivery', hi: '{o} ऑर्डर लाइन, {l} डिलीवरी से जुड़ी, {n} बिना डिलीवरी' },
@@ -34,6 +34,9 @@ export const REC = {
   starts: { en: 'Starts', hi: 'शुरू' },
   unit: { en: 'Unit', hi: 'यूनिट' },
   plannedPad: { en: 'Planned pad', hi: 'तय पैड' },
+  dropoffLocation: { en: RECORD_LABELS.dropoff_location, hi: RECORD_LABELS.dropoff_location },
+  submittal: { en: RECORD_LABELS.submittal, hi: RECORD_LABELS.submittal },
+  p6Activity: { en: RECORD_LABELS.p6_activity, hi: RECORD_LABELS.p6_activity },
 } as const satisfies Record<string, Pair>;
 
 export type TableKey = 'orders' | 'deliveries' | 'activities' | 'units';
@@ -62,6 +65,12 @@ function unlinkedFirst(rows: Row[]): Row[] {
   return [...rows.filter((r) => r.unlinked), ...rows.filter((r) => !r.unlinked)];
 }
 
+/** 'approved, revision B. ROJ 14 Dec': the status and revision as `recordWords.submittal` writes them, then the required-on-job day. */
+function submittalCell(s: Submittal, lang: Lang): string {
+  const words = recordWords.submittal(s)[lang];
+  return s.required_on_job === undefined ? words : `${words}${lang === 'hi' ? '।' : '.'} ROJ ${dayMonth(s.required_on_job, lang)}`;
+}
+
 /**
  * The four tables as the server linked them. The orders and the units come with their unlinked rows first. The units
  * table is left out when the project carries no equipment list, because there is nothing to show in it.
@@ -75,13 +84,20 @@ export function recordTables(response: ProjectRecordsResponse, project: Project,
   for (const po of records.purchase_orders) {
     for (const row of po.lines) {
       const id = orderLineId(po.number, row.line);
-      const activity = row.equipment_tag === undefined ? undefined : recordsOfUnit(records, row.equipment_tag).activity;
+      const of = row.equipment_tag === undefined ? undefined : recordsOfUnit(records, row.equipment_tag);
+      const activity = of?.activity;
+      const submittal = of?.submittal;
+      // An order line that links to a unit names its item in the unit's word for the page's language.
+      const unit = row.equipment_tag === undefined ? undefined : project.equipment?.units.find((u) => u.tag === row.equipment_tag);
+      const item = lang === 'hi' && unit?.whatHi !== undefined ? unit.whatHi : (row.item ?? '');
       const delivery = records.deliveries.find((d) => d.purchase_order === po.number && d.line === row.line);
       orderRows.push({
         id,
         cells: [
           lang === 'hi' ? orderLineIdHi(po.number, row.line) : id,
-          row.item ?? '',
+          item,
+          row.equipment_tag ?? '',
+          submittal ? submittalCell(submittal, lang) : '',
           activity ? recordWords.activity(activity)[lang] : '',
           delivery ? delivery.id : { none: REC.noDelivery },
         ],
@@ -92,7 +108,12 @@ export function recordTables(response: ProjectRecordsResponse, project: Project,
 
   const deliveryRows: Row[] = records.deliveries.map((d) => ({
     id: d.id,
-    cells: [d.id, lang === 'hi' ? orderLineIdHi(d.purchase_order, d.line) : orderLineId(d.purchase_order, d.line), dayMonth(d.date, lang)],
+    cells: [
+      d.id,
+      lang === 'hi' ? orderLineIdHi(d.purchase_order, d.line) : orderLineId(d.purchase_order, d.line),
+      dayMonth(d.date, lang),
+      d.dropoff_location === undefined ? '' : typeof d.dropoff_location === 'string' ? d.dropoff_location : say(UNIT_WORDS.padHead, lang, { pad: d.dropoff_location.pad, n: d.dropoff_location.level }),
+    ],
     unlinked: false,
   }));
 
@@ -104,9 +125,9 @@ export function recordTables(response: ProjectRecordsResponse, project: Project,
   }));
 
   const tables: RecordTable[] = [
-    { key: 'orders', heads: [REC.yourId, REC.item, REC.activity, REC.delivery], rows: unlinkedFirst(orderRows), count: orderRows.length },
-    { key: 'deliveries', heads: [REC.delivery, REC.orderLine, REC.bookedFor], rows: deliveryRows, count: deliveryRows.length },
-    { key: 'activities', heads: [...(hasActivityIds ? [REC.yourId] : []), REC.name, REC.starts], rows: activityRows, count: activityRows.length },
+    { key: 'orders', heads: [REC.yourId, REC.item, REC.unit, REC.submittal, REC.activity, REC.delivery], rows: unlinkedFirst(orderRows), count: orderRows.length },
+    { key: 'deliveries', heads: [REC.delivery, REC.orderLine, REC.bookedFor, REC.dropoffLocation], rows: deliveryRows, count: deliveryRows.length },
+    { key: 'activities', heads: [...(hasActivityIds ? [REC.yourId] : []), REC.p6Activity, REC.starts], rows: activityRows, count: activityRows.length },
   ];
 
   const equipment = project.equipment;

@@ -61,7 +61,10 @@
 
 /* what an agent receives, as plain text with no frame */
 .un-json { margin: 12px 0 0; }
-.un-json pre { margin: 2px 0 0; font-family: inherit; font-size: var(--fs-q); line-height: 1.4; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.un-json .msg-text { white-space: pre; overflow-x: auto; }
+
+/* the buttons of the wide frame stand in the flow, above what an agent receives, not at the foot of the column */
+.un-act.wide-act { margin-top: 0; }
 
 /* the two decisions of the wide frame: side by side, each at least 48 px */
 .un-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: stretch; }

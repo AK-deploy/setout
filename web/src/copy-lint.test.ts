@@ -48,6 +48,9 @@ const RULE_NAMES = Object.keys(RULES);
  */
 const VOCABULARY_EXCEPTIONS = new Map<string, string>([
   ['both-languages|WORDS.appName', "the product's name is one Latin word, the same in both languages"],
+  ['both-languages|REC.dropoffLocation', "the buyer's own label, kept in Latin in both languages (RECORD_LABELS)"],
+  ['both-languages|REC.submittal', "the buyer's own label, kept in Latin in both languages (RECORD_LABELS)"],
+  ['both-languages|REC.p6Activity', "the buyer's own label, kept in Latin in both languages (RECORD_LABELS)"],
 ]);
 
 const screens = copyStrings();

@@ -110,7 +110,7 @@ function WideTable({ table }: { table: RecordTable }) {
   );
 }
 
-function RecordsPage({ projectId, response }: { projectId: string; response: ProjectRecordsResponse }) {
+export function RecordsPage({ projectId, response }: { projectId: string; response: ProjectRecordsResponse }) {
   const { lang, w } = useT();
   const frame = useFrame();
   const loaded = useProject(projectId);
@@ -126,7 +126,8 @@ function RecordsPage({ projectId, response }: { projectId: string; response: Pro
   }
 
   const answer = <Answer rest={w(said.rest)}>{w(said.answer)}</Answer>;
-  const file = <p className="q gut">{w(REC.file, { file: response.source })}</p>;
+  // The sample job's path in the repository is not shown: the "Sample data" tag stands for it. A job that is not the sample keeps its source line.
+  const file = response.sample ? null : <p className="q gut">{w(REC.file, { file: response.source })}</p>;
   const sample = response.sample ? <span className="rc-sample gut q">{w(WORDS.sample)}</span> : null;
 
   if (frame === 'phone') {
