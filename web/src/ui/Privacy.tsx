@@ -5,7 +5,7 @@ import { ApiFailure, api } from '../lib/api';
 import { type UiLanguage, useT } from '../lib/i18n';
 import { forget, forgetSession } from '../lib/session';
 import { Button, FootBand, Header, More, Notice, PhonePage, Switch, TextButton } from './kit';
-import { countPhrase, providerNames } from './setup/privacy';
+import { countPhrase, projectsKept, providerNames } from './setup/privacy';
 import './setup/shell.css';
 
 type Counts = { state: 'loading' } | { state: 'ready'; checks: number; issues: number } | { state: 'failed'; failure: unknown };
@@ -197,7 +197,7 @@ export function Privacy() {
           <li>{t('Issues you save.', 'आपके सहेजे गए इश्यू।')}</li>
           <li>
             {t('Projects you create: the grid, sizes and sheet positions you typed in.', 'आपके बनाए प्रोजेक्ट: आपका भरा हुआ ग्रिड, नाप और शीट की जगहें।')}
-            {days !== undefined ? ` ${t(`Projects are not deleted after ${days} days.`, `प्रोजेक्ट ${days} दिन बाद नहीं हटाए जाते।`)}` : null}
+            {days !== undefined ? ` ${t(...projectsKept(days))}` : null}
           </li>
           <li>
             {t(

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { api } from '../../lib/api';
 import { Privacy } from '../Privacy';
-import { countPhrase, providerNames } from './privacy';
+import { countPhrase, projectsKept, providerNames } from './privacy';
 
 function render(lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(Privacy) }));
@@ -93,5 +93,42 @@ describe('the erase question', () => {
     const band = await ask('hi');
     expect(band.replace(/<[^>]+>/g, '')).toContain('3 जाँचें और 1 इश्यू अभी मिटाएँ। प्रोजेक्ट रहेंगे, ताकि छपी शीट काम करती रहें।');
     expect(band).not.toContain('इस फ़ोन से');
+  });
+});
+
+describe('what the settings page says about projects', () => {
+  it('says when a project is deleted, with the days the server reports', () => {
+    expect(projectsKept(30)).toEqual(['A project is deleted 30 days after it was made or last used for a check.', 'प्रोजेक्ट बनने या उससे आख़िरी जाँच होने के 30 दिन बाद हटा दिया जाता है।']);
+    expect(projectsKept(7)[0]).toContain(' 7 days ');
+  });
+
+  async function loaded(lang: UiLanguage): Promise<string> {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    vi.spyOn(api, 'health').mockResolvedValue({ ok: true, version: '0.1.0', commit: null, mode: 'no_model', model: 'none', store: 'files', region: 'asia-south1', retentionDays: 30, provider: 'none' } as never);
+    vi.spyOn(api, 'checks').mockResolvedValue([] as never);
+    vi.spyOn(api, 'issues').mockResolvedValue([] as never);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(h(LanguageProvider, { initial: lang, children: h(Privacy) }));
+    });
+    const text = host.textContent ?? '';
+    root.unmount();
+    host.remove();
+    return text;
+  }
+
+  it('on the page: checks go after the days, a project after the days since it was made or last checked, and no sentence says projects are kept for ever', async () => {
+    const en = await loaded('en');
+    expect(en).toContain('Checks are deleted after 30 days.');
+    expect(en).toContain('Projects you create: the grid, sizes and sheet positions you typed in. A project is deleted 30 days after it was made or last used for a check.');
+    expect(en).not.toContain('not deleted');
+    // With no model connected the page says so, whatever word the server uses for it.
+    expect(en).toContain('On this server no AI model is connected, so no picture is sent anywhere.');
+    const hi = await loaded('hi');
+    expect(hi).toContain('प्रोजेक्ट बनने या उससे आख़िरी जाँच होने के 30 दिन बाद हटा दिया जाता है।');
+    expect(hi).not.toContain('नहीं हटाए जाते');
   });
 });
