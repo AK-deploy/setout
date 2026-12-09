@@ -39,6 +39,8 @@ export interface Config {
   checksPerIpPerHour: number;
   checksPerDay: number;
   textPerDay: number;
+  /** Most records a day, in all, that are stored without asking a model: unit checks about a pad or with no model connected, and new projects. */
+  storedPerDay: number;
   secondLook: boolean;
   /** Elements judged in one model call on the first look, and on the second. */
   lookBatch: number;
@@ -136,6 +138,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     checksPerIpPerHour: int(env, 'CHECKS_PER_IP_PER_HOUR', 30, 1, 100000),
     checksPerDay: int(env, 'CHECKS_PER_DAY', 300, 1, 1000000),
     textPerDay: int(env, 'TEXT_PER_DAY', 300, 1, 1000000),
+    storedPerDay: int(env, 'STORED_PER_DAY', 1000, 1, 1000000),
     secondLook: (env.SECOND_LOOK ?? 'on') !== 'off',
     lookBatch: int(env, 'LOOK_BATCH', 8, 1, 24),
     secondLookBatch: int(env, 'SECOND_LOOK_BATCH', 4, 1, 16),

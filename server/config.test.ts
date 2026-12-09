@@ -99,3 +99,11 @@ describe('loadConfig: the commit', () => {
     expect(loadConfig({}).appCommit).toBeUndefined();
   });
 });
+
+describe('loadConfig: records stored without asking a model', () => {
+  it('allows 1000 a day with no STORED_PER_DAY set, keeps a value that is set, and refuses 0', () => {
+    expect(loadConfig({}).storedPerDay).toBe(1000);
+    expect(loadConfig({ STORED_PER_DAY: '25' }).storedPerDay).toBe(25);
+    expect(() => loadConfig({ STORED_PER_DAY: '0' })).toThrow('STORED_PER_DAY must be a number between 1 and 1000000, got "0"');
+  });
+});

@@ -33,3 +33,18 @@ export class HourlyLimiter {
 export function indiaDay(now: Date = new Date()): string {
   return new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
 }
+
+/** The name of the day's counter for records stored without asking a model. */
+export const STORED = 'stored';
+
+/** What the caller is told when that counter is full. The HTTP API and the tools say the same sentence. */
+export const STORED_CAP_MESSAGE = 'Today’s shared limit for saved checks and projects is used up. It resets at midnight IST.';
+
+/**
+ * Count one record that is stored without asking a model (a unit check about a pad, a unit check
+ * with no model connected, a new project) against the day's shared cap. False when the cap is
+ * reached: the caller then stores nothing. A check that asks the model counts as a check instead.
+ */
+export function takeStored(store: { take(counter: string, day: string, limit: number): Promise<boolean> }, now: Date, limit: number): Promise<boolean> {
+  return store.take(STORED, indiaDay(now), limit);
+}
