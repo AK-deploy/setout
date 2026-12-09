@@ -6,7 +6,7 @@ import { useT } from '../lib/i18n';
 import { paths, useQuery } from '../lib/router';
 import { Button, FailureState, LoadingState, StateMessage, StatePage, useFrame } from './kit';
 import { ReportPage, reportAsked } from './sending';
-import { CheckResult, ChecksPhone, ChecksWide, allChecks, justMade, onlyThisBrowser } from './result';
+import { CheckResult, ChecksPhone, ChecksWide, justMade, onlyThisBrowser } from './result';
 
 /** The project's name from the list of checks, once the list is loaded; nothing before. */
 function nameOf(runs: readonly CheckRun[] | undefined, projectId: string): { projectName?: string } {
@@ -78,7 +78,7 @@ export function Checks() {
  * loaded is a state with its reason and a way on, never a page made from anything but the server's answer.
  */
 export function CheckPage({ id }: { id: string }) {
-  const { t } = useT();
+  const { t, w } = useT();
   const [run, setRun] = useState<CheckRun>();
   const [failure, setFailure] = useState<unknown>();
   const [turn, setTurn] = useState(0);
@@ -96,21 +96,24 @@ export function CheckPage({ id }: { id: string }) {
   }, [id, turn]);
 
   if (failure !== undefined) {
-    const notFound = failure instanceof ApiFailure && failure.status === 404;
+    if (failure instanceof ApiFailure && failure.status === 404) {
+      return (
+        <StatePage>
+          <StateMessage
+            what={w(WORDS.notFound)}
+            todo={onlyThisBrowser(t)}
+            action={
+              <Button kind="paper" to={paths.home}>
+                {w(WORDS.goToStart)}
+              </Button>
+            }
+          />
+        </StatePage>
+      );
+    }
     return (
       <StatePage>
-        <FailureState
-          failure={failure}
-          onRetry={() => setTurn((v) => v + 1)}
-          todo={notFound ? onlyThisBrowser(t) : undefined}
-          action={
-            notFound ? (
-              <Button kind="paper" to={paths.checks}>
-                {allChecks(t)}
-              </Button>
-            ) : undefined
-          }
-        />
+        <FailureState failure={failure} onRetry={() => setTurn((v) => v + 1)} />
       </StatePage>
     );
   }

@@ -1,9 +1,14 @@
+// @vitest-environment jsdom
 import { createElement as h } from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckRun, Mark } from '../../../../shared/api';
 import type { Finding, FindingStatus } from '../../../../shared/findings';
+import { ApiFailure, api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { CheckPage } from '../Checks';
 import { sendingLinks } from '../sending/links';
 import { AgentAccess } from './AgentAccess';
 import { ChecksPhone } from './ChecksPhone';
@@ -196,5 +201,36 @@ describe('in Hindi', () => {
     expect(markup).toContain('इस फ़ोन पर 3 जाँच। 3 पर फ़ैसला बाकी।');
     expect(markup).toContain('5 को इंसान देखे, 2 पर फ़ैसला हुआ');
     expect(markup).toContain('मॉडल नहीं: कुछ जाँचा नहीं गया।');
+  });
+});
+
+describe('a check that cannot be loaded', () => {
+  async function load(failure: ApiFailure): Promise<string> {
+    vi.spyOn(api, 'run').mockRejectedValue(failure);
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    await act(async () => {
+      root.render(h(LanguageProvider, { initial: 'en', children: h(CheckPage, { id: 'gone' }) }));
+    });
+    const markup = host.innerHTML;
+    await act(async () => root.unmount());
+    return markup;
+  }
+
+  it('is not found for a 404: the way to the start, where checks are kept, no retry and no server sentence', async () => {
+    const markup = await load(new ApiFailure('No such check.', 404, 'not_found'));
+    expect(markup).toContain('Page not found');
+    expect(markup).toContain('Go to the start');
+    expect(markup).toContain('Checks are visible only in the browser that made them.');
+    expect(markup).not.toContain('Try again');
+    expect(markup).not.toContain('No such check.');
+  });
+
+  it('keeps the server’s sentence and the retry for a 500', async () => {
+    const markup = await load(new ApiFailure('The server failed.', 500, 'error'));
+    expect(markup).toContain('The server failed.');
+    expect(markup).toContain('Try again');
+    expect(markup).not.toContain('Page not found');
   });
 });

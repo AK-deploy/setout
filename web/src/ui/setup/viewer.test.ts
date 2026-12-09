@@ -6,10 +6,23 @@ import { demoProject } from '../../../../shared/demo';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { Viewer, pickedFromAddress } from '../Viewer';
 
+vi.mock('../../lib/project', async (original) => {
+  const real = await original<typeof import('../../lib/project')>();
+  const { ApiFailure } = await import('../../lib/api');
+  const failed = (status: number, message: string) => ({ state: 'error' as const, message, failure: new ApiFailure(message, status, 'error') });
+  return {
+    ...real,
+    useProject: (id: string) => {
+      if (id === 'gone') return failed(404, 'No such project.');
+      if (id === 'broken') return failed(500, 'The server failed.');
+      return real.useProject(id);
+    },
+  };
+});
 vi.mock('../../lib/router', async (original) => ({ ...(await original<typeof import('../../lib/router')>()), useQuery: () => new URLSearchParams('') }));
 
-function render(lang: UiLanguage = 'en'): string {
-  return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(Viewer, { projectId: 'shanti-a' }) }));
+function render(lang: UiLanguage = 'en', projectId = 'shanti-a'): string {
+  return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(Viewer, { projectId }) }));
 }
 
 const source = (file: string): string => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -60,5 +73,23 @@ describe('the element named in the address', () => {
     expect(pickedFromAddress(elements, 'NOPE')).toBeUndefined();
     expect(pickedFromAddress(elements, null)).toBeUndefined();
     expect(pickedFromAddress(elements, '')).toBeUndefined();
+  });
+});
+
+describe('a project that cannot be loaded', () => {
+  it('is not found for a 404: the way to the start, no retry', () => {
+    const markup = render('en', 'gone');
+    expect(markup).toContain('Page not found');
+    expect(markup).toContain('Go to the start');
+    expect(markup).not.toContain('Try again');
+    expect(markup).not.toContain('No such project.');
+    expect(render('hi', 'gone')).toContain('पेज नहीं मिला');
+  });
+
+  it('keeps the server’s sentence and the retry for any other failure', () => {
+    const markup = render('en', 'broken');
+    expect(markup).toContain('The server failed.');
+    expect(markup).toContain('Try again');
+    expect(markup).not.toContain('Page not found');
   });
 });

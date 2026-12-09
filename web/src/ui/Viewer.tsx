@@ -7,7 +7,7 @@ import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { recall } from '../lib/session';
-import { Button, CaptionBand, Field, FailureState, FootBand, Header, LoadingState, More, Notice, PhonePage, Said, StatePage, TextButton, WidePage, useFrame } from './kit';
+import { Button, CaptionBand, Field, FailureState, FootBand, Header, LoadingState, More, NotFoundState, Notice, PhonePage, Said, StatePage, TextButton, WidePage, useFrame } from './kit';
 import { ModelView } from './ModelView';
 import { FloorControl } from './setup/FloorControl';
 import { floorsOf, lastCheckOf, lastCheckWords, onFloor, panelRows, propLabel } from './setup/element';
@@ -92,7 +92,7 @@ export function Viewer({ projectId }: { projectId: string }) {
   if (loaded.state === 'error')
     return (
       <StatePage>
-        <FailureState failure={loaded.failure} onRetry={() => location.reload()} />
+        {loaded.failure instanceof ApiFailure && loaded.failure.status === 404 ? <NotFoundState /> : <FailureState failure={loaded.failure} onRetry={() => location.reload()} />}
       </StatePage>
     );
   const shownProject = loaded.project;

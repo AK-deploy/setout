@@ -40,7 +40,7 @@ function said(line: Line, t: T): { text: string; lang?: 'en' } {
  * which places it from the still and opens the check.
  */
 export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId: string }) {
-  const { w } = useT();
+  const { t, w } = useT();
   const loaded = useProject(projectId);
 
   if (loaded.state === 'loading') {
@@ -59,7 +59,14 @@ export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId
   }
   const anchor = loaded.project.anchors.find((a) => a.id === anchorId);
   // The structure sheets open at /a/:project/:anchor; a sheet that is not a floor has no planned units to show.
-  if (!anchor?.floor) {
+  if (!anchor) {
+    return (
+      <StatePage project={plain(loaded.project.name)}>
+        <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Button kind="paper" to={paths.sheets(loaded.project.id)}>{tell(t, CAP.seeSheets)}</Button>} />
+      </StatePage>
+    );
+  }
+  if (!anchor.floor) {
     return (
       <StatePage project={plain(loaded.project.name)}>
         <NotFoundState />

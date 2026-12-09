@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { DEMO_PROJECT_ID } from '../../../../shared/demo';
+import { isFloorSheet } from '../../../../shared/place/sheet';
 import type { Anchor, Project } from '../../../../shared/types';
 import { WORDS } from '../../../../shared/words';
 import type { CameraRefusal } from '../../check/problem';
@@ -50,7 +51,7 @@ export function LiveStart(props: {
   } else {
     instruction = (
       <>
-        <p className="run">{tell(t, anchor.kind === 'desk' ? CAP.standDesk : CAP.stand)}</p>
+        {isFloorSheet(anchor) ? null : <p className="run">{tell(t, anchor.kind === 'desk' ? CAP.standDesk : CAP.stand)}</p>}
         {calibrated ? null : <p className="run">{tell(t, CAP.firstTime)}</p>}
       </>
     );
@@ -69,12 +70,13 @@ export function LiveStart(props: {
           {w(WORDS.noModelHead)} {tell(t, CAP.willNotLook)}
         </Notice>
       ) : null}
-      {project.id === DEMO_PROJECT_ID ? (
+      {project.id === DEMO_PROJECT_ID && !noModel ? (
         <Notice>
           {tell(t, CAP.demoHere)} <TextButton to={paths.site}>{w(WORDS.tryVirtualSite)}</TextButton>
         </Notice>
       ) : null}
       <p className="cap-links">
+        {project.id === DEMO_PROJECT_ID && noModel ? <TextButton to={paths.site}>{w(WORDS.tryVirtualSite)}</TextButton> : null}
         <TextButton to={paths.sheets(project.id)}>{tell(t, CAP.printSheet)}</TextButton>
         {calibrated ? <TextButton onClick={onMeasureAgain}>{tell(t, CAP.measureAgain)}</TextButton> : null}
       </p>

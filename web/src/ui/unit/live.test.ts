@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import { type V3, mul3, mulVec, transpose3 } from '../../../../shared/pose/linalg';
 import { FLAT_TURN, type PlaceCamera, flatFrame } from '../../../../shared/place/flat';
 import { jobProject } from '../../../../shared/place/job';
@@ -6,7 +8,16 @@ import type { Placed } from '../../../../shared/place/place';
 import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import { type Corners, type Intrinsics, type Pose, codeCorners, project as projectPoint } from '../../../../shared/pose/pose';
 import type { Anchor, Project } from '../../../../shared/types';
+import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { coverPoint, floorElements, livePlace, tagAim, tagsOf } from './live';
+import { UnitsLive } from './UnitsLive';
+
+vi.mock('../../lib/project', async (original) => {
+  const real = await original<typeof import('../../lib/project')>();
+  const { jobProject: plant } = await import('../../../../shared/place/job');
+  const { SAMPLE_JOB: job } = await import('../../../../shared/place/sample');
+  return { ...real, useProject: () => ({ state: 'ready', project: plant(job) }) };
+});
 
 const project: Project = jobProject(SAMPLE_JOB);
 const f3 = project.anchors.find((a) => a.id === 'F3') as Anchor;
@@ -147,5 +158,19 @@ describe('the picture on its stage, object-fit cover', () => {
     const left = coverPoint(0.125, 0.5, frame, stage);
     expect(left.x).toBeCloseTo(0, 9);
     expect(left.inside).toBe(true);
+  });
+});
+
+describe('the planned units of a sheet that is not there', () => {
+  const page = (anchorId: string, lang: UiLanguage = 'en') =>
+    renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(UnitsLive, { projectId: 'plant-sample', anchorId }) }));
+
+  it('says which sheet is missing and links to the project’s sheets', () => {
+    const markup = page('Q9');
+    expect(markup).toContain('This project has no sheet called Q9.');
+    expect(markup).toContain('href="/sheets/plant-sample"');
+    expect(markup).toContain('See its sheets');
+    expect(markup).not.toContain('Page not found');
+    expect(page('Q9', 'hi')).toContain('इस प्रोजेक्ट में Q9 नाम की कोई शीट नहीं है।');
   });
 });

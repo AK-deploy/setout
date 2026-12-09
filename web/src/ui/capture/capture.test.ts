@@ -5,6 +5,8 @@ import { SCOPES } from '../../../../shared/check/marks';
 import { demoAnchors, demoProject } from '../../../../shared/demo';
 import type { CheckProblem } from '../../check/problem';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { jobProject } from '../../../../shared/place/job';
+import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import { SAMPLE_VIEWS } from '../../check/samples';
 import { LiveBand, type Lock } from './LiveBand';
 import { LiveStart } from './LiveStart';
@@ -195,6 +197,27 @@ describe('before the camera', () => {
     expect(markup).toContain('>Print this sheet</a>');
     const other = render(h(LiveStart, { project: { ...project, id: 'other' }, anchor: anchor('P1'), noModel: false, calibrated: true, onMeasureAgain: noop, wide: false, link: 'x' }));
     expect(other).not.toContain('The demo block');
+  });
+
+  it('says nothing of the desk sheet or 1:100 for a floor sheet, and keeps the desk sentence for the demo desk sheet', () => {
+    const plant = jobProject(SAMPLE_JOB);
+    const f3 = plant.anchors.find((a) => a.id === 'F3')!;
+    const floor = render(h(LiveStart, { project: plant, anchor: f3, noModel: false, calibrated: true, onMeasureAgain: noop, wide: false, link: 'x' }));
+    expect(floor).not.toContain('desk sheet');
+    expect(floor).not.toContain('1:100');
+    expect(count(floor, 'class="run"')).toBe(0);
+    expect(start('D1')).toContain('Lay the printed desk sheet flat on a table. The building stands on it at 1:100.');
+  });
+
+  it('with no model the demo notice promises no check and the virtual-site link stands alone; with a model both stay', () => {
+    const none = start('P1', { noModel: true });
+    expect(none).toContain('Try the virtual site');
+    expect(none).not.toContain('will find everything');
+    expect(none).not.toContain('The demo block');
+    expect(none).toMatch(/<p class="cap-links"><a [^>]*>Try the virtual site<\/a>/);
+    const model = start('P1');
+    expect(model).toContain('Try the virtual site');
+    expect(model).toContain('will find everything');
   });
 
   it('shows the laptop hand-over on the wide frame only', () => {
