@@ -16,6 +16,8 @@ const CheckPage = lazy(() => import('./ui/Checks').then((m) => ({ default: m.Che
 const NewProject = lazy(() => import('./ui/NewProject').then((m) => ({ default: m.NewProject })));
 const Sheets = lazy(() => import('./ui/Sheets').then((m) => ({ default: m.Sheets })));
 const Privacy = lazy(() => import('./ui/Privacy').then((m) => ({ default: m.Privacy })));
+const UnitsLive = lazy(() => import('./ui/unit/UnitsLive').then((m) => ({ default: m.UnitsLive })));
+const UnitCheck = lazy(() => import('./ui/unit/UnitCheck').then((m) => ({ default: m.UnitCheck })));
 const Records = lazy(() => import('./ui/unit/Records').then((m) => ({ default: m.Records })));
 const Scoreboard = lazy(() => import('./ui/Scoreboard').then((m) => ({ default: m.Scoreboard })));
 // Development only: `import.meta.env.DEV` is the constant false in a production build, so this import and the page are
@@ -46,6 +48,10 @@ export function App() {
         return <Sheets key={route.project} projectId={route.project} />;
       case 'privacy':
         return <Privacy />;
+      case 'units':
+        return <UnitsLive key={`${route.project}/${route.anchor}`} projectId={route.project} anchorId={route.anchor} />;
+      case 'unit':
+        return <UnitCheck key={route.id} id={route.id} />;
       case 'records':
         return <Records key={route.project} projectId={route.project} />;
       case 'scoreboard':

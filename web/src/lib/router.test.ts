@@ -64,15 +64,13 @@ describe('router', () => {
   });
 
   it('every route of the router has a page in App', () => {
-    // Pages whose screens do not exist yet; F15 and F17 shorten this list.
-    const NOT_WIRED = ['units', 'unit'];
     const router = readFileSync(resolve(ROOT, 'web/src/lib/router.tsx'), 'utf8');
     const union = /export type Route =([\s\S]*?)\n\nconst SLUG/.exec(router)?.[1] ?? '';
     const pages = [...union.matchAll(/page: '([a-z]+)'/g)].map((m) => m[1] as string);
     expect(pages).toContain('scoreboard');
     const app = readFileSync(resolve(ROOT, 'web/src/App.tsx'), 'utf8');
     for (const page of pages) {
-      if (page === 'lost' || NOT_WIRED.includes(page)) continue;
+      if (page === 'lost') continue;
       expect(app, page).toContain(`case '${page}'`);
     }
   });
