@@ -45,7 +45,7 @@ npm test             # unit tests: shared code, server, MCP tools, pose and chec
 npm run build && npm run test:e2e   # browser tests on the built app
 ```
 
-- Unit tests (1999: 1998 pass and 1 is skipped, in a fresh `npx vitest run`) cover:
+- Unit tests (2067: 2066 pass and 1 is skipped, in a fresh `npx vitest run`) cover:
   - the frame generator, the answer repair and the two-look rules
   - the drawing reader's parsing and arithmetic
   - the pose solver against synthetic views with corner noise, the pattern refinement and the sensor fusion
@@ -57,8 +57,30 @@ npm run build && npm run test:e2e   # browser tests on the built app
 
 ## Deploy
 
-- Docker: `docker build -t setout . && docker run -p 8080:8080 -e MODEL_PROVIDER=... -e MODEL_SPEND_CAP_USD=... -e ANTHROPIC_API_KEY=... -v setout-data:/data setout`. Use `GEMINI_API_KEY` in place of `ANTHROPIC_API_KEY` for `MODEL_PROVIDER=gemini`. With `MODEL_PROVIDER=none` no cap and no key are needed.
-- Cloud Run (Mumbai): `PROJECT_ID=my-project MODEL_PROVIDER=none ./infra/deploy.sh` builds the current commit with Cloud Build, runs it with a bucket mounted as the data directory, and tests the address it prints. The working tree must be clean. For a model, store the key once in Secret Manager with `PROJECT_ID=my-project ./infra/secret.sh gemini`, then deploy with `MODEL_PROVIDER=gemini MODEL_SPEND_CAP_USD=<cap>`. After `infra/github-setup.sh`, a push to main that changes what runs deploys the same way. The script was run on 9 Dec 2026 with `MODEL_PROVIDER=none`; that deploy is at https://setout-tk6vnrxuuq-el.a.run.app.
+- Docker: `docker build -t setout . && docker run -p 8080:8080 -e MODEL_PROVIDER=... -e MODEL_SPEND_CAP_USD=... -e ANTHROPIC_API_KEY=... -v setout-data:/data setout`. Use `GEMINI_API_KEY` in place of `ANTHROPIC_API_KEY` for `MODEL_PROVIDER=gemini`. With `MODEL_PROVIDER=none` no cap and no key are needed. The limits per network count the address of the connection, or, when one proxy stands in front, the address that proxy saw (the last entry of `X-Forwarded-For`). So put exactly one proxy in front, as Cloud Run does. With no proxy, on the open internet, a caller could write that header itself and choose the address it is counted under.
+- Cloud Run (Mumbai), the first deploy, by hand: `PROJECT_ID=my-project MODEL_PROVIDER=none ./infra/deploy.sh`. It creates what is missing (the data bucket, the image store, the accounts the service and the build run as), builds the current commit with Cloud Build, runs it with the bucket mounted as the data directory, and tests the address it prints with `infra/smoke.sh`. The working tree must be clean, and the image is built from the commit itself (`git archive HEAD`), not from the folder. The data bucket keeps no copy of a deleted object, so an erase and the retention delete for good.
+- GitHub deploys, set up once: `PROJECT_ID=my-project GITHUB_REPO=owner/name ./infra/github-setup.sh`. No key is stored: GitHub's identity token for `.github/workflows/deploy.yml` on main is exchanged for a deploy account. That account may push images to this service's one image store and deploy this one service; it holds no role on the project. The script checks first that `gh` may set repository variables, and takes away the grants an earlier version of it gave. Wait two minutes after it before the first push.
+- After that, every push to main that changes what runs is deployed by the `Deploy` workflow:
+  - The type check and the unit tests run first. The deploy does not start unless they pass. The browser tests do not gate a deploy yet.
+  - The commit is built on GitHub's runner and started with no traffic, under the tag `candidate`.
+  - The candidate is tested: the health report (the commit and the model provider), the page, the sample job, and one unit check that is stored, read back and erased.
+  - Only then does traffic move to it, and the tag is taken off. The same test runs against the live address. If that fails, traffic is moved back to the revision before.
+  - The run's summary says which of these happened, and the command that goes back: `gcloud run services update-traffic setout --region asia-south1 --to-revisions <revision>=100`. The image store keeps the newest 20 images, so a revision of the last 20 builds can take traffic again.
+  - A run of an older commit than the one that serves (a re-run of an old deploy) stops before it builds.
+- The model. Store the key once with `PROJECT_ID=my-project ./infra/secret.sh anthropic` (or `gemini`); the script tries the key with one free call and stores nothing when the provider refuses it. Once GitHub deploys are set up, the repository variables `MODEL_PROVIDER` and `MODEL_SPEND_CAP_USD` are the one place the model is chosen, because every push deploys with them:
+
+  ```bash
+  pbpaste | PROJECT_ID=my-project ./infra/secret.sh anthropic
+  gh variable set MODEL_PROVIDER -R owner/name --body anthropic
+  gh variable set MODEL_SPEND_CAP_USD -R owner/name --body <cap>
+  gh workflow run deploy.yml -R owner/name --ref main
+  ```
+
+  Before GitHub deploys exist, deploy by hand with `MODEL_PROVIDER=anthropic MODEL_SPEND_CAP_USD=<cap> ./infra/deploy.sh`. A deploy by hand that would change the model a running service uses stops unless `MODEL_CHANGE_OK=1` is given.
+- Other settings. `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`, `GEMINI_MODELS`, `GEMINI_THINKING`, `RETENTION_DAYS`, `CHECKS_PER_IP_PER_HOUR`, `CHECKS_PER_DAY`, `TEXT_PER_DAY` and `STORED_PER_DAY` are passed to the service when they are set: as repository variables of the same names on GitHub, or in the environment by hand. One that is not set keeps the server's default. Each deploy sets all of them anew, so a value changed on the service by hand lasts until the next deploy.
+- After the first deploy, deploy by hand only when GitHub cannot. A deploy by hand comes from your own history, so the workflow cannot tell whether the next push is newer, and does not check.
+- The processor of the instance stays on between requests, because a unit check answers at once and reads the plate after the reply. An instance with no requests is billed until it stops, about 15 minutes after the last one.
+- The service has run at https://setout-tk6vnrxuuq-el.a.run.app since 9 Dec 2026.
 
 ## Call it from an agent
 

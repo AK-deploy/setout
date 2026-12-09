@@ -193,7 +193,7 @@ Summary line: `not_found: No check with this id in this session. Call list_check
 | `nothing_to_report` | `draft_issue` was asked about a clean pass, an element no model assessed, or a finding marked a false alarm. |
 | `no_model` | `read_drawing` or `ask_element` was called with no AI model connected. |
 | `photo_refused` | `check_site_photo` could not use the photo. The message starts with a reason a program can branch on. |
-| `daily_cap` | Today's shared limit for questions and drafts, or for checks, is used up. It resets at midnight IST. |
+| `daily_cap` | Today's shared limit for questions and drafts, for checks, or for saved checks and projects is used up. It resets at midnight IST. |
 | `too_many` | Too many requests from this network in the last hour. `retry_after_seconds` says how long to wait. |
 | `model_busy` | The model did not answer. Try again in a minute. |
 | `model_timeout` | The model did not answer in time. |
@@ -207,7 +207,7 @@ Summary line: `not_found: No check with this id in this session. Call list_check
 
 An argument of the wrong type, or a missing one, is refused by the protocol layer before the tool runs. That answer also has `isError: true`, with a text message and no JSON.
 
-**Limits.** `read_drawing`, `ask_element`, `draft_issue` and `daily_report` call the model and count against the daily cap for questions and drafts (`TEXT_PER_DAY`, 300 by default). `check_site_photo` counts against the daily cap for checks (`CHECKS_PER_DAY`, 300 by default), and so does `check_unit_here`, but only when a call reaches the model: a pad question and a refusal cost none. Over HTTP each of these, and `create_project`, is also limited per network per hour, of the same size as the web API's own (four times `CHECKS_PER_IP_PER_HOUR`, 120 by default). The other six tools are not limited.
+**Limits.** `read_drawing`, `ask_element`, `draft_issue` and `daily_report` call the model and count against the daily cap for questions and drafts (`TEXT_PER_DAY`, 300 by default). `check_site_photo` counts against the daily cap for checks (`CHECKS_PER_DAY`, 300 by default), and so does `check_unit_here`, but only when a call reaches the model: a refusal costs none. A unit check that asks no model (a pad question, or any unit check when no model is connected) is still stored, and so is a project made with `create_project`: each counts against the daily cap for records stored without a model (`STORED_PER_DAY`, 1000 by default), which the web app's own unit checks and projects share. Over HTTP each of these is also limited per network per hour, of the same size as the web API's own (four times `CHECKS_PER_IP_PER_HOUR`, 120 by default). The other six tools are not limited.
 
 ## When no model is connected
 
@@ -283,7 +283,7 @@ The examples below are real output. The project is the built-in demo, `shanti-a`
 
 Takes nothing.
 
-Returns the two built-in projects first (the demo block and the sample plant building), then stored projects, newest first. At most 60; `capped` says when there are more.
+Returns the two built-in projects first (the demo block and the sample plant building). Over stdio, where the caller is a program on your own machine, stored projects follow, newest first; at most 60, and `capped` says when there are more. Over HTTP only the two built-in projects are listed and `notice` says so: a project's id is known to the people who were given its sheets or its link, and the tool does not hand it to anyone else. A project you created is reached by the id `create_project` returned.
 
 Call: `{}`
 
@@ -1728,7 +1728,7 @@ Summary line: `Draft daily report for Shanti Residency · Block A, 2026-12-09, n
 ## Limits of this interface
 
 - `POST /mcp` takes a body of up to 24 MB. A larger one is answered with status 413 and a JSON-RPC error.
-- `GET /api/health` carries `commit`, the commit the running build was made from, or `null` when none was given.
+- `GET /api/health` carries `commit`, the commit the running build was made from, or `null` when none was given. Its `mode` is `live` when a model is connected and `no_model` when none is.
 - It reads, and it checks a photo or a nameplate. Recording or undoing a decision and saving an issue are done in the web app.
 - Pictures are named, hashed and located, but not sent. To see one, fetch `image` from the web server with the `x-session` header.
 - The stdio server and the web server can share one `DATA_DIR`. The daily cap is then counted in a file that both write, without a lock between the two processes, so under load it can be passed by a call or two.

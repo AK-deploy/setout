@@ -134,5 +134,7 @@ The structure check:
 
 The server:
 
-- Storage is plain files on one instance. The hourly limits are per instance.
+- Storage is plain files on one instance. The hourly limits are per instance, and count each caller by the address Cloud Run's front end saw.
+- Checks, pictures and issues are deleted after `RETENTION_DAYS` (30 by default). A project you created is deleted that many days after it was made or last used for a check. The purge runs at most once a day.
+- Records stored without asking a model (a unit check about a pad, any unit check when no model is connected, a new project) share one daily cap, `STORED_PER_DAY`.
 - For a check, close-ups cut from the photo and from the design picture are sent to the configured model provider, which may process them outside India.
