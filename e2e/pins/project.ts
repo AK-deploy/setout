@@ -10,6 +10,9 @@ import type { Pin } from '../words';
 const WORDS = 'web/src/ui/setup/words.ts';
 const SHEETS = 'web/src/ui/Sheets.tsx';
 const SHEET = 'web/src/ui/setup/sheet.ts';
+const START = 'web/src/ui/setup/ReaderStart.tsx';
+const VALUES = 'web/src/ui/setup/ReaderValues.tsx';
+const SHARED = 'shared/words.ts';
 
 export const W = {
   // the form of a project
@@ -54,6 +57,35 @@ export const W = {
 
   // the page a sheet's code opens
   startCamera: { en: 'Start camera', hi: 'कैमरा शुरू करें', in: 'web/src/ui/capture/words.ts' },
+
+  // the drawing reader: before a reading
+  title: { en: 'New project', hi: 'नया प्रोजेक्ट', in: WORDS },
+  uploadSentence: { en: 'Upload the column layout plan (photo, scan or PDF) or type the values. Sizes in mm.', hi: 'कॉलम लेआउट प्लान अपलोड करें (फ़ोटो, स्कैन या PDF) या वैल्यू टाइप करें। नाप mm में।', in: START },
+  upload: { en: 'Upload a drawing', hi: 'ड्रॉइंग अपलोड करें', in: START },
+  sample: { en: 'Get a sample drawing', hi: 'सैंपल ड्रॉइंग लें', in: START },
+  noModel: { en: 'No AI model is connected: type the values in.', hi: 'कोई AI मॉडल नहीं जुड़ा है: वैल्यू टाइप करें।', in: START },
+  sheetAlt: { en: 'The column layout plan that was read.', hi: 'कॉलम लेआउट प्लान, जो पढ़ा गया।', in: START },
+
+  // the drawing reader: after a reading
+  need: { en: '{n} of {total} values need you', hi: '{total} में से {n} वैल्यू आपको देखनी हैं', in: WORDS },
+  read: { en: '{n} of {total} read.', hi: '{total} में से {n} पढ़े गए।', in: WORDS },
+  chains: { en: 'Both bay chains add up.', hi: 'दोनों बे चेन का जोड़ सही है।', in: WORDS },
+  compare: { en: 'Still compare it with the sheet.', hi: 'फिर भी शीट से मिलाएँ।', in: WORDS },
+  stillNeed: { en: '{n} values still need you', hi: '{n} वैल्यू अभी आपको देखनी हैं', in: WORDS },
+  unsaved: { en: 'Nothing is saved until you save.', hi: 'आपके सेव करने तक कुछ सेव नहीं होता।', in: WORDS },
+  run: { en: 'Read by {model} in {s} s for {inr}.', hi: '{model} ने {s} s में {inr} में पढ़ा।', in: WORDS },
+  notRead: { en: 'Not read: type it in', hi: 'पढ़ा नहीं गया: टाइप करें', in: VALUES },
+  checkedGroup: { en: 'Checked by arithmetic', hi: 'जोड़ से जाँचा गया', in: VALUES },
+  readGroup: { en: 'Read from the sheet', hi: 'शीट से पढ़ा गया', in: VALUES },
+  confirm: { en: 'Confirm', hi: 'पुष्टि करें', in: VALUES },
+  /** The code says "in this browser": the confirmation is kept in this browser's own storage, not with the project. */
+  confirmed: { en: 'Confirmed in this browser', hi: 'इस ब्राउज़र से पुष्टि हुई', in: VALUES },
+  sum: { en: '{sum}. The sheet prints {overall} overall, {gap} more.', hi: '{sum}। शीट पर कुल {overall} छपा है, {gap} ज़्यादा।', in: VALUES },
+  modelSaid: { en: 'The model said {said}; the characters it quoted say {quoted}. Using {quoted}.', hi: 'मॉडल ने {said} कहा; उसके बताए अक्षर {quoted} कहते हैं। {quoted} लिया गया।', in: VALUES },
+  /** The dimension chain: the gap's label, and the name of the drawing. */
+  short: { en: '{n} short', hi: '{n} कम', in: SHARED },
+  chainAria: { en: 'Dimension chain: {bays}', hi: 'नाप की कड़ी: {bays}', in: SHARED },
+  chainOverall: { en: 'overall {n}', hi: 'कुल {n}', in: SHARED },
 } as const satisfies Record<string, Pin>;
 
 export const S = {
@@ -71,6 +103,22 @@ export const S = {
   inConcreteGrade: '.rd-row[data-key="concreteGrade"] input',
   inSteelGrade: '.rd-row[data-key="steelGrade"] input',
   inColumnBars: '.rd-row[data-key="columnBars"] input',
+
+  // the drawing reader: the file input, the rows, the groups, the head, the chains
+  fileInput: 'input[type="file"]',
+  start: '.rd-start',
+  head: 'h1.rd-head',
+  row: '.rd-row',
+  needRow: '.rd-row[data-need]',
+  group: 'h2.rd-group',
+  rowOrGroup: '.rd-row, h2.rd-group',
+  say: '.rd-say',
+  openSay: '.rd-open p',
+  closedChains: '.rd-chains',
+  note: '.rd-note',
+  done: '.rd-done',
+  foot: '.rd-foot',
+  run: '.rd-foot p.q',
 
   // the second step: the plan of the bays, one row for every sheet, what stands today
   planTitle: 'h2.pj-title',
@@ -95,3 +143,6 @@ export const S = {
   floorSheet: 'section.fs[data-sheet]',
   floorCode: '.fs-code',
 } as const;
+
+/** The row of one of the thirteen values, by its key (`baysX`, `slab`, …). */
+export const rowOf = (key: string): string => `.rd-row[data-key="${key}"]`;
