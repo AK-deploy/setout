@@ -13,9 +13,6 @@
 .pu-casing { stroke: var(--ink); stroke-width: 3px; }
 .pu-core { stroke: var(--magenta); stroke-width: 1.25px; }
 
-/* the scale bar without an error block: the bar and its label only */
-.scalebar--plain { grid-template-columns: auto; }
-
 /* the key plan: grid in ink, one element in red pen on a paper edge, the viewpoint arrow in ink */
 .kp-grid { stroke: var(--ink); stroke-width: 1.5px; }
 .keyplan--small .kp-grid { stroke-width: 1px; }
@@ -32,12 +29,6 @@
 /* the evidence picture: the phone's takes the height the page gives it (--pic-h); both pictures stand at one place, the hidden one is not drawn */
 .pic.draw-evidence { height: var(--pic-h, 264px); }
 .pic.draw-evidence > img[hidden] { display: none; }
-
-/* one square crop of the wide layout */
-.draw-crop { position: relative; flex: none; overflow: hidden; background: var(--ink); }
-.draw-crop img { display: block; position: absolute; }
-.draw-crop svg { position: absolute; inset: 0; display: block; }
-.draw-crop-tab { position: absolute; left: 0; top: 0; padding: 0 8px; background: var(--paper); font-size: 17px; font-weight: 600; line-height: 1.4; }
 
 /* the dimension chain: ink lines and bubbles, the open gap in red pen */
 .ch-line { stroke: var(--ink); stroke-width: 1.5px; }

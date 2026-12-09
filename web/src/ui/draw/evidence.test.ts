@@ -5,7 +5,6 @@ import type { CheckRun, Mark } from '../../../../shared/api';
 import { LanguageProvider } from '../../lib/i18n';
 import { EVIDENCE_REACH, evidenceWindow, pairWindow } from './evidence';
 import { EvidencePair } from './EvidencePair';
-import { EvidencePicture, SiteDrawingSwitch } from './EvidencePicture';
 
 vi.mock('./useRunImage', () => ({ useRunImage: (path: string | undefined) => ({ state: 'ready', url: `blob:${path}` }) }));
 
@@ -58,47 +57,6 @@ describe('evidenceWindow', () => {
 
 const page = (node: ReturnType<typeof h>, lang: 'en' | 'hi' = 'en'): string =>
   renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
-
-describe('SiteDrawingSwitch', () => {
-  it('two buttons, exactly one pressed, and the group is named', () => {
-    for (const which of ['site', 'drawing'] as const) {
-      const markup = page(h(SiteDrawingSwitch, { which, onChange: () => {} }));
-      expect(markup.split('<button').length - 1).toBe(2);
-      expect(markup.split('aria-pressed="true"').length - 1).toBe(1);
-      expect(markup).toContain('aria-label="Evidence picture"');
-      expect(markup.indexOf('Site')).toBeLessThan(markup.indexOf('Drawing'));
-    }
-    expect(page(h(SiteDrawingSwitch, { which: 'site', onChange: () => {} }), 'hi')).toContain('aria-label="सबूत की तस्वीर"');
-  });
-});
-
-describe('EvidencePicture, wide crop', () => {
-  const mark: Mark = { n: 19, elementId: 'E19', box: [...box19], hull: [[0.55, 0.3], [0.58, 0.3], [0.58, 0.37], [0.55, 0.37]], area: 0.001 };
-  const run = {
-    id: 'r1',
-    anchorId: 'P1',
-    source: 'upload',
-    width: 1600,
-    height: 1200,
-    images: { photo: '/p', design: '/d' },
-    marks: [mark],
-    findings: [],
-  } as unknown as CheckRun;
-
-  it('one square crop of the picture for the state, its ring and its word', () => {
-    const site = page(h(EvidencePicture, { run, n: 19, which: 'site', what: 'Column B3', size: 280 }));
-    expect(site).toContain('style="width:280px;height:280px"');
-    expect(site).toContain('blob:/p');
-    expect(site).not.toContain('blob:/d');
-    expect(site).toContain('The site around Column B3, ringed where the drawing puts it.');
-    expect(site.split('<polygon').length - 1).toBe(4);
-    expect(site).toContain('<span class="draw-crop-tab">Site</span>');
-    const drawing = page(h(EvidencePicture, { run, n: 19, which: 'drawing', what: 'Column B3', size: 280 }));
-    expect(drawing).toContain('blob:/d');
-    expect(drawing).toContain('The drawing from the same spot, Column B3 ringed.');
-    expect(drawing).toContain('Drawing</span>');
-  });
-});
 
 describe('pairWindow', () => {
   const tab = { w: 60, h: 22 };

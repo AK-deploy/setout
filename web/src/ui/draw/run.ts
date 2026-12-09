@@ -5,7 +5,13 @@ import { gridLetter, type BuildingElement, type Project } from '../../../../shar
 import type { OutlineMark } from './design';
 import type { GridLine, PlanMark, PlanViewpoint } from './keyplan';
 import type { RingItem } from './rings';
-import type { PictureScale } from './scalebar';
+
+/** What a picture's scale is made of: the focal length in picture pixels, the distance it was judged at, and the placement error when the check carries it. */
+export interface PictureScale {
+  focalPx: number;
+  atM: number;
+  errorCm?: number;
+}
 
 /** The rings of the findings in `need`, in that order. The caller decides which findings need a person. A number with no mark is left out. */
 export function ringItems(run: CheckRun, need: readonly number[], labelFor: (f: Finding) => string): RingItem[] {

@@ -9,11 +9,11 @@ import { getDemo } from '../lib/project';
 import { recall } from '../lib/session';
 import { scoreCheck } from '../check/score';
 import {
-  Answer, Button, CaptionBand, FailureState, Field, FootBand, Header, ListHead, ListRow, LoadingState, Message, More, NotFoundState, Notice, OfflineState, PhonePage, Plate, QuietLine,
-  SaidByModel, SaidByTable, ServerState, StateMessage, Strip, Switch, TextButton, rupees, seconds,
+  Answer, Button, CaptionBand, FailureState, Field, FootBand, Header, HeaderRow, ListHead, ListRow, LoadingState, Message, More, NotFoundState, Notice, OfflineState, PhonePage, Plate, QuietRow,
+  SaidByModel, SaidByTable, ServerState, StateMessage, Strip, Switch, TextButton, TextControl, rupees, seconds,
 } from './kit';
 import {
-  DimensionChain, EvidencePicture, KeyPlan, LineSwatch, PictureCaption, RingThumb, RunPicture, SiteDrawingSwitch, limitLines, planGrid, planMarkOf, scaleOfRun,
+  DimensionChain, EvidencePair, KeyPlan, LineSwatch, PictureCaption, RingThumb, RunPicture, limitLines, planGrid, planMarkOf, scaleOfRun,
 } from './draw';
 import { LiveBand } from './capture/LiveBand';
 import { ProblemBody, ProblemFoot } from './capture/ProblemBody';
@@ -58,7 +58,6 @@ type Last = { state: 'loading' } | { state: 'none' } | { state: 'ready'; run: Ch
 function CheckPictures() {
   const { t, w, lang } = useT();
   const statusText = useStatusText();
-  const [which, setWhich] = useState<'site' | 'drawing'>('site');
   const [last, setLast] = useState<Last>(() => (recall<{ id: string }>('lastRun') ? { state: 'loading' } : { state: 'none' }));
   // A failure that is not the server's answer is thrown again, from render, so the error boundary shows it.
   const [crash, setCrash] = useState<unknown>();
@@ -107,14 +106,7 @@ function CheckPictures() {
       <p className="gut pt-row">
         <RingThumb run={run} need={need} width={96} alt={alt} />
       </p>
-      {first ? (
-        <>
-          <EvidencePicture run={run} n={first.n} which={which} what={findingNames(first, lang).what} />
-          <div className="gut">
-            <SiteDrawingSwitch which={which} onChange={setWhich} />
-          </div>
-        </>
-      ) : null}
+      {first ? <EvidencePair run={run} n={first.n} what={findingNames(first, lang).what} /> : null}
     </>
   );
 }
@@ -169,15 +161,22 @@ export function Design() {
         <Header project={project.name} place={place} />
       </Part>
 
+      <Part name=".hdr-row .hdr-place">
+        <HeaderRow place={place} />
+      </Part>
+
       <Part name=".answer .rest">
         <Answer rest={w(WORDS.rest, { n: 70 })}>{needLine(5, 75, lang)}</Answer>
       </Part>
 
-      <Part name=".capband .quiet">
+      <Part name=".capband .quiet-line .quiet .ctl">
         <CaptionBand lines={[t(...LIMITS.outline(17, 19)), t(...LIMITS.visual)]} />
         <CaptionBand lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
         <CaptionBand lines={[t(...LIMITS.code(1.6))]} />
-        <QuietLine className="gut" items={[SAMPLE_MODEL, seconds(SAMPLE_RUN_LINE.seconds * 1000), rupees(SAMPLE_RUN_LINE.inr)]} />
+        <QuietRow
+          items={[SAMPLE_MODEL, seconds(SAMPLE_RUN_LINE.seconds * 1000), rupees(SAMPLE_RUN_LINE.inr)]}
+          control={<TextControl pressed={false}>{t('Show the drawing', 'ड्रॉइंग दिखाएँ')}</TextControl>}
+        />
       </Part>
 
       <Part name=".plate .plate--cannot .plate--plain">
@@ -231,7 +230,7 @@ export function Design() {
         <PictureCaption lines={[t(...LIMITS.sim), t(...LIMITS.simExact(17, 19)), t(...LIMITS.visual)]} />
       </Part>
 
-      <Part name=".pic .pu-plate .draw-thumb .draw-evidence (the last check of this browser)">
+      <Part name=".pic .pu-plate .draw-thumb .pair .ev .ev-tab (the last check of this browser)">
         <CheckPictures />
       </Part>
 
@@ -273,6 +272,15 @@ export function Design() {
             {f19.note}
           </SaidByModel>
           <SaidByTable severity={t(...SEVERITY_SENTENCE.high)} why={f19.why} standard={f19.reference} lang="en" />
+        </div>
+      </Part>
+
+      <Part name=".said--tight .said-inline .said-why .said-std">
+        <div className="gut">
+          <SaidByModel model={SAMPLE_MODEL} lang="en" tight>
+            {f19.note}
+          </SaidByModel>
+          <SaidByTable severity={t(...SEVERITY_SENTENCE.high)} why={f19.why} standard={f19.reference} lang="en" tight />
         </div>
       </Part>
 
@@ -326,8 +334,9 @@ export function Design() {
         <FootBand main={<Button to="#">{w(WORDS.startWorst, { n: 51 })}</Button>} />
       </Part>
 
-      <Part name=".foot .foot-ask .foot-two .btn .btn--alt .foot-after">
+      <Part name=".foot.foot--finding .foot-ask .foot-two .btn .btn--alt .foot-after">
         <FootBand
+          className="foot--finding"
           ask={w(WORDS.personAsk)}
           main={<Button>{w(WORDS.confirm)}</Button>}
           other={
@@ -335,11 +344,7 @@ export function Design() {
               {w(WORDS.falseAlarm)}
             </Button>
           }
-          after={
-            <>
-              <span>{w(WORDS.eitherUndone)}</span> <span>{w(WORDS.nothingSent)}</span>
-            </>
-          }
+          after={w(WORDS.eitherUndone)}
         />
       </Part>
 

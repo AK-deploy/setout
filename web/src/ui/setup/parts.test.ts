@@ -20,6 +20,7 @@ describe('the parts page', () => {
     }
     expect(source).not.toContain('placeholder');
     expect(source).not.toContain('Matches the drawing');
+    for (const name of ['scale' + 'bar', 'Scale' + 'Bar', 'pic-' + 'toggle', 'SiteDrawing' + 'Switch', 'draw-' + 'crop']) expect(source, name).not.toContain(name);
   });
 
   it('shows every kit part, in both languages', () => {
@@ -35,6 +36,19 @@ describe('the parts page', () => {
     const hi = render(createElement(Design), 'hi');
     expect(hi).toContain('75 में से 5 को इंसान देखे');
     expect(hi).toContain('सैंपल डेटा');
+  });
+
+  it('the revised parts are on the page: the pair, the quiet line with its control, the header row, the tight lines and the finding foot', () => {
+    const en = render(createElement(Design), 'en');
+    expect(en).toContain('.pair .ev .ev-tab');
+    expect(en).toContain('<div class="quiet-line"><p class="quiet">');
+    expect(en).toContain('<button type="button" class="ctl" aria-pressed="false">Show the drawing</button>');
+    expect(en).toContain('class="hdr-row"');
+    expect(en).toContain('class="said said--tight"');
+    expect(en).toContain('class="foot foot--finding"');
+    expect(en).toContain('<p class="foot-after">Either can be undone.</p>');
+    expect(en).not.toContain('Nothing is sent until you send it.');
+    expect(render(createElement(Design), 'hi')).toContain('ड्रॉइंग दिखाएँ');
   });
 
   it('the drawn parts are on the page', () => {

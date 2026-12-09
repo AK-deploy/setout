@@ -307,7 +307,7 @@ function isControl(sel: string): boolean {
   if (/::[\w-]+(\([^)]*\))?$|:(before|after)$/.test(sel.trim())) return false;
   const last = lastCompound(sel);
   if (/^(button|input|select|textarea|summary)(?![\w-])/.test(last)) return true;
-  if (hasClass(last, 'btn|btn2|btn-text|skip|pic-toggle')) return true;
+  if (hasClass(last, 'btn|btn2|btn-text|skip')) return true;
   const flat = plainSelector(sel).replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+(\([^)]*\))?/g, '').replace(/\s+/g, ' ').trim();
   return /(^| )\.(lang|strip) a$/.test(flat);
 }
@@ -561,6 +561,17 @@ describe('components', () => {
     const files = [...walk(resolve(ROOT, 'web/src')), ...walk(resolve(ROOT, 'docs'))].filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) => words.filter((w) => readFileSync(f, 'utf8').includes(w)).map((w) => `${rel(f)}: ${w}`));
     expect(found).toEqual([]);
+  });
+
+  it('nothing the revision retired is left in the sources', () => {
+    const names = ['scale' + 'bar', 'Scale' + 'Bar', 'pic-' + 'toggle', 'SiteDrawing' + 'Switch', 'draw-' + 'crop'];
+    // Test files name the words to forbid them.
+    const files = sourceFiles(resolve(ROOT, 'web/src')).filter((f) => !/\.test\.tsx?$/.test(f));
+    const found = [...new Set([...files, ...cssFiles()])].flatMap((f) => names.filter((n) => readFileSync(f, 'utf8').includes(n)).map((n) => `${rel(f)}: ${n}`));
+    expect(found).toEqual([]);
+    const keys = [...readFileSync(resolve(ROOT, 'shared/words.ts'), 'utf8').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]!);
+    expect(keys.length).toBeGreaterThan(50);
+    expect(keys.filter((k) => k.startsWith('scale'))).toEqual([]);
   });
 
   it('brings no icon library', () => {

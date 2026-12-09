@@ -74,9 +74,6 @@ export const WORDS = {
   noModelHead: { en: 'No AI model is connected.', hi: 'कोई AI मॉडल नहीं जुड़ा है।' },
   noModelRest: { en: 'Nothing looked at this picture.', hi: 'इस तस्वीर को किसी ने नहीं देखा।' },
   offline: { en: 'No connection.', hi: 'कनेक्शन नहीं है।' }, // new
-  scaleLen: { en: '{len} m at {at} m', hi: '{at} m पर {len} m' },
-  scaleErr: { en: '{cm} cm', hi: '{cm} cm' },
-  scaleAria: { en: 'Scale: this bar is {len} m at {at} m away. The small block is the {cm} cm the outlines may be off.', hi: 'पैमाना: {at} m दूर यह पट्टी {len} m है। छोटा टुकड़ा वह {cm} cm है जितनी आउटलाइन हट सकती है।' }, // new
   planAria: { en: 'Key plan: {grid}', hi: 'की-प्लान: {grid}' },
   stripAria: { en: 'The ones that need a person, worst first', hi: 'जिन्हें इंसान देखे, सबसे गंभीर पहले' }, // new
   chainShort: { en: '{n} short', hi: '{n} कम' }, // new

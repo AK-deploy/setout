@@ -1,5 +1,5 @@
 import { LIMITS, pairOf, WORDS } from '../../../../shared/words';
-import type { PictureScale } from './scalebar';
+import type { PictureScale } from './run';
 
 export type LimitSource = 'upload' | 'live' | 'virtual';
 

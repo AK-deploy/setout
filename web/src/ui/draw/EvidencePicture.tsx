@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CheckRun } from '../../../../shared/api';
-import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { evidenceWindow } from './evidence';
 import { EvidenceRing } from './EvidenceRing';
@@ -17,12 +16,13 @@ export interface EvidencePictureProps {
   which: EvidenceState;
   /** What the finding is about, as the page names it ("Column B3"). */
   what: string;
-  /** The side of a square crop in pixels (the wide layout). Absent: the phone's picture, as wide as its parent. */
-  size?: number;
 }
 
-/** The phone's picture: sized from its own width and the height the page gives it, both pictures mounted, one shown. */
-function PhoneEvidence({ run, n, which, what }: Omit<EvidencePictureProps, 'size'>) {
+/**
+ * One finding's close-up, cut in the browser from the two stored pictures at one registration, with the ring.
+ * Sized from its own width and the height the page gives it; both pictures are mounted, one shown.
+ */
+export function EvidencePicture({ run, n, which, what }: EvidencePictureProps) {
   const { t } = useT();
   const photo = useRunImage(run.images.photo);
   const design = useRunImage(run.images.design);
@@ -64,62 +64,6 @@ function PhoneEvidence({ run, n, which, what }: Omit<EvidencePictureProps, 'size
           <EvidenceRing run={run} n={n} win={win} />
         </svg>
       )}
-    </div>
-  );
-}
-
-/** One square crop of the wide layout: the picture for `which`, its ring and the state's word on its corner. */
-function CropEvidence({ run, n, which, what, size }: EvidencePictureProps & { size: number }) {
-  const { t, w } = useT();
-  const image = useRunImage(which === 'site' ? run.images.photo : run.images.design);
-  const mark = run.marks.find((m) => m.n === n);
-  if (image.state === 'failed')
-    return <PictureFrame src={undefined} picture={{ width: run.width, height: run.height }} alt="" failed={image.message} />;
-  const win = mark ? evidenceWindow({ width: run.width, height: run.height }, mark.box, size, size) : undefined;
-  const alt =
-    which === 'site'
-      ? t(`The site around ${what}, ringed where the drawing puts it.`, `${what} के आसपास की साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।`)
-      : t(`The drawing from the same spot, ${what} ringed.`, `उसी जगह से ड्रॉइंग, ${what} पर घेरा।`);
-  return (
-    <div className="draw-crop" style={{ width: size, height: size }} {...(image.state === 'loading' ? { 'aria-busy': true } : {})}>
-      {win && image.state === 'ready' && (
-        <img src={image.url} alt={alt} width={win.imgW} height={win.imgH} style={{ width: win.imgW, height: win.imgH, left: -win.left, top: -win.top }} />
-      )}
-      {win && image.state === 'ready' && (
-        <svg viewBox={`${win.left} ${win.top} ${win.w} ${win.height}`} width={win.w} height={win.height} aria-hidden="true">
-          <EvidenceRing run={run} n={n} win={win} />
-        </svg>
-      )}
-      <span className="draw-crop-tab">{w(which === 'site' ? WORDS.site : WORDS.drawing)}</span>
-    </div>
-  );
-}
-
-/**
- * One finding's close-up, cut in the browser from the two stored pictures at one registration, with the ring.
- * On the phone, both pictures stand at the same size and place and the ring stays when the state changes; on the wide layout, a square crop of one.
- */
-export function EvidencePicture(props: EvidencePictureProps) {
-  const { size, ...rest } = props;
-  return size !== undefined ? <CropEvidence {...rest} size={size} /> : <PhoneEvidence {...rest} />;
-}
-
-export interface SiteDrawingSwitchProps {
-  which: EvidenceState;
-  onChange: (next: EvidenceState) => void;
-}
-
-/** The two-way switch between the site and the drawing at the same registration. */
-export function SiteDrawingSwitch({ which, onChange }: SiteDrawingSwitchProps) {
-  const { t, w } = useT();
-  return (
-    <div className="switch" role="group" aria-label={t('Evidence picture', 'सबूत की तस्वीर')}>
-      <button type="button" aria-pressed={which === 'site'} onClick={() => onChange('site')}>
-        {w(WORDS.site)}
-      </button>
-      <button type="button" aria-pressed={which === 'drawing'} onClick={() => onChange('drawing')}>
-        {w(WORDS.drawing)}
-      </button>
     </div>
   );
 }
