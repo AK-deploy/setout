@@ -205,6 +205,11 @@ async function tabThrough(page: Page, where: string, maxStops = 260) {
   });
   const seen = new Set<string>();
   let stops = 0;
+  // A page that has put the focus on its last control (the settings page, once "Erase my checks and issues" is pressed, puts it
+  // on "Keep", the safe answer) keeps the browser's starting point there after the blur: the first Tab then leaves the page, and
+  // the next one comes in at the top. Up to two such empty stops are let pass before the first real one; after a real stop an
+  // empty one is the end of the walk.
+  let empty = 0;
   for (let i = 0; i < maxStops; i++) {
     await page.keyboard.press('Tab');
     const id = await page.evaluate(() => {
@@ -214,6 +219,10 @@ async function tabThrough(page: Page, where: string, maxStops = 260) {
       for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) path.push(`${n.tagName}:${[...(n.parentElement?.children ?? [])].indexOf(n)}`);
       return path.join('/');
     });
+    if (!id && stops === 0 && empty < 2) {
+      empty++;
+      continue;
+    }
     if (!id || seen.has(id)) break;
     seen.add(id);
     stops++;
