@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { copyStrings, sourceText, vocabularyStrings, type CopyString } from './copy-strings';
+import { copyStrings, pairsOf, sourceText, vocabularyStrings, type CopyString } from './copy-strings';
 import { ROOT } from './design-md';
 
 /**
@@ -71,6 +71,15 @@ const SOURCE_BASELINE: string[] = [
   'web/src/ui/VirtualSite.tsx',
 ];
 
+/**
+ * Vocabulary pairs that break a rule on purpose, keyed `rule|name`, each with its reason. Never a whole module. The Round 1 build's
+ * own words for a pass (PASS_WORDS_THEN.round1 in eval/core/builds.ts) are quoted as what an old build said: they are in no pair
+ * vocabularyStrings() reads, so they need no entry here.
+ */
+const VOCABULARY_EXCEPTIONS = new Map<string, string>([
+  ['both-languages|WORDS.appName', "the product's name is one Latin word, the same in both languages"],
+]);
+
 const screens = copyStrings();
 const vocabulary = vocabularyStrings();
 const keyOf = (rule: string, c: CopyString) => `${rule}|${c.file}|${c.en}`;
@@ -88,19 +97,35 @@ function tsxFiles(dir: string, out: string[] = []): string[] {
 describe('copy lint', () => {
   it('finds the strings it checks', () => {
     expect(screens.length).toBeGreaterThan(200);
-    expect(vocabulary.length).toBeGreaterThan(120);
+    // 339 pairs when the floor was set: shared/words.ts, the unit, place, records, message, repair, scoreboard and record words.
+    expect(vocabulary.length).toBeGreaterThan(330);
   });
 
   it('the vocabulary breaks no rule', () => {
     const bad: string[] = [];
     for (const c of vocabulary) {
       for (const rule of RULE_NAMES) {
-        // The name is one word, the same in both languages.
-        if (rule === 'both-languages' && c.key === 'WORDS.appName') continue;
-        if (RULES[rule]!(c)) bad.push(`${rule}: ${c.key} "${c.en}" / "${c.hi}"`);
+        if (VOCABULARY_EXCEPTIONS.has(`${rule}|${c.key}`)) continue;
+        if (RULES[rule]!(c)) bad.push(`${rule}: ${c.file} ${c.key} "${c.en}" / "${c.hi}"`);
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('every word table of the later areas is read', () => {
+    const files = new Set(vocabulary.map((c) => c.file));
+    for (const file of ['shared/unit/words.ts', 'web/src/ui/unit/repair/words.ts', 'web/src/ui/unit/recordData.ts', 'eval/core/words.ts', 'shared/place/words.ts', 'shared/records.ts', 'shared/messages.ts']) {
+      expect(files.has(file), `${file} gives no pair to the lint`).toBe(true);
+    }
+  });
+
+  it('walks a table for its word pairs', () => {
+    const found = pairsOf({ a: ['Pad', 'पैड'], b: { en: 'Level 3', hi: 'लेवल 3' }, c: () => 0 }, 'x.ts', 'X');
+    expect(found.map((c) => [c.key, c.en, c.hi])).toEqual([
+      ['X.a', 'Pad', 'पैड'],
+      ['X.b', 'Level 3', 'लेवल 3'],
+    ]);
+    expect(pairsOf({ list: [{ en: 'One', hi: 'एक' }, ['Two', 'दो']], n: 3, s: 'alone' }, 'x.ts', 'Y').map((c) => c.key)).toEqual(['Y.list.0', 'Y.list.1']);
   });
 
   it.each(RULE_NAMES)('no new string breaks %s', (rule) => {

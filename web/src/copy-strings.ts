@@ -8,6 +8,14 @@ import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { KIND, KIND_MANY, KIND_ONE, UNIT_ANSWER, WHERE, WORDS, type Pair } from '../../shared/words';
 import { ROOT } from './design-md';
+import { BOARD_WORDS, REPAIR_WORDS as BOARD_REPAIR_WORDS } from '../../eval/core/words';
+import { MESSAGE_WORDS, UNIT_MESSAGE_WORDS } from '../../shared/messages';
+import { CANNOT_PLACE_REASONS, type Place } from '../../shared/place/place';
+import { placeWords } from '../../shared/place/words';
+import { recordWords, type Delivery, type P6Activity, type Submittal } from '../../shared/records';
+import { CANNOT_READ, HIDDEN, UNIT_BASIS, UNIT_WORDS } from '../../shared/unit/words';
+import { REC } from './ui/unit/recordData';
+import { REPAIR_WORDS } from './ui/unit/repair/words';
 
 export interface CopyString {
   file: string;
@@ -86,12 +94,99 @@ export function copyStrings(): CopyString[] {
   return found;
 }
 
-/** One entry per pair of the fixed vocabulary (shared/words.ts), with the name it has there. */
+/**
+ * Every [en, hi] pair under a value, as one CopyString each. An array of two strings is a pair, an object whose `en` and `hi`
+ * are strings is a pair, and any other object or array is walked. A function, a number or a lone string is skipped (the
+ * sentences a function builds are covered by its module's own test). `path` names the pair: `X.a`, `X.b`, `X.list.2`.
+ */
+export function pairsOf(value: unknown, file: string, path: string): CopyString[] {
+  const one = (en: string, hi: string): CopyString[] => [{ file, line: 0, en, hi, key: path }];
+  if (Array.isArray(value)) {
+    if (value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string') return one(value[0], value[1]);
+    return value.flatMap((item, i) => pairsOf(item, file, `${path}.${i}`));
+  }
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    if (typeof record.en === 'string' && typeof record.hi === 'string') return one(record.en, record.hi);
+    return Object.entries(record).flatMap(([name, entry]) => pairsOf(entry, file, `${path}.${name}`));
+  }
+  return [];
+}
+
+/** The two sides of a table written once per language (shared/messages.ts MESSAGE_WORDS): the same key in both, as one pair. */
+function pairedLanguages(en: unknown, hi: unknown, file: string, path: string): CopyString[] {
+  if (typeof en === 'string' && typeof hi === 'string') return [{ file, line: 0, en, hi, key: path }];
+  if (typeof en !== 'object' || en === null || typeof hi !== 'object' || hi === null) return [];
+  const other = hi as Record<string, unknown>;
+  return Object.entries(en).flatMap(([name, entry]) => pairedLanguages(entry, other[name], file, `${path}.${name}`));
+}
+
+/** Sample places that between them make placeWords say every sentence it holds (it is a function, so its words are read by calling it). */
+function samplePlaces(): { place: Place; twoPhotos: boolean }[] {
+  const margin = { m: 0.4, onSheetMm: 8, pose: 0.2, angle: 0.2, focal: 0.1, elevationDeg: 60, focalSource: 'exif' as const, cornerNoisePx: 1 };
+  const placed = { status: 'placed' as const, sheet: 'F1', level: 4, aimAt: 'unit' as const, margin };
+  const out: { place: Place; twoPhotos: boolean }[] = [
+    { place: { ...placed, basis: 'placed_by_geometry' as const, pad: { id: 'P-2', level: 4 } }, twoPhotos: false },
+    { place: { ...placed, basis: 'placed_from_photo_before' as const, room: 'Plant room', roomHi: 'प्लांट रूम' }, twoPhotos: false },
+    { place: { ...placed, basis: 'placed_by_geometry' as const }, twoPhotos: false },
+  ];
+  for (const reason of CANNOT_PLACE_REASONS) {
+    for (const twoPhotos of [false, true]) {
+      out.push({ place: { status: 'cannot_place', reason, pads: reason === 'between_two_pads' ? ['P-1', 'P-2'] : ['P-2'], margin }, twoPhotos });
+    }
+  }
+  return out;
+}
+
+/** The sentences behind placeWords and recordWords, read by calling them on sample places and records (the pad ids and days are the only parts put in). */
+function calledWords(): CopyString[] {
+  const places = samplePlaces().flatMap(({ place, twoPhotos }, i) => pairsOf(placeWords(place, { twoPhotos }), 'shared/place/words.ts', `placeWords.${i}`));
+  const submittal: Submittal = { equipment_tag: 'CH-1', approval_status: 'approved', revision: 'B', required_on_job: '2026-12-14' };
+  const delivery: Pick<Delivery, 'id' | 'date'> = { id: 'D-017', date: '2026-12-16' };
+  const activity: Pick<P6Activity, 'name' | 'date'> = { name: 'Set chillers, Level 4', date: '2026-12-14' };
+  const records = {
+    orderLine: recordWords.orderLine({ purchaseOrder: 'PO 1052', row: { line: 1 } }),
+    delivery: recordWords.delivery(delivery),
+    submittal: recordWords.submittal(submittal),
+    submittalLong: recordWords.submittalLong(submittal),
+    dropoff: recordWords.dropoff({ pad: 'P-2', level: 4 }),
+    activity: recordWords.activity(activity),
+    activityLong: recordWords.activityLong(activity),
+  };
+  // The same sentence comes out of several samples (the basis lines, the next steps): one entry for each.
+  const seen = new Set<string>();
+  return [...places, ...pairsOf(records, 'shared/records.ts', 'recordWords')].filter((c) => {
+    const id = `${c.en}\u0000${c.hi}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/**
+ * One entry per pair of the fixed vocabulary, with the name it has there: shared/words.ts, then the vocabularies of the unit,
+ * place, records, message, repair, scoreboard and record screens. The capture words (CAP) are not listed here: they are written as
+ * two-string arrays in web/src, so copyStrings() already finds them.
+ */
 export function vocabularyStrings(): CopyString[] {
   const tables: Record<string, Record<string, Pair>> = { WORDS, UNIT_ANSWER, KIND, KIND_MANY, KIND_ONE, WHERE };
-  return Object.entries(tables).flatMap(([table, rows]) =>
+  const fixed = Object.entries(tables).flatMap(([table, rows]) =>
     Object.entries(rows).map(([name, pair]) => ({ file: 'shared/words.ts', line: 0, en: pair.en, hi: pair.hi, key: `${table}.${name}` })),
   );
+  return [
+    ...fixed,
+    ...pairsOf(UNIT_WORDS, 'shared/unit/words.ts', 'UNIT_WORDS'),
+    ...pairsOf(CANNOT_READ, 'shared/unit/words.ts', 'CANNOT_READ'),
+    ...pairsOf(HIDDEN, 'shared/unit/words.ts', 'HIDDEN'),
+    ...pairsOf(UNIT_BASIS, 'shared/unit/words.ts', 'UNIT_BASIS'),
+    ...pairsOf(REPAIR_WORDS, 'web/src/ui/unit/repair/words.ts', 'REPAIR_WORDS'),
+    ...pairsOf(REC, 'web/src/ui/unit/recordData.ts', 'REC'),
+    ...pairsOf(BOARD_WORDS, 'eval/core/words.ts', 'BOARD_WORDS'),
+    ...pairsOf(BOARD_REPAIR_WORDS, 'eval/core/words.ts', 'BOARD_REPAIR_WORDS'),
+    ...pairedLanguages(MESSAGE_WORDS.en, MESSAGE_WORDS.hi, 'shared/messages.ts', 'MESSAGE_WORDS'),
+    ...pairsOf(UNIT_MESSAGE_WORDS, 'shared/messages.ts', 'UNIT_MESSAGE_WORDS'),
+    ...calledWords(),
+  ];
 }
 
 /** The text of a source file (a path from the repository root, or absolute) with its block comments and line comments removed (the line breaks stay, so line numbers still match). */
