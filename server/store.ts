@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CheckRun, Issue, ProjectCreate } from '../shared/api.js';
@@ -74,6 +75,9 @@ export interface Store {
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The ending of a file that is being written. A record's file ends in `.json`, a picture's in `.jpg`. */
+const TMP = '.tmp';
 
 export function safeId(id: string): string {
   if (!SAFE_ID.test(id)) throw new Error('Unsafe id');
@@ -227,16 +231,25 @@ export class FileStore implements Store {
     return next;
   }
 
+  /**
+   * The name a file is written under before it takes its own. Random, never the process id: in a
+   * container every instance has the same process id, and two instances that write one record at
+   * the same moment would then share one temporary file.
+   */
+  private tmpName(file: string): string {
+    return `${file}.${randomUUID()}${TMP}`;
+  }
+
   private async writeJson(file: string, value: unknown) {
     await mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = this.tmpName(file);
     await writeFile(tmp, JSON.stringify(value));
     await rename(tmp, file);
   }
 
   private async writeBytes(file: string, bytes: Buffer) {
     await mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = this.tmpName(file);
     await writeFile(tmp, bytes);
     await rename(tmp, file);
   }
@@ -374,6 +387,8 @@ export class FileStore implements Store {
     const dir = this.dir('issues', session);
     const issues: Issue[] = [];
     for (const name of await this.list(dir)) {
+      // Only finished records: a write in progress, or one that was cut off, has a `.tmp` name.
+      if (!name.endsWith('.json')) continue;
       const issue = await this.readJson<Issue>(path.join(dir, name));
       if (issue) issues.push(issue);
     }

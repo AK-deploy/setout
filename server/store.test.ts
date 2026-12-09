@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -244,5 +244,49 @@ describe('unit checks on disk', () => {
     await store.saveUnitCheck('s1', unit('old', '2026-01-01T00:00:00.000Z'), pics);
     expect(await store.purge(new Date('2026-06-01T00:00:00.000Z'))).toBe(1);
     expect(await readdir(path.join(dir, 'units', 's1'))).toEqual([]);
+  });
+});
+
+describe('files of a store two instances share', () => {
+  const issue = (id: string, title = 't'): Issue => ({ id, createdAt: '2026-12-09T00:00:00.000Z', runId: 'run1', n: 1, title }) as unknown as Issue;
+
+  it('two instances that write the same record at the same moment both succeed, and no temporary file is left', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'store-'));
+    dirs.push(dir);
+    // Two stores on one folder are two instances with the same process id, as two revisions on one bucket are.
+    const a = new FileStore(dir);
+    const b = new FileStore(dir);
+    for (let i = 0; i < 25; i++) {
+      await Promise.all([a.saveIssue('s1', issue('same', `a${i}`)), b.saveIssue('s1', issue('same', `b${i}`))]);
+    }
+    expect(await readdir(path.join(dir, 'issues', 's1'))).toEqual(['same.json']);
+    expect(await a.listIssues('s1')).toHaveLength(1);
+  });
+
+  it('names a temporary file with a random id, not the process id', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'store-'));
+    dirs.push(dir);
+    const store = new FileStore(dir) as unknown as { tmpName(file: string): string };
+    const one = store.tmpName('/x/a.json');
+    const two = store.tmpName('/x/a.json');
+    expect(one).toMatch(/^\/x\/a\.json\.[0-9a-f-]{36}\.tmp$/);
+    expect(two).not.toBe(one);
+    expect(one).not.toContain(`.${process.pid}.`);
+  });
+
+  it('lists issues from finished records only: a leftover temporary file and a stray file are skipped', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'store-'));
+    dirs.push(dir);
+    const store = new FileStore(dir);
+    await store.saveIssue('s1', issue('real'));
+    const folder = path.join(dir, 'issues', 's1');
+    await mkdir(folder, { recursive: true });
+    // A whole copy left by a write that stopped between its two steps, a half-written one, and a file that is no record.
+    await writeFile(path.join(folder, 'real.json.0b0e7f0a-1111-4222-8333-444455556666.tmp'), JSON.stringify(issue('real')));
+    await writeFile(path.join(folder, 'half.json.123.tmp'), '{"id":"half"');
+    await writeFile(path.join(folder, 'notes.txt'), 'not an issue');
+    expect((await store.listIssues('s1')).map((i) => i.id)).toEqual(['real']);
+    // An erase still counts records only.
+    expect(await store.eraseSession('s1')).toEqual({ erased: 1, checks: 0, issues: 1 });
   });
 });
