@@ -9,14 +9,15 @@ import { LineSwatch } from '../draw';
 import { againPath, findingPath, notAssessedWhy, sheetName, type ResultView } from './model';
 import type { JustMade } from './just-made';
 import { ScoreTable } from './Scorecard';
-import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, ResultFigure, SameByKind, useSavePicture } from './parts';
+import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, OpenRow, ResultFigure, SameByKind, useSavePicture } from './parts';
 import { checkAnother, howToConnect, needWords, restWords, savePicture, sourceWords } from './text';
 import './wide.css';
 
 /**
  * The result of one check on a laptop, in one frame: the picture with its rings and limits on the left; the answer,
  * the model line and the list worst first on the right. `children` is where the open finding and its decisions stand,
- * under the list. The list is not grouped by outcome here: each row says its own.
+ * under the list. The list is not grouped by outcome here: each row says its own. The open finding's row is opened in
+ * place; `evid` is the evidence of the open finding, in a block under the quiet line of the left pane.
  */
 export function ResultWide(props: {
   run: CheckRun;
@@ -27,9 +28,10 @@ export function ResultWide(props: {
   made?: JustMade;
   connectTo?: string;
   notice?: ReactNode;
+  evid?: ReactNode;
   children?: ReactNode;
 }) {
-  const { run, project, view, base, open, made, connectTo, notice, children } = props;
+  const { run, project, view, base, open, made, connectTo, notice, evid, children } = props;
   const { t, w, lang } = useT();
   const { save, failure: saveFailure } = useSavePicture(run);
   const hrefFor = (n: number) => findingPath(base, n);
@@ -46,6 +48,7 @@ export function ResultWide(props: {
     <>
       <Header project={run.projectName} place={sheet} className="wx-hdr" />
       <ResultFigure
+        key={evid ? 'evid' : 'alone'}
         run={run}
         need={view.need.map((f) => f.n)}
         hrefFor={hrefFor}
@@ -54,6 +57,7 @@ export function ResultWide(props: {
         source={sourceWords(run.source, t)}
         {...projectProp}
       />
+      {evid ? <section className="wx-evid">{evid}</section> : null}
     </>
   );
 
@@ -95,9 +99,13 @@ export function ResultWide(props: {
         <div className="wx-rows">
           {none ? null : (
             <ol>
-              {view.need.map((f) => (
-                <FindingRow key={f.n} finding={f} to={hrefFor(f.n)} current={open?.n === f.n} {...projectProp} />
-              ))}
+              {view.need.map((f) =>
+                open?.n === f.n ? (
+                  <OpenRow key={f.n} finding={f} run={run} to={hrefFor(f.n)} {...projectProp} />
+                ) : (
+                  <FindingRow key={f.n} finding={f} to={hrefFor(f.n)} {...projectProp} />
+                ),
+              )}
             </ol>
           )}
           <NotAssessedList items={view.notAssessed} hrefFor={hrefFor} {...(why ? { why } : {})} />

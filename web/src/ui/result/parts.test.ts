@@ -6,7 +6,7 @@ import { demoProject } from '../../../../shared/demo';
 import type { Finding, FindingStatus } from '../../../../shared/findings';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { notAssessedWhy, resultOf } from './model';
-import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, OutcomeGroups, ResultFigure, RunLine, SameByKind } from './parts';
+import { FindingRow, NotAssessedLine, NotAssessedList, NotJudgedNotes, OpenRow, OutcomeGroups, ResultFigure, RunLine, SameByKind } from './parts';
 import type { RunPictureProps } from '../draw/RunPicture';
 
 /** What the picture was asked for, in the order it was drawn. */
@@ -120,6 +120,42 @@ describe('a row', () => {
     const markup = render(h(FindingRow, { finding: b3(), to: hrefFor(19) }));
     expect(markup).not.toContain('keyplan');
     expect(markup).toContain('<span class="row-plan"></span>');
+  });
+});
+
+describe('the open row', () => {
+  const open = (f: Finding, lang: UiLanguage = 'en', run: Partial<CheckRun> = {}) =>
+    render(h(OpenRow, { finding: f, project: demoProject(), run: { anchorId: 'P1', view: { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1] }, ...run } as CheckRun, to: hrefFor(f.n) }), lang);
+
+  it('is ink on its first line, then the outcome, the confidence, the second look and a 128 px key plan', () => {
+    const markup = open(onProject(b3({ secondLook: 'agreed' })));
+    expect(markup).toMatch(/^<li><a href="\/checks\/x\?n=19" class="row row--open" aria-current="true" data-n="19">/);
+    const head = markup.slice(markup.indexOf('<span class="row-head">'), markup.indexOf('<span class="row-body">'));
+    expect(head).toContain('<span class="plate">19</span>');
+    expect(head).toContain('<span class="row-what">Column B3</span>');
+    expect(head).toContain('<span class="row-where">second floor</span>');
+    const body = markup.slice(markup.indexOf('<span class="row-body">'), markup.indexOf('<span class="row-plan">'));
+    expect(body).toContain('<b>Not built</b>');
+    expect(body).toContain('<span class="row-line">Confidence high: seen by eye.</span>');
+    expect(body).toContain('<span class="row-line">Two looks agree</span>');
+    expect(body).not.toContain('0.96');
+    expect(markup).toMatch(/<span class="row-plan"><svg class="keyplan[^"]*" width="128"/);
+  });
+
+  it('a pass says Seen built', () => {
+    expect(open(onProject(finding('as_designed', { confidence: 0.5 })))).toContain('<b>Seen built</b>');
+  });
+
+  it('a not assessed element has no confidence line', () => {
+    const markup = open(onProject(finding('not_assessed')));
+    expect(markup).not.toContain('row-line');
+    expect(markup).toContain('<b>Not assessed</b>');
+  });
+
+  it('says the second look and the confidence in Hindi', () => {
+    const markup = open(onProject(b3({ secondLook: 'agreed' })), 'hi');
+    expect(markup).toContain('दोनों जाँच सहमत');
+    expect(markup).toContain('ऊँचा');
   });
 });
 

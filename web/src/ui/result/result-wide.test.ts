@@ -75,7 +75,7 @@ const five = (): Finding[] => [
 
 function page(
   r: CheckRun,
-  opts: { lang?: UiLanguage; open?: number; made?: object; connectTo?: string; notice?: ReactNode; children?: ReactNode } = {},
+  opts: { lang?: UiLanguage; open?: number; made?: object; connectTo?: string; notice?: ReactNode; evid?: ReactNode; children?: ReactNode } = {},
 ): string {
   const open = opts.open === undefined ? undefined : r.findings.find((f) => f.n === opts.open);
   const node = h(ResultWide, {
@@ -87,6 +87,7 @@ function page(
     ...(opts.made ? { made: opts.made } : {}),
     ...(opts.connectTo ? { connectTo: opts.connectTo } : {}),
     ...(opts.notice ? { notice: opts.notice } : {}),
+    ...(opts.evid ? { evid: opts.evid } : {}),
     ...(opts.children ? { children: opts.children } : {}),
   });
   return renderToStaticMarkup(h(LanguageProvider, { initial: opts.lang ?? 'en', children: node }));
@@ -148,10 +149,26 @@ describe('measured', () => {
     expect(markup).not.toContain('wide-act');
   });
 
-  it('marks the open row', () => {
+  it('opens the row of the open finding in place and leaves the others plain', () => {
     const open = page(run(five()), { open: 19 });
-    expect(count(side(open), 'aria-current="true"')).toBe(1);
-    expect(open).toMatch(/<a href="\/checks\/x\?n=19" class="row" aria-current="true" data-n="19">/);
+    const right = side(open);
+    expect(count(right, 'aria-current="true"')).toBe(1);
+    expect(count(right, 'class="row row--open"')).toBe(1);
+    expect(open).toMatch(/<a href="\/checks\/x\?n=19" class="row row--open" aria-current="true" data-n="19">/);
+    expect(count(right, 'class="row"')).toBe(4);
+    expect(part(right, 'class="row row--open"', '</li>')).toContain('<span class="row-head">');
+    expect(count(page(run(five())), 'row--open')).toBe(0);
+  });
+
+  it('puts the evidence of the open finding in the left pane, after the figure, and nothing when none is given', () => {
+    const r = run(five());
+    const withEvid = page(r, { open: 19, evid: h('p', { className: 'ev-cap' }, 'the evidence') });
+    const left = pane(withEvid);
+    expect(left).toContain('<section class="wx-evid"><p class="ev-cap">the evidence</p></section>');
+    expect(left.indexOf('</figure>')).toBeLessThan(left.indexOf('wx-evid'));
+    expect(side(withEvid)).not.toContain('wx-evid');
+    expect(page(r, { open: 19 })).not.toContain('wx-evid');
+    expect(page(r)).not.toContain('wx-evid');
   });
 
   it('puts what the open finding says (children) under the list, then the notice', () => {

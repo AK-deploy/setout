@@ -8,9 +8,9 @@ import { api } from '../../lib/api';
 import { Link } from '../../lib/router';
 import { useT } from '../../lib/i18n';
 import { cx, ListRow, More, Plate, QuietLine, QuietRow, rupees, seconds, TextControl } from '../kit';
-import { hasDepth, KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun } from '../draw';
-import { useStatusText } from '../status-words';
-import { repairedLimit, secondLookCell } from '../unit/repair';
+import { hasDepth, KeyPlan, limitLines, PictureCaption, planGrid, planMarkOf, RunPicture, scaleOfRun, viewpointOfRun } from '../draw';
+import { secondLookWords, useStatusText } from '../status-words';
+import { basisConfidence, repairedLimit, secondLookCell } from '../unit/repair';
 import { findingNames, sheetName, type notAssessedWhy, type ResultView } from './model';
 import type { JustMade } from './just-made';
 import { useTallPicture } from './room';
@@ -69,6 +69,43 @@ export function FindingRow(props: { finding: Finding; project?: Project; to: str
       plan={project && element ? <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={56} plain={plain} /> : undefined}
       dataN={f.n}
     />
+  );
+}
+
+/**
+ * The open finding's row on the laptop, opened where it stands. Ink is on its first line only (the plate, the element,
+ * where); under it, on paper, the outcome, the confidence line, what the second look did and the key plan at 128 px.
+ * An element no model answered about has no confidence line.
+ */
+export function OpenRow(props: { finding: Finding; project?: Project; run: CheckRun; to: string }) {
+  const { finding: f, project, run, to } = props;
+  const { t, w, lang } = useT();
+  const statusText = useStatusText();
+  const { what, where } = findingNames(f, lang);
+  const plain = !needsPerson(f);
+  const element = project?.elements.find((e) => e.id === f.elementId);
+  const looks = secondLookWords(f);
+  const viewpoint = viewpointOfRun(run);
+  return (
+    <li>
+      <Link className="row row--open" to={to} aria-current="true" data-n={f.n}>
+        <span className="row-head">
+          <Plate n={f.n} cannot={f.status === 'cannot_judge'} plain={plain} />
+          <span className="row-what">{what}</span>
+          <span className="row-where">{where}</span>
+        </span>
+        <span className="row-body">
+          <b>{statusText(f.status)}</b>
+          {f.status !== 'not_assessed' ? <span className="row-line">{w(basisConfidence(f))}</span> : null}
+          {looks ? <span className="row-line">{t(looks[0], looks[1])}</span> : null}
+        </span>
+        <span className="row-plan">
+          {project && element ? (
+            <KeyPlan {...planGrid(project)} mark={planMarkOf(element)} grid={element.grid} size={128} {...(viewpoint ? { viewpoint } : {})} plain={plain} />
+          ) : null}
+        </span>
+      </Link>
+    </li>
   );
 }
 
