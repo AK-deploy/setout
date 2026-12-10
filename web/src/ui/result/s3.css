@@ -1,0 +1,26 @@
+/* S3, the result of a check: the count as the heading, what a pass means, the list worst first. */
+.r-head { padding: 14px var(--gut) 0; }
+.count { display: flex; align-items: flex-end; gap: 12px; }
+.count .t-mark { font-size: var(--s-mark); margin: 0 0 -2px -4px; }
+.count .cw { display: grid; padding-bottom: 6px; }
+.count .cw .t-title { font-size: var(--s-sub); line-height: 1.08; }
+.count:lang(hi) .cw .t-title { line-height: 1.3; }
+.seenfold { margin-top: 12px; border-top: var(--w1) solid var(--ink); }
+.seenrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; text-align: left; }
+.seenrow .fig { font: 700 var(--s-sub)/1 var(--f-letter); }
+.seenrow .end { margin-left: auto; width: 24px; height: 24px; }
+.seenfold .why { font: 500 var(--s-label)/var(--lh-text) var(--f-text); max-width: 34em; padding-bottom: 8px; }
+.seenfold.na .key { margin-bottom: 10px; }
+.elinks a { display: grid; align-content: center; min-height: var(--tap); padding: 4px 0; border-top: var(--w1) solid var(--ink); }
+.gh { display: flex; align-items: baseline; justify-content: space-between; margin: 0 var(--gut); padding: 14px 0 6px; border-top: var(--w2) solid var(--ink); }
+.gh .fig { font-size: var(--s-title); font-weight: 700; }
+.flist { margin: 0 var(--gut); }
+.frow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 66px; align-items: center; gap: 8px; min-height: 64px; padding: 6px 0; border-top: var(--w1) solid var(--ink); }
+.frow .fn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; min-width: 0; }
+.frow .fn .t-title, .frow .fn .t-min { grid-column: 1; }
+.frow .fdec { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; }
+.frow .kp-mini { width: 66px; height: auto; }
+.flist .plate.is-off { background-image: linear-gradient(to top right, transparent calc(50% - 1.25px), var(--ink) calc(50% - 1.25px), var(--ink) calc(50% + 1.25px), transparent calc(50% + 1.25px)); }
+.r-end { margin: 8px var(--gut) 16px; }
+.recrow { justify-content: flex-start; }
+.recrow .pg { width: 24px; height: 24px; }
