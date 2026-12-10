@@ -3,6 +3,8 @@ import { demoProject } from '../../../../shared/demo';
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding, FindingStatus, SecondLook, Severity } from '../../../../shared/findings';
 import { ELEMENT_KINDS, type ElementKind } from '../../../../shared/types';
+import { paths } from '../../lib/router';
+import { sendingLinks } from '../sending';
 import {
   againPath, askKey, findingMode, findingNames, findingPath, issuePath, mainStep, nextToDecide, notAssessedWhy, recordPath, reportPath, resultOf, sheetName, showsReason,
 } from './model';
@@ -203,5 +205,12 @@ describe('paths', () => {
     expect(reportPath('shanti-a')).toBe('/checks?report=shanti-a');
     expect(againPath({ source: 'virtual', projectId: 'shanti-a', anchorId: 'P1' })).toBe('/site');
     expect(againPath({ source: 'upload', projectId: 'shanti-a', anchorId: 'P1' })).toBe('/a/shanti-a/P1');
+  });
+});
+
+describe('the addresses result builds are the ones sending reads', () => {
+  it('the issue and the day report', () => {
+    expect(issuePath(paths.check('k3f9a2c7'), 19)).toBe(sendingLinks.issue('k3f9a2c7', 19));
+    expect(reportPath('shanti-a')).toBe(sendingLinks.report('shanti-a'));
   });
 });
