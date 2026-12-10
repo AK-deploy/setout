@@ -1,150 +1,164 @@
 /**
- * The words and selectors of the project screens: a project typed in (`/new`), the sheets screen (`/sheets/:project`), the printed
- * QR sheet and the floor sheet, and the page a sheet's code opens. Written against the finished pages, which are drawn wide only.
- * Where the finished code differs from the task as first written, the code is followed: the first step is the values and the second
- * step is the plan of the bays (`?step=sheets`), the words of the bay error are the sentence of `validateSpec` in `shared/frame.ts`
- * (written there as `{what} must be between {min} and {max} m`), and the printed sheet carries both languages whatever the page says.
+ * The words and selectors of the project screens: the new project (`/new`, the drawing is the form: a figure a bay, a column to
+ * press for a QR sheet), the QR sheets page (`/sheets/:project`), the printed QR sheet and the floor sheet, and the page a sheet's
+ * code opens. Written against the finished pages (`web/src/ui/NewProject.tsx`, `setup/*`, `draw/plan-figures.ts`,
+ * `draw/frame-figures.ts`, `Sheets.tsx`), which are one markup at every width.
+ *
+ * Where the finished code differs from the task as first written, the code is followed: the first step is the drawing (the plan,
+ * the section, the column and the beam, every value a figure on it) and the second step (`/new?step=sheets`) is the plan with its
+ * columns to press, the schedule of the sheets and what stands today; the printed sheet is lettered `100 mm` under its bar and
+ * the floor sheet carries no bar; the bay figures of step two are lettered, not fields. The words of the drawing reader (the
+ * upload, the groups of values, the confirmation, the run line) are the next task's: this file holds the pins the whole file
+ * needs and no more.
  */
 import type { Pin } from '../words';
 
 const WORDS = 'web/src/ui/setup/words.ts';
+const S8 = 'web/src/ui/setup/s8-words.ts';
 const SHEETS = 'web/src/ui/Sheets.tsx';
 const SHEET = 'web/src/ui/setup/sheet.ts';
-const START = 'web/src/ui/setup/ReaderStart.tsx';
-const VALUES = 'web/src/ui/setup/ReaderValues.tsx';
+const PLAN = 'web/src/ui/draw/plan-figures.ts';
+const FRAME = 'web/src/ui/draw/frame-figures.ts';
 const SHARED = 'shared/words.ts';
 
 export const W = {
-  // the form of a project
-  save: { en: 'Save and get the QR sheets', hi: 'सेव करें और QR शीट लें', in: WORDS },
+  // the new project: the names of its parts and its keys
+  title: { en: 'New project', hi: 'नया प्रोजेक्ट', in: WORDS },
   name: { en: 'Project name', hi: 'प्रोजेक्ट का नाम', in: WORDS },
   place: { en: 'Place', hi: 'जगह', in: WORDS },
-  next: { en: 'Where the QR sheets go', hi: 'QR शीट कहाँ लगेंगी', in: WORDS },
-  back: { en: 'Back', hi: 'वापस', in: WORDS },
-  link: { en: 'Anyone with a sheet’s link can open the model.', hi: 'जिसके पास शीट का लिंक है, वह मॉडल खोल सकता है।', in: WORDS },
-  planAria: { en: 'Plan of the bays. Press a column to put a QR sheet on it.', hi: 'बे का प्लान। QR शीट लगाने के लिए कॉलम दबाएँ।', in: WORDS },
-  column: { en: 'Column {grid}', hi: 'कॉलम {grid}', in: WORDS },
+  sheetsTitle: { en: 'QR sheets', hi: 'QR शीट', in: WORDS },
+  plan: { en: 'Plan', hi: 'प्लान', in: S8 },
+  section: { en: 'Section', hi: 'सेक्शन', in: S8 },
+  columnTitle: { en: 'Column', hi: 'कॉलम', in: S8 },
+  beam: { en: 'Beam', hi: 'बीम', in: S8 },
+  readDrawing: { en: 'Read a drawing', hi: 'ड्रॉइंग से भरें', in: S8 },
+  sample: { en: 'Sample', hi: 'सैंपल', in: S8 },
+  /** The sample key's name for a screen reader. */
+  sampleName: { en: 'Get a sample drawing', hi: 'सैंपल ड्रॉइंग लें', in: S8 },
+  /** Heard on the hatched read key when no model is connected (its description), never seen. */
+  noModel: { en: 'No AI model is connected: type the values in.', hi: 'कोई AI मॉडल नहीं जुड़ा है: वैल्यू टाइप करें।', in: S8 },
+  placeSheets: { en: 'Place QR sheets', hi: 'QR शीट लगाएँ', in: S8 },
+  saveKey: { en: 'Save', hi: 'सेव करें', in: S8 },
+  checkFigure: { en: 'Check this figure', hi: 'यह आँकड़ा जाँचें', in: S8 },
+  /** The mark cell of the title block: the unit of every figure, heard as these words. */
+  mmName: { en: 'All sizes in millimetres', hi: 'सभी नाप मिलीमीटर में', in: S8 },
+
+  // the figures' own buttons: a bay is added at the end of a string, the last bay is taken off, a storey is added or taken off
+  /** The numbered string's plus; `{last}` is the number of the last grid line. */
+  addBay: { en: 'Add a bay, grid 1 to {last}', hi: 'बे जोड़ें, ग्रिड 1 से {last}', in: PLAN },
+  /** The lettered string's plus; `{last}` is the letter of the last grid line. */
+  addBayZ: { en: 'Add a bay, grid A to {last}', hi: 'बे जोड़ें, ग्रिड A से {last}', in: PLAN },
+  addStorey: { en: 'Add a storey', hi: 'एक मंज़िल जोड़ें', in: FRAME },
+  removeStorey: { en: 'Remove the top storey', hi: 'ऊपर की मंज़िल हटाएँ', in: FRAME },
+
+  // step two: a column to press, its sheet, where the sheet stands
+  column: { en: 'Column {grid}', hi: 'कॉलम {grid}', in: PLAN },
+  columnPress: { en: 'Column {grid}, press to place a QR sheet', hi: 'कॉलम {grid}, QR शीट लगाने के लिए दबाएँ', in: PLAN },
+  columnPlaced: { en: 'Column {grid}, QR sheet {sheet}, press to remove', hi: 'कॉलम {grid}, QR शीट {sheet}, हटाने के लिए दबाएँ', in: PLAN },
+  /** The name of a schedule row's column mark. */
+  onColumn: { en: 'on column {grid}', hi: 'कॉलम {grid} पर', in: S8 },
   face: { en: 'Face', hi: 'फ़ेस', in: WORDS },
   height: { en: 'Height', hi: 'ऊँचाई', in: WORDS },
   rightFace: { en: 'Right face', hi: 'दायाँ फ़ेस', in: WORDS },
   rearFace: { en: 'Rear face', hi: 'पीछे का फ़ेस', in: WORDS },
-  baysXLong: { en: 'Bay widths along the numbered grid', hi: 'अंकों वाले ग्रिड की बे की चौड़ाई', in: WORDS },
+
+  // what stands today
   today: { en: 'What stands today', hi: 'आज क्या खड़ा है', in: WORDS },
   cast: { en: 'Storeys cast', hi: 'ढली हुई मंज़िलें', in: WORDS },
   brick: { en: 'Storeys with brickwork', hi: 'ईंट के काम वाली मंज़िलें', in: WORDS },
   edge: { en: 'Edge protection', hi: 'किनारे की रेलिंग', in: WORDS },
   scaffold: { en: 'Scaffold', hi: 'मचान', in: WORDS },
   up: { en: 'Up', hi: 'लगी है', in: WORDS },
-  of: { en: '{n} of {total}', hi: '{total} में से {n}', in: WORDS },
-  /** The sentence `validateSpec` throws for a bay that cannot be one, shown as the page's alert. English in both languages. */
+  none: { en: 'None', hi: 'नहीं है', in: WORDS },
+  columnsAbove: { en: 'Columns of the next storey are cast', hi: 'अगली मंज़िल के कॉलम ढल चुके हैं', in: WORDS },
+  /**
+   * The sentence `validateSpec` throws for a bay that cannot be one. The page now stops a bay outside 1.5 to 12 m at its figure
+   * (`is-wrong`) and opens step two only when every bay is in range, so this sentence is not reached by typing figures; it stays
+   * for the product's own rule.
+   */
   bayError: { en: '{what} must be between {min} and {max} m', hi: '{what} must be between {min} and {max} m', in: 'shared/frame.ts' },
 
-  // the sheets screen
-  count: { en: '{n} sheets', hi: '{n} शीट', in: SHEET },
-  fit: { en: 'Print at 100%, not fit to page.', hi: '100% पर प्रिंट करें, पेज में फ़िट पर नहीं।', in: SHEETS },
+  // the QR sheets page: the title block, the notice, the captions, the one key
+  count: { en: '{n} sheets', hi: '{n} शीट', in: SHEETS },
+  print: { en: 'Print', hi: 'प्रिंट', in: SHEETS },
   local: { en: 'These codes point to this computer; a phone cannot open them.', hi: 'ये कोड इसी कंप्यूटर पर खुलते हैं; फ़ोन इन्हें नहीं खोल सकता।', in: SHEETS },
-  previewOf: { en: 'Preview of sheet {id}', hi: 'शीट {id} का प्रीव्यू', in: SHEETS },
-  notToScale: { en: 'The preview is not to scale.', hi: 'प्रीव्यू पैमाने पर नहीं है।', in: SHEETS },
-  printAll: { en: 'Print all {n}', hi: 'सभी {n} प्रिंट करें', in: SHEETS },
-  printOne: { en: 'Print this one', hi: 'यही प्रिंट करें', in: SHEETS },
+  /** The name of the link round a sheet as it prints: an upright or a desk sheet, and a floor sheet. */
+  sheetLink: { en: 'Sheet {id} as it prints', hi: 'शीट {id}, जैसी छपेगी', in: SHEETS },
+  floorLink: { en: 'Floor sheet {id} as it prints', hi: 'फ़्लोर शीट {id}, जैसी छपेगी', in: SHEETS },
+  /** The scale bar's name under a desk sheet (1 to 100) and under a floor sheet (1 to 50). */
+  scaleOne: { en: 'Scale 1 to {n}', hi: 'स्केल 1:{n}', in: SHEETS },
+  /** Where the desk sheet goes, as its caption says it; the upright sheets say "column A1" in both languages. */
+  deskWhere: { en: 'desk sheet, 1:100', hi: 'डेस्क शीट, 1:100', in: SHEET },
 
   // the printed sheet
   wayUp: { en: 'This way up', hi: 'यह सिरा ऊपर', in: SHEET },
   fix: { en: 'Fix it here', hi: 'यहाँ लगाएँ', in: SHEET },
-  bar: { en: 'Print at 100%. This bar must measure 100 mm.', hi: '100% पर प्रिंट करें। यह पट्टी 100 mm होनी चाहिए।', in: SHEET },
   /** The label of the printed code: English on the QR sheet, in the page's language on the floor sheet. */
   code: { en: 'QR code, {mm} mm', hi: 'QR कोड, {mm} mm', in: 'web/src/ui/setup/A4Sheet.tsx|web/src/ui/setup/FloorSheet.tsx' },
+  /** The bar under the printed QR sheet is lettered with its length, a figure in both languages. */
+  barLetter: { en: '{n} mm', hi: '{n} mm', in: 'web/src/ui/setup/A4Sheet.tsx' },
 
   // the page a sheet's code opens
   startCamera: { en: 'Start camera', hi: 'कैमरा शुरू करें', in: 'web/src/ui/capture/words.ts' },
 
-  // the drawing reader: before a reading
-  title: { en: 'New project', hi: 'नया प्रोजेक्ट', in: WORDS },
-  uploadSentence: { en: 'Upload the column layout plan (photo, scan or PDF) or type the values. Sizes in mm.', hi: 'कॉलम लेआउट प्लान अपलोड करें (फ़ोटो, स्कैन या PDF) या वैल्यू टाइप करें। नाप mm में।', in: START },
-  upload: { en: 'Upload a drawing', hi: 'ड्रॉइंग अपलोड करें', in: START },
-  sample: { en: 'Get a sample drawing', hi: 'सैंपल ड्रॉइंग लें', in: START },
-  noModel: { en: 'No AI model is connected: type the values in.', hi: 'कोई AI मॉडल नहीं जुड़ा है: वैल्यू टाइप करें।', in: START },
-  sheetAlt: { en: 'The column layout plan that was read.', hi: 'कॉलम लेआउट प्लान, जो पढ़ा गया।', in: START },
-
-  // the drawing reader: after a reading
-  need: { en: '{n} of {total} values need you', hi: '{total} में से {n} वैल्यू आपको देखनी हैं', in: WORDS },
-  read: { en: '{n} of {total} read.', hi: '{total} में से {n} पढ़े गए।', in: WORDS },
-  chains: { en: 'Both bay chains add up.', hi: 'दोनों बे चेन का जोड़ सही है।', in: WORDS },
-  compare: { en: 'Still compare it with the sheet.', hi: 'फिर भी शीट से मिलाएँ।', in: WORDS },
-  stillNeed: { en: '{n} values still need you', hi: '{n} वैल्यू अभी आपको देखनी हैं', in: WORDS },
-  unsaved: { en: 'Nothing is saved until you save.', hi: 'आपके सेव करने तक कुछ सेव नहीं होता।', in: WORDS },
-  run: { en: 'Read by {model} in {s} s for {inr}.', hi: '{model} ने {s} s में {inr} में पढ़ा।', in: WORDS },
-  notRead: { en: 'Not read: type it in', hi: 'पढ़ा नहीं गया: टाइप करें', in: VALUES },
-  checkedGroup: { en: 'Checked by arithmetic', hi: 'जोड़ से जाँचा गया', in: VALUES },
-  readGroup: { en: 'Read from the sheet', hi: 'शीट से पढ़ा गया', in: VALUES },
-  confirm: { en: 'Confirm', hi: 'पुष्टि करें', in: VALUES },
-  /** The code says "in this browser": the confirmation is kept in this browser's own storage, not with the project. */
-  confirmed: { en: 'Confirmed in this browser', hi: 'इस ब्राउज़र से पुष्टि हुई', in: VALUES },
-  sum: { en: '{sum}. The sheet prints {overall} overall, {gap} more.', hi: '{sum}। शीट पर कुल {overall} छपा है, {gap} ज़्यादा।', in: VALUES },
-  modelSaid: { en: 'The model said {said}; the characters it quoted say {quoted}. Using {quoted}.', hi: 'मॉडल ने {said} कहा; उसके बताए अक्षर {quoted} कहते हैं। {quoted} लिया गया।', in: VALUES },
-  /** The dimension chain: the gap's label, and the name of the drawing. */
+  // the dimension chain of an open string, under the plan (the drawing reader's tests read it)
   short: { en: '{n} short', hi: '{n} कम', in: SHARED },
   chainAria: { en: 'Dimension chain: {bays}', hi: 'नाप की कड़ी: {bays}', in: SHARED },
   chainOverall: { en: 'overall {n}', hi: 'कुल {n}', in: SHARED },
 } as const satisfies Record<string, Pin>;
 
 export const S = {
-  // the thirteen values of the first step: the input of each row, by its key
-  inBaysX: '.rd-row[data-key="baysX"] input',
-  inBaysZ: '.rd-row[data-key="baysZ"] input',
-  inStoreys: '.rd-row[data-key="storeys"] input',
-  inStoreyHeight: '.rd-row[data-key="storeyHeight"] input',
-  inPlinth: '.rd-row[data-key="plinth"] input',
-  inColumnX: '.rd-row[data-key="columnX"] input',
-  inColumnZ: '.rd-row[data-key="columnZ"] input',
-  inBeamWidth: '.rd-row[data-key="beamWidth"] input',
-  inBeamDepth: '.rd-row[data-key="beamDepth"] input',
-  inSlab: '.rd-row[data-key="slab"] input',
-  inConcreteGrade: '.rd-row[data-key="concreteGrade"] input',
-  inSteelGrade: '.rd-row[data-key="steelGrade"] input',
-  inColumnBars: '.rd-row[data-key="columnBars"] input',
-
-  // the drawing reader: the file input, the rows, the groups, the head, the chains
+  // the new project: the name, the keys that read a drawing, the three steps, the figures
+  nameInput: 'input#np-name',
+  placeInput: 'input#np-place',
+  keys: '.np-keys',
   fileInput: 'input[type="file"]',
-  start: '.rd-start',
-  head: 'h1.rd-head',
-  row: '.rd-row',
-  needRow: '.rd-row[data-need]',
-  group: 'h2.rd-group',
-  rowOrGroup: '.rd-row, h2.rd-group',
-  say: '.rd-say',
-  openSay: '.rd-open p',
-  closedChains: '.rd-chains',
-  note: '.rd-note',
-  done: '.rd-done',
-  foot: '.rd-foot',
-  run: '.rd-foot p.q',
+  steps: 'ol.steps > li',
+  /** The red line that crosses the drawing while a reading is awaited and when it has come. */
+  scan: 'i.scan',
+  /** Any figure of the drawing: an input in a box that breaks a dimension string. */
+  figure: 'input.figf',
+  /** A figure the reader was unsure of, and a figure that cannot be right. */
+  unsure: 'input.figf.is-unsure',
+  wrong: 'input.figf.is-wrong',
+  /** The plus and the minus of a string or of the section: found by their names (`W.addBay`, `W.addBayZ`, `W.addStorey`). */
+  addBay: 'button.bayb.b-add',
+  removeBay: 'button.bayb.b-rm',
+  title: 'h2.t-title',
 
-  // the second step: the plan of the bays, one row for every sheet, what stands today
-  planTitle: 'h1.pj-title',
-  sideTitle: 'h2.pj-side-title',
-  sheetForm: '.pj-sheet',
+  // step two: the columns of the plan, the schedule of the sheets, what stands today
+  columnButton: 'button.colb',
+  schedule: 'ul.rows.sched',
+  todayRows: 'ul.rows.today',
+  nextTick: 'label.np-tick',
 
-  // the sheets screen
-  sheetRow: 'a.pr-row',
-  // the id inside one row: used under the row (`sheetRows.nth(i).locator(S.rowId)`), and a chained locator never matches its own scope
-  rowId: 'b',
+  // the QR sheets page: one `li` for every sheet, its link, its mark and its caption; the notice that the codes are this computer's
+  sheetOne: '.sh-one',
+  sheetGo: 'a.sh-go',
+  sheetMark: '.sh-mark',
+  sheetPlace: '.sh-name .t-title',
   localNotice: '.pr-local',
-  previewNote: 'p.pr-note',
-  printBox: '.pr-print',
 
   // the printed pages: every sheet of the project is one `section.a4` of the print box (`.pr-print`); the floor sheet is `section.fs`.
-  // The preview on the screen is a sheet too, inside `.pr-screen`, and is not one of these.
+  // The sheets on the screen are drawn on the desk and are not these.
+  printBox: '.pr-print',
   printed: '.pr-print section.a4[data-sheet]',
+  sheetId: '.qs-id',
+  sheetWhere: '.qs-where [lang]',
   sheetCode: '.qs-code',
   sheetUp: '.qs-up',
   sheetFacts: '.qs-facts',
   sheetBar: 'svg.qs-bar',
-  sheetBarLine: '.qs-barline',
+  sheetBarFigure: 'p.qs-barfig',
   sheetLast: '.qs-last',
   floorSheet: '.pr-print section.fs[data-sheet]',
   floorCode: '.fs-code',
+  floorMark: '.fs-mark',
+  floorText: '.fs-text',
 } as const;
 
-/** The row of one of the thirteen values, by its key (`baysX`, `slab`, …). */
-export const rowOf = (key: string): string => `.rd-row[data-key="${key}"]`;
+/** The input of a figure by the value it belongs to: a bay or a bar figure with its place (`f-baysX-0`, `f-columnBars-2`), every other value alone (`f-slab`). */
+export const figureOf = (key: string, index?: number): string => (index === undefined ? `#f-${key}` : `#f-${key}-${index}`);
+
+/** The cell group of a grade (`concreteGrade`, `steelGrade`): its radios are the grades. */
+export const gradeOf = (key: 'concreteGrade' | 'steelGrade'): string => `#f-${key}`;

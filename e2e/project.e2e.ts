@@ -3,14 +3,15 @@ import type { DrawingReading, ReadField } from '../shared/reading';
 import type { Anchor, Project } from '../shared/types';
 import { FIXTURE_MODEL, FRAME, PLANT } from './env';
 import { CLEAN, MIXED, type ReadReply } from './fixtures/reading';
-import { act, chooseLang, expectShell } from './helpers';
-import { S, W, rowOf } from './pins/project';
+import { act, chooseLang, expectShell, titleBlock } from './helpers';
+import { S, W, figureOf, gradeOf } from './pins/project';
 import { SEL } from './selectors';
 import { type Lang, type Pin, like, said } from './words';
 
 /**
- * A project typed in, the plan of bays that places the sheets, the sheets screen, the printed sheet as the printer gets it, and the
- * floor sheet, and the drawing reader. These screens are drawn wide only, so every test runs at 1280 x 720.
+ * The new project (the drawing is the form: a figure a bay, a column to press for a QR sheet), the QR sheets page, the printed
+ * sheet as the printer gets it, and the floor sheet, and the drawing reader. One markup serves every width; the file is run at
+ * 1280 x 720.
  *
  * The tests of one project run in order: the first makes the project and the others open it. Nothing here is typed that the
  * stored project can give: the count of sheets, where a sheet is fixed and the size of a code are read from `/api/projects/<id>`.
@@ -20,46 +21,50 @@ test.describe.configure({ mode: 'serial' });
 
 const LANGS: readonly Lang[] = ['en', 'hi'];
 
-/** What a person types for a small three-storey frame. The first bay field holds a bay that cannot be one until it is corrected. */
-const VALUES = {
-  baysX: '3600, 400',
-  baysZ: '4200, 3600',
-  storeys: '3',
+/** What a person writes on the drawing for a small three-storey frame: a figure a bay, four figures for the bars, a grade pressed. */
+interface Drawn {
+  name: string;
+  baysX: string[];
+  baysZ: string[];
+  storeys: number;
+  slab: string;
+  storeyHeight: string;
+  plinth: string;
+  columnX: string;
+  columnZ: string;
+  beamWidth: string;
+  beamDepth: string;
+  bars: string[];
+  concreteGrade: string;
+  steelGrade: string;
+}
+const DRAWN: Readonly<Drawn> = {
+  name: 'Wing B test block',
+  baysX: ['3000', '3600', '3000'],
+  baysZ: ['4200', '3600'],
+  storeys: 3,
+  slab: '150',
   storeyHeight: '3000',
   plinth: '450',
   columnX: '300',
   columnZ: '450',
   beamWidth: '230',
   beamDepth: '450',
-  slab: '150',
+  bars: ['4', '16', '4', '12'],
   concreteGrade: 'M25',
   steelGrade: 'Fe 500',
-  columnBars: '4 bars of 16 mm',
-} as const;
-const GOOD_BAYS_X = '3000, 3600, 3000';
-const NAME = 'Wing B test block';
-const PLACE = 'Plot 12';
-
-/** The input of each of the thirteen rows. */
-const INPUT: Record<keyof typeof VALUES, string> = {
-  baysX: S.inBaysX,
-  baysZ: S.inBaysZ,
-  storeys: S.inStoreys,
-  storeyHeight: S.inStoreyHeight,
-  plinth: S.inPlinth,
-  columnX: S.inColumnX,
-  columnZ: S.inColumnZ,
-  beamWidth: S.inBeamWidth,
-  beamDepth: S.inBeamDepth,
-  slab: S.inSlab,
-  concreteGrade: S.inConcreteGrade,
-  steelGrade: S.inSteelGrade,
-  columnBars: S.inColumnBars,
 };
+/** The first numbered string a person tries: its second bay cannot be one (the least a bay can be is 1500 mm). */
+const SHORT_BAYS_X = ['3600', '400'];
+const PLACE = 'Plot 12';
+/** The two columns the sheets are put on, and the square the first of them is on. */
+const COLUMNS = ['A1', 'B2'] as const;
 
 /** The screen's own sheet: 160 mm is the size the camera's pose is solved from; the floor sheet's code is 60 mm. */
 const CODE_MM = 160;
 const FLOOR_CODE_MM = 60;
+/** The bar under the printed QR sheet is 100 mm long and lettered so. */
+const BAR_MM = 100;
 /** A4 landscape. */
 const PAGE_LAND_MM = { width: 297, height: 210 } as const;
 
@@ -77,19 +82,49 @@ function startingWith(page: Page, pin: Pin, lang: Lang): Locator {
   return page.getByRole('button', { name: new RegExp(`^${escapeRe(said(pin, lang))}`) });
 }
 
-async function typeValues(page: Page, values: Record<keyof typeof VALUES, string>): Promise<void> {
-  for (const key of Object.keys(INPUT) as (keyof typeof VALUES)[]) await page.locator(INPUT[key]).fill(values[key]);
+/** A column square of the plan of step two by its grid reference: its name starts with the column, pressed or not. */
+function columnOnPlan(page: Page, lang: Lang, grid: string): Locator {
+  return page.locator(S.columnButton).and(page.getByRole('button', { name: new RegExp(`^${escapeRe(said(W.column, lang, { grid }))},`) }));
 }
 
-/** The four facts of what stands today, each chosen from its select. */
-async function chooseStands(page: Page, lang: Lang): Promise<void> {
-  const total = Number(VALUES.storeys);
-  const pick = (pin: Pin) => page.getByRole('combobox', { name: said(pin, lang), exact: true });
-  await pick(W.cast).selectOption({ label: said(W.of, lang, { n: 2, total }) });
-  await pick(W.brick).selectOption({ label: said(W.of, lang, { n: 1, total }) });
-  await pick(W.edge).selectOption({ label: said(W.up, lang) });
-  await pick(W.scaffold).selectOption({ label: said(W.rearFace, lang) });
+/** A plus or a minus on the drawing, found by its name (a pin with `{last}` is matched whole). */
+function drawingButton(page: Page, lang: Lang, kind: 'add' | 'remove', pin: Pin): Locator {
+  const name = new RegExp(`^${like(pin, lang).source}$`);
+  return page.locator(kind === 'add' ? S.addBay : S.removeBay).and(page.getByRole('button', { name }));
 }
+
+/** One string of bays: the figures stand one a bay, so the plus is pressed until the string has as many figures as the bays. */
+async function writeBays(page: Page, lang: Lang, key: 'baysX' | 'baysZ', bays: readonly string[]): Promise<void> {
+  const plus = drawingButton(page, lang, 'add', key === 'baysX' ? W.addBay : W.addBayZ);
+  for (let i = 1; i < bays.length; i += 1) {
+    if ((await page.locator(figureOf(key, i)).count()) === 0) await plus.click();
+    await expect(page.locator(figureOf(key, i)), `the figure of bay ${i + 1} of ${key}`).toHaveCount(1);
+  }
+  for (const [i, bay] of bays.entries()) await page.locator(figureOf(key, i)).fill(bay);
+}
+
+/** The section's storeys: the top storey is taken off until one is left, then the plus is pressed once for every storey more. */
+async function writeStoreys(page: Page, lang: Lang, storeys: number): Promise<void> {
+  const minus = page.getByRole('button', { name: said(W.removeStorey, lang), exact: true });
+  for (let guard = 0; guard < 8 && (await minus.count()) > 0; guard += 1) await minus.click();
+  const plus = page.getByRole('button', { name: said(W.addStorey, lang), exact: true });
+  for (let i = 1; i < storeys; i += 1) await plus.click();
+  await expect(minus, 'a section of more than one storey can lose its top one').toHaveCount(storeys > 1 ? 1 : 0);
+}
+
+/** Writes every figure of the drawing of step one: the name, the bays of both strings, the storeys, the heights, the column and the beam, the four bar figures, the two grades. */
+async function fillDrawing(page: Page, lang: Lang, drawn: Drawn): Promise<void> {
+  await page.locator(S.nameInput).fill(drawn.name);
+  await writeBays(page, lang, 'baysX', drawn.baysX);
+  await writeBays(page, lang, 'baysZ', drawn.baysZ);
+  await writeStoreys(page, lang, drawn.storeys);
+  for (const key of ['slab', 'storeyHeight', 'plinth', 'columnX', 'columnZ', 'beamWidth', 'beamDepth'] as const) await page.locator(figureOf(key)).fill(drawn[key]);
+  for (const [i, figure] of drawn.bars.entries()) await page.locator(figureOf('columnBars', i)).fill(figure);
+  for (const key of ['concreteGrade', 'steelGrade'] as const) await page.locator(gradeOf(key)).getByRole('radio', { name: drawn[key], exact: true }).click();
+}
+
+/** The drawing as a person finishes it: the bays that a person first tried are replaced by these. */
+const drawnWith = (baysX: readonly string[]): Drawn => ({ ...DRAWN, baysX: [...baysX] });
 
 /** The stored project, as the server sends it to anyone who has its id. */
 async function projectOf(page: Page, id: string): Promise<Project> {
@@ -121,186 +156,304 @@ async function expectMm(loc: Locator, what: string, width: number, height?: numb
   if (height !== undefined) expect(Math.abs(box!.height - mm(height)), `${what} is ${height} mm high (${box!.height} px)`).toBeLessThanOrEqual(HALF_PX);
 }
 
-/** Types the values, goes on to the plan of the bays, and returns once it is on screen. The first bay field holds `baysX`. */
-async function toPlanStep(page: Page, lang: Lang, baysX: string): Promise<void> {
-  await page.goto('/new');
-  await typeValues(page, { ...VALUES, baysX });
-  await act(page, W.next, lang).click();
-  await expect(page).toHaveURL(/\/new\?step=sheets$/);
-  await expect(page.getByRole('group', { name: said(W.planAria, lang) })).toBeVisible();
+/** The text of a locator is set in one of the three families of the design: the computed `font-family` begins with it. */
+async function expectFont(loc: Locator, what: string, face: 'Khand' | 'Hind' | 'National Park'): Promise<void> {
+  const family = await loc.first().evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(family.replace(/^"/, '').startsWith(face), `${what} is set in ${face} (the page computes ${family})`).toBe(true);
 }
 
-test('a project typed in: the bays, the sheets on the plan, what stands today', async ({ page }) => {
+/** Types the drawing, goes on to the plan of the sheets, and returns once step two is on screen. */
+async function toSheetsStep(page: Page, lang: Lang, drawn: Drawn): Promise<void> {
+  await page.goto('/new');
+  await fillDrawing(page, lang, drawn);
+  await act(page, W.placeSheets, lang).click();
+  await expect(page).toHaveURL(/\/new\?step=sheets$/);
+  await expect(page.getByRole('heading', { name: said(W.plan, lang), exact: true })).toBeVisible();
+}
+
+test('a project typed in: the drawing, the sheets on the plan, what stands today', async ({ page }) => {
   await chooseLang(page, 'en');
   await page.goto('/new');
-  await expectShell(page, 'en', 'wide');
+  await expectShell(page, 'en');
 
-  // Nothing is chosen for the person: the way on is blocked and says which value is missing.
-  const next = startingWith(page, W.next, 'en');
-  await expect(next).toHaveAttribute('aria-disabled', 'true');
-  await expect(next).toContainText(said(W.baysXLong, 'en'));
+  // The sheet is the form: one heading, the title block with the unit of every figure, the three steps, the four parts of the drawing.
+  await expect(page.getByRole('heading', { level: 1, name: said(W.title, 'en') })).toHaveCount(1);
+  await expect(page.locator(SEL.tbTitle)).toHaveText(said(W.title, 'en'));
+  await expect(page.locator(SEL.tbMark).getByRole('img', { name: said(W.mmName, 'en') })).toBeVisible();
+  const steps = page.locator(S.steps);
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toHaveAttribute('aria-current', 'step');
+  await expect(steps.nth(1)).not.toHaveAttribute('aria-current', /.*/);
+  for (const pin of [W.plan, W.section, W.columnTitle, W.beam]) await expect(page.getByRole('heading', { name: said(pin, 'en'), exact: true })).toBeVisible();
 
-  await typeValues(page, VALUES);
-  await act(page, W.next, 'en').click();
+  // Nothing is written for the person: every figure of the drawing is empty, and no sentence stands where they would be written.
+  expect(await page.locator(S.figure).evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual(Array<string>(13).fill(''));
+  await expect(page.locator(S.unsure)).toHaveCount(0);
+  await expect(page.locator(S.scan)).toHaveCount(0);
+
+  // No model is connected: the read key is hatched and says why to a screen reader only; the sample key is not offered.
+  await expect(page.locator(S.keys)).toBeVisible();
+  const read = act(page, W.readDrawing, 'en');
+  await expect(read).toHaveAttribute('aria-disabled', 'true');
+  await expect(read).toHaveAccessibleDescription(said(W.noModel, 'en'));
+  await expect(act(page, W.sample, 'en')).toHaveCount(0);
+
+  // The key to the next step is hatched until every figure is written; pressed, it takes the person to the first figure that is missing.
+  const place = act(page, W.placeSheets, 'en');
+  await expect(place).toHaveAttribute('aria-disabled', 'true');
+  // a hatched key is `aria-disabled`, which Playwright's click waits out for ever: the press is forced, as a person's finger is
+  await place.click({ force: true });
+  await expect(page).toHaveURL(/\/new$/);
+  await expect(page.locator(figureOf('baysX', 0))).toBeFocused();
+
+  // A bay that cannot be one is boxed in the pen colour and the way on stays shut; the person is taken to that figure.
+  await fillDrawing(page, 'en', drawnWith(SHORT_BAYS_X));
+  await expect(page.locator(S.wrong)).toHaveCount(1);
+  await expect(page.locator(figureOf('baysX', 1))).toHaveAttribute('aria-invalid', 'true');
+  await expect(place).toHaveAttribute('aria-disabled', 'true');
+  await place.click({ force: true });
+  await expect(page.locator(figureOf('baysX', 1))).toBeFocused();
+
+  // Corrected, and a third bay added on the numbered string with the plus of its drawing: the figures are what was written.
+  await writeBays(page, 'en', 'baysX', DRAWN.baysX);
+  await expect(page.locator(S.wrong)).toHaveCount(0);
+  for (const [i, bay] of DRAWN.baysX.entries()) await expect(page.locator(figureOf('baysX', i))).toHaveValue(bay);
+  await expect(place).not.toHaveAttribute('aria-disabled', 'true');
+  await place.click();
   await expect(page).toHaveURL(/\/new\?step=sheets$/);
-  await expectShell(page, 'en', 'wide');
-  await expect(page.locator(S.planTitle)).toHaveText(said(W.next, 'en'));
+  await expectShell(page, 'en');
 
-  // Saving with no name is refused: the button is blocked and names what is missing; pressing it goes nowhere.
-  const save = startingWith(page, W.save, 'en');
+  // Step two: the plan with its columns to press (four numbered lines and three lettered make twelve), the bay figures lettered, the section gone.
+  await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('heading', { name: said(W.plan, 'en'), exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: said(W.section, 'en'), exact: true })).toHaveCount(0);
+  expect(await page.locator(S.figure).evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([...DRAWN.baysX, ...DRAWN.baysZ]);
+  await expect(page.locator(S.columnButton)).toHaveCount((DRAWN.baysX.length + 1) * (DRAWN.baysZ.length + 1));
+
+  // Saving is refused while a fact is missing: the key is hatched, names it to a screen reader, and pressing it goes to its figure.
+  const save = act(page, W.saveKey, 'en');
   await expect(save).toHaveAttribute('aria-disabled', 'true');
-  await expect(save).toContainText(said(W.name, 'en'));
-  // a blocked button is `aria-disabled`, which Playwright's click waits out for ever: the press is forced, as a person's finger is
+  await expect(save).toHaveAccessibleDescription(said(W.cast, 'en'));
   await save.click({ force: true });
   await expect(page).toHaveURL(/\/new\?step=sheets$/);
+  await expect(page.locator(figureOf('castStoreys'))).toBeFocused();
 
-  // The plan of the bays is named, and "What stands today" has its four selects.
-  await expect(page.getByRole('group', { name: said(W.planAria, 'en') })).toBeVisible();
-  await expect(page.locator(S.sideTitle)).toHaveText(said(W.today, 'en'));
-  for (const pin of [W.cast, W.brick, W.edge, W.scaffold]) await expect(page.getByRole('combobox', { name: said(pin, 'en'), exact: true })).toBeVisible();
-  await expect(page.getByText(said(W.link, 'en'), { exact: true })).toBeVisible();
-
-  // A bay that cannot be one gives the sentence of the product's own rule. It needs every value and fact, so it shows once the facts are chosen.
-  const bayError = said(W.bayError, 'en', { what: 'Bay width', min: 1.5, max: 12 });
-  const refusal = page.locator(SEL.notice).filter({ hasText: bayError });
-  await expect(refusal).toHaveCount(0);
-  await chooseStands(page, 'en');
-  await expect(refusal).toBeVisible();
-
-  // Back to the values: what was typed is kept. The corrected bays clear the sentence.
-  await act(page, W.back, 'en').click();
-  await expect(page).toHaveURL(/\/new$/);
-  await expect(page.locator(S.inBaysX)).toHaveValue(VALUES.baysX);
-  await page.locator(S.inBaysX).fill(GOOD_BAYS_X);
-  await act(page, W.next, 'en').click();
-  await expect(page).toHaveURL(/\/new\?step=sheets$/);
-  await expect(page.getByRole('combobox', { name: said(W.cast, 'en'), exact: true })).not.toHaveValue('');
-  await expect(refusal).toHaveCount(0);
-
-  await page.getByLabel(said(W.name, 'en'), { exact: true }).fill(NAME);
+  // What stands today: four facts and a tick, each in its own ruled row, none chosen for the person. More storeys cast than drawn is boxed as wrong.
+  await expect(page.locator(S.todayRows)).toBeVisible();
+  await expect(page.getByRole('list', { name: said(W.today, 'en') })).toHaveCount(1);
   await page.getByLabel(said(W.place, 'en'), { exact: true }).fill(PLACE);
+  const cast = page.locator(figureOf('castStoreys'));
+  await expect(cast).toHaveValue('');
+  await cast.fill(String(DRAWN.storeys + 2));
+  await expect(page.locator(S.wrong)).toHaveCount(1);
+  await cast.fill('2');
+  await expect(page.locator(S.wrong)).toHaveCount(0);
+  await page.locator(figureOf('brickworkStoreys')).fill('1');
+  const edge = page.getByRole('radiogroup', { name: said(W.edge, 'en') });
+  await expect(edge.getByRole('radio', { checked: true })).toHaveCount(0);
+  await edge.getByRole('radio', { name: said(W.up, 'en'), exact: true }).click();
+  await expect(edge.getByRole('radio', { name: said(W.up, 'en'), exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('combobox', { name: said(W.scaffold, 'en'), exact: true }).selectOption({ label: said(W.rearFace, 'en') });
+  const tick = page.getByRole('checkbox', { name: said(W.columnsAbove, 'en') });
+  await expect(tick).not.toBeChecked();
+  await page.locator(S.nextTick).click();
+  await expect(tick).toBeChecked();
 
-  // Press a column and a sheet is put on it; press another and there are two, each with its face and height.
-  const rows = page.locator(S.sheetForm);
-  await expect(rows).toHaveCount(0);
-  const a1 = act(page, W.column, 'en', { grid: 'A1' });
-  const b2 = act(page, W.column, 'en', { grid: 'B2' });
+  // Nothing is chosen for the person here either: no sheet yet, so the schedule is not drawn and the key stays hatched, naming the sheets.
+  await expect(page.locator(S.schedule)).toHaveCount(0);
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toHaveAccessibleDescription(said(W.sheetsTitle, 'en'));
+
+  // Press a column and a sheet is put on it, and the column carries the sheet's name; press another and there are two.
+  const [first, second] = COLUMNS;
+  const a1 = columnOnPlan(page, 'en', first);
+  const b2 = columnOnPlan(page, 'en', second);
+  await expect(a1).toHaveAccessibleName(said(W.columnPress, 'en', { grid: first }));
   await expect(a1).toHaveAttribute('aria-pressed', 'false');
   await expect(b2).toHaveAttribute('aria-pressed', 'false');
   await a1.click();
   await expect(a1).toHaveAttribute('aria-pressed', 'true');
+  await expect(a1).toHaveAccessibleName(said(W.columnPlaced, 'en', { grid: first, sheet: 'P1' }));
+  const rows = page.locator(S.schedule).locator(SEL.fold);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('P1');
+  await expect(rows.first().getByRole('img', { name: said(W.onColumn, 'en', { grid: first }) })).toBeVisible();
   await b2.click();
   await expect(b2).toHaveAttribute('aria-pressed', 'true');
+  await expect(b2).toHaveAccessibleName(said(W.columnPlaced, 'en', { grid: second, sheet: 'P2' }));
   await expect(rows).toHaveCount(2);
-  const second = rows.nth(1);
-  await expect(second).toContainText('P2');
-  await expect(second).toContainText(said(W.column, 'en', { grid: 'B2' }));
-  await expect(second.getByLabel(said(W.face, 'en'), { exact: true })).toBeVisible();
-  await expect(second.getByLabel(said(W.height, 'en'), { exact: true })).toBeVisible();
-  await second.getByLabel(said(W.face, 'en'), { exact: true }).selectOption({ label: said(W.rightFace, 'en') });
+  const row2 = rows.nth(1);
+  await expect(row2).toContainText('P2');
+  await expect(row2.getByRole('img', { name: said(W.onColumn, 'en', { grid: second }) })).toBeVisible();
 
-  // Nothing is blocked now: saving leads to the sheets of the new project.
+  // A sheet's face and height are behind the plus of its row: closed, they are not in the page; opened, they are there to choose.
+  await expect(page.getByLabel(said(W.face, 'en'), { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(said(W.height, 'en'), { exact: true })).toHaveCount(0);
+  const head2 = row2.locator(SEL.foldHead);
+  await expect(head2).toHaveAttribute('aria-expanded', 'false');
+  await head2.click();
+  await expect(head2).toHaveAttribute('aria-expanded', 'true');
+  await expect(row2.getByLabel(said(W.face, 'en'), { exact: true })).toBeVisible();
+  await expect(row2.getByLabel(said(W.height, 'en'), { exact: true })).toBeVisible();
+  await row2.getByLabel(said(W.face, 'en'), { exact: true }).selectOption({ label: said(W.rightFace, 'en') });
+
+  // Nothing is blocked now: saving leads to the QR sheets of the new project.
   await expect(save).not.toHaveAttribute('aria-disabled', 'true');
-  await act(page, W.save, 'en').click();
+  await save.click();
   await expect(page).toHaveURL(/\/sheets\/[a-z0-9]{8}$/);
   projectId = page.url().split('/').pop() as string;
 
-  // What was typed is what was stored: two upright sheets, on the columns pressed, and the desk sheet.
+  // What was written is what was stored: the name and the place, the grid lines of the bays, the storeys, and two upright sheets on the columns pressed, with the desk sheet.
   const project = await projectOf(page, projectId);
-  expect(project.name).toBe(NAME);
+  expect(project.name).toBe(DRAWN.name);
   expect(project.place).toBe(PLACE);
-  expect(project.anchors.filter((a) => a.kind === 'upright').map((a) => a.id)).toEqual(['P1', 'P2']);
+  const along = (bays: readonly string[]): number[] => bays.reduce<number[]>((grid, bay) => [...grid, Math.round(((grid[grid.length - 1] ?? 0) + Number(bay) / 1000) * 1000) / 1000], [0]);
+  expect(project.gridX, 'the numbered grid lines are the bays added up').toEqual(along(DRAWN.baysX));
+  expect(project.gridZ, 'the lettered grid lines are the bays added up').toEqual(along(DRAWN.baysZ));
+  expect(project.levels, 'the plinth, then one level for every storey').toHaveLength(DRAWN.storeys + 1);
+  expect(project.levels[0]).toBeCloseTo(Number(DRAWN.plinth) / 1000, 3);
+  const uprights = project.anchors.filter((a) => a.kind === 'upright');
+  expect(uprights.map((a) => a.id)).toEqual(['P1', 'P2']);
+  expect(uprights[0]!.where).toContain(`On column ${first}`);
+  expect(uprights[1]!.where).toContain(`On column ${second}`);
+  expect(uprights[1]!.yaw, 'the second sheet is on the right face, the first on the front').not.toBe(uprights[0]!.yaw);
   expect(project.anchors.filter((a) => a.kind === 'desk').map((a) => a.id)).toEqual(['D1']);
 });
 
 test('the project form speaks Hindi, with the same parts', async ({ page }) => {
   await chooseLang(page, 'hi');
-  await toPlanStep(page, 'hi', GOOD_BAYS_X);
-  await expectShell(page, 'hi', 'wide');
-  await expect(page.locator(S.planTitle)).toHaveText(said(W.next, 'hi'));
-  await expect(page.locator(S.sideTitle)).toHaveText(said(W.today, 'hi'));
-  await expect(page.getByLabel(said(W.name, 'hi'), { exact: true })).toBeVisible();
+  await page.goto('/new');
+  await expectShell(page, 'hi');
+
+  // Step one by its Hindi names: the four parts of the drawing, the keys, the unit of the figures.
+  await expect(page.getByRole('heading', { level: 1, name: said(W.title, 'hi') })).toHaveCount(1);
+  for (const pin of [W.plan, W.section, W.columnTitle, W.beam]) await expect(page.getByRole('heading', { name: said(pin, 'hi'), exact: true })).toBeVisible();
+  await expect(page.locator(SEL.tbMark).getByRole('img', { name: said(W.mmName, 'hi') })).toBeVisible();
+  const read = act(page, W.readDrawing, 'hi');
+  await expect(read).toHaveAttribute('aria-disabled', 'true');
+  await expect(read).toHaveAccessibleDescription(said(W.noModel, 'hi'));
+  await expect(act(page, W.placeSheets, 'hi')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(S.steps)).toHaveCount(3);
+
+  // Step two: the same parts.
+  await toSheetsStep(page, 'hi', drawnWith(DRAWN.baysX));
+  await expectShell(page, 'hi');
+  await expect(page.getByLabel(said(W.name, 'hi'), { exact: true })).toHaveValue(DRAWN.name);
   await expect(page.getByLabel(said(W.place, 'hi'), { exact: true })).toBeVisible();
-  for (const pin of [W.cast, W.brick, W.edge, W.scaffold]) await expect(page.getByRole('combobox', { name: said(pin, 'hi'), exact: true })).toBeVisible();
-  await expect(page.getByText(said(W.link, 'hi'), { exact: true })).toBeVisible();
-  const save = startingWith(page, W.save, 'hi');
+  await expect(page.getByRole('list', { name: said(W.today, 'hi') })).toHaveCount(1);
+  for (const pin of [W.cast, W.brick]) await expect(page.getByLabel(said(pin, 'hi'), { exact: true })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: said(W.edge, 'hi') })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: said(W.scaffold, 'hi'), exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: said(W.columnsAbove, 'hi') })).toHaveCount(1);
+  const save = act(page, W.saveKey, 'hi');
   await expect(save).toHaveAttribute('aria-disabled', 'true');
-  await expect(save).toContainText(said(W.name, 'hi'));
-  const a1 = act(page, W.column, 'hi', { grid: 'A1' });
+  await expect(save).toHaveAccessibleDescription(said(W.cast, 'hi'));
+  const a1 = columnOnPlan(page, 'hi', COLUMNS[0]);
+  await expect(a1).toHaveAccessibleName(said(W.columnPress, 'hi', { grid: COLUMNS[0] }));
   await a1.click();
   await expect(a1).toHaveAttribute('aria-pressed', 'true');
-  const row = page.locator(S.sheetForm).first();
+  const row = page.locator(S.schedule).locator(SEL.fold).first();
+  await expect(row.getByRole('img', { name: said(W.onColumn, 'hi', { grid: COLUMNS[0] }) })).toBeVisible();
+  await row.locator(SEL.foldHead).click();
   await expect(row.getByLabel(said(W.face, 'hi'), { exact: true })).toBeVisible();
   await expect(row.getByLabel(said(W.height, 'hi'), { exact: true })).toBeVisible();
 });
 
 for (const lang of LANGS) {
-  test(`the sheets screen: the rule, the notice, the preview, two ways to print (${lang})`, async ({ page }) => {
-    // The page prints nothing here: a click on a print button only marks which sheets the printer is to get.
+  test(`the QR sheets page: each sheet as it prints, with its caption, and one key (${lang})`, async ({ page }) => {
+    // The page prints nothing here: the key only calls the browser's print, which the test counts.
     await page.addInitScript(() => {
-      window.print = () => undefined;
+      const count = { calls: 0 };
+      (window as unknown as { printCalls: typeof count }).printCalls = count;
+      window.print = () => {
+        count.calls += 1;
+      };
     });
     await chooseLang(page, lang);
     await page.goto(`/sheets/${projectId}`);
-    await expectShell(page, lang, 'wide');
+    await expectShell(page, lang);
 
     const project = await projectOf(page, projectId);
     const n = project.anchors.length;
-    const upright = project.anchors.filter((a: Anchor) => a.kind === 'upright');
-    const desk = project.anchors.filter((a: Anchor) => a.kind === 'desk');
-    expect(n, 'the upright sheets and the desk sheet are all there is').toBe(upright.length + desk.length);
+    expect(n, 'the two upright sheets and the desk sheet are all there is').toBe(3);
 
-    // The count, and the rule that goes with it.
-    await expect(page.locator(SEL.answer)).toHaveText(said(W.count, lang, { n }));
-    await expect(page.locator(SEL.rest)).toHaveText(said(W.fit, lang));
+    // The sheet's own parts: one heading, the title block (QR sheets, the job, the count in the mark cell) and one inked key.
+    await expect(page.getByRole('heading', { level: 1, name: said(W.sheetsTitle, lang) })).toHaveCount(1);
+    await expect(page.locator(SEL.tbTitle)).toHaveText(said(W.sheetsTitle, lang));
+    await expect(page.locator(SEL.tbSub)).toHaveText(project.name);
+    await expect(page.locator(SEL.tbMark).getByRole('img', { name: said(W.count, lang, { n }) })).toHaveText(String(n));
+    const keys = titleBlock(page).locator(SEL.tbAct).locator(SEL.key);
+    await expect(keys).toHaveCount(1);
+    await expect(keys).toHaveClass(/(^|\s)key--ink(\s|$)/);
+    await expect(act(page, W.print, lang)).toBeVisible();
+    // No sentence stands on the page: not the rule of the print size, not a note on the preview, no choice of one sheet or all.
+    await expect(page.getByText(/100\s*%/)).toHaveCount(0);
 
     // The address is this computer's, so a code printed from here leads nowhere from a phone.
-    await expect(page.locator(S.localNotice)).toHaveText(said(W.local, lang));
+    await expect(page.locator(S.localNotice)).toContainText(said(W.local, lang));
 
-    // One row for every sheet, the first one chosen.
-    const sheetRows = page.locator(S.sheetRow);
-    await expect(sheetRows).toHaveCount(n);
-    for (const [i, anchor] of project.anchors.entries()) await expect(sheetRows.nth(i).locator(S.rowId)).toHaveText(anchor.id);
-    await expect(sheetRows.first()).toHaveAttribute('aria-current', 'true');
-    await expect(sheetRows.nth(1)).not.toHaveAttribute('aria-current', /.*/);
+    // One sheet for every sheet of the project, in the project's order: its mark, where it goes, and a link to its page.
+    const sheets = page.locator(S.sheetOne);
+    await expect(sheets).toHaveCount(n);
+    for (const [i, anchor] of project.anchors.entries()) {
+      const one = sheets.nth(i);
+      await expect(one.locator(S.sheetMark), `the mark of sheet ${anchor.id}`).toHaveText(anchor.id);
+      const go = one.locator(S.sheetGo);
+      await expect(go).toHaveAttribute('href', `/a/${projectId}/${anchor.id}`);
+      await expect(go).toHaveAccessibleName(said(W.sheetLink, lang, { id: anchor.id }));
+      // where it goes: the Hindi when the product has it, else the English, marked as English
+      const place = one.locator(S.sheetPlace);
+      if (anchor.kind === 'desk') {
+        await expect(place).toHaveText(said(W.deskWhere, lang));
+        await expect(place).toHaveAttribute('lang', lang);
+        // the desk sheet is drawn at 1:100 and says so under its drawing
+        await expect(one.locator(SEL.scaleBar)).toHaveAttribute('aria-label', said(W.scaleOne, lang, { n: anchor.scaleDown }));
+        await expect(one.locator(SEL.scaleBar)).toContainText(`1:${anchor.scaleDown}`);
+      } else {
+        await expect(place).toHaveText(anchor.label.split(' · ')[1] as string);
+        await expect(place).toHaveAttribute('lang', 'en');
+        await expect(one.locator(SEL.scaleBar)).toHaveCount(0);
+      }
+    }
 
-    // The preview is named for its sheet and says it is not to scale.
-    const first = project.anchors[0]!.id;
-    await expect(page.getByRole('img', { name: said(W.previewOf, lang, { id: first }) })).toBeVisible();
-    await expect(page.locator(S.previewNote)).toHaveText(said(W.notToScale, lang));
+    // The sheets that print are not on the screen, and there is no choice between them: the address stays as it is.
+    expect(await page.locator(S.printed).count()).toBe(n);
+    await expect(page.locator(S.printBox)).toBeHidden();
 
-    // Two ways to print.
-    await expect(act(page, W.printAll, lang, { n })).toBeVisible();
-    await expect(act(page, W.printOne, lang)).toBeVisible();
+    // One key prints; the page asks the browser once, and the address is the page's own.
+    await act(page, W.print, lang).click();
+    expect(await page.evaluate(() => (window as unknown as { printCalls: { calls: number } }).printCalls.calls)).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`/sheets/${projectId}$`));
 
-    // Choosing another row changes the preview and the address.
-    const second = project.anchors[1]!.id;
-    await sheetRows.nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`/sheets/${projectId}\\?s=${second}$`));
-    await expect(page.getByRole('img', { name: said(W.previewOf, lang, { id: second }) })).toBeVisible();
-    await expect(page.getByRole('img', { name: said(W.previewOf, lang, { id: first }) })).toHaveCount(0);
-    await expect(sheetRows.nth(1)).toHaveAttribute('aria-current', 'true');
-    await expect(sheetRows.first()).not.toHaveAttribute('aria-current', /.*/);
-
-    // The desk sheet has its own preview.
-    const deskId = desk[0]!.id;
-    await sheetRows.last().click();
-    await expect(page).toHaveURL(new RegExp(`/sheets/${projectId}\\?s=${deskId}$`));
-    await expect(page.getByRole('img', { name: said(W.previewOf, lang, { id: deskId }) })).toBeVisible();
-
-    // "Print this one" marks the chosen sheet alone; "Print all" marks them all. The printer then gets exactly those.
-    const printed = () => page.locator(S.printed).evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== 'none').map((el) => (el as HTMLElement).dataset.sheet));
-    await act(page, W.printOne, lang).click();
-    await expect(page.locator(S.printBox)).toHaveAttribute('data-print', 'one');
+    // The printer then gets every sheet, in the project's order, and nothing of the screen.
     await page.emulateMedia({ media: 'print' });
-    expect(await printed()).toEqual([deskId]);
-    await page.emulateMedia({ media: 'screen' });
-    await act(page, W.printAll, lang, { n }).click();
-    await expect(page.locator(S.printBox)).toHaveAttribute('data-print', 'all');
-    await page.emulateMedia({ media: 'print' });
-    expect(await printed()).toEqual(project.anchors.map((a) => a.id));
+    await expect(page.locator(SEL.page)).toBeHidden();
+    await expect(page.locator(S.printBox)).toBeVisible();
+    const printed = await page.locator(S.printed).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.sheet));
+    expect(printed).toEqual(project.anchors.map((a: Anchor) => a.id));
+  });
+}
+
+for (const lang of LANGS) {
+  test(`a floor sheet on the QR sheets page leads to its unit page, drawn at 1 to 50 (${lang})`, async ({ page }) => {
+    await chooseLang(page, lang);
+    await page.goto(`/sheets/${PLANT.project}`);
+    await expectShell(page, lang);
+
+    const project = await projectOf(page, PLANT.project);
+    const floors = project.anchors.filter((a) => a.floor !== undefined);
+    expect(floors.map((a) => a.id), `the sample job has the floor sheet ${PLANT.sheet}`).toContain(PLANT.sheet);
+    const sheets = page.locator(S.sheetOne);
+    for (const [i, anchor] of project.anchors.entries()) {
+      if (anchor.floor === undefined) continue;
+      const one = sheets.nth(i);
+      await expect(one.locator(S.sheetMark)).toHaveText(anchor.id);
+      // a floor sheet opens at its unit page, marked as opened from inside the product
+      await expect(one.locator(S.sheetGo)).toHaveAttribute('href', `/units/${PLANT.project}/${anchor.id}?from=home`);
+      await expect(one.locator(S.sheetGo)).toHaveAccessibleName(said(W.floorLink, lang, { id: anchor.id }));
+      await expect(one.locator(SEL.scaleBar)).toHaveAttribute('aria-label', said(W.scaleOne, lang, { n: 50 }));
+      await expect(one.locator(S.sheetPlace)).not.toHaveText('');
+    }
   });
 }
 
@@ -316,7 +469,8 @@ for (const lang of LANGS) {
     expect(Math.round(anchor.codeSize * 1000), 'the code is 160 mm: the camera is solved from it').toBe(CODE_MM);
 
     // The printer gets the sheets and nothing of the screen.
-    await expect(page.locator(SEL.wide)).toBeHidden();
+    await expect(page.locator(SEL.page)).toBeHidden();
+    await expect(page.locator(S.printBox)).toBeVisible();
     await expect(page.locator(S.printed)).toHaveCount(project.anchors.length);
     const sheet = page.locator(S.printed).first();
     await expect(sheet).toHaveAttribute('data-sheet', 'P1');
@@ -343,16 +497,21 @@ for (const lang of LANGS) {
     await expect(facts).toContainText(said(W.fix, 'hi'));
     await expect(facts).toContainText(anchor.where);
 
-    // The bar is 100 mm long, with the rule beside it in both languages.
-    await expectMm(sheet.locator(S.sheetBar), 'the 100 mm bar', 100);
-    const rule = sheet.locator(S.sheetBarLine);
-    await expect(rule).toContainText(said(W.bar, 'en'));
-    await expect(rule).toContainText(said(W.bar, 'hi'));
+    // The bar is 100 mm long and lettered so: no sentence stands beside it.
+    await expectMm(sheet.locator(S.sheetBar), 'the 100 mm bar', BAR_MM);
+    await expect(sheet.locator(S.sheetBarFigure)).toHaveText(said(W.barLetter, lang, { n: BAR_MM }));
+    await expect(sheet.getByText(/100\s*%/)).toHaveCount(0);
 
     // The link is printed as text, and it is the sheet's own.
     const origin = new URL(page.url()).origin;
     const link = `${origin}/a/${projectId}/P1`;
     await expect(sheet.locator(S.sheetLast).getByText(link, { exact: true })).toBeVisible();
+
+    // The three families of the design: the sheet's mark and the bar's figure in National Park, the way up in Khand, the place in Hind.
+    await expectFont(sheet.locator(S.sheetId), 'the sheet mark', 'National Park');
+    await expectFont(upEn, 'the way up', 'Khand');
+    await expectFont(sheet.locator(S.sheetWhere), 'where the sheet goes', 'Hind');
+    await expectFont(sheet.locator(S.sheetBarFigure), 'the length under the bar', 'National Park');
 
     // Ink on paper: the ground is the paper token, and every written line is the ink token.
     const { ink, paper } = await inkAndPaper(page);
@@ -371,6 +530,7 @@ for (const lang of LANGS) {
 }
 
 test('a floor sheet prints at its own size', async ({ page }) => {
+  await chooseLang(page, 'en');
   await page.emulateMedia({ media: 'print' });
   await page.goto(`/sheets/${PLANT.project}`);
 
@@ -390,6 +550,11 @@ test('a floor sheet prints at its own size', async ({ page }) => {
   // The code is 60 mm wide and high, named so.
   await expectMm(sheet.locator(S.floorCode), 'the floor sheet code', FLOOR_CODE_MM, FLOOR_CODE_MM);
   await expect(sheet.getByRole('img', { name: said(W.code, 'en', { mm: FLOOR_CODE_MM }) })).toBeVisible();
+
+  // The sheet's mark is lettered in National Park, its captions in Khand.
+  await expect(sheet.locator(S.floorMark)).toHaveText(PLANT.sheet);
+  await expectFont(sheet.locator(S.floorMark), 'the floor sheet mark', 'National Park');
+  await expectFont(sheet.locator(S.floorText), 'the floor sheet captions', 'Khand');
 });
 
 test('the project opens from its link alone', async ({ browser }, testInfo) => {
@@ -397,9 +562,10 @@ test('the project opens from its link alone', async ({ browser }, testInfo) => {
   const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: FRAME });
   try {
     const page = await context.newPage();
+    await chooseLang(page, 'en');
     const stored = await projectOf(page, projectId);
     await page.goto(`/model/${projectId}`);
-    await expect(page.locator(SEL.projectLink)).toHaveText(stored.name);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(stored.name);
     await page.goto(`/a/${projectId}/P2`);
     await expect(act(page, W.startCamera, 'en')).toBeVisible();
   } finally {
