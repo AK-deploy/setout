@@ -1,0 +1,5 @@
+/* The name, with the survey control point drawn as its o (Wordmark.tsx). The tick tips stand on the baseline and the x-height line; the two open quadrants read as counters at 56 px. */
+.wm { display: block; font: 700 84px/.92 var(--f-head); white-space: nowrap; }
+.wm-o { display: inline-block; width: .74em; height: .74em; vertical-align: -.06em; margin: 0 -.015em 0 .01em; fill: none; stroke: var(--ink); stroke-width: 2.6; overflow: visible; }
+.wm-o .wm-s { fill: var(--ink); stroke: none; }
+.wm-o .wm-x { stroke-width: 2.2; }
