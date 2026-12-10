@@ -1,21 +1,24 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
-import { sentences } from '../../../../shared/words';
+import { WORDS, sentences } from '../../../../shared/words';
+import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { Link } from '../../lib/router';
-import { Pictogram, Sheet, TitleBlock, cx, useWide } from '../kit';
+import { Key, Notice, Pictogram, Plate, Sheet, Stamp, TitleBlock, cx, useWide } from '../kit';
 import { EvidencePair } from '../draw/EvidencePair';
 import { KeyPlan } from '../draw/KeyPlanView';
 import { planGrid, planMarkOf, viewpointOfRun } from '../draw/run';
 import { useStatusText } from '../status-words';
 import { useEvidenceHeight } from './evidence-size';
-import { findingMode, findingNames, findingPath, recordPath, type ResultView } from './model';
-import { PlateStrip, stripItems } from './PlateStrip';
+import { findingKeys, type FindingKey } from './foot';
+import { againPath, findingMode, findingNames, findingPath, issuePath, recordPath, type ResultView } from './model';
+import { PlateStrip, plateKind, stripItems } from './PlateStrip';
 import { Severity } from './Severity';
-import { detailsWord, findingMark, planName, seenName } from './sheet-words';
-import { codeTableText, reasonText } from './text';
+import { confirmedStamp, detailsWord, findingMark, nextWord, planName, seenName } from './sheet-words';
+import { codeTableText, confirmOnSite, decisionNotSaved, draftTheIssue, reasonText } from './text';
+import { useDecide } from './useDecide';
 import './s4.css';
 
 /**
@@ -33,8 +36,23 @@ export function FindingSheet(props: {
   notice?: ReactNode;
 }) {
   const { run, finding: f, project, view, base, onRun, notice } = props;
-  void onRun;
-  const { t, lang } = useT();
+  const { t, w, lang } = useT();
+  const { failure, confirm, falseAlarm, undo } = useDecide(run, onRun);
+  const stamp = useRef<HTMLDivElement>(null);
+  const verdict = f.decision?.verdict;
+  const seen = useRef<{ n: number; verdict: typeof verdict }>({ n: f.n, verdict });
+
+  // When a decision appears, focus goes to its stamp; after Undo, to the main landmark.
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { n: f.n, verdict };
+    if (before.n !== f.n || before.verdict === verdict) return;
+    if (verdict) stamp.current?.focus();
+    else document.getElementById('main')?.focus();
+  }, [f.n, verdict]);
+
+  if (failure !== undefined && !(failure instanceof ApiFailure)) throw failure;
+
   const statusText = useStatusText();
   const { what, where } = findingNames(f, lang);
   const pass = findingMode(f) === 'pass';
@@ -66,6 +84,11 @@ export function FindingSheet(props: {
         <div className="f-hw">
           <h1 className="t-answer f-h">{statusText(f.status)}</h1>
         </div>
+        {f.decision ? (
+          <div className="f-stamp" tabIndex={-1} ref={stamp} data-decided={f.decision.verdict}>
+            <Stamp>{f.decision.verdict === 'confirmed' ? confirmedStamp(t) : w(WORDS.falseAlarm)}</Stamp>
+          </div>
+        ) : null}
       </div>
       <div className="f-top" data-outcome={f.status}>
         <div className="f-ans">
@@ -111,11 +134,75 @@ export function FindingSheet(props: {
         <Pictogram name="doc" />
         <span className="t-label">{detailsWord(t)}</span>
       </Link>
+      {f.decision?.verdict === 'confirmed' ? (
+        <Link className="recrow" to={issuePath(base, f.n)}>
+          <Pictogram name="next" />
+          <span className="t-label">{draftTheIssue(t)}</span>
+        </Link>
+      ) : null}
+      {failure instanceof ApiFailure ? (
+        <Notice alert>
+          {decisionNotSaved(t)}
+          {failure.status > 0 ? <span lang="en"> {failure.message}</span> : null}
+        </Notice>
+      ) : null}
       {notice}
     </div>
   );
 
-  const titleBlock = <TitleBlock back={base} title={what} sub={where} mark={f.n} markName={findingMark(f.n, t)} />;
+  const keys = findingKeys(f, view);
+  const alone = keys.other === undefined;
+  const key = (k: FindingKey, role: 'main' | 'other'): ReactNode => {
+    const ink = role === 'main' ? ({ kind: 'ink' } as const) : {};
+    switch (k.kind) {
+      case 'confirm':
+        return (
+          <Key {...ink} onClick={() => confirm(f.n)}>
+            {w(WORDS.confirm)}
+          </Key>
+        );
+      case 'falseAlarm':
+        return <Key onClick={() => falseAlarm(f.n)}>{w(WORDS.falseAlarm)}</Key>;
+      case 'confirmOnSite':
+        return (
+          <Key {...ink} onClick={() => confirm(f.n)}>
+            {confirmOnSite(t)}
+          </Key>
+        );
+      case 'again':
+        return (
+          <Key {...ink} to={againPath(run)} {...(alone ? { pictogram: run.source === 'virtual' ? ('station' as const) : ('camera' as const) } : {})}>
+            {w(WORDS.checkAgain)}
+          </Key>
+        );
+      case 'undo':
+        return (
+          <Key onClick={() => undo(f.n)} {...(alone ? { pictogram: 'undo' as const } : {})}>
+            {w(WORDS.undo)}
+          </Key>
+        );
+      case 'next':
+        return (
+          <Key {...ink} to={findingPath(base, k.n)} after={<Plate n={k.n} kind={plateKind(view.need.find((g) => g.n === k.n)!)} />}>
+            {nextWord(t)}
+          </Key>
+        );
+    }
+  };
+  // A pass has neither key: the title block gets no children, so no action row is drawn.
+  const acts =
+    keys.other || keys.main ? (
+      <>
+        {keys.other ? key(keys.other, 'other') : null}
+        {keys.main ? key(keys.main, 'main') : null}
+      </>
+    ) : undefined;
+
+  const titleBlock = (
+    <TitleBlock back={base} title={what} sub={where} mark={f.n} markName={findingMark(f.n, t)}>
+      {acts}
+    </TitleBlock>
+  );
 
   return (
     <Sheet

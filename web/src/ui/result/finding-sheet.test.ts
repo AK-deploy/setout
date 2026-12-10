@@ -8,7 +8,7 @@ import { shotPage } from '../draw/testing/shot';
 import { evidenceHeight } from './evidence-size';
 import { FindingSheet } from './FindingSheet';
 import { resultOf } from './model';
-import { eight, finding, render, run } from './testing';
+import { decision, eight, finding, footOf, render, run } from './testing';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
 
@@ -243,11 +243,144 @@ describe('the sheet', () => {
   });
 });
 
+/** Eight with finding n decided (and any others given). */
+const decided = (verdict: 'confirmed' | 'dismissed', ...ns: number[]): Finding[] =>
+  eight().map((f) => (ns.includes(f.n) ? { ...f, decision: decision(verdict) } : f));
+
+describe('undecided, not built: the keys', () => {
+  for (const [lang, falseWord, confirmWord] of [['en', 'False alarm', 'Confirm'], ['hi', 'ग़लत चेतावनी', 'पुष्टि करें']] as const) {
+    it(`holds False alarm on paper, then Confirm inked, words only (${lang})`, () => {
+      const markup = sheet(eight(), 19, lang);
+      const foot = footOf(markup);
+      expect(foot).toContain('class="tb-act"');
+      const paper = at(foot, `<button type="button" class="key"`);
+      const ink = at(foot, 'class="key key--ink"');
+      expect(paper).toBeLessThan(ink);
+      expect(foot.slice(paper, ink)).toContain(falseWord);
+      expect(foot.slice(ink)).toContain(confirmWord);
+      expect(foot.slice(foot.indexOf('tb-act'))).not.toContain('<svg');
+      expect(markup).not.toContain('class="stamp');
+      expect(markup).not.toContain('f-stamp');
+    });
+  }
+
+  it('holds no sentence in the foot', () => {
+    const act = footOf(sheet(eight(), 19)).split('tb-act')[1] ?? '';
+    const text = act.replace(/<[^>]*>/g, ' ');
+    for (const word of ['.', 'today', 'undone', 'day report']) expect(text).not.toContain(word);
+  });
+});
+
+describe('undecided, cannot judge: the keys', () => {
+  it('holds Check again on paper, linking to where the check was made, then Confirm on site inked', () => {
+    const act = footOf(sheet(eight(), 2)).split('tb-act')[1] ?? '';
+    const paper = at(act, 'class="key"');
+    const ink = at(act, 'class="key key--ink"');
+    expect(paper).toBeLessThan(ink);
+    expect(act).toMatch(/<a href="[^"]+" class="key"><span>Check again<\/span>/);
+    expect(act.slice(ink)).toContain('Confirm on site');
+  });
+
+  it('says it in Hindi', () => {
+    const act = footOf(sheet(eight(), 2, 'hi'));
+    expect(act).toContain('फिर से जाँचें');
+    expect(act).toContain('साइट पर पुष्टि करें');
+  });
+});
+
+describe('confirmed', () => {
+  for (const lang of ['en', 'hi'] as const) {
+    it(`sets the stamp down on the answer's line, and the keys are Undo and Next (${lang})`, () => {
+      const markup = sheet(decided('confirmed', 19), 19, lang);
+      const word = lang === 'en' ? 'Confirmed' : 'पुष्टि हुई';
+      expect(markup).toContain('class="page s4 is-done"');
+      const head = between(markup, 'class="f-hd"', '<div class="f-top"');
+      expect(head).toContain('<div class="f-stamp" tabindex="-1" data-decided="confirmed">');
+      expect(head).toContain('class="stamp a-set"');
+      expect(head).toContain('role="status"');
+      expect(head).toContain(word);
+      const foot = footOf(markup);
+      const undo = at(foot, 'class="key"');
+      const next = at(foot, 'class="key key--ink"');
+      expect(undo).toBeLessThan(next);
+      expect(foot.slice(undo, next)).toContain(lang === 'en' ? 'Undo' : 'वापस लें');
+      expect(foot.slice(next)).toContain(lang === 'en' ? 'Next' : 'अगला');
+      expect(foot).toContain('<a href="/checks/x?n=56" class="key key--ink">');
+      expect(foot.slice(next)).toMatch(/class="plate plate--nb[^"]*"[^>]*>56</);
+    });
+  }
+
+  it('leads to the issue page by a second ruled row, and shows no clock', () => {
+    const markup = sheet(decided('confirmed', 19), 19);
+    const panel = between(markup, '<section class="panel">', '</section>');
+    expect(panel.split('class="recrow"').length - 1).toBe(2);
+    expect(panel).toContain('href="/checks/x?n=19&amp;issue=1"');
+    expect(panel).toContain('Draft the issue');
+    expect(panel).toContain('pg-next');
+    expect(markup).not.toMatch(/(?<!\d)\d{1,2}:\d\d(?!\d)/);
+    expect(markup).not.toContain('Confirmed 3:');
+    expect(markup).not.toContain('off the day report');
+    expect(markup).not.toContain('Either can be undone');
+  });
+});
+
+describe('dismissed', () => {
+  it('reads False alarm, with Undo and Next and no row to the issue', () => {
+    const markup = sheet(decided('dismissed', 19), 19);
+    expect(between(markup, 'class="f-hd"', '<div class="f-top"')).toContain('<div class="f-stamp" tabindex="-1" data-decided="dismissed">');
+    expect(between(markup, '<div class="f-stamp"', '</div>')).toContain('False alarm');
+    const foot = footOf(markup);
+    expect(foot).toContain('Undo');
+    expect(foot).toContain('Next');
+    expect(markup).not.toContain('Draft the issue');
+    expect(markup).not.toContain('issue=1');
+  });
+});
+
+describe('the last one decided', () => {
+  it('holds one key, Undo, on paper, with its pictogram', () => {
+    const all = eight().map((f) => (f.status === 'as_designed' ? f : { ...f, decision: decision('confirmed') }));
+    const foot = footOf(sheet(all, 19));
+    expect(foot.split('<button').length - 1).toBe(1);
+    expect(foot).toContain('class="key"');
+    expect(foot).not.toContain('key--ink');
+    expect(foot).toContain('Undo');
+    expect(foot).toContain('pg-undo');
+  });
+});
+
+describe('a pass and the not assessed', () => {
+  it('gives a pass no action row', () => {
+    expect(footOf(sheet(eight(), 200))).not.toContain('tb-act');
+  });
+
+  it('gives a finding not assessed one inked Check again, with the station or the camera', () => {
+    const one = [finding(4, 'not_assessed', { why: 'The model gave no answer for this element. Check it by eye.' })];
+    const virtual = footOf(sheet(one, 4, 'en', { over: { source: 'virtual' } }));
+    expect(virtual).toContain('class="key key--ink"');
+    expect(virtual).toContain('Check again');
+    expect(virtual).toContain('pg-station');
+    const camera = footOf(sheet(one, 4));
+    expect(camera).toContain('Check again');
+    expect(camera).toContain('pg-camera');
+  });
+});
+
+describe('the page asks nothing of the server until a key is pressed', () => {
+  const source = readFileSync(resolve(process.cwd(), 'web/src/ui/result/FindingSheet.tsx'), 'utf8');
+
+  it('calls api nowhere and uses useDecide', () => {
+    expect(source).not.toMatch(/\bapi\./);
+    expect(source).toContain('useDecide');
+    for (const key of ['personAsk', 'eitherUndone', 'falseAlarmSub', 'nothingSent']) expect(source).not.toContain(key);
+  });
+});
+
 describe('the still pages', () => {
   it('writes them', () => {
     const css = ['web/src/styles/system.css', 'web/src/ui/draw/draw.css', 'web/src/ui/draw/keyplan.css', 'web/src/ui/draw/evidence.css', 'web/src/ui/result/marks.css', 'web/src/ui/result/s4.css'];
-    for (const [name, n] of [['finding-sheet', 19], ['finding-cannot', 2]] as const) {
-      const page = sheet(eight(), n);
+    for (const [name, n, over] of [['finding-sheet', 19, eight()], ['finding-cannot', 2, eight()], ['finding-confirmed', 19, decided('confirmed', 19)]] as const) {
+      const page = sheet(over, n);
       shotPage(name, page.replace('class="page s4"', 'class="page go s4"'), css);
       expect(page).toContain('page s4');
     }
