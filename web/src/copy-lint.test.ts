@@ -68,9 +68,10 @@ function tsxFiles(dir: string, out: string[] = []): string[] {
 
 describe('copy lint', () => {
   it('finds the strings it checks', () => {
-    expect(screens.length).toBeGreaterThan(200);
-    // 337 pairs now (343 before the six disclaimer pairs were cut): shared/words.ts, the unit, place, records, message, repair, scoreboard and record words.
-    expect(vocabulary.length).toBeGreaterThan(324);
+    // The scanner must still find the screens' strings and the word lists. The numbers are floors for that, not counts: the redesign cuts words on every screen.
+    expect(screens.length).toBeGreaterThan(60);
+    expect(vocabulary.length).toBeGreaterThan(120);
+    expect(new Set(screens.map((c) => c.file)).size).toBeGreaterThan(15);
   });
 
   it('the vocabulary breaks no rule', () => {
