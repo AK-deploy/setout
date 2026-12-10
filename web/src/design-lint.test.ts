@@ -26,6 +26,7 @@ interface Decl {
   inPrint: boolean;
   inRoot: boolean;
   inReducedMotion: boolean;
+  inMotionWanted: boolean;
   inKeyframes: boolean;
   inFontFace: boolean;
 }
@@ -79,6 +80,7 @@ function parseCss(css: string, file: string): Decl[] {
       inPrint: headers.some((h) => /^@media[^{]*\bprint\b/.test(h.text)),
       inRoot: rule === ':root',
       inReducedMotion: headers.some((h) => /^@media[^{]*prefers-reduced-motion:\s*reduce/.test(h.text)),
+      inMotionWanted: headers.some((h) => /^@media[^{]*prefers-reduced-motion:\s*no-preference/.test(h.text)),
       inKeyframes: headers.some((h) => /^@(-webkit-)?keyframes\b/.test(h.text)),
       inFontFace: headers.some((h) => /^@font-face\b/.test(h.text)),
     });
@@ -498,6 +500,93 @@ function sheetOldTokens(ds: Decl[]): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The rules of the drawing sheets for motion, touch and a sheet's own classes (SPEC section 5, section 6 rules 13 and 14).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** What a transition may move: a press is a step, so no colour is in this list. */
+const MOVES = /^(transform|clip-path|stroke-dashoffset|fill|stroke|visibility)$/;
+/** What a keyframe may set (`animation-timing-function` is the easing of one keyframe and changes nothing that is drawn). */
+const KEYFRAME_PROPS = /^(stroke-dashoffset|transform|clip-path|visibility|fill|stroke|stroke-width|animation-timing-function)$/;
+/** A rule every selector of which ends in a compound that carries the class `lf`: the wait's string, which runs on real time. */
+const endsInLf = (d: Decl) => d.selectors.length > 0 && d.selectors.every((s) => hasClass(lastCompound(s), 'lf'));
+
+function sheetMotion(ds: Decl[]): string[] {
+  const out: string[] = [];
+  for (const d of ds) {
+    if (d.inReducedMotion) continue;
+    const value = resolveVars(noImportant(d.value));
+    if ((d.prop === 'animation' || d.prop === 'animation-iteration-count') && /\binfinite\b/.test(value)) out.push(`${where(d)} (nothing loops)`);
+    if (d.prop === 'transition' || d.prop === 'transition-property') {
+      for (const part of splitSelectors(value)) {
+        const first = part.split(/\s+/)[0] ?? '';
+        if (MOVES.test(first)) continue;
+        out.push(`${where(d)} (${/^(background-color|color)$/.test(first) ? 'a press is a step: a fade passes through grey' : `${first} may not move`})`);
+      }
+    }
+    if ((d.prop === 'transition' || d.prop === 'transition-duration') && times(value).some((ms) => ms > 400)) out.push(`${where(d)} (a transition lasts at most 400 ms)`);
+    const measured = (d.prop === 'animation' && !/(^|\s)lf-time(\s|$)/.test(value)) || ((d.prop === 'animation-duration' || d.prop === '--t') && !endsInLf(d));
+    if (measured && times(value).some((ms) => ms > 4000)) out.push(`${where(d)} (an animation lasts at most 4 s; only the wait's string, lf-time, runs on real time)`);
+    if (d.inKeyframes && !KEYFRAME_PROPS.test(d.prop)) out.push(`${where(d)} (a keyframe sets only what may move)`);
+  }
+  return out;
+}
+
+/** Motion starts on a sheet that has `go` or from a state a press sets, so nothing runs while the language block shows. */
+function sheetStart(ds: Decl[]): string[] {
+  return ds
+    .filter((d) => (d.prop === 'animation' || d.prop === 'animation-name') && !d.inKeyframes && !d.inReducedMotion && !/^none\b/.test(d.value))
+    .filter((d) => !d.selectors.every((s) => /\.go(?![\w-])|\.is-[a-z]/.test(s)))
+    .map(where);
+}
+
+/** Under reduced motion nothing waits hidden for `go`: the last frame stands from the first paint. */
+function sheetWaits(ds: Decl[]): string[] {
+  return ds.filter((d) => d.prop === 'visibility' && noImportant(d.value) === 'hidden' && d.selectors.some((s) => s.includes(':not(.go)')) && !d.inMotionWanted).map(where);
+}
+
+/** A control of the new kit: its height is 48 px or more. A selector that ends in a pseudo-element is a part of a control, not a control. */
+function isSheetControl(sel: string): boolean {
+  if (/::[\w-]+(\([^)]*\))?$|:(before|after)$/.test(sel.trim())) return false;
+  const last = lastCompound(sel);
+  if (/^(button|input|select|textarea|summary)(?![\w-])/.test(last)) return true;
+  if (hasClass(last, 'key|fld|figf|tb-back|skip|fold-head')) return true;
+  const flat = plainSelector(sel).replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+(\([^)]*\))?/g, '').replace(/\s+/g, ' ').trim();
+  return /(^| )\.(cut|staff) > \*$/.test(flat);
+}
+function sheetControls(ds: Decl[]): string[] {
+  const out: string[] = [];
+  for (const d of ds) {
+    if (d.inPrint || (d.prop !== 'min-height' && d.prop !== 'height')) continue;
+    if (!d.selectors.some((s) => isSheetControl(s) && !isPaper(s))) continue;
+    const value = noImportant(d.value);
+    if (/^(auto|inherit|initial|unset|revert)$/.test(value)) continue;
+    let px: number | undefined;
+    if (/^calc\(/.test(value)) {
+      const first = /(-?\d*\.?\d+)(px|rem|pt|mm)/.exec(resolveVars(value));
+      px = first ? toPx(first[0]) : undefined;
+    } else px = toPx(value);
+    if (px === undefined || px < 48 - 1e-9) out.push(`${where(d)} (a control is 48 px or more)`);
+  }
+  return out;
+}
+
+/** A sheet's own classes: the classes system.css defines. */
+const SHEET_CLASSES = new Set(systemDecls.flatMap((d) => d.selectors.flatMap(classesOf)));
+/** An area sheet keeps to its own classes: every selector names a class system.css does not define and starts with no :root, html, body, * or bare element. */
+function sheetOwn(ds: Decl[]): string[] {
+  const seen = new Set<string>();
+  for (const d of ds) {
+    if (inStyles(d) || d.inKeyframes || d.selector.startsWith('@')) continue;
+    for (const sel of d.selectors) {
+      const startsBare = /^(:root|html|body|\*)(?![\w-])|^[a-zA-Z][\w-]*/.test(sel.trim());
+      const ownClass = classesOf(sel).some((c) => !SHEET_CLASSES.has(c));
+      if (startsBare || !ownClass) seen.add(`${d.file}: ${sel}`);
+    }
+  }
+  return [...seen];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The tests.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -640,6 +729,63 @@ describe('the drawing sheets', () => {
 
   it('reads no old token name', () => {
     expect(sheetOldTokens(newDecls)).toEqual([]);
+  });
+
+  it('moves only what may move, never for long, and never for ever', () => {
+    expect(sheetMotion(newDecls)).toEqual([]);
+  });
+
+  it('makes a press a step', () => {
+    const own = (sel: string) => systemDecls.filter((d) => d.selector === sel);
+    for (const sel of ['.key', '.cut > *', '.staff > *']) {
+      expect(own(sel).length, sel).toBeGreaterThan(0);
+      expect(own(sel).filter((d) => /^transition/.test(d.prop)).map(where), sel).toEqual([]);
+    }
+    const down = systemDecls.filter((d) => d.selector === '.key:active, .key.is-down');
+    expect(down.map((d) => `${d.prop}: ${d.value}`)).toEqual(expect.arrayContaining(['background: var(--ink)', 'color: var(--paper)']));
+  });
+
+  it('stops for reduced motion, except the string that is time', () => {
+    const stop = systemDecls.filter((d) => d.inReducedMotion);
+    const all = stop.filter((d) => d.selector === '*, *::before, *::after');
+    const has = (prop: string, value: string) => all.some((d) => d.prop === prop && d.value === value);
+    expect(has('animation-duration', '1ms !important')).toBe(true);
+    expect(has('animation-delay', '0ms !important')).toBe(true);
+    expect(has('animation-iteration-count', '1 !important')).toBe(true);
+    expect(has('transition-duration', '1ms !important')).toBe(true);
+    expect(stop.filter((d) => d.selector !== '*, *::before, *::after').map((d) => `${d.selector} { ${d.prop}: ${d.value} }`)).toEqual([
+      '.go .lf { animation-duration: var(--t, 39333ms) !important }',
+    ]);
+  });
+
+  it('starts motion only on a sheet that is ready', () => {
+    const wait = '.js .page:not(.go) :is(.a-draw, .a-appear, .a-land, .a-wipe-r, .a-wipe-d, .a-wipe-u, .a-set)';
+    expect(systemDecls.some((d) => d.selector === wait && d.prop === 'visibility' && d.value === 'hidden' && d.inMotionWanted)).toBe(true);
+    for (const name of ['draw', 'appear', 'land', 'wipe-r', 'wipe-d', 'wipe-u', 'set']) {
+      expect(systemDecls.some((d) => d.selector === `.go .a-${name}` && d.prop === 'animation'), `.go .a-${name}`).toBe(true);
+    }
+    expect(sheetStart(newDecls)).toEqual([]);
+  });
+
+  it('hides nothing before go when less motion is asked', () => {
+    expect(sheetWaits(newDecls)).toEqual([]);
+  });
+
+  it('gives every control 48 px', () => {
+    expect(sheetControls(newDecls)).toEqual([]);
+  });
+
+  it("keeps an area's sheet inside its own classes", () => {
+    expect(sheetOwn(newDecls)).toEqual([]);
+  });
+
+  it('has the keyboard focus of the sheet', () => {
+    const on = (pick: (d: Decl) => boolean, prop: string) => systemDecls.filter(pick).filter((d) => d.prop === prop).map((d) => d.value);
+    expect(on((d) => d.selector === ':focus-visible', 'outline-offset')).toEqual(['3px']);
+    expect(on((d) => d.selector === ':focus-visible', 'box-shadow')).toEqual(['0 0 0 3px var(--paper)']);
+    expect(on((d) => d.selectors.includes('.tb .key:focus-visible'), 'outline-offset')).toEqual(['-8px']);
+    expect(on((d) => d.selectors[0] === '.cells > :focus-visible', 'outline-offset')).toEqual(['-6px']);
+    expect(on((d) => d.selectors.includes('.s0-block:focus'), 'outline')).toEqual(['0']);
   });
 });
 
@@ -984,6 +1130,105 @@ describe('the lint itself', () => {
       run: sheetOpacity,
       bad: ['.a { opacity: .6 }'],
       good: ['.a { opacity: 1 } .b { opacity: 0 }'],
+    },
+    {
+      rule: 'motion that loops, lasts, or moves what may not move',
+      run: sheetMotion,
+      bad: [
+        '.a { animation: spin 1s infinite }',
+        '.a { animation: spin 1s infinite } @media (prefers-reduced-motion: reduce) { .a { animation: none } }',
+        '.a { transition: all 120ms }',
+        '.a { transition: 120ms }',
+        '.a { transition: opacity 120ms linear }',
+        '.a { transition: width 200ms }',
+        '.a { transition: transform 600ms }',
+        '.a { transition-duration: .5s }',
+        '.a { transition: background-color var(--t-press) linear, color var(--t-press) linear }',
+        '.a { transition: color 120ms }',
+        '.a { transition-property: background-color }',
+        '.go .a { animation: draw 5s linear both }',
+        '.go .a { animation: draw 39333ms linear both }',
+        '.a { --t: 4200ms }',
+        '.prog .lf b { --t: 30000ms }',
+        '@keyframes k { from { opacity: 0 } to { opacity: 1 } }',
+        '@keyframes k { from { width: 0 } to { width: 10px } }',
+        '@keyframes k { from { top: 0 } to { top: 4px } }',
+        '@keyframes k { from { background-color: var(--paper) } to { background-color: var(--ink) } }',
+      ],
+      good: [
+        '.a { transition: transform var(--t-mark) var(--ease) }',
+        '.a { transition: clip-path 240ms linear }',
+        '.go .a { animation: draw var(--t, 600ms) var(--pen-speed) var(--d, 0ms) both }',
+        '.a { --t: 4000ms }',
+        '.go .prog .lf { animation: lf-time var(--t, 39333ms) linear var(--d, 0ms) both }',
+        '.prog .lf { --t: 30000ms }',
+        '.lf.is-closing { animation: none; transition: clip-path 240ms linear }',
+        '@keyframes lf-time { 0% { clip-path: inset(0 100% 0 0) } 76.27% { clip-path: inset(0 10% 0 0) } 100% { clip-path: inset(0 3% 0 0) } }',
+        '@keyframes press { 0% { transform: scale(1); animation-timing-function: var(--ease) } 45% { transform: scale(.58); animation-timing-function: linear } }',
+        '@keyframes k { from { visibility: hidden; transform: translateY(-12px) } to { visibility: visible; transform: none } }',
+        '@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important } .go .lf { animation-duration: var(--t, 39333ms) !important } }',
+      ],
+    },
+    {
+      rule: 'an animation that does not wait for go',
+      run: sheetStart,
+      bad: ['.a { animation: draw 600ms linear both }', '.cue .ring { animation-name: press }', '.go .a, .b { animation: draw 600ms linear both }'],
+      good: [
+        '.go .a { animation: draw 600ms linear both }',
+        '.shot.is-drawing .dr { animation: draw 320ms linear both }',
+        '.a { animation: none }',
+        '@media (prefers-reduced-motion: reduce) { .a { animation: draw 1ms both } }',
+      ],
+    },
+    {
+      rule: 'a part hidden before go under reduced motion',
+      run: sheetWaits,
+      bad: ['.js .page:not(.go) .x { visibility: hidden }', '@media (min-width: 960px) { .js .page:not(.go) .x { visibility: hidden } }'],
+      good: [
+        '@media (prefers-reduced-motion: no-preference) { .js .page:not(.go) .x { visibility: hidden } }',
+        '.x { visibility: hidden }',
+        '.has-s0 .tb { visibility: hidden }',
+      ],
+    },
+    {
+      rule: 'a control under 48 px',
+      run: sheetControls,
+      bad: [
+        '.key { min-height: 40px }',
+        '.a button { height: 44px }',
+        '.a .fld { min-height: 36px }',
+        '.cut > * { min-height: 32px }',
+        '.a .key { min-height: 0 }',
+        '.a .figf { height: 100% }',
+      ],
+      good: [
+        '.key { min-height: var(--row) }',
+        '.tb-act .key { min-height: calc(var(--key) + env(safe-area-inset-bottom, 0px)) }',
+        '.staff > * { min-height: var(--tap) }',
+        '.a .key--sq { width: var(--tap); min-height: var(--tap) }',
+        '.a4 button { min-height: 12mm }',
+        '@media print { .key { min-height: 10px } }',
+        '.a .key .pg { height: 24px }',
+        '.fold-head .pg { height: 24px }',
+      ],
+    },
+    {
+      rule: "a sheet outside an area's own classes",
+      run: sheetOwn,
+      bad: [
+        '.key { color: var(--ink) }',
+        'main { margin: 0 }',
+        ':root { --strip: 300px }',
+        '.tb .key { border: 0 }',
+        '.a, button { margin: 0 }',
+        '.go .lf { animation: lf-time var(--t, 39333ms) linear both }',
+      ],
+      good: [
+        '.s3 .tb-act .plate { margin-left: 2px }',
+        '.set .cut > * { min-width: 76px }',
+        '.go .prog .lf { animation: lf-time var(--t, 39333ms) linear both }',
+        '@keyframes pan { 30% { transform: translateX(-56px) } }',
+      ],
     },
     {
       rule: 'an old token name',
