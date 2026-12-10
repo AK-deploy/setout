@@ -1,0 +1,5 @@
+.pd .pl polygon { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); stroke-linejoin: round; }
+.pd .pl.thin line { stroke: var(--ink); stroke-width: var(--w1); }
+.pd-ground { fill: var(--paper); }
+.pd-m { fill: none; stroke: var(--magenta); stroke-width: 3.5px; stroke-linejoin: round; }
+.pd .pl.thin.is-m line { stroke: var(--magenta); stroke-width: 3.5px; }
