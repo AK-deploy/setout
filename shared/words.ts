@@ -50,7 +50,6 @@ export const WORDS = {
   ringCaption: { en: 'Ring: where the drawing puts it, within about {cm} cm.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है, लगभग {cm} cm के अंदर।' }, // new
   check: { en: 'Check as-built', hi: 'निर्माण की जाँच करें' },
   checkAgain: { en: 'Check again', hi: 'फिर से जाँचें' },
-  draftIssue: { en: 'Draft issue', hi: 'इश्यू का मसौदा' },
   sendWhatsApp: { en: 'Send on WhatsApp', hi: 'WhatsApp पर भेजें' },
   copy: { en: 'Copy', hi: 'कॉपी करें' },
   back: { en: 'Back', hi: 'वापस' },
