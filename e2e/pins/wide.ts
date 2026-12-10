@@ -68,7 +68,25 @@ export const W = {
   recCost: { en: 'Cost', hi: 'ख़र्च', in: 'web/src/ui/result/text.ts' },
   regionFractions: { en: 'x {x0} to {x1}, y {y0} to {y1}', hi: 'x {x0} से {x1}, y {y0} से {y1}', in: 'web/src/ui/result/text.ts' },
 
-  // the list of checks: a row of a check made with no model (web/src/ui/start/RevisionTable.tsx)
+  // The Details of a finding, row by row (web/src/ui/result/RecordSheet.tsx).
+  recConfidence: { en: 'Confidence', hi: 'भरोसा', in: 'shared/words.ts' },
+  secondLook: { en: 'Second look', hi: 'दूसरी जाँच', in: 'shared/words.ts' },
+  decidedBy: { en: 'Decided by', hi: 'तय करने का आधार', in: 'shared/words.ts' },
+  basisTwo: {
+    en: 'Two looks at a close-up of this element. Code does not measure position or size from a photo.',
+    hi: 'इस एलिमेंट के क्लोज़-अप पर दो जाँच। कोड फ़ोटो से जगह या साइज़ नहीं नापता।',
+    in: 'web/src/ui/unit/repair/words.ts',
+  },
+  sevHigh: { en: 'High severity.', hi: 'गंभीर।', in: 'web/src/ui/status-words.ts' },
+  bandHigh: { en: 'high', hi: 'ऊँचा', in: 'web/src/ui/status-words.ts' },
+
+  // the list of checks as a revision table (web/src/ui/start/RevisionTable.tsx)
+  checksTitle: { en: 'Checks', hi: 'पिछली जाँचें', in: 'web/src/ui/start/RevisionTable.tsx' },
+  number: { en: 'Number', hi: 'क्रम', in: 'web/src/ui/start/RevisionTable.tsx' },
+  when: { en: 'When', hi: 'कब', in: 'web/src/ui/start/RevisionTable.tsx' },
+  view: { en: 'View', hi: 'व्यू', in: 'web/src/ui/start/RevisionTable.tsx' },
+  result: { en: 'Result', hi: 'नतीजा', in: 'web/src/ui/start/RevisionTable.tsx' },
+  dayReport: { en: 'Day report', hi: 'दिन की रिपोर्ट', in: 'web/src/ui/start/RevisionTable.tsx' },
   noModelRow: { en: 'No model: nothing was checked.', hi: 'मॉडल नहीं: कुछ जाँचा नहीं गया।', in: 'web/src/ui/start/RevisionTable.tsx' },
 } as const satisfies Record<string, Pin>;
 
@@ -98,8 +116,27 @@ export const S = {
   jsonHead: '.rec-json > p',
   jsonBox: '.rec-json pre',
 
+  /** The Details' ruled schedule row by row: a row, its label and its value (a row is found by its label). */
+  recRow: '.rec-rows > div',
+  recLabel: 'dt.lab',
+  recVal: 'dd.val',
+  /** The model's words stand in quotation marks; the confidence is a string of three bays. */
+  quote: 'q',
+  conf: 'svg.conf',
+
   /** The scorecard of a virtual-site check on the Details: one peg for each planted defect, and the fold that lets an agent read the checks. */
   pegs: '.pegs',
   peg: '.peg',
   agentFold: '.rec-agent .fold-head',
+  /** The scorecard section under the rows, and the story of each defect named in its open row of misses (one `li > span` each). */
+  scorecard: '.rec-score',
+  missedStory: '.rec-named li > span',
+
+  /** The list of checks: its column heads, one `tr` for each check, the ruled empty rows after them (`gz`), a check's link, its count after the plate, and the mark of a check made with no model. */
+  heads: '.rev thead th',
+  checkRow: '.rev tbody tr:not(.gz)',
+  ghostRow: '.rev tbody tr.gz',
+  checkLink: 'a.rev-go',
+  checkOf: '.rev-of',
+  noModelTag: '.tag-none',
 } as const;

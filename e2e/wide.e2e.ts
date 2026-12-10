@@ -6,9 +6,9 @@
  * `s4.css`, `record.css`) and not run. Every figure is worked out from the record the test seeded (`tally`, `numberOf`, the
  * server's own record of a finding), never typed.
  *
- * The first part of this file (the sheet on the board, the result, a row opening its finding, Confirm and Undo) is written for the
- * redesign. The tests after "The scorecard of a check made on the virtual site" are the next task's: they still name pins and
- * selectors the redesign removed, and are rewritten there.
+ * The first half of this file is the sheet on the board, the result, a row opening its finding, Confirm and Undo; the second half is
+ * the Details of a virtual-site check (what it scored), the way back to the virtual site, the Details of a finding beside what an
+ * agent receives (at 360 and at 1280 px), and the list of checks as a revision table.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CheckRun } from '../shared/api';
@@ -19,7 +19,7 @@ import { act, CHECK_URL, chooseLang, expectKeyOrder, expectShell, openCheck, run
 import { S, W } from './pins/wide';
 import { answerNextCheck, numberOf, seedPhotoCheck, storedRun, tally } from './seed';
 import { SEL } from './selectors';
-import { like, OUTCOME, RETIRED, said, W as SHARED, type Pin } from './words';
+import { OUTCOME, RETIRED, said, W as SHARED, type Pin } from './words';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -65,11 +65,6 @@ async function openWide(page: Page, lang: Lang, query = ''): Promise<{ run: Chec
 /** The rows of the list, in the order the page shows them: each one's number and whether a decision is marked on it. */
 async function rowState(page: Page): Promise<{ n: number; decided: string | null }[]> {
   return page.locator(SEL.findingRow).evaluateAll((els) => els.map((el) => ({ n: Number(el.getAttribute('data-n')), decided: el.getAttribute('data-decided') })));
-}
-
-/** The numbers an attribute of each element of a list names, in the order the page draws them. */
-async function dataN(page: Page, selector: string): Promise<number[]> {
-  return page.locator(selector).evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-n'))));
 }
 
 /** The picture's ring plates: their numbers and addresses, in the order drawn. */
@@ -422,17 +417,9 @@ for (const lang of LANGS) {
   });
 }
 
-// The scorecard of a check made on the virtual site
+// The Details of a check made on the virtual site: what it scored
 
-/** The lines of the band under the picture of an uploaded photograph that a model looked at, as the finished `limitLines()` rounds them. Read by the checks table's test, which is the next task's. */
-function limitSentences(run: CheckRun, lang: Lang): string[] {
-  const outlineErrorCm = run.view?.outlineErrorCm;
-  const atM = run.view?.atM;
-  if (outlineErrorCm === undefined || atM === undefined) throw new Error(`Check ${run.id} stored no outline error; an uploaded photograph carries one.`);
-  return [said(SHARED.limitOutline, lang, { cm: Math.round(outlineErrorCm), m: Math.round(atM) }), said(SHARED.limitVisual, lang)];
-}
-
-/** What was planted at each element the fixture passes, which is what the scorecard names when the check misses it. */
+/** What was planted at each element the fixture passes, which is what the Details of a virtual-site check name when it misses them. */
 const STORY: Readonly<Record<string, Pin>> = {
   'COL-S0-C2': W.storyColGround,
   'BM-S1-C2-C3': W.storyBeamFront,
@@ -476,278 +463,270 @@ async function checkOnSite(page: Page, lang: Lang): Promise<CheckRun> {
   return run;
 }
 
-test.describe('the scorecard as a table, right after a virtual-site check', () => {
+
+for (const lang of LANGS) {
+  test(`the Details of a virtual-site check score it: the pegs and the tally, ${langName(lang)}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await chooseLang(page, lang);
+    await useSession(page);
+    await answerNextCheck(page, MEASURED);
+    const run = await checkOnSite(page, lang);
+    expect(run.mode, 'the test completed the answers').toBe('live');
+    expect(run.model).toBe(FIXTURE_MODEL);
+    await expectShell(page, lang);
+    await expect(page.locator(SEL.resultPage)).toBeVisible();
+    await expect(page.locator(S.pegs), 'the result carries no scorecard: the pegs are on the Details').toHaveCount(0);
+
+    // The way in is the row Details, pressed on the page (the score lives only in the page that made the check).
+    const score = scoreOf(run);
+    expect(score.caught, 'the five that the fixture flags are planted, so they are caught').toBe(REVIEW_ORDER.length);
+    await expect(page.locator(SEL.detailsRow)).toHaveCount(1);
+    await page.locator(SEL.detailsRow).click();
+    await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?view=record$`));
+    await expect(page.locator(SEL.detailsPage)).toBeVisible();
+    await expectShell(page, lang);
+    await expect(page.locator(SEL.main), 'the record names the model').toContainText(FIXTURE_MODEL);
+
+    // One peg for each planted defect in view; the tally is the pegs' own name, with this check's numbers.
+    const { missedIds, ...numbers } = score;
+    await expect(page.locator(S.pegs)).toHaveAttribute('aria-label', said(W.tally, lang, numbers));
+    await expect(page.locator(S.peg)).toHaveCount(score.planted);
+
+    // Every miss is named with what was planted, each once. They are read as a set: the order they are listed in is not pinned.
+    const expected = missedIds.map((id) => {
+      const story = STORY[id];
+      if (!story) throw new Error(`The check missed the planted element ${id}, which the fixture passes but pins/wide.ts has no story for.`);
+      return said(story, lang);
+    });
+    const shown = await page.locator(S.missedStory).allInnerTexts();
+    expect(shown.length, 'each miss is named once').toBe(expected.length);
+    expect([...shown].sort(), 'the misses named are the misses').toEqual([...expected].sort());
+
+    // No figure of confidence on the scorecard, and none of the words the design removed.
+    const card = page.locator(S.scorecard);
+    await expect(card).toBeVisible();
+    const text = await card.innerText();
+    expect(text, 'no figure of confidence is on the pegs or the scorecard').not.toMatch(/\b0[.,]\d{2}\b/);
+    expect(text, 'a pass is never called a match').not.toMatch(/match/i);
+    for (const word of RETIRED) expect(text, `the scorecard never says "${word}"`).not.toContain(word);
+
+    // After a reload nothing stores what was planted in view: the Details have no pegs.
+    await page.reload();
+    await expect(page.locator(SEL.detailsPage)).toBeVisible();
+    await expect(page.locator(S.pegs), 'no pegs after a reload').toHaveCount(0);
+  });
+}
+
+test.describe('the way back to the virtual site', () => {
   test.describe.configure({ timeout: 120_000 });
 
-  for (const lang of LANGS) {
-    test(`${langName(lang)}`, async ({ page }) => {
-      await chooseLang(page, lang);
-      await useSession(page);
-      await answerNextCheck(page, MEASURED);
-      const run = await checkOnSite(page, lang);
-      expect(run.mode, 'the test completed the answers').toBe('live');
-      expect(run.model).toBe(FIXTURE_MODEL);
-      await expectShell(page, lang, 'wide');
-      await expect(page.locator(SEL.wideResult)).toBeVisible();
-      await expect(foot(page)).toHaveCount(0);
-
-      // the picture says it was made on the virtual site, and the list is worst first
-      const counts = tally(run);
-      const order = REVIEW_ORDER.map((id) => numberOf(run, id));
-      await expect(page.locator(S.quietItem).first()).toHaveText(said(W.virtualSite, lang));
-      expect((await rowState(page)).map((r) => r.n), 'the rows are in review order').toEqual(order);
-      await expect(page.locator(SEL.answer)).toHaveText(said(SHARED.need, lang, { n: counts.need.length, total: counts.total }));
-
-      // the scorecard stands where an open finding would: no finding is open, and no decision is offered
-      const score = scoreOf(run);
-      expect(score.caught, 'the five that the fixture flags are planted, so they are caught').toBe(REVIEW_ORDER.length);
-      const card = page.locator(SEL.wideScore);
-      await expect(card).toBeVisible();
-      await expect(page.locator(SEL.wideFinding), 'no finding is open under a scorecard').toHaveCount(0);
-      await expect(page.locator(SEL.wideActs)).toHaveCount(0);
-      await expect(card.locator(S.scoreHead)).toHaveText(said(W.scoreHead, lang));
-
-      // five rows with this view's own numbers
-      await expect(card.locator(S.scoreHeads)).toContainText([
-        said(W.rowPlanted, lang),
-        said(W.rowCaught, lang),
-        said(W.rowMissed, lang),
-        said(W.rowNotJudged, lang),
-        said(W.rowFalseAlarms, lang),
-      ]);
-      await expect(card.locator(S.scoreNums)).toHaveText([score.planted, score.caught, score.missed, score.nj, score.fa].map(String));
-      await expect(card.locator(S.scoreHeads).nth(1).locator(SEL.plate), 'each catch is named by its plate').toHaveCount(score.caught);
-      await expect(card.locator(S.scoreHeads).nth(4).locator(SEL.plate), 'each false alarm is named by its plate').toHaveCount(score.fa);
-
-      // each miss is named with what was planted, then the confidence line, and no figure
-      const misses = card.locator(S.scoreMisses);
-      await expect(misses).toHaveCount(score.missed);
-      for (const [i, id] of score.missedIds.entries()) {
-        const story = STORY[id];
-        if (!story) throw new Error(`The check missed the planted element ${id}, which the fixture passes but pins/wide.ts has no story for.`);
-        await expect(misses.nth(i), `the miss at ${id} is named, then the confidence line`).toHaveText(new RegExp(`^${escapeRe(said(story, lang))}\\s+${like(W.confSeen, lang).source}$`));
-      }
-      const text = await card.innerText();
-      expect(text, 'no figure of confidence is on the scorecard').not.toMatch(/\b0[.,]\d{2}\b/);
-      expect(text, 'the first build\'s "Passed at" is gone').not.toMatch(/Passed at|पर पास हुई/);
-      expect(text, 'a pass is never called a match').not.toMatch(/match/i);
-      for (const word of RETIRED) expect(text).not.toContain(word);
-
-      // "Check again" leads back to the virtual site
-      const again = act(page.locator(SEL.wideAct), W.checkAgain, lang);
-      await expect(again).toHaveCount(1);
-      await expect(again).toHaveAttribute('href', '/site');
-
-      // after a reload the scorecard is gone (nothing stores what was planted in view) and the worst finding is open
-      await page.reload();
-      await expect(page.locator(SEL.wideFinding)).toBeVisible();
-      await expect(page.locator(SEL.wideScore), 'no scorecard after a reload').toHaveCount(0);
-      expect((await rowState(page)).filter((r) => r.current === 'true').map((r) => r.n)).toEqual([order[0]]);
-    });
-  }
-
+  // The key "Check again" stands in the title block of a finding that cannot be judged, and "Check another view" in that of a result with
+  // nothing for a person (`mainStep` of web/src/ui/result/model.ts). This check has five that need a person, so its result's main key is
+  // "Start with" and the way back to the virtual site is the first cell of the title block, which is `againPath(run)`.
   test('"Check again" leads to the virtual site', async ({ page }) => {
     const lang: Lang = 'en';
     await chooseLang(page, lang);
     await useSession(page);
     await answerNextCheck(page, MEASURED);
-    await checkOnSite(page, lang);
-    await expect(page.locator(SEL.wideScore)).toBeVisible();
-    await act(page.locator(SEL.wideAct), W.checkAgain, lang).click();
+    const run = await checkOnSite(page, lang);
+    await expect(page.locator(SEL.resultPage)).toBeVisible();
+    const block = titleBlock(page);
+    await expect(block.locator(SEL.inkKey)).toContainText(said(W.startWith, lang));
+    await expect(block.locator(SEL.tbMark)).toHaveText(run.anchorId);
+    const back = block.locator(SEL.tbBack);
+    await expect(back).toHaveAccessibleName(said(W.back, lang));
+    await expect(back).toHaveAttribute('href', '/site');
+    await back.click();
     await expect(page).toHaveURL(/\/site$/);
   });
 });
 
-// Sources and record, beside the JSON a tool returns
+// The Details of a finding: what the product keeps for audit, and what an agent receives
 
-/** The record as the page sends it: the server's own object for this finding, as an agent receives it. */
+const SIZES = [
+  { width: 360, height: 800 },
+  { width: 1280, height: 720 },
+] as const;
+
+/** The record as the page's own route sends it (`api.record` of web/src/lib/api.ts): the server's object for this finding, as an agent receives it. */
 async function recordOf(page: Page, session: string, id: string, n: number): Promise<Record<string, unknown>> {
   const res = await page.request.get(`/api/checks/${id}/findings/${n}/record`, { headers: { 'x-session': session } });
   expect(res.status(), `GET the record of finding ${n}`).toBe(200);
   return (await res.json()) as Record<string, unknown>;
 }
 
-/** The terms and descriptions of the record's list, as text, in the order shown. */
-async function recordRows(page: Page): Promise<Map<string, string>> {
-  const pairs = await page.locator(S.recTerm).evaluateAll((els) => els.map((el) => [el.textContent ?? '', el.nextElementSibling?.textContent ?? ''] as const));
-  return new Map(pairs);
+/** The one row of the Details' schedule whose label is exactly these words. */
+function detailsRowOf(page: Page, label: string): Locator {
+  return page.locator(S.recRow).filter({ has: page.locator(S.recLabel).filter({ hasText: new RegExp(`^\\s*${escapeRe(label)}\\s*$`) }) });
+}
+
+/** The value of that row, once; a missing or doubled row fails with the label. */
+async function valueOfRow(page: Page, pin: Pin, lang: Lang, vars: Record<string, string | number> = {}): Promise<Locator> {
+  const row = detailsRowOf(page, said(pin, lang, vars));
+  await expect(row, `one row "${said(pin, lang, vars)}" on the Details`).toHaveCount(1);
+  return row.locator(S.recVal);
 }
 
 for (const lang of LANGS) {
-  test(`sources and record, beside the JSON a tool returns, ${langName(lang)}`, async ({ page }) => {
-    const { run, session } = await openWide(page, lang);
-    const n = numberOf(run, REVIEW_ORDER[0]);
-    const finding = run.findings.find((f) => f.n === n);
-    expect(finding, `finding ${n}`).toBeDefined();
-    await page.goto(`/checks/${run.id}?n=${n}`);
-    await expect(page.locator(SEL.wideFinding)).toBeVisible();
+  for (const size of SIZES) {
+    test(`the Details of a finding: what the product keeps for audit, and what an agent receives, ${langName(lang)} at ${size.width} by ${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const { run, session } = await openWide(page, lang);
+      const n = numberOf(run, REVIEW_ORDER[0]);
+      const finding = run.findings.find((f) => f.n === n);
+      expect(finding, `finding ${n}`).toBeDefined();
+      const f = finding!;
+      expect(f.note, 'the fixture says something for the model to be quoted on').toBeTruthy();
+      expect(f.confidence, 'the fixture is in the high band').toBeGreaterThanOrEqual(0.85);
+      expect(f.secondLook, 'the fixture has two looks that agree').toBe('agreed');
 
-    // the way in: "Sources and record" under the model's and the table's words
-    await act(page.locator(SEL.wideFinding), W.sourcesAndRecord, lang).click();
-    await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${n}&view=record$`));
-    await expectShell(page, lang, 'wide');
-    await expect(page.locator(SEL.wideRecord)).toBeVisible();
-    await expect(foot(page)).toHaveCount(0);
+      // the way in: the row Details of the finding's own sheet
+      await openCheck(page, run.id, `?n=${n}`);
+      await expect(page.locator(SEL.findingPage)).toBeVisible();
+      await page.locator(SEL.detailsRow).click();
+      await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${n}&view=record$`));
+      await expect(page.locator(SEL.detailsPage)).toBeVisible();
+      await expectShell(page, lang);
 
-    // the picture's plates lead to the record of each finding, and the one row is the finding of this record
-    const rings = await ringsOf(page);
-    expect(rings.length, 'one plate for each number that needs a person').toBe(tally(run).need.length);
-    for (const ring of rings) expect(ring.href, `the plate ${ring.n} leads to the record of its finding`).toMatch(new RegExp(`\\?n=${ring.n}&view=record$`));
-    expect((await rowState(page)).map((r) => [r.n, r.current])).toEqual([[n, 'true']]);
+      // the record as the server holds it, and the photo's region from it
+      const record = await recordOf(page, session, run.id, n);
+      const photo = ((record['sources'] ?? []) as Record<string, unknown>[]).find((x) => x['type'] === 'site_photo');
+      expect(photo, 'the record names the photograph as a source').toBeDefined();
+      const region = photo!['region'] as [number, number, number, number];
+      const [x0, y0, x1, y1] = region.map((v) => v.toFixed(3)) as [string, string, string, string];
 
-    // the rows: where the finding came from, written from the server's own record
-    const record = await recordOf(page, session, run.id, n);
-    const sources = (record['sources'] ?? []) as Record<string, unknown>[];
-    const photo = sources.find((s) => s['type'] === 'site_photo');
-    const schedule = sources.find((s) => s['type'] === 'drawing_schedule');
-    expect(photo, 'the record names the photograph as a source').toBeDefined();
-    expect(schedule, 'the record names the drawing schedule as a source').toBeDefined();
-    const region = photo!['region'] as [number, number, number, number];
-    const [x0, y0, x1, y1] = region.map((v) => v.toFixed(3)) as [string, string, string, string];
+      // the rows: the run, from the stored check
+      await expect(await valueOfRow(page, W.recModel, lang)).toHaveText(FIXTURE_MODEL);
+      await expect(await valueOfRow(page, W.recTime, lang)).toHaveText(secondsOf(run.durationMs));
+      await expect(await valueOfRow(page, W.recCost, lang)).toHaveText(rupeesOf(run.costInr));
+      await expect(await valueOfRow(page, W.recRegion, lang)).toHaveText(said(W.regionFractions, lang, { x0, x1, y0, y1 }));
+      await expect(await valueOfRow(page, W.recPhotoSha, lang)).toHaveText(String(photo!['sha256']));
+      await expect(await valueOfRow(page, W.recDesignSha, lang)).toHaveText(run.hashes.design);
+      expect(String(photo!['sha256']), 'the two hashes are the check\'s own').toBe(run.hashes.photo);
 
-    await expect(page.locator(S.recSummary)).toHaveText(said(W.sourcesAndRecord, lang));
-    await expect(page.locator(S.recMore)).toHaveAttribute('open', /.*/);
-    const rows = await recordRows(page);
-    const valueOf = (pin: Pin): string => {
-      const value = rows.get(said(pin, lang));
-      if (value === undefined) throw new Error(`The record shows no row "${said(pin, lang)}"; it shows ${[...rows.keys()].join(', ')}.`);
-      return value;
-    };
-    expect(valueOf(W.recProject)).toBe(`${run.projectId}, ${finding!.elementId}`);
-    expect(valueOf(W.recGrid)).toBe(String(schedule!['grid']));
-    expect(valueOf(W.recRegion)).toBe(said(W.regionFractions, lang, { x0, x1, y0, y1 }));
-    expect(valueOf(W.recPhotoSha)).toBe(run.hashes.photo);
-    expect(valueOf(W.recDesignSha)).toBe(run.hashes.design);
-    expect(valueOf(W.recModel)).toBe(FIXTURE_MODEL);
-    expect(valueOf(W.recTime)).toBe(secondsOf(run.durationMs));
-    expect(valueOf(W.recCost)).toBe(rupeesOf(run.costInr));
+      // the model's words, in quotation marks, under its name; the severity and the reason from the rule table, under the table's name
+      const said1 = await valueOfRow(page, W.saidModel, lang, { model: FIXTURE_MODEL });
+      await expect(said1.locator(S.quote), 'the model\'s words are one quotation').toHaveCount(1);
+      await expect(said1.locator(S.quote)).toHaveText(f.note ?? '');
+      await expect(page.locator(S.quote), 'the model has one quotation on the whole sheet').toHaveCount(1);
+      const table = await valueOfRow(page, W.saidTable, lang);
+      await expect(table).toContainText(said(W.sevHigh, lang));
+      await expect(table, 'the reason is the rule table\'s, as the record holds it').toContainText(f.why);
+      expect(f.severity, 'the severity is the table\'s').toBe(MEASURED.table['slab/missing']?.severity);
 
-    // beside it, under its caption, the JSON an agent receives: it parses and equals the server's record
-    await expect(page.locator(S.jsonHead)).toHaveText(said(W.sameFinding, lang));
-    const json = page.locator(SEL.wideJson);
-    await expect(json).toBeVisible();
-    await expect(json).toHaveAttribute('lang', 'en');
-    expect(JSON.parse(await json.innerText()), 'the JSON on the page is the server\'s record').toEqual(record);
-    expect(record['finding_n']).toBe(n);
-    expect(record['status']).toBe('missing');
+      // the confidence is a string of three bays with its number beside it; the two looks are named
+      const confidence = await valueOfRow(page, W.recConfidence, lang);
+      await expect(confidence.locator(S.conf)).toHaveCount(1);
+      await expect(confidence.locator(S.conf)).toHaveAccessibleName(said(W.confSeen, lang, { band: said(W.bandHigh, lang) }));
+      await expect(confidence).toHaveText(f.confidence.toFixed(2));
+      await expect(await valueOfRow(page, W.secondLook, lang)).toHaveText(said(W.looksAgree, lang));
+      await expect(await valueOfRow(page, W.decidedBy, lang)).toContainText(said(W.basisTwo, lang));
+      if (lang === 'hi') await expect(page.locator(SEL.main)).not.toContainText(DEVANAGARI_DIGIT);
 
-    // the JSON has no frame: no border, no shadow, and no background other than the page's own paper, on it and on what holds it
-    const looks = await json.evaluate((el) => {
-      const read = (node: Element) => {
-        const s = getComputedStyle(node);
-        return {
-          borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],
-          shadow: s.boxShadow,
-          background: s.backgroundColor,
-          image: s.backgroundImage,
-        };
-      };
-      const paper = getComputedStyle(document.body).backgroundColor;
-      return { paper, pre: read(el), holder: read(el.parentElement as Element) };
+      // beside the rows, under its caption, the JSON an agent receives: it parses and equals the server's own record
+      await expect(page.locator(S.jsonHead)).toHaveText(said(W.sameFinding, lang));
+      const json = page.locator(S.jsonBox);
+      await expect(json).toHaveCount(1);
+      await expect(json).toBeVisible();
+      await expect(json).toHaveAttribute('lang', 'en');
+      expect(JSON.parse(await json.innerText()), 'the JSON on the page is the server\'s record').toEqual(record);
+      expect(record['finding_n']).toBe(n);
+      expect(record['status']).toBe('missing');
+
+      // the way back leads to the finding
+      const back = titleBlock(page).locator(SEL.tbBack);
+      await expect(back).toHaveAccessibleName(said(W.back, lang));
+      await expect(back).toHaveAttribute('href', `/checks/${run.id}?n=${n}`);
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${n}$`));
+      await expect(page.locator(SEL.findingPage)).toBeVisible();
+      await expect(page.locator(SEL.detailsPage)).toHaveCount(0);
     });
-    for (const [what, box] of [['the JSON', looks.pre], ['what holds the JSON', looks.holder]] as const) {
-      expect(box.borders, `${what} has no border`).toEqual(['0px', '0px', '0px', '0px']);
-      expect(box.shadow, `${what} has no shadow`).toBe('none');
-      expect(box.image, `${what} has no gradient or picture`).toBe('none');
-      expect([looks.paper, 'rgba(0, 0, 0, 0)'], `${what} has no background other than paper`).toContain(box.background);
-    }
-    await expect(page.locator(S.jsonBox)).toHaveCount(1);
-
-    // "Back" returns to the finding
-    const back = act(page.locator(SEL.wideAct), W.back, lang);
-    await expect(back).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${n}$`));
-    await back.click();
-    await expect(page.locator(SEL.wideFinding)).toBeVisible();
-    await expect(page.locator(SEL.wideRecord)).toHaveCount(0);
-  });
+  }
 }
 
-// The list of checks as a table
+// The list of checks as a revision table
 
 for (const lang of LANGS) {
   test(`the checks as a table, ${langName(lang)}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await chooseLang(page, lang);
     const session = await useSession(page);
 
-    // one check from a photograph with answers (one decided), then one from the virtual site with no model, which is the newer
+    // one check from a photograph with answers, then one from the virtual site with no model, which is the newer
     const seeded = await seedPhotoCheck(page, MEASURED, session);
-    const first = numberOf(seeded.run, REVIEW_ORDER[0]);
-    const decision = await page.request.post(`/api/checks/${seeded.run.id}/findings/${first}/decision`, { headers: { 'x-session': session }, data: { verdict: 'confirmed' } });
-    expect(decision.status(), 'the confirmation is stored').toBe(200);
     const siteId = await runSiteCheck(page, lang);
     const photoRun = await storedRun(session, seeded.run.id);
     const siteRun = await storedRun(session, siteId);
     const counts = tally(photoRun);
-    const decided = photoRun.findings.filter((f) => f.decision !== undefined).length;
-    expect(decided, 'one finding is decided').toBe(1);
 
     await page.goto('/checks');
-    await expectShell(page, lang, 'wide');
-    await expect(foot(page)).toHaveCount(0);
-    await expect(page.locator(SEL.answer)).toHaveText(said(W.checksTitle, lang));
+    await expectShell(page, lang);
+    await expect(page.locator(SEL.tbTitle)).toHaveText(said(W.checksTitle, lang));
 
-    // the column heads, and one row for each check, most recent first
-    await expect(page.locator(S.listHeads)).toHaveText([W.colSheet, W.colTime, W.colHow, W.colModel, W.colNeed, W.colDecided, W.colTaken, W.colCost].map((pin) => said(pin, lang)));
-    const rows = page.locator(S.listRows);
+    // the table fills the sheet, and the title block lies over its foot corner
+    const sheet = await boxOf(page.locator(SEL.sheet), 'the sheet');
+    const field = await boxOf(page.locator(SEL.main), 'the field');
+    const block = await boxOf(titleBlock(page), 'the title block');
+    expect(field.width, 'the table fills the sheet in width').toBeGreaterThanOrEqual(sheet.width - 12);
+    expect(field.height, 'the table fills the sheet in height').toBeGreaterThanOrEqual(sheet.height - 12);
+    expect(lies(block, field), 'the title block lies over the foot of the table').toBe(true);
+    expect(bottomOf(block), 'the title block is at the sheet\'s foot').toBeGreaterThanOrEqual(bottomOf(sheet) - 12);
+
+    // the heads: the number (said to a screen reader), When, View, Result
+    const heads = page.locator(S.heads);
+    await expect(heads).toHaveCount(4);
+    await expect(heads.nth(0)).toHaveText(said(W.number, lang));
+    await expect(heads.nth(1)).toHaveText(said(W.when, lang));
+    await expect(heads.nth(2)).toHaveText(said(W.view, lang));
+    await expect(heads.nth(3)).toHaveText(said(W.result, lang));
+
+    // one real row for each check, most recent first, then ruled empty rows to the foot
+    const rows = page.locator(S.checkRow);
     await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0).getByRole('link')).toHaveText(siteRun.anchorId);
-    await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href', new RegExp(`sel=${siteId}$`));
-    await expect(rows.nth(1).getByRole('link')).toHaveText(photoRun.anchorId);
-    await expect(rows.nth(1).getByRole('link')).toHaveAttribute('href', new RegExp(`sel=${seeded.run.id}$`));
+    const ghosts = page.locator(S.ghostRow);
+    const ghostCount = await ghosts.count();
+    expect(ghostCount, 'ruled empty rows follow the real ones').toBeGreaterThan(0);
+    const lastReal = await boxOf(rows.last(), 'the last real row');
+    const firstGhost = await boxOf(ghosts.first(), 'the first empty row');
+    const lastGhost = await boxOf(ghosts.last(), 'the last empty row');
+    expect(firstGhost.y, 'the empty rows follow the real ones').toBeGreaterThanOrEqual(bottomOf(lastReal) - 1);
+    expect(bottomOf(lastGhost), 'the empty rows run to the foot, under the title block').toBeGreaterThanOrEqual(block.y);
+    for (const [i, row] of [siteRun, photoRun].entries()) {
+      const mine = rows.nth(i);
+      await expect(mine.getByRole('cell').nth(0), `row ${i} carries its number, newest highest`).toContainText(String(2 - i));
+      await expect(mine.locator(S.checkLink)).toHaveAttribute('href', `/checks/${row.id}`);
+      await expect(mine.getByRole('cell').nth(1)).toHaveText(/^(?:Today|आज|\d{1,2} \S+)\s*\d{1,2}:\d{2} (?:am|pm)$/);
+      await expect(mine.getByRole('cell').nth(2), `row ${i} names its view`).toHaveText(row.anchorId);
+    }
 
-    // the row of a check with no model says so across its model, count and decided columns, and has no count
-    const siteCells = rows.nth(0).getByRole('cell');
-    await expect(siteCells).toHaveCount(5);
-    await expect(siteCells.nth(1)).toHaveText(said(W.virtualSite, lang));
-    await expect(siteCells.nth(2)).toHaveText(said(W.noModelRow, lang));
-    await expect(rows.nth(0)).not.toContainText(like(SHARED.need, lang));
-    await expect(rows.nth(0)).not.toContainText(FIXTURE_MODEL);
+    // the check with no model says so in one mark, and has no count; the check a model looked at has its plate and its total
+    const siteResult = rows.nth(0).getByRole('cell').nth(3);
+    await expect(siteResult.locator(S.noModelTag)).toHaveAccessibleName(said(W.noModelRow, lang));
+    await expect(siteResult.locator(SEL.plate)).toHaveCount(0);
+    const photoResult = rows.nth(1).getByRole('cell').nth(3);
+    await expect(photoResult.locator(SEL.plate)).toHaveText(String(counts.need.length));
+    await expect(photoResult.locator(S.checkOf)).toHaveText(`/ ${counts.total}`);
 
-    // the row of the check a model looked at: how made, the model, what needs a person, what is decided, the time, the rupees
-    const cells = rows.nth(1).getByRole('cell');
-    await expect(cells).toHaveCount(7);
-    await expect(cells.nth(0)).toHaveText(/^(?:(?:Today|आज)|\d{1,2} [^\d]+) \d{1,2}:\d{2} (?:am|pm)$/);
-    await expect(cells.nth(1)).toHaveText(said(W.uploaded, lang));
-    await expect(cells.nth(2)).toHaveText(FIXTURE_MODEL);
-    await expect(cells.nth(3)).toHaveText(said(W.ofWords, lang, { n: counts.need.length, total: counts.total }));
-    await expect(cells.nth(4)).toHaveText(said(W.ofWords, lang, { n: decided, total: counts.need.length }));
-    await expect(cells.nth(5)).toHaveText(secondsOf(photoRun.durationMs));
-    await expect(cells.nth(6)).toHaveText(rupeesOf(photoRun.costInr));
-    const table = await page.locator(S.listRows).first().evaluate((el) => (el.closest('table') as HTMLElement).innerText);
-    for (const word of RETIRED) expect(table, `the table never says "${word}"`).not.toContain(word);
-
-    // the newest is picked, and its picture, its limit and its headline are at the right
-    const picked = page.locator(SEL.wideListPicked);
-    await expect(picked).toHaveCount(1);
-    await expect(picked.getByRole('link')).toHaveAttribute('href', new RegExp(`sel=${siteId}$`));
-    await expect(page.locator(S.pickedAnswer)).toHaveText(said(SHARED.noModelHead, lang));
-    await expect(page.locator(SEL.rest)).toHaveText(said(SHARED.noModelRest, lang));
-    await expect(page.locator(SEL.ringPlate), 'a check with no model has no rings').toHaveCount(0);
-    await expect(page.locator(SEL.design).first(), 'the design is drawn on it').toBeAttached();
-    await expect(page.locator(S.quietItem), 'no model line for a check that judged nothing').toHaveCount(0);
-    const open = act(page.locator(SEL.wideAct), W.openThisCheck, lang);
-    await expect(open).toHaveAttribute('href', `/checks/${siteId}`);
-
-    // ?sel= picks that row: its rings, its limit lines, its count, its model line
-    await page.goto(`/checks?sel=${seeded.run.id}`);
-    await expect(page.locator(SEL.wideListPicked)).toHaveCount(1);
-    await expect(page.locator(SEL.wideListPicked).getByRole('link')).toHaveAttribute('href', new RegExp(`sel=${seeded.run.id}$`));
-    await expect(page.locator(S.pickedAnswer)).toHaveText(said(SHARED.need, lang, { n: counts.need.length, total: counts.total }));
-    await expect(page.locator(SEL.rest)).toHaveText(said(SHARED.restRepaired, lang, { n: counts.same }));
-    expect([...(await dataN(page, SEL.ringPlate))].sort((a, b) => a - b), 'one ring plate for each number that needs a person').toEqual([...counts.need].sort((a, b) => a - b));
-    await expect(page.locator(SEL.limits)).toHaveText(limitSentences(photoRun, lang));
-    await expect(page.locator(S.quietItem)).toHaveText([FIXTURE_MODEL, secondsOf(photoRun.durationMs), rupeesOf(photoRun.costInr)]);
-    await expect(page.locator(SEL.wideAct).getByRole('link', { name: said(W.openThisCheck, lang), exact: true })).toHaveAttribute('href', `/checks/${seeded.run.id}`);
-
-    // choosing the other row picks it, and "Open this check" leads to the picked check
-    await rows.nth(0).getByRole('link').click();
-    await expect(page).toHaveURL(new RegExp(`/checks\\?sel=${siteId}$`));
-    await expect(page.locator(SEL.wideListPicked).getByRole('link')).toHaveAttribute('href', new RegExp(`sel=${siteId}$`));
-    await rows.nth(1).getByRole('link').click();
-    await expect(page).toHaveURL(new RegExp(`/checks\\?sel=${seeded.run.id}$`));
-    await act(page.locator(SEL.wideAct), W.openThisCheck, lang).click();
-    await expect(page).toHaveURL(new RegExp(`/checks/${seeded.run.id}$`));
-    await expect(page.locator(SEL.wideFinding)).toBeVisible();
+    // no model, seconds or cost on the table, and none of the words the design removed
+    const text = await page.locator(SEL.main).innerText();
+    expect(text, 'no model name on the table').not.toContain(FIXTURE_MODEL);
+    expect(text, 'no seconds on the table').not.toMatch(/\d+ s\b/);
+    expect(text, 'no rupees on the table').not.toContain('₹');
+    for (const word of RETIRED) expect(text, `the table never says "${word}"`).not.toContain(word);
     if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
+
+    // the title block: the title, the number of checks, and the one key to the day's report
+    await expect(titleBlock(page).locator(SEL.tbMark)).toHaveText('2');
+    await expect(titleBlock(page).locator(SEL.inkKey)).toContainText(said(W.dayReport, lang));
+
+    // a press on a row opens that check
+    await rows.nth(1).locator(S.checkLink).click();
+    await expect(page).toHaveURL(new RegExp(`/checks/${seeded.run.id}$`));
+    await expect(page.locator(SEL.resultPage)).toBeVisible();
+    await page.goBack();
+    await expect(rows).toHaveCount(2);
+    await rows.nth(0).locator(S.checkLink).click();
+    await expect(page).toHaveURL(new RegExp(`/checks/${siteId}$`));
   });
 }
