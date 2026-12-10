@@ -1,8 +1,11 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useT } from './lib/i18n';
 import { useRoute } from './lib/router';
 import { Home } from './ui/Home';
 import { ErrorBoundary, LoadingState, NotFoundState, StatePage } from './ui/kit';
+import { LanguageBlock } from './ui/kit/LanguageBlock';
+import { MotionHold } from './ui/kit/Sheet';
+import { holdPress } from './ui/kit/press';
 
 // The 3D pages carry three.js; the start page should not wait for it.
 const VirtualSite = lazy(() => import('./ui/VirtualSite').then((m) => ({ default: m.VirtualSite })));
@@ -23,7 +26,11 @@ const Design = import.meta.env.DEV ? lazy(() => import('./ui/Design').then((m) =
 
 export function App() {
   const route = useRoute();
-  const { t } = useT();
+  const { t, chosen } = useT();
+  // Decided once, at the first render: the press turns `chosen` true at once, and the block must stay until it has dropped away.
+  const [asking, setAsking] = useState(() => !chosen);
+  // One listener for the whole document: every `.key` keeps its pressed look for 140 ms.
+  useEffect(() => holdPress(), []);
   const page = (() => {
     switch (route.page) {
       case 'home':
@@ -59,21 +66,24 @@ export function App() {
     }
   })();
   return (
-    <>
-      <a className="skip" href="#main">
-        {t('Skip to content', 'सीधे सामग्री पर जाएँ')}
-      </a>
-      <ErrorBoundary key={location.pathname}>
-        <Suspense
-          fallback={
-            <StatePage>
-              <LoadingState />
-            </StatePage>
-          }
-        >
-          {page}
-        </Suspense>
-      </ErrorBoundary>
-    </>
+    <MotionHold.Provider value={asking}>
+      <div className={asking ? (chosen ? 'has-s0 s0-set' : 'has-s0') : undefined} inert={asking}>
+        <a className="skip" href="#main">
+          {t('Skip to sheet', 'सीधे शीट पर')}
+        </a>
+        <ErrorBoundary key={location.pathname}>
+          <Suspense
+            fallback={
+              <StatePage>
+                <LoadingState />
+              </StatePage>
+            }
+          >
+            {page}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+      {asking ? <LanguageBlock onDone={() => setAsking(false)} /> : null}
+    </MotionHold.Provider>
   );
 }
