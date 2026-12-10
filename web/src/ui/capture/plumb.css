@@ -1,0 +1,14 @@
+.wait { position: relative; width: 100%; }
+.wait .bob-n { position: absolute; left: 50%; top: -7px; z-index: 2; width: 10px; height: 10px; margin-left: -5px; border: var(--w1) solid var(--ink); border-radius: 50%; background: var(--paper); }
+.wait .bob-s1 { position: absolute; left: 50%; top: -2px; bottom: 49px; width: 40px; margin-left: -20px; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; }
+.wait .bob-l { flex: 1 1 auto; width: var(--w1); background: var(--ink); }
+.wait .bob { flex: none; width: 40px; height: 96px; overflow: visible; }
+.wait .bob-w { fill: var(--ink); }
+.wait .bob-hl { fill: none; stroke: var(--paper); stroke-width: var(--w1); }
+.wait .peg { position: absolute; left: 50%; bottom: 14px; width: 56px; height: 44px; margin-left: -28px; overflow: visible; }
+.wait .bob-pg { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.wait .bob-pt { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); }
+.wait .bob-x { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.wait .prog { position: absolute; left: 0; right: 0; bottom: 0; width: auto; padding: 0; }
+@keyframes bob-swing { 0% { transform: rotate(12deg); } 25% { transform: rotate(-7deg); } 50% { transform: rotate(3.5deg); } 75% { transform: rotate(-1.2deg); } 100% { transform: none; } }
+.go .wait .bob-s1 { animation: bob-swing 1200ms ease-in-out 100ms 1 both; }
