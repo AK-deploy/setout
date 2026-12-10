@@ -162,3 +162,67 @@ export function describeError(e: unknown): string {
   if (e instanceof FormError || e instanceof SpecError) return e.message;
   return e instanceof Error ? e.message : 'The numbers do not make a building.';
 }
+
+/** The four figures a column's main bars are written in: corner bars (how many, diameter in mm), then middle bars (how many, diameter). */
+export type BarFigures = readonly [string, string, string, string];
+
+export const NO_BARS: BarFigures = ['', '', '', ''];
+
+const BAR_GROUP = /^(\d{1,2})\s*nos?\.?\s*(\d{1,2})\s*mm$/i;
+
+/** '4 nos. 16 mm + 4 nos. 12 mm' as ['4', '16', '4', '12']; '8 nos. 20 mm' as ['8', '20', '', '']; no text as four empty figures; undefined for any other words: they are shown as written, never re-worded. */
+export function barsFigures(text: string): BarFigures | undefined {
+  const s = text.trim();
+  if (s === '') return NO_BARS;
+  const parts = s.split('+').map((p) => p.trim());
+  if (parts.length > 2) return undefined;
+  const groups = parts.map((p) => BAR_GROUP.exec(p));
+  if (groups.some((g) => g === null)) return undefined;
+  const [a, b] = groups;
+  return [a?.[1] ?? '', a?.[2] ?? '', b?.[1] ?? '', b?.[2] ?? ''];
+}
+
+const BAR_FIGURE = /^[1-9]\d?$/;
+
+/** The index (0 to 3) of the first figure that keeps the bars from being written: an empty or impossible figure of the first pair, or of a second pair that is half written; undefined when the four figures say a schedule line. */
+export function barsGap(figures: BarFigures): number | undefined {
+  const f = figures.map((x) => x.trim());
+  if (!BAR_FIGURE.test(f[0] ?? '')) return 0;
+  if (!BAR_FIGURE.test(f[1] ?? '')) return 1;
+  if (f[2] === '' && f[3] === '') return undefined;
+  if (!BAR_FIGURE.test(f[2] ?? '')) return 2;
+  if (!BAR_FIGURE.test(f[3] ?? '')) return 3;
+  return undefined;
+}
+
+/** The four figures as the product stores them: 'N nos. D mm + N nos. D mm', or 'N nos. D mm' when the second pair is empty; '' while `barsGap` names a figure. */
+export function barsText(figures: BarFigures): string {
+  if (barsGap(figures) !== undefined) return '';
+  const [n1, d1, n2, d2] = figures.map((x) => x.trim());
+  const first = `${n1} nos. ${d1} mm`;
+  return n2 === '' ? first : `${first} + ${n2} nos. ${d2} mm`;
+}
+
+/** How many main bars the text states, for the dots of the column detail; undefined when it is not written as figures or is not complete. */
+export function barsTotal(text: string): number | undefined {
+  const f = barsFigures(text);
+  if (!f || text.trim() === '' || barsGap(f) !== undefined) return undefined;
+  return Number(f[0]) + (f[2] === '' ? 0 : Number(f[2]));
+}
+
+/** The cells of the concrete grade and of the steel grade (SPEC S8 item 5). */
+export const CONCRETE_GRADES = ['M20', 'M25', 'M30', 'M35'] as const;
+export const STEEL_GRADES = ['Fe 415', 'Fe 500', 'Fe 500D'] as const;
+
+const bare = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+/** The cell that says the same as the text, spaces and case set aside ('m 25' is M25); undefined when no cell does. */
+export function gradeOf(cells: readonly string[], text: string): string | undefined {
+  return cells.find((c) => bare(c) === bare(text));
+}
+
+/** The cells a grade is chosen from: the list, and after it the grade the form holds when the list does not have it: a drawing that says M40 keeps M40. */
+export function gradeCells(list: readonly string[], text: string): string[] {
+  const own = text.trim();
+  return own === '' || gradeOf(list, own) !== undefined ? [...list] : [...list, own];
+}

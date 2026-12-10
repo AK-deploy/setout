@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { type DrawingReading, FIELD_KEYS, FIELD_LABEL, type FieldKey, type ReadField } from '../../../shared/reading';
 import { ROW_ORDER } from '../ui/setup/reader';
-import { BLANK_FORM, DRAFT_KEY, type SpecForm, formOfReading, gapsOf, saveBlock, toSpec } from './specForm';
+import {
+  BLANK_FORM,
+  CONCRETE_GRADES,
+  DRAFT_KEY,
+  NO_BARS,
+  STEEL_GRADES,
+  type SpecForm,
+  barsFigures,
+  barsGap,
+  barsText,
+  barsTotal,
+  formOfReading,
+  gapsOf,
+  gradeCells,
+  gradeOf,
+  saveBlock,
+  toSpec,
+} from './specForm';
 
 const SAMPLE_VALUES: Record<FieldKey, string> = {
   baysX: '3600, 4200, 3600',
@@ -141,5 +158,76 @@ describe('why the save is blocked', () => {
 
   it('lets a complete form with no problem be saved', () => {
     expect(saveBlock(complete, [], undefined)).toBeUndefined();
+  });
+});
+
+describe('the main bars as four figures', () => {
+  it('reads the stored text as four figures', () => {
+    expect(barsFigures(SAMPLE_VALUES.columnBars)).toEqual(['4', '16', '4', '12']);
+    expect(barsFigures('8 nos. 20 mm')).toEqual(['8', '20', '', '']);
+    expect(barsFigures(' 4 NOS 16mm+4 no. 12 mm ')).toEqual(['4', '16', '4', '12']);
+    expect(barsFigures('')).toEqual(NO_BARS);
+  });
+
+  it('leaves any other words as written', () => {
+    expect(barsFigures('8-16 dia')).toBeUndefined();
+    expect(barsFigures('eight bars')).toBeUndefined();
+    expect(barsFigures('4 nos. 16 mm + 4 nos. 12 mm + 2 nos. 10 mm')).toBeUndefined();
+  });
+
+  it('writes the four figures as the product stores them', () => {
+    expect(barsText(['4', '16', '4', '12'])).toBe(SAMPLE_VALUES.columnBars);
+    expect(barsText(['8', '20', '', ''])).toBe('8 nos. 20 mm');
+    const unwritten: (readonly [string, string, string, string])[] = [
+      ['4', '', '', ''],
+      ['4', '16', '4', ''],
+      ['0', '16', '', ''],
+      ['', '', '4', '12'],
+      ['4', 'x', '', ''],
+      NO_BARS,
+    ];
+    for (const f of unwritten) expect(barsText(f)).toBe('');
+  });
+
+  it('names the first figure that keeps the bars from being written', () => {
+    const gaps = [
+      ['4', '', '', ''],
+      ['4', '16', '4', ''],
+      ['0', '16', '', ''],
+      ['', '', '4', '12'],
+      ['4', 'x', '', ''],
+      NO_BARS,
+    ] as const;
+    expect(gaps.map((f) => barsGap(f))).toEqual([1, 3, 0, 0, 1, 0]);
+    expect(barsGap(['4', '16', '4', '12'])).toBeUndefined();
+  });
+
+  it('counts the bars of a complete line', () => {
+    expect(barsTotal('4 nos. 16 mm + 4 nos. 12 mm')).toBe(8);
+    expect(barsTotal('8 nos. 20 mm')).toBe(8);
+    expect(barsTotal('')).toBeUndefined();
+    expect(barsTotal('8-16 dia')).toBeUndefined();
+  });
+});
+
+describe('a grade is one of the cells, or what the drawing says', () => {
+  it('has the two lists', () => {
+    expect([...CONCRETE_GRADES]).toEqual(['M20', 'M25', 'M30', 'M35']);
+    expect([...STEEL_GRADES]).toEqual(['Fe 415', 'Fe 500', 'Fe 500D']);
+  });
+
+  it('finds the cell that says the same', () => {
+    expect(gradeOf(CONCRETE_GRADES, 'm 25')).toBe('M25');
+    expect(gradeOf(STEEL_GRADES, 'Fe500D')).toBe('Fe 500D');
+    expect(gradeOf(STEEL_GRADES, 'Fe 500')).toBe('Fe 500');
+    expect(gradeOf(CONCRETE_GRADES, '')).toBeUndefined();
+    expect(gradeOf(CONCRETE_GRADES, 'M40')).toBeUndefined();
+  });
+
+  it('keeps a grade the list does not have as one more cell', () => {
+    expect(gradeCells(CONCRETE_GRADES, 'M40')).toEqual(['M20', 'M25', 'M30', 'M35', 'M40']);
+    expect(gradeCells(CONCRETE_GRADES, 'M25')).toEqual([...CONCRETE_GRADES]);
+    expect(gradeCells(CONCRETE_GRADES, '  ')).toEqual([...CONCRETE_GRADES]);
+    expect(gradeCells(STEEL_GRADES, 'Fe 550').at(-1)).toBe('Fe 550');
   });
 });
