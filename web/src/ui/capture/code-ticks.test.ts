@@ -87,6 +87,13 @@ describe('CodeTicks', () => {
     expect(draw).not.toMatch(/\bset(?!Attribute)[A-Z]\w*\(/);
   });
 
+  it('the closing animation of the code marks never reaches the ticks, whose own transform stands', () => {
+    const marks = readFileSync(new URL('../draw/camera-marks.css', import.meta.url), 'utf8');
+    const cam = readFileSync(new URL('./cam.css', import.meta.url), 'utf8');
+    expect(marks).toMatch(/\.go \.find \.tkc \{ animation: cm-close/);
+    expect(cam).toMatch(/\.s6c \.cam-over \.find \.tkc \{ animation: none; \}/);
+  });
+
   it('writes a still page of the four states', () => {
     const view = { width: 360, height: 300 };
     const at: [number, number, number, number] = [96, 80, 216, 200];

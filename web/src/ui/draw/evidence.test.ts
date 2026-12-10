@@ -82,7 +82,7 @@ describe('pairWindow', () => {
   });
 
   it('a tab moves the window only when the ring would lie on it', () => {
-    const box: [number, number][] = [[0.2, 0.2], [0.23, 0.2], [0.23, 0.26], [0.2, 0.26]];
+    const box: [number, number][] = [[0.2, 0.2], [0.23, 0.2], [0.23, 0.275], [0.2, 0.275]];
     const moved = pairWindow(picture, box, 178, 150, 0, tab);
     const free = pairWindow(picture, box, 178, 150, 0, { w: 0, h: 0 });
     const s = moved.imgW / picture.width;

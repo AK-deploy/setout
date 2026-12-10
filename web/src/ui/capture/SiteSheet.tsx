@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Project } from '../../../../shared/types';
-import { plain, WORDS } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
+import { jobWords } from '../start/jobs';
 import { paths } from '../../lib/router';
 import { Key, Notice, Sheet, TitleBlock, cx } from '../kit';
 import { StationPlan } from '../draw/StationPlan';
@@ -58,7 +59,7 @@ export function SiteSheet(props: SiteSheetProps) {
   );
 
   const titleBlock = (
-    <TitleBlock back={paths.home} title={title} sub={plain(project.name)} mark={spot} markName={tell(t, SITE.station, { id: spot })}>
+    <TitleBlock back={paths.home} title={title} sub={jobWords(project, lang).name} mark={spot} markName={tell(t, SITE.station, { id: spot })}>
       {unsupported ? null : waiting ? (
         <Key onClick={onStop}>{tell(t, SITE.stop)}</Key>
       ) : (

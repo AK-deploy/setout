@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import type { Project } from '../../../../shared/types';
-import { plain, WORDS } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
+import { jobWords } from '../start/jobs';
 import { withQuery } from '../../lib/router';
 import { Cut, Key, Notice, Plate, Sheet, TitleBlock, cx, useWide } from '../kit';
 import { RunPicture } from '../draw/RunPicture';
@@ -26,6 +27,7 @@ import './s3.css';
 export function ResultSheet(props: { run: CheckRun; project?: Project; base: string; made?: JustMade; notice?: ReactNode }) {
   const { run, project, base, notice } = props;
   const { t, w, lang } = useT();
+  const job = jobWords({ id: project?.id ?? run.projectId, name: project?.name ?? run.projectName, place: project?.place ?? '' }, lang);
   const statusText = useStatusText();
   const view = resultOf(run);
   const noModel = view.state === 'no_model';
@@ -146,8 +148,8 @@ export function ResultSheet(props: { run: CheckRun; project?: Project; base: str
   const titleBlock = (
     <TitleBlock
       back={againPath(run)}
-      title={plain(run.projectName)}
-      {...(project?.place ? { sub: project.place } : {})}
+      title={job.name}
+      {...(job.place ? { sub: job.place } : {})}
       mark={run.anchorId}
       markName={viewMark(run.anchorId, t)}
     >

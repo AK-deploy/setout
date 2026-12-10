@@ -11,6 +11,8 @@
 .s6 .panel { display: none; }
 /* a camera that would not start, or no model connected: the one place a sentence stands on this page */
 .s6 .s6-note { padding: 12px var(--gut); background: var(--paper); border-top: var(--w2) solid var(--ink); }
+.s6 .notice.s6-note { padding: 12px var(--gut) 12px calc(var(--gut) + 24px); }
+.s6 .notice.s6-note::before { left: var(--gut); top: calc(12px + (1em * var(--lh-text) - 14px) / 2); }
 /* a short phone: the head gives a little so that the stations never fall under the title block */
 @media (max-height: 700px) { .s6 .mk { padding-top: 8px; padding-bottom: 6px; } }
 
@@ -25,6 +27,8 @@
 .s6c .tb { position: sticky; }
 
 /* the marks' motion: the corner ticks follow the code with no transition, and close on it once when it is found */
+/* draw/camera-marks.css closes CodeMarks' ticks with an animation; CodeTicks places its own by an inline transform, which an animation with fill both would override */
+.s6c .cam-over .find .tkc { animation: none; }
 .s6c .cam-over.is-closing .tkc { transition: transform var(--t-ui) var(--ease); }
 .s6c .cam-over.is-closing .cam-dot-in { animation: land var(--t-mark) var(--ease) 320ms both; transform-box: fill-box; }
 @keyframes s6-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -40,6 +44,7 @@
 .s6c .aim-pen { stroke: var(--pen); stroke-width: 3px; }
 
 /* the pads' tags over the picture: paper inside ink */
+.s6c .cam:not(.is-laid) .cam-tag { visibility: hidden; }
 .s6c .cam-tag { position: absolute; min-width: var(--tap); min-height: var(--tap); padding: 0 10px; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); border: var(--w2) solid var(--ink); font: 700 var(--s-fig)/1 var(--f-letter); }
 /* the open station's press target, placed by the component in pixels */
 .s6c .cam-go { position: absolute; width: 56px; height: 56px; transform: translate(-50%, -50%); background: none; }

@@ -63,6 +63,7 @@ export function RunPicture({ run, need, labelFor, alt, hrefFor, onPick, maxH, ph
       {...(maxH !== undefined ? { maxH } : {})}
       minWidthShare={phone ? PHONE_WIDTH_SHARE : 1}
       {...(minH !== undefined ? { minH } : {})}
+      {...(!phone && run.source === 'virtual' ? { bottom: 920 / 1200 } : {})}
       {...(className !== undefined ? { className } : {})}
       {...(width !== undefined ? { width } : {})}
       grey={designOn}

@@ -154,12 +154,68 @@ export function leftOutNote(n: number, t: Say): string {
 
 // Sentences of the data, in Hindi where the wording files have it
 
-/** The Hindi of the code table's sentences (the two reasons and the four standards of shared/severity.ts), keyed by the English. */
+/** The Hindi of the code table's sentences (every reason of shared/severity.ts, whole and its first sentence, and the four standards), keyed by the English. */
 export const CODE_TABLE_HI: Readonly<Record<string, string>> = {
   'A column that is not there leaves the beams and slab above it without their support. Stop loading that bay until the structural engineer has seen it.':
     'जो कॉलम नहीं बना, उसके ऊपर के बीम और स्लैब बिना सहारे के रह जाते हैं। स्ट्रक्चरल इंजीनियर के देखने तक उस बे पर लोड न डालें।',
   'Edge protection keeps people from falling off the working slab.': 'किनारे की रेलिंग लोगों को काम वाली स्लैब से गिरने से बचाती है।',
   'Starter bars are the connection to the next lift of the column.': 'स्टार्टर बार कॉलम की अगली लिफ़्ट से जोड़ हैं।',
+  'A column that is not there leaves the beams and slab above it without their support.': 'जो कॉलम नहीं बना, उसके ऊपर के बीम और स्लैब बिना सहारे के रह जाते हैं।',
+  'A column off its grid line loads the footing and the beams off-centre, and the column above may not sit on it. The structural engineer must check it before the next lift.':
+    'ग्रिड लाइन से हटा कॉलम फ़ुटिंग और बीम पर केंद्र से हटकर लोड डालता है, और ऊपर का कॉलम शायद उस पर न टिके। अगली लिफ़्ट से पहले स्ट्रक्चरल इंजीनियर को इसे जाँचना होगा।',
+  'A column off its grid line loads the footing and the beams off-centre, and the column above may not sit on it.':
+    'ग्रिड लाइन से हटा कॉलम फ़ुटिंग और बीम पर केंद्र से हटकर लोड डालता है, और ऊपर का कॉलम शायद उस पर न टिके।',
+  'A column cast to a different size changes how much load it can carry.': 'अलग माप का ढाला कॉलम कितना लोड उठा सकता है, यह बदल देता है।',
+  'Columns carry the building. Any doubt about one goes to the structural engineer.': 'कॉलम इमारत को उठाते हैं। किसी भी कॉलम पर शक हो तो स्ट्रक्चरल इंजीनियर को दिखाएँ।',
+  'Columns carry the building.': 'कॉलम इमारत को उठाते हैं।',
+  'A missing beam leaves the slab edge unsupported and breaks the frame.': 'बीम न हो तो स्लैब का किनारा बिना सहारे रह जाता है और फ़्रेम टूट जाता है।',
+  'A beam off its line no longer frames into the column as designed.': 'लाइन से हटा बीम कॉलम से वैसे नहीं जुड़ता जैसा डिज़ाइन में है।',
+  'Beam depth sets its strength and stiffness. A shallower beam carries less and deflects more.':
+    'बीम की गहराई उसकी ताक़त और कड़ापन तय करती है। कम गहरा बीम कम उठाता है और ज़्यादा झुकता है।',
+  'Beam depth sets its strength and stiffness.': 'बीम की गहराई उसकी ताक़त और कड़ापन तय करती है।',
+  'Beams carry the slab to the columns. Have the structural engineer check any deviation.':
+    'बीम स्लैब का भार कॉलम तक पहुँचाते हैं। कोई भी फ़र्क़ हो तो स्ट्रक्चरल इंजीनियर से जँचवाएँ।',
+  'Beams carry the slab to the columns.': 'बीम स्लैब का भार कॉलम तक पहुँचाते हैं।',
+  'Plinth beams tie the columns together at ground level and carry the ground-floor walls.':
+    'प्लिंथ बीम भूतल पर कॉलमों को आपस में बाँधते हैं और भूतल की दीवारों का भार उठाते हैं।',
+  'Plinth beams tie the columns together and carry the walls above them.': 'प्लिंथ बीम कॉलमों को आपस में बाँधते हैं और उनके ऊपर की दीवारों का भार उठाते हैं।',
+  'An uncast bay is a floor opening people can fall through, and a cold joint when it is cast later. Barricade it now.':
+    'जो बे ढला नहीं, वह फ़र्श में खुला छेद है जिसमें लोग गिर सकते हैं, और बाद में ढालने पर कोल्ड जॉइंट बनता है। उसे अभी घेर दें।',
+  'An uncast bay is a floor opening people can fall through, and a cold joint when it is cast later.':
+    'जो बे ढला नहीं, वह फ़र्श में खुला छेद है जिसमें लोग गिर सकते हैं, और बाद में ढालने पर कोल्ड जॉइंट बनता है।',
+  'Slab thickness and level set its strength and the finished floor level.': 'स्लैब की मोटाई और लेवल उसकी ताक़त और तैयार फ़र्श का लेवल तय करते हैं।',
+  'The slab is the working floor. Deviations affect both strength and safety on that level.':
+    'स्लैब काम का फ़र्श है। फ़र्क़ का असर उस मंज़िल की ताक़त और सुरक्षा दोनों पर पड़ता है।',
+  'The slab is the working floor.': 'स्लैब काम का फ़र्श है।',
+  'Without starter bars of the right length, the next lift of the column cannot be lapped to this one.':
+    'सही लंबाई के स्टार्टर बार के बिना कॉलम की अगली लिफ़्ट इससे लैप नहीं हो सकती।',
+  'Starter bars that are too short or bent out of line weaken the column joint above.': 'बहुत छोटे या टेढ़े स्टार्टर बार ऊपर के कॉलम का जोड़ कमज़ोर करते हैं।',
+  'An open slab edge with no guardrail is a fall from height. Stop work near that edge until it is protected.':
+    'जिस खुले स्लैब किनारे पर रेलिंग नहीं, वहाँ से ऊँचाई से गिरने का ख़तरा है। किनारा सुरक्षित होने तक वहाँ काम रोकें।',
+  'An open slab edge with no guardrail is a fall from height.': 'जिस खुले स्लैब किनारे पर रेलिंग नहीं, वहाँ से ऊँचाई से गिरने का ख़तरा है।',
+  'A guardrail without a mid rail or toe board lets people and material through.': 'बिना बीच की रेल या टो बोर्ड वाली रेलिंग से लोग और सामान निकल सकते हैं।',
+  'Work on this face needs a safe access scaffold. Do not work from ladders or the slab edge in its place.':
+    'इस तरफ़ के काम के लिए सुरक्षित स्कैफ़ोल्ड चाहिए। उसकी जगह सीढ़ी या स्लैब के किनारे से काम न करें।',
+  'Work on this face needs a safe access scaffold.': 'इस तरफ़ के काम के लिए सुरक्षित स्कैफ़ोल्ड चाहिए।',
+  'A scaffold with missing platforms, ties or bracing can fail under the people on it.': 'प्लेटफ़ॉर्म, टाई या ब्रेसिंग कम हों तो स्कैफ़ोल्ड उस पर खड़े लोगों के नीचे टूट सकता है।',
+  'People work at height from this scaffold. It must be complete and tied to the structure.':
+    'लोग इसी स्कैफ़ोल्ड से ऊँचाई पर काम करते हैं। यह पूरा और इमारत से बँधा होना चाहिए।',
+  'People work at height from this scaffold.': 'लोग इसी स्कैफ़ोल्ड से ऊँचाई पर काम करते हैं।',
+  'Without props under it, shuttering cannot take the weight of wet concrete. Do not pour.':
+    'नीचे प्रॉप न हों तो शटरिंग गीले कंक्रीट का वज़न नहीं उठा सकती। ढलाई न करें।',
+  'Without props under it, shuttering cannot take the weight of wet concrete.': 'नीचे प्रॉप न हों तो शटरिंग गीले कंक्रीट का वज़न नहीं उठा सकती।',
+  'Props that are spaced too far apart or left unbraced can buckle during the pour.': 'बहुत दूर-दूर रखे या बिना ब्रेसिंग के प्रॉप ढलाई के दौरान मुड़ सकते हैं।',
+  'Props and shuttering hold the wet concrete until it can carry itself.': 'प्रॉप और शटरिंग गीले कंक्रीट को तब तक थामते हैं जब तक वह अपना वज़न ख़ुद न उठा ले।',
+  'This panel is on the programme as built. Services, plaster and windows that follow it are held up.':
+    'यह पैनल प्रोग्राम में बना हुआ दिखाया गया है। इसके बाद के सर्विस, प्लास्टर और खिड़कियों का काम रुका है।',
+  'This panel is on the programme as built.': 'यह पैनल प्रोग्राम में बना हुआ दिखाया गया है।',
+  'An opening in the wrong place or of the wrong size means breaking and rebuilding the brickwork.':
+    'खुला हिस्सा ग़लत जगह या ग़लत माप का हो तो चिनाई तोड़कर दोबारा बनानी पड़ती है।',
+  'Brick infill sets the openings for doors, windows and services.': 'ईंट की भराई दरवाज़ों, खिड़कियों और सर्विस के खुले हिस्से तय करती है।',
+  'A chajja is a cantilever cast with the lintel. Adding it later needs bars drilled and grouted in.':
+    'छज्जा लिंटल के साथ ढला हुआ कैंटिलीवर है। उसे बाद में जोड़ने के लिए बार ड्रिल करके ग्राउट करने पड़ते हैं।',
+  'A chajja is a cantilever cast with the lintel.': 'छज्जा लिंटल के साथ ढला हुआ कैंटिलीवर है।',
+  'The chajja keeps rain and sun off the window below it.': 'छज्जा नीचे की खिड़की को बारिश और धूप से बचाता है।',
   'IS 456:2000 (plain and reinforced concrete)': 'IS 456:2000 (सादा और रीइनफ़ोर्स्ड कंक्रीट)',
   'IS 13920:2016 (ductile detailing)': 'IS 13920:2016 (डक्टाइल डिटेलिंग)',
   'IS 456:2000 (laps and development length)': 'IS 456:2000 (लैप और डेवलपमेंट लेंथ)',

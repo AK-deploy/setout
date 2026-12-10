@@ -1,10 +1,11 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import type { Project } from '../../../../shared/types';
-import { WORDS, plain } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { sendPhotoCheck } from '../../check/photo';
 import { type CheckProblem, problemOf } from '../../check/problem';
 import { fetchPicture, sampleViews } from '../../check/samples';
 import { useT } from '../../lib/i18n';
+import { jobWords } from '../start/jobs';
 import { navigate, paths } from '../../lib/router';
 import { Key, Notice, Sheet, TitleBlock } from '../kit';
 import { ProblemBody, ProblemFoot } from './ProblemBody';
@@ -84,7 +85,8 @@ export function PhotoCheck(props: { project: Project }) {
 
   const samples = sampleViews(project.id);
   const title = tell(t, CAP.uploadHead);
-  const names = { title: plain(project.name), ...(project.place ? { sub: project.place } : {}) };
+  const job = jobWords(project, lang);
+  const names = { title: job.name, ...(job.place ? { sub: job.place } : {}) };
 
   if (phase.at === 'waiting') {
     return (

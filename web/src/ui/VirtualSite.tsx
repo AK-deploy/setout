@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCOPES, type Scope } from '../../../shared/check/marks';
 import { DEMO_DEFECTS } from '../../../shared/demo';
-import { plain } from '../../../shared/words';
 import { type CheckProblem, problemOf } from '../check/problem';
 import { sendCheck } from '../check/run';
 import { scoreCheck } from '../check/score';
 import { useT } from '../lib/i18n';
+import { jobWords } from './start/jobs';
 import { getDemo } from '../lib/project';
 import { navigate, paths } from '../lib/router';
 import { Sheet, TitleBlock } from './kit';
@@ -24,7 +24,7 @@ type Phase = { at: 'looking' } | { at: 'waiting' } | { at: 'done'; runId: string
  * the result page's (/checks/:id); this page hands over the score of the check, which only this page can compute.
  */
 export function VirtualSite() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const project = getDemo();
   const spots = useMemo(() => project.anchors.filter((a) => a.kind === 'upright'), [project]);
   const site = useRef<SiteViewHandle>(null);
@@ -99,7 +99,7 @@ export function VirtualSite() {
           </div>
         }
         foot={
-          <TitleBlock back={paths.home} title={tell(t, SITE.title)} sub={plain(project.name)} mark={spot}>
+          <TitleBlock back={paths.home} title={tell(t, SITE.title)} sub={jobWords(project, lang).name} mark={spot}>
             <ProblemKeys problem={phase.problem} at="site" onMain={() => setPhase({ at: 'looking' })} />
           </TitleBlock>
         }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_DEFECTS } from '../../../../shared/demo';
 import { HANDOFF_REASON } from '../../../../shared/findings';
-import { assess } from '../../../../shared/severity';
+import { assess, RULES } from '../../../../shared/severity';
+import { sentences } from '../../../../shared/words';
 import { ELEMENT_KINDS } from '../../../../shared/types';
 import { FINDING_STATUSES } from '../../../../shared/findings';
 import { CODE_TABLE_HI, STORY_HI, codeTableText, decidedWords, reasonText, scoreLine, storyText, type Say } from './text';
@@ -83,19 +84,31 @@ describe('rule table', () => {
   it('never sets lang on an English page', () => {
     for (const key of [...Object.keys(CODE_TABLE_HI), 'anything']) expect(codeTableText(key, 'en')).toEqual({ text: key });
   });
-  it('holds only sentences shared/severity.ts writes', () => {
+  it('holds only sentences shared/severity.ts writes, and every one of them', () => {
+    const reasons = new Set<string>();
     const written = new Set<string>();
+    for (const rule of Object.values(RULES)) {
+      for (const why of Object.values(rule.why)) {
+        // A reason shows whole, or (on a Cannot judge finding) as its first sentence.
+        for (const text of [why, sentences(why)[0] ?? why]) {
+          reasons.add(text);
+          written.add(text);
+        }
+      }
+      for (const ref of rule.reference.split('; ')) written.add(ref);
+    }
+    for (const key of Object.keys(CODE_TABLE_HI)) expect(written.has(key), key).toBe(true);
+    for (const text of reasons) expect(CODE_TABLE_HI[text], text).toBeTruthy();
+  });
+  it('has Hindi for every reason a finding can show, in the form it shows it', () => {
     for (const kind of ELEMENT_KINDS) {
       for (const status of FINDING_STATUSES) {
         const a = assess(kind, status);
-        for (const s of [a.why, ...a.reference.split('; ')]) if (s) written.add(s);
-        // A cannot_judge reason is the kind's own sentence with one more after it.
-        const own = a.why.split(' The photo did not show it clearly enough to judge.')[0];
-        if (own) written.add(own);
+        if (a.why === '' || status === 'not_assessed') continue;
+        const shown = status === 'cannot_judge' ? (sentences(a.why)[0] ?? a.why) : a.why;
+        expect(codeTableText(shown, 'hi'), `${kind} ${status}`).toEqual({ text: CODE_TABLE_HI[shown] });
       }
     }
-    for (const key of Object.keys(CODE_TABLE_HI)) expect(written.has(key), key).toBe(true);
-    expect(Object.keys(CODE_TABLE_HI)).toHaveLength(7);
   });
 });
 

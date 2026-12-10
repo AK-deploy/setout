@@ -5,7 +5,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 /**
  * The window of one finding's pair of pictures (the site and the drawing side by side), cellW x h each: the hull's box, the placement
- * error either side of it and the ring's own reach fit the cell with a margin kept clear, never drawn larger than 1.3 and never smaller
+ * error either side of it and the ring's own reach fit the cell with a margin kept clear, never drawn larger than 1 and never smaller
  * than the cell fills. The ring keeps clear of the paper tab on the upper left corner by the shorter move (right, or down). `errorPx` is the placement
  * error in picture pixels (0 for a virtual check). The same inputs give the same window, so the two pictures register.
  */
@@ -28,7 +28,7 @@ export function pairWindow(
   const s = Math.max(
     cellW / picture.width,
     h / picture.height,
-    Math.min((cellW - 2 * (reach + clear)) / (bx1 - bx0 + 2 * errorPx), (h - 2 * (reach + clear)) / (by1 - by0 + 2 * errorPx), 1.3),
+    Math.min((cellW - 2 * (reach + clear)) / (bx1 - bx0 + 2 * errorPx), (h - 2 * (reach + clear)) / (by1 - by0 + 2 * errorPx), 1),
   );
   const imgW = picture.width * s;
   const imgH = picture.height * s;

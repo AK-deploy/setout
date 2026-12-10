@@ -6,13 +6,13 @@ import { type FindingStatus, type Severity, isDeviation } from './findings.js';
  * severity shown to the engineer. References name the Indian Standard that governs the element;
  * they point the reader to the right document and are not a clause-by-clause compliance check.
  */
-interface Rule {
+export interface Rule {
   severity: Severity;
   reference: string;
   why: Partial<Record<FindingStatus, string>> & { default: string };
 }
 
-const RULES: Record<StructureKind, Rule> = {
+export const RULES: Record<StructureKind, Rule> = {
   column: {
     severity: 'high',
     reference: 'IS 456:2000 (plain and reinforced concrete); IS 13920:2016 (ductile detailing)',

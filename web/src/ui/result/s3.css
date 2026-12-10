@@ -3,8 +3,9 @@
 .r-pic .pic { width: 100%; height: min(62dvh, calc(100vw * 900 / 1130)); }
 .r-pic .pic > img { position: absolute; max-width: none; object-fit: fill; }
 .r-pic .pic > svg { position: absolute; left: 0; top: 0; }
-.sd { align-self: flex-start; margin-left: var(--gut); border-top: 0; }
-.s3 .tb-act .plate { margin-left: 2px; border-color: var(--paper); }
+.s3 .sd { align-self: flex-start; margin-left: var(--gut); border-top: 0; }
+.s3 .tb-act .plate { margin-left: 2px; }
+.s3 .tb-act .plate--nb, .s3 .tb-act .plate--ok { border-color: var(--paper); }
 .r-state { padding: 16px var(--gut) 8px; }
 .r-note { margin: 0 var(--gut) 12px; }
 @media screen { .rg-screen { display: contents; } }
@@ -25,11 +26,12 @@
 .gh .fig { font-size: var(--s-title); font-weight: 700; }
 .flist { margin: 0 var(--gut); }
 .frow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 66px; align-items: center; gap: 8px; min-height: 64px; padding: 6px 0; border-top: var(--w1) solid var(--ink); }
-.frow .fn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; min-width: 0; }
-.frow .fn .t-title, .frow .fn .t-min { grid-column: 1; }
-.frow .fdec { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; }
+.frow .fn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; min-width: 0; }
+.frow .fn .t-title { grid-column: 1 / -1; }
+.frow .fn .t-min { grid-column: 1; }
+.frow .fdec { grid-column: 2; grid-row: 2; margin-left: 8px; align-self: center; width: 24px; height: 24px; }
 .frow .kp-mini { width: 66px; height: auto; }
-.flist .plate.is-off { background-image: linear-gradient(to top right, transparent calc(50% - 1.25px), var(--ink) calc(50% - 1.25px), var(--ink) calc(50% + 1.25px), transparent calc(50% + 1.25px)); }
+.flist .plate.is-off { background-image: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--ink) calc(50% - 0.75px), var(--ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
 .r-end { margin: 8px var(--gut) 16px; }
 .recrow { justify-content: flex-start; }
 .recrow .pg { width: 24px; height: 24px; }

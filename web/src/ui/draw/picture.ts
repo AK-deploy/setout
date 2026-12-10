@@ -29,13 +29,14 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * (fractions of the picture). A landscape picture may be cut to no less than minWidthShare of its width,
  * never cutting off a focus point (plus margin). No focus points: the picture's top left.
  * minH: a picture drawn lower than this is drawn larger to that height, so the window shows less of its width, centred on the focus as before.
+ * bottom: the largest fraction of the picture's height the window may reach; with a height limit the picture is drawn larger so the window still fills it.
  */
 export function cropWindow(
   picture: PictureSize,
   frameW: number,
   maxH: number | undefined,
   focus: readonly Pt[],
-  opt: { minWidthShare?: number; margin?: number; minH?: number } = {},
+  opt: { minWidthShare?: number; margin?: number; minH?: number; bottom?: number } = {},
 ): PicWindow {
   const share = picture.width > picture.height ? clamp(opt.minWidthShare ?? 1, 0.1, 1) : 1;
   const xs = focus.map((p) => clamp(p[0], 0, 1));
@@ -52,11 +53,20 @@ export function cropWindow(
     imgH = opt.minH;
     imgW = (imgH * picture.width) / picture.height;
   }
+  let height = Math.min(imgH, maxH ?? imgH);
+  const bottom = opt.bottom !== undefined && opt.bottom < 1 ? opt.bottom : undefined;
+  if (bottom !== undefined) {
+    if (maxH === undefined) height = Math.min(height, imgH * bottom);
+    else if (imgH * bottom < height) {
+      imgH = height / bottom;
+      imgW = (imgH * picture.width) / picture.height;
+    }
+  }
   const midX = has ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
   const left = has ? Math.round(clamp(midX * imgW - frameW / 2, 0, imgW - frameW)) : 0;
-  const height = Math.min(imgH, maxH ?? imgH);
   const midY = has ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
-  const top = has ? Math.round(clamp(midY * imgH - height / 2, 0, imgH - height)) : 0;
+  const lowest = Math.min(imgH - height, imgH * (bottom ?? 1) - height);
+  const top = has ? Math.round(clamp(midY * imgH - height / 2, 0, lowest)) : 0;
   return { imgW, imgH, left, top, w: frameW, height };
 }
 

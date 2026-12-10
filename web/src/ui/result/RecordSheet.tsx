@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { confidenceBand, type Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
-import { plain, WORDS } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
+import { jobWords } from '../start/jobs';
 import { Confidence, FailureState, LoadingState, Plate, Row, Rows, Sheet, TitleBlock } from '../kit';
 import { SentLines, sentRecord } from '../sending';
 import { SEVERITY_SENTENCE, secondLookWords, useStatusText } from '../status-words';
@@ -97,7 +98,7 @@ export function RecordSheet(props: {
             {notice}
           </>
         }
-        foot={<TitleBlock back={base} title={detailsWord(t)} sub={plain(run.projectName)} mark={run.anchorId} markName={viewMark(run.anchorId, t)} />}
+        foot={<TitleBlock back={base} title={detailsWord(t)} sub={jobWords({ id: run.projectId, name: run.projectName, place: '' }, lang).name} mark={run.anchorId} markName={viewMark(run.anchorId, t)} />}
       />
     );
   }

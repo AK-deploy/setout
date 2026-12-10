@@ -15,6 +15,8 @@ export interface PictureFrameProps {
   minWidthShare?: number;
   /** The least height of the picture as drawn, in pixels: a lower picture is drawn larger and the window shows less of its width. */
   minH?: number;
+  /** The largest fraction of the picture's height the window may reach (the QR sheet lies below it). */
+  bottom?: number;
   /** The frame's width in pixels; when absent it is measured and followed. */
   width?: number;
   /** The sentence of a failed load, in the page's language. The frame then shows it and no picture. */
@@ -31,7 +33,7 @@ export interface PictureFrameProps {
 const sameBoxes = (a: Box4[], b: Box4[]): boolean => a.length === b.length && a.every((x, i) => x.every((v, j) => v === b[i]![j]));
 
 /** A stored picture in a window, with an SVG over it in the picture's coordinates. No object-fit: every pixel's place is known. */
-export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, minH, width, failed, className, grey, over, children }: PictureFrameProps) {
+export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, minH, bottom, width, failed, className, grey, over, children }: PictureFrameProps) {
   const host = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<number>();
   const [cssH, setCssH] = useState<number>();
@@ -52,7 +54,7 @@ export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, mi
 
   const win =
     frameW && frameW > 0 && failed === undefined && (maxH !== 'css' || cssH !== undefined)
-      ? cropWindow(picture, frameW, maxH === 'css' ? cssH : maxH, (focus ?? []).flat(), { ...(minWidthShare === undefined ? {} : { minWidthShare }), ...(minH === undefined ? {} : { minH }) })
+      ? cropWindow(picture, frameW, maxH === 'css' ? cssH : maxH, (focus ?? []).flat(), { ...(minWidthShare === undefined ? {} : { minWidthShare }), ...(minH === undefined ? {} : { minH }), ...(bottom === undefined ? {} : { bottom }) })
       : undefined;
 
   useLayoutEffect(() => {

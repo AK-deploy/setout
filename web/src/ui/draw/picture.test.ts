@@ -90,3 +90,18 @@ describe('hullPoints', () => {
     ).toBe('0.0,0.0 360.0,480.0');
   });
 });
+
+describe('cropWindow bottom', () => {
+  it('draws the picture larger so a height-limited window ends at the bottom share', () => {
+    const w = cropWindow({ width: 1600, height: 1200 }, 798, 500, [], { bottom: 920 / 1200 });
+    expect(w.top + w.height).toBeLessThanOrEqual(w.imgH * (920 / 1200) + 0.5);
+    expect(w.height).toBe(500);
+    expect(w.imgH).toBeCloseTo(500 / (920 / 1200), 5);
+  });
+
+  it('leaves the window alone when it already ends above the limit', () => {
+    const w = cropWindow({ width: 1600, height: 1200 }, 400, 200, [], { bottom: 920 / 1200 });
+    expect(w.imgW).toBe(400);
+    expect(w.height).toBe(200);
+  });
+});

@@ -10,7 +10,7 @@
 .turn-k:focus-visible { outline-offset: -2px; }
 .s2 .field > .sc { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); height: clamp(220px, calc(100dvh - 128px - 276px), 320px); border-bottom: var(--w3) solid var(--ink); }
 .sc .scene { height: 100%; min-width: 0; touch-action: pan-y; }
-.sc .scene-view { position: absolute; inset: 0; cursor: grab; }
+.sc .scene-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
 .sc .scene-view:active { cursor: grabbing; }
 .sc .scene-view:focus-visible { outline-offset: -5px; }
 .sc .scene-view canvas { position: absolute; display: block; max-width: none; }

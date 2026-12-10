@@ -22,7 +22,8 @@ import { WaitBand, waitWhat } from './capture/WaitBand';
 import { useCheckTimes, useNoModel } from './capture/hooks';
 import { CAP, sheetLine, tell } from './capture/words';
 import { rememberJustMade } from './result';
-import { jobName, useLanguageSettled } from './unit/arrival';
+import { useLanguageSettled } from './unit/arrival';
+import { jobWords } from './start/jobs';
 import './capture/cam.css';
 
 interface DeviceOrientationWithPermission {
@@ -207,7 +208,7 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   let foot;
   if (phase.at === 'before') {
     foot = (
-      <TitleBlock back={paths.home} title={jobName(project.name, lang)}>
+      <TitleBlock back={paths.home} title={jobWords(project, lang).name}>
         <Key to={withQuery(paths.live(project.id, anchor.id), { photo: 1 })}>{tell(t, CAP.uploadHead)}</Key>
         <Key kind={wide ? 'paper' : 'ink'} onClick={start} disabled={starting}>
           {refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}
@@ -216,7 +217,7 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     );
   } else if (phase.at === 'camera') {
     foot = (
-      <TitleBlock back={stop} title={view} sub={jobName(project.name, lang)} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
+      <TitleBlock back={stop} title={view} sub={jobWords(project, lang).name} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
         <CheckKey ready={keyReady} onCheck={check} />
       </TitleBlock>
     );

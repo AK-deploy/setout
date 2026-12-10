@@ -88,7 +88,8 @@ describe('in Hindi', () => {
   it('says the sheet in Hindi', () => {
     const m = draw({}, 'hi');
     for (const s of ['वर्चुअल साइट', 'बने काम की जाँच', 'कहाँ खड़े हों', 'P1, सामने, बायाँ कोना', 'किन मंज़िलों की जाँच', 'स्टेशन P1']) expect(m).toContain(s);
-    expect(m).toContain('Shanti Residency Block A');
+    expect(m).toContain('शांति रेज़िडेंसी ब्लॉक A');
+    expect(m).not.toContain('Shanti Residency Block A');
   });
 });
 
