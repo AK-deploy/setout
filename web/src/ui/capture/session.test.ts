@@ -72,7 +72,7 @@ describe('the names', () => {
     const source = readFileSync(new URL('./session.ts', import.meta.url), 'utf8');
     expect(source).not.toContain('focals.length >= 14');
     expect(source).toContain('onStations?.(');
-    const l: import('./LiveBand').Lock = 'held' satisfies Lock;
+    const l: Lock = 'held';
     expect(l).toBe('held');
   });
 });

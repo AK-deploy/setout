@@ -6,10 +6,8 @@ import type { CheckProblem } from '../../check/problem';
 import {
   CAMERA_NO_PICTURE,
   CAP,
-  FIXED,
   STORY,
   cameraWords,
-  fixedLine,
   floorName,
   problemMain,
   problemWords,
@@ -35,8 +33,8 @@ const anchor = (id: string) => {
 
 describe('the words of the capture screens', () => {
   it('every pair has both languages and the same placeholders', () => {
-    const all: [string, P][] = [...Object.entries(CAP), ...FIXED.map((p, i): [string, P] => ['FIXED ' + i, p]), ...Object.entries(STORY)];
-    expect(all.length).toBeGreaterThan(80);
+    const all: [string, P][] = [...Object.entries(CAP), ...Object.entries(STORY)];
+    expect(all.length).toBeGreaterThan(60);
     for (const [key, p] of all) {
       expect(p[0], key).not.toBe('');
       expect(p[1], key).not.toBe('');
@@ -44,10 +42,13 @@ describe('the words of the capture screens', () => {
     }
   });
 
+  it('holds none of the words the old start column and camera band said', () => {
+    const gone = ['stand', 'standDesk', 'firstTime', 'photoInstead', 'printSheet', 'measureAgain', 'demoHere', 'laptopHead', 'laptopDo', 'qrLabel', 'search', 'locked', 'held', 'turn', 'lost', 'lockFirst', 'stop', 'cameraAlt', 'cameraAltDesign'];
+    for (const key of gone) expect(Object.keys(CAP), key).not.toContain(key);
+  });
+
   it('the words that never change', () => {
     expect(CAP.refusedHead[0]).toBe('No QR sheet was found in this photo.');
-    expect(CAP.locked[0]).toBe('Locked');
-    expect(CAP.lockFirst[0]).toBe('Lock first');
     expect(tell(en, CAP.range, { a: 26, b: 96 })).toBe('Checks have taken 26 to 96 s.');
     expect(tell(hi, CAP.range, { a: 26, b: 96 })).toBe('जाँचों में 26 से 96 s लगे हैं।');
   });
@@ -63,13 +64,6 @@ describe('the words of the capture screens', () => {
       expect(sheetLine(a, 'en')).not.toContain('·');
       expect(sheetLine(a, 'hi')).not.toContain('·');
     }
-  });
-
-  it('where a sheet is fixed', () => {
-    expect(fixedLine(anchor('P1').where, 'hi')).toEqual({ text: 'साइट गेट पर स्टैंड पर, ज़मीन से 1.3 m ऊपर' });
-    expect(fixedLine(anchor('P2').where, 'hi')).toEqual({ text: anchor('P2').where, lang: 'en' });
-    expect(fixedLine(anchor('P2').where, 'en')).toEqual({ text: anchor('P2').where });
-    expect(fixedLine(anchor('P1').where, 'en')).toEqual({ text: anchor('P1').where });
   });
 
   it('every scope has words', () => {

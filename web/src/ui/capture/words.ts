@@ -18,23 +18,13 @@ export type P = readonly [string, string];
  * Where each pair comes from. The live, wait, refused and upload words are words-capture.js. The scorecard's own words are result's
  * (web/src/ui/result/text.ts); only the sentence about a planted defect outside the check, notMarkedOne and notMarkedMany, stays
  * here. waitSecond is truth-fixes item 8, oneMeasured truth-fixes item 5 and willNotLook truth-fixes item 12. Every other pair is said by Live.tsx, CheckControls.tsx or VirtualSite.tsx today, a long
- * one cut at its full stop into what happened and what to do. Three present Hindi sentences (demoHere, no3d, siteAria) and siteTitle
+ * one cut at its full stop into what happened and what to do. Two present Hindi sentences (no3d, siteAria) and siteTitle
  * name the virtual site as the fixed vocabulary does (WORDS.tryVirtualSite, WORDS.simSite), not "नक़ली साइट". Two Hindi sentences are
  * proposed and unreviewed: stopped and mayFinish (their English is implementation-map.md, "Stop a check").
  */
 export const CAP = {
-  stand: ['Stand about 1 m from the sheet and point at its code.', 'शीट से लगभग 1 m दूर खड़े हों और फ़ोन उसके कोड की ओर करें।'],
-  standDesk: ['Lay the printed desk sheet flat on a table. The building stands on it at 1:100.', 'छपी हुई डेस्क शीट को मेज़ पर सपाट रखें। इमारत उस पर 1:100 में खड़ी दिखेगी।'],
-  firstTime: ['First time on this phone: look at the code from the left, then from the right, so the camera can be measured.', 'इस फ़ोन पर पहली बार: कोड को पहले बाईं ओर से, फिर दाईं ओर से देखें, ताकि कैमरे का नाप लिया जा सके।'],
   start: ['Start camera', 'कैमरा शुरू करें'],
   starting: ['Starting…', 'शुरू हो रहा है…'],
-  photoInstead: ['Check a photo instead', 'इसकी जगह फ़ोटो जाँचें'],
-  printSheet: ['Print this sheet', 'यह शीट छापें'],
-  measureAgain: ['Measure the camera again', 'कैमरे का नाप दोबारा लें'],
-  demoHere: ['The demo block is not built where you are standing, so a check here will find everything “not built”. To see a real check, use the virtual site.', 'डेमो ब्लॉक वहाँ बना नहीं है जहाँ आप खड़े हैं, इसलिए यहाँ की जाँच में सब कुछ “नहीं बना” आएगा। असली जाँच देखने के लिए वर्चुअल साइट इस्तेमाल करें।'],
-  laptopHead: ['On a laptop?', 'लैपटॉप पर हैं?'],
-  laptopDo: ['Scan this with your phone’s camera to open the same view there. The camera view never leaves the phone; only the one frame you send for a check is uploaded.', 'यही दृश्य फ़ोन पर खोलने के लिए इसे फ़ोन के कैमरे से स्कैन करें। कैमरा दृश्य फ़ोन से बाहर नहीं जाता; सिर्फ़ जाँच के लिए भेजा गया एक फ़्रेम अपलोड होता है।'],
-  qrLabel: ['QR code of this page', 'इस पेज का QR कोड'],
   noSheet: ['This project has no sheet called {id}.', 'इस प्रोजेक्ट में {id} नाम की कोई शीट नहीं है।'],
   seeSheets: ['See its sheets', 'इसकी शीट देखें'],
   willNotLook: ['A check will not look at the picture.', 'जाँच में तस्वीर को कोई नहीं देखेगा।'],
@@ -44,18 +34,9 @@ export const CAP = {
   camUnsupported: ['This browser cannot use the camera.', 'यह ब्राउज़र कैमरा इस्तेमाल नहीं कर सकता।'],
   camUnsupportedDo: ['Open the page in Chrome or Safari, over https.', 'पेज को Chrome या Safari में, https पर खोलें।'],
   camFailed: ['The camera could not be started.', 'कैमरा शुरू नहीं हो सका।'],
-  search: ['Point at the sheet’s code', 'फ़ोन शीट के कोड की ओर करें'],
-  locked: ['Locked', 'लॉक'],
-  held: ['Held by sensors, {s} s', 'सेंसर पर टिका है, {s} s'],
-  turn: ['Turn, do not walk.', 'घूमें, चलें नहीं।'],
-  lost: ['Lost. Point back at the sheet’s code.', 'कोड छूट गया। फ़ोन फिर शीट के कोड की ओर करें।'],
-  lockFirst: ['Lock first', 'पहले लॉक करें'],
   wrongCode: ['That code belongs to another sheet. This view is for {id}.', 'वह कोड किसी और शीट का है। यह दृश्य {id} के लिए है।'],
-  stop: ['Stop camera', 'कैमरा बंद करें'],
   change: ['Change', 'बदलें'],
   done: ['Done', 'हो गया'],
-  cameraAlt: ['The camera picture from {view}.', '{view} से कैमरे की तस्वीर।'],
-  cameraAltDesign: ['The camera picture from {view}, with the design drawn on it.', '{view} से कैमरे की तस्वीर, उस पर डिज़ाइन बना है।'],
   whatToCheck: ['What to check', 'क्या जाँचना है'],
   floor: ['Floor', 'मंज़िल'],
   allFloors: ['all floors', 'सभी मंज़िलें'],
@@ -104,11 +85,6 @@ export const CAP = {
   backToSite: ['Back to the site, to look around', 'साइट पर वापस, चारों ओर देखने के लिए'],
 } as const satisfies Record<string, P>;
 
-/** Where a sheet is fixed, keyed by the data's own English phrase (words-capture.js fixed.P1). */
-export const FIXED: readonly P[] = [
-  ['On a stand at the site gate, 1.3 m above the ground', 'साइट गेट पर स्टैंड पर, ज़मीन से 1.3 m ऊपर'],
-];
-
 /** What happened to a planted defect, by element id (words-result.js story.*). The English is the story in shared/demo.ts. */
 export const STORY: Readonly<Record<string, P>> = {
   'COL-S2-B3': ['Second-floor column B3 was not cast with the others.', 'दूसरी मंज़िल का कॉलम B3 बाक़ी कॉलम के साथ नहीं ढला।'],
@@ -154,13 +130,6 @@ export function sheetParts(anchor: Pick<Anchor, 'label'>, lang: Lang): { what: s
 export function sheetLine(anchor: Pick<Anchor, 'label'>, lang: Lang): string {
   const { what, where } = sheetParts(anchor, lang);
   return `${what} ${where}`.trim();
-}
-
-/** Where a sheet is fixed: the data's phrase in English, the Hindi of FIXED in Hindi, else the data's phrase marked as English. */
-export function fixedLine(where: string, lang: Lang): { text: string; lang?: 'en' } {
-  if (lang === 'en') return { text: where };
-  const found = FIXED.find((p) => p[0] === where);
-  return found ? { text: found[1] } : { text: where, lang: 'en' };
 }
 
 /** What happened to a planted defect: the English is always the data's story. */
