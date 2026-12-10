@@ -1,0 +1,11 @@
+/* The Details sheet: the record of a check or of one finding, a ruled schedule. Off the main path. */
+.rec .field { padding: 12px var(--gut) 16px; }
+.rec-rows .lab { width: 8.5rem; align-self: flex-start; padding-top: 2px; }
+.rec-rows .val { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.rec-rows .val .fig { font: 600 var(--s-fig)/1 var(--f-letter); }
+.rec-line { display: block; }
+.rec-json { padding: 12px var(--gut) 16px; }
+.rec-json pre { margin: 8px 0 0; font: 600 var(--s-min)/1.3 var(--f-letter); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .rec .frame > .field { overflow: auto; padding: 24px; }
+}
