@@ -23,7 +23,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:8080. The start page leads to a simulated site with planted defects (`/site`) and to a sample plant job (`/units/plant-sample/F3`). The unit check there needs a camera and the floor sheet on paper; print it from `/sheets/plant-sample`. A phone needs HTTPS for its camera.
+Open http://localhost:8080. The first page asks once for English or Hindi. The start page leads to a simulated site with planted defects (`/site`) and to a sample plant job (`/units/plant-sample/F3`). The unit check there needs a camera and the floor sheet on paper; print it from `/sheets/plant-sample`. A phone needs HTTPS for its camera.
 
 It runs without a key: every page opens and a unit's pad is still named from the phone's position. Reading a drawing, judging what is built, reading a plate and drafting an issue need a model. Name the provider and cap its spending in US dollars:
 
@@ -35,7 +35,7 @@ MODEL_PROVIDER=gemini GEMINI_API_KEY=your-key MODEL_SPEND_CAP_USD=2 npm start
 
 ## What it does
 
-- A model reads a 2D column layout drawing into a grid, sizes and grades. Each value shows the characters it was read from, and nothing is saved until a person confirms it.
+- A model reads a 2D column layout drawing into a grid, sizes and grades. Each value is written as a figure on the plan and the section; a figure the reader was unsure of stands in a red box until a person has looked at it, and nothing is saved until the person saves.
 - Print one QR sheet for each spot. Scan it and the design is drawn over the camera.
 - Press "Check as-built". A model judges each element in view from its own close-up. Code sets the severity and names the Indian Standard.
 - Mark each finding "Confirm" or "False alarm". A model drafts the issue in one of 12 languages for you to send on WhatsApp.
@@ -59,12 +59,12 @@ Neither build finds a column 400 mm off its grid, a column 450 mm off the one be
 
 ## What it cannot do
 
-- It takes no dimensions. The start page says "Visual check, not a survey." Offsets are in tens of centimetres.
+- It takes no dimensions. A pass means seen built: position and size are not checked, and the result says so in the name of its mark for a screen reader and on the page What was measured. Offsets are in tens of centimetres.
 - The place needs the printed sheet in the photo. Without it the answer is "Cannot place".
 - The unit check runs on a table: a floor sheet at 1:50 and boxes with printed sample plates. The records are sample data, with no live link to Amber, Kaya's procurement agent. No real plant room has been photographed.
 - The frame generator makes a regular concrete frame: one column size, one beam size, rectangular bays.
 - No site engineer has tried the screens and no native reader has read the Hindi.
-- On this build 344 browser tests pass and 170 fail.
+- The browser tests were rewritten for the new screens by reading the code. They have not been run on this build.
 
 ## More
 
