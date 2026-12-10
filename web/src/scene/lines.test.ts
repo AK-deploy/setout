@@ -170,7 +170,7 @@ describe('paperModel', () => {
 
   it('has one ink line, 1.5 CSS pixels wide', () => {
     const model = paperModel(columns, colours);
-    expect(model.object.children).toHaveLength(4);
+    expect(model.object.children).toHaveLength(5);
     model.setResolution(800, 600, 2);
     const line = model.object.children[1] as THREE.Mesh;
     expect((line.material as unknown as { linewidth: number }).linewidth).toBe(3);
@@ -183,7 +183,7 @@ describe('paperModel', () => {
     model.setSelected('COL-1');
     expect(model.update(corner())).toBe(18);
     expect(model.pickedCount()).toBe(9);
-    const [, , keyline, edge] = model.object.children as THREE.Mesh[];
+    const [, , , keyline, edge] = model.object.children as THREE.Mesh[];
     const keylineMaterial = keyline!.material as unknown as { linewidth: number; color: THREE.Color };
     expect((edge!.material as unknown as { linewidth: number }).linewidth).toBe(8);
     expect(keylineMaterial.linewidth).toBe(20);
@@ -216,6 +216,46 @@ describe('paperModel', () => {
     const without = model.update(corner());
     model.setSelected('COL-2');
     expect(model.update(corner())).toBe(without);
+    model.dispose();
+  });
+
+  it('hatches a wall in screen pixels', () => {
+    const wall = element('WALL-1', 'wall', [2, 1.5, 0], [4, 3, 0.2]);
+    const model = paperModel([...columns, wall], colours);
+    const wallGroup = model.pickRoot.children[2]!;
+    const materialOf = (group: THREE.Object3D) => (group.children[0] as THREE.Mesh).material as THREE.Material;
+    expect(materialOf(wallGroup).name).toBe('brick-hatch');
+    const uniforms = (materialOf(wallGroup) as THREE.ShaderMaterial).uniforms;
+    model.setResolution(800, 600, 2);
+    expect([uniforms.uPeriod!.value, uniforms.uLine!.value]).toEqual([12, 3]);
+    model.setResolution(800, 600, 1);
+    expect([uniforms.uPeriod!.value, uniforms.uLine!.value]).toEqual([6, 1.5]);
+    expect(materialOf(model.pickRoot.children[0]!).name).not.toBe('brick-hatch');
+    expect(colourOf(model.pickRoot.children[0]!)).toBe(0xffffff);
+    model.setSelected('WALL-1');
+    expect(colourOf(wallGroup)).toBe(0x111111);
+    model.setSelected(undefined);
+    expect(materialOf(wallGroup).name).toBe('brick-hatch');
+    model.dispose();
+  });
+
+  it('draws a scaffold in a broken line', () => {
+    const scaffold = element('SCAF-1', 'scaffold', [2, 2, 3], [4, 4, 1]);
+    const model = paperModel([...columns, scaffold], colours);
+    model.setResolution(800, 600, 2);
+    expect(model.update(corner())).toBe(18 + 6);
+    const [, ink, broken] = model.object.children as THREE.Mesh[];
+    const material = broken!.material as unknown as { dashed: boolean; dashSize: number; gapSize: number; linewidth: number };
+    expect(material.dashed).toBe(true);
+    expect([material.dashSize, material.gapSize, material.linewidth]).toEqual([12, 8, 3]);
+    expect((broken!.geometry as unknown as { instanceCount: number }).instanceCount).toBe(6);
+    expect((ink!.geometry as unknown as { instanceCount: number }).instanceCount).toBe(18);
+    const end = broken!.geometry.getAttribute('instanceDistanceEnd');
+    for (let i = 0; i < 6; i++) expect(end.getX(i)).toBeGreaterThan(0);
+
+    model.setShown((el) => el.kind !== 'scaffold');
+    expect(model.update(corner())).toBe(18);
+    expect((broken!.geometry as unknown as { instanceCount: number }).instanceCount).toBe(0);
     model.dispose();
   });
 

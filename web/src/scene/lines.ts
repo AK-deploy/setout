@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
-import type { BuildingElement, Vec3 } from '../../../shared/types';
+import type { BuildingElement, ElementKind, Vec3 } from '../../../shared/types';
 import { SOLID_KINDS } from '../ui/draw/design';
 import { buildElements } from './build';
 
@@ -159,9 +159,43 @@ interface BuilderSettings {
   strokes: readonly Stroke[];
   /** Whether each stroke also gets a broken twin, for `setHeld`. */
   dashable: boolean;
+  /** The material of a wall's faces in the paper drawing; absent, a wall is filled like every solid. */
+  wall?: THREE.Material;
+  /** Kinds whose edges are drawn in a broken line measured on the screen, with its dash and gap in CSS pixels. */
+  broken?: { kinds: readonly ElementKind[]; dashPx: number; gapPx: number };
 }
 
 const offset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
+
+/**
+ * The brick hatch: 45 degree ink lines on paper, set in screen pixels (the fragment's own
+ * coordinates), so the pattern does not change with distance. `uPeriod` and `uLine` are in device
+ * pixels, along the horizontal; the diagonal lines are 1 / sqrt(2) as far apart across.
+ */
+function brickHatch(colours: OverlayColours): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'brick-hatch',
+    uniforms: {
+      uPaper: { value: new THREE.Color(colours.paper) },
+      uInk: { value: new THREE.Color(colours.ink) },
+      uPeriod: { value: 6 },
+      uLine: { value: 1.5 },
+    },
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 uPaper;',
+      'uniform vec3 uInk;',
+      'uniform float uPeriod;',
+      'uniform float uLine;',
+      'void main() {',
+      '  float d = mod(gl_FragCoord.x + gl_FragCoord.y, uPeriod * 1.41421356);',
+      '  gl_FragColor = vec4(d < uLine * 1.41421356 ? uInk : uPaper, 1.0);',
+      '#include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+    ...offset,
+  });
+}
 
 /** The one builder behind the overlay on the live camera and the plain paper drawing of the viewer. */
 function build(elements: readonly OverlayElement[], colours: OverlayColours, settings: BuilderSettings) {
@@ -177,7 +211,7 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
   // partsOf draws pad and unit as the one box of their size, as it does a column.
   const occluders = buildElements(
     paper ? [...elements] : elements.filter((el) => SOLID_KINDS.has(el.kind)),
-    (el) => (SOLID_KINDS.has(el.kind) ? solidMaterial : ghostMaterial),
+    (el) => (SOLID_KINDS.has(el.kind) ? (paper && settings.wall && el.kind === 'wall' ? settings.wall : solidMaterial) : ghostMaterial),
   );
   occluders.renderOrder = 0;
   occluders.traverse((o) => {
@@ -201,14 +235,14 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
   const distanceArray = distances.array as Float32Array;
   geometry.instanceCount = 0;
 
-  const lineMaterial = (stroke: Stroke, dashed: boolean) =>
+  const lineMaterial = (stroke: Stroke, dashed: boolean, dash = DASH, gap = GAP) =>
     new LineMaterial({
       color: stroke.colour,
       linewidth: stroke.width,
       depthTest: true,
       depthWrite: false,
       alphaToCoverage: true,
-      ...(dashed ? { dashed: true, dashSize: DASH, gapSize: GAP } : {}),
+      ...(dashed ? { dashed: true, dashSize: dash, gapSize: gap } : {}),
     });
   const solid = settings.strokes.map((stroke) => lineMaterial(stroke, false));
   const dashed = settings.dashable ? settings.strokes.map((stroke) => lineMaterial(stroke, true)) : [];
@@ -219,6 +253,35 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
     return line;
   });
   object.add(...lines);
+
+  // The broken line: the elements of a broken kind keep their edges in a geometry of their own, drawn
+  // in one dashed line whose dash and gap are measured on the screen.
+  const broken = settings.broken;
+  const isBroken = (el: OverlayElement) => broken !== undefined && broken.kinds.includes(el.kind);
+  const brokenCount = broken ? elements.filter(isBroken).length : 0;
+  const brokenCapacity = brokenCount * edgesPerElement;
+  const brokenGeometry = broken ? new LineSegmentsGeometry() : undefined;
+  const brokenPositionBuffer = new THREE.InstancedInterleavedBuffer(new Float32Array(brokenCapacity * 6), 6, 1);
+  const brokenDistances = new THREE.InstancedInterleavedBuffer(new Float32Array(brokenCapacity * 2), 2, 1);
+  const brokenPositions = brokenPositionBuffer.array as Float32Array;
+  const brokenDistanceArray = brokenDistances.array as Float32Array;
+  let brokenMaterial: LineMaterial | undefined;
+  if (broken && brokenGeometry) {
+    brokenGeometry.setAttribute('instanceStart', new THREE.InterleavedBufferAttribute(brokenPositionBuffer, 3, 0));
+    brokenGeometry.setAttribute('instanceEnd', new THREE.InterleavedBufferAttribute(brokenPositionBuffer, 3, 3));
+    brokenGeometry.setAttribute('instanceDistanceStart', new THREE.InterleavedBufferAttribute(brokenDistances, 1, 0));
+    brokenGeometry.setAttribute('instanceDistanceEnd', new THREE.InterleavedBufferAttribute(brokenDistances, 1, 1));
+    brokenGeometry.instanceCount = 0;
+    brokenMaterial = lineMaterial(settings.strokes[0]!, true, broken.dashPx, broken.gapPx);
+    const brokenLine = new LineSegments2(brokenGeometry, brokenMaterial);
+    brokenLine.renderOrder = settings.strokes.length + 1;
+    brokenLine.frustumCulled = false;
+    object.add(brokenLine);
+  }
+  let width = 1;
+  let height = 1;
+  const corner = new THREE.Vector3();
+  const other = new THREE.Vector3();
 
   const shown = new Uint8Array(elements.length).fill(1);
   const eyeAt = new THREE.Vector3();
@@ -232,11 +295,26 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
       eye[0] = eyeAt.x;
       eye[1] = eyeAt.y;
       eye[2] = eyeAt.z;
+      camera.updateMatrixWorld();
       let n = 0;
+      let m = 0;
       for (let i = 0; i < elements.length; i++) {
         if (!shown[i]) continue;
         const el = elements[i]!;
         const style = SOLID_KINDS.has(el.kind) ? settings.solidEdges : 'outline';
+        if (isBroken(el)) {
+          const count = boxEdges(el.center, el.size, eye, style, brokenPositions, m * 6);
+          for (let k = 0; k < count; k++) {
+            const p = (m + k) * 6;
+            corner.set(brokenPositions[p]!, brokenPositions[p + 1]!, brokenPositions[p + 2]!).project(camera);
+            other.set(brokenPositions[p + 3]!, brokenPositions[p + 4]!, brokenPositions[p + 5]!).project(camera);
+            brokenDistanceArray[(m + k) * 2] = 0;
+            // Normalised device coordinates run -1 to 1, so a unit is half the canvas.
+            brokenDistanceArray[(m + k) * 2 + 1] = Math.hypot(((other.x - corner.x) * width) / 2, ((other.y - corner.y) * height) / 2);
+          }
+          m += count;
+          continue;
+        }
         const count = boxEdges(el.center, el.size, eye, style, positions, n * 6);
         for (let k = 0; k < count; k++) {
           const p = (n + k) * 6;
@@ -248,13 +326,26 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
       geometry.instanceCount = n;
       positionBuffer.needsUpdate = true;
       distances.needsUpdate = true;
-      return n;
+      if (brokenGeometry) {
+        brokenGeometry.instanceCount = m;
+        brokenPositionBuffer.needsUpdate = true;
+        brokenDistances.needsUpdate = true;
+      }
+      return n + m;
     },
-    setResolution(width: number, height: number, pxPerCssPx: number): void {
+    setResolution(w: number, h: number, pxPerCssPx: number): void {
+      width = w;
+      height = h;
+      if (brokenMaterial && broken) {
+        brokenMaterial.resolution.set(w, h);
+        brokenMaterial.linewidth = settings.strokes[0]!.width * pxPerCssPx;
+        brokenMaterial.dashSize = broken.dashPx * pxPerCssPx;
+        brokenMaterial.gapSize = broken.gapPx * pxPerCssPx;
+      }
       settings.strokes.forEach((stroke, i) => {
         for (const m of [solid[i]!, dashed[i]]) {
           if (!m) continue;
-          m.resolution.set(width, height);
+          m.resolution.set(w, h);
           m.linewidth = stroke.width * pxPerCssPx;
         }
       });
@@ -274,9 +365,10 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
       }
     },
     /** The materials this builder made, for `dispose` and for the paper drawing's own. */
-    materials: [solidMaterial, ghostMaterial, ...solid, ...dashed] as THREE.Material[],
+    materials: [solidMaterial, ghostMaterial, ...solid, ...dashed, ...(brokenMaterial ? [brokenMaterial] : [])] as THREE.Material[],
     solidMaterial,
     geometry,
+    brokenGeometry,
   };
 }
 
@@ -326,16 +418,19 @@ export interface PaperModel {
 
 /**
  * The same machinery as a plain paper drawing, for the model viewer: paper-white solids that hide
- * what is behind them, 'box' edges for the solid kinds and 'outline' edges for the rest, one ink
- * line, and the picked element filled ink with its edges drawn again at 4 px inside a 3 px paper
+ * what is behind them, brick walls hatched, 'box' edges for the solid kinds and 'outline' edges for
+ * the rest, one ink line, the scaffold in a broken line, and the picked element filled ink with its edges drawn again at 4 px inside a 3 px paper
  * keyline. No ground, no grid, no colour by status.
  */
 export function paperModel(elements: readonly OverlayElement[], colours: OverlayColours): PaperModel {
+  const hatch = brickHatch(colours);
   const built = build(elements, colours, {
     occluder: 'paper',
     solidEdges: 'box',
     strokes: [{ colour: colours.ink, width: PAPER_WIDTH }],
     dashable: false,
+    wall: hatch,
+    broken: { kinds: ['scaffold'], dashPx: 6, gapPx: 4 },
   });
   const ink = new THREE.MeshBasicMaterial({ color: colours.ink, ...offset });
   const groupOf = new Map<string, THREE.Object3D>();
@@ -390,6 +485,8 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
     },
     setResolution(width, height, pxPerCssPx) {
       built.setResolution(width, height, pxPerCssPx);
+      hatch.uniforms.uPeriod!.value = 6 * pxPerCssPx;
+      hatch.uniforms.uLine!.value = 1.5 * pxPerCssPx;
       keylineMaterial.resolution.set(width, height);
       keylineMaterial.linewidth = KEYLINE_WIDTH * pxPerCssPx;
       edgeMaterial.resolution.set(width, height);
@@ -420,7 +517,9 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
     },
     dispose() {
       built.geometry.dispose();
+      built.brokenGeometry?.dispose();
       for (const m of built.materials) m.dispose();
+      hatch.dispose();
       ink.dispose();
       pickedGeometry.dispose();
       keylineMaterial.dispose();
