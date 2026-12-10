@@ -1,12 +1,8 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-.pt-main { padding-bottom: 40px; }
-.pt-part { margin-top: 28px; }
-.pt-name { display: block; padding: 0 var(--side) 6px; font-family: var(--face); font-size: 17px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
-.pt-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.pt-page .foot { position: static; }
-.pt-draft { display: block; width: 100%; min-height: 48px; border: 0; padding: 0; background: transparent; resize: none; line-height: 1.4; }
-.pt-mini-wrap { width: 360px; height: 203px; overflow: hidden; margin: 0 auto; }
-.wide.pt-mini { width: 1280px; height: 720px; transform: scale(0.28125); transform-origin: 0 0; }
-.pt-blank { height: 100%; }
-.pt-pic { --pic-h: 260px; height: 260px; }
-.pt-plans { display: flex; gap: 16px; align-items: flex-start; padding: 0 var(--side); }
+.pt .field { padding: 0 var(--gut) 24px; }
+.pt-part { padding: 16px 0 20px; border-top: var(--w1) solid var(--ink); }
+.pt-part:first-child { border-top: 0; }
+.pt-name { font: 500 var(--s-min)/1.3 var(--f-text); margin-bottom: 10px; }
+.pt-part > * + * { margin-top: 10px; }
+.pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pt-pg { display: grid; grid-template-columns: repeat(auto-fill, 40px); gap: 12px; }
+.pt-pg .pg { width: 32px; height: 32px; }
