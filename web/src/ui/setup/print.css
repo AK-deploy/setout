@@ -9,8 +9,8 @@
 /* The QR sheet. Its top row is its title block: the sheet's mark, the job, where it goes. */
 .a4.qs { padding: 5mm 16mm 5mm; font-size: 16px; line-height: 1.3; display: flex; flex-direction: column; }
 .a4.qs [lang="hi"] { font-size: 17px; line-height: 1.4; }
-.qs-top { display: grid; grid-template-columns: auto 1fr; column-gap: 10mm; align-items: center; height: 20mm; flex: none; border-bottom: var(--w2) solid var(--ink); }
-.a4 .qs-id { font: 700 96px/1 var(--f-letter); }
+.qs-top { display: grid; grid-template-columns: auto 1fr; column-gap: 10mm; align-items: end; height: auto; min-height: 20mm; padding-bottom: 1.5mm; flex: none; border-bottom: var(--w2) solid var(--ink); }
+.a4 .qs-id { font: 700 84px/.86 var(--f-letter); }
 .a4 .qs-proj [lang] { font: 600 22px/1.25 var(--f-head); }
 .a4 .qs-proj .qs-where [lang] { font: 500 17px/1.25 var(--f-text); }
 .qs-proj .qs-where { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 6mm; }

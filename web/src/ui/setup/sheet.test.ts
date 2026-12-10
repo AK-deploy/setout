@@ -50,7 +50,7 @@ describe('where a sheet goes', () => {
     const first = own[0];
     expect(first?.where).toContain('On column A1');
     expect(first && fixWords(first)).toHaveLength(1);
-    expect(first && atWords(first)).toEqual(['column A1']);
+    expect(first && atWords(first)).toEqual(['column A1', 'कॉलम A1']);
   });
 });
 

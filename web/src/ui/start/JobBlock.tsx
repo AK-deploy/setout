@@ -32,11 +32,15 @@ export function JobBlock(props: { pic?: ReactNode; name: string; sub?: string; l
   );
 }
 
-/** The cell that checks: the camera with 'Check a unit', or (`alone`) the camera alone, named 'Check'. Inked only for the lead job of a returning phone. */
+/** The cell that checks: the camera with 'Check a unit', or (`alone`) the camera alone, named 'Check'; the lead job (`ink`) with no floor sheet keeps the word 'Check'. Inked only for the lead job of a returning phone. */
 export function JobGo({ to, ink, alone }: { to: string; ink?: boolean; alone?: boolean }) {
   const { t } = useT();
-  return alone ? (
-    <Key kind={ink ? 'ink' : 'paper'} className="jobb-go jobb-cam" pictogram="camera" to={to} aria-label={t('Check', 'जाँच करें')} />
+  return alone && !ink ? (
+    <Key kind="paper" className="jobb-go jobb-cam" pictogram="camera" to={to} aria-label={t('Check', 'जाँच करें')} />
+  ) : alone ? (
+    <Key kind="ink" className="jobb-go" pictogram="camera" to={to}>
+      {t('Check', 'जाँचें')}
+    </Key>
   ) : (
     <Key kind={ink ? 'ink' : 'paper'} className="jobb-go" pictogram="camera" to={to}>
       {t('Check a unit', 'यूनिट जाँचें')}
@@ -69,16 +73,16 @@ const PLACE: Record<PlaceKey, { pictogram: PictogramName; words: readonly [strin
 export function Places({ kind, cells }: { kind: 'job' | 'app'; cells: readonly { key: PlaceKey; to: string }[] }) {
   const { t } = useT();
   return (
-    <Cells as="nav" label={kind === 'job' ? t('This job', 'यह जॉब') : t('Places', 'जगहें')} className={cx('s1tbl', `s1tbl--${kind}`)}>
+    <Cells as="nav" label={kind === 'job' ? t('This job', 'यह जॉब') : t('Places', 'जगहें')} className={cx('s1tbl', `s1tbl--${kind}`, cells.length === 1 && 's1tbl--one')}>
       {cells.map((c) => (
         <Link key={c.key} to={c.to}>
           <Pictogram name={PLACE[c.key].pictogram} />
           <span>{t(...PLACE[c.key].words)}</span>
         </Link>
       ))}
-      {Array.from({ length: Math.max(0, 3 - cells.length) }, (_, i) => (
-        <span key={`e${i}`} aria-hidden="true" />
-      ))}
+      {cells.length > 1
+        ? Array.from({ length: Math.max(0, 3 - cells.length) }, (_, i) => <span key={`e${i}`} aria-hidden="true" />)
+        : null}
     </Cells>
   );
 }

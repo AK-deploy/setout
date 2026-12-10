@@ -31,7 +31,14 @@ export const AT_HI: Record<string, string> = {
 export function atWords(anchor: Anchor): [string] | Two {
   const where = splitLabel(anchor.label).where;
   const known: Readonly<Record<string, { hi: string }>> = WHERE;
-  const hi = Object.prototype.hasOwnProperty.call(known, where) ? known[where]?.hi : Object.prototype.hasOwnProperty.call(AT_HI, where) ? AT_HI[where] : undefined;
+  const column = /^column ([A-Z]+\d+)$/.exec(where);
+  const hi = Object.prototype.hasOwnProperty.call(known, where)
+    ? known[where]?.hi
+    : Object.prototype.hasOwnProperty.call(AT_HI, where)
+      ? AT_HI[where]
+      : column
+        ? `कॉलम ${column[1]}`
+        : undefined;
   return hi === undefined ? [where] : [where, hi];
 }
 

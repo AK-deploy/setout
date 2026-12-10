@@ -7,7 +7,8 @@ import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
 import { recall } from '../../lib/session';
-import { elementName, plain, splitLabel, whereText } from '../../../../shared/words';
+import { jobWords } from '../start/jobs';
+import { elementName, splitLabel, whereText } from '../../../../shared/words';
 import { useProject } from '../../lib/project';
 import { EvidencePair } from '../draw/EvidencePair';
 import { FailureState, LoadingState, NotFoundState, Notice, Plate, Sheet, StatePage, TextField, TitleBlock } from '../kit';
@@ -145,7 +146,7 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
   );
 
   const foot = (
-    <TitleBlock back={sendingLinks.finding(run.id, n)} title={title} sub={plain(run.projectName)} mark={run.anchorId}>
+    <TitleBlock back={sendingLinks.finding(run.id, n)} title={title} sub={jobWords({ id: run.projectId, name: run.projectName, place: '' }, lang).name} mark={run.anchorId}>
       {ready ? <SendKeys text={draft.text} onOpened={opened} /> : null}
     </TitleBlock>
   );

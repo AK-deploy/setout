@@ -1,14 +1,17 @@
 import type { CheckRun } from '../../../../shared/api';
-import { WORDS, plain } from '../../../../shared/words';
+import { WORDS } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { Link, paths } from '../../lib/router';
 import { hullPoints } from '../draw/picture';
 import { useRunImage } from '../draw/useRunImage';
 import { Key, Pictogram, Plate, Sheet, TitleBlock, useK } from '../kit';
 import { clock } from '../result/format';
-import { reportPath, resultOf } from '../result/model';
+import { resultOf } from '../result/model';
 import { listFacts } from '../result/projects';
+import { sendingLinks } from '../sending/links';
+import { localDay } from '../sending/when';
 import { RuledSchedule } from './RuledSchedule';
+import { jobWords } from './jobs';
 import './revision.css';
 
 /** The day and the time of a check as two lettered figures: 'Today' / 'आज' on the same local day, else '9 Dec' / '9 दिसंबर'; the time as the product writes it ('11:13 am'). */
@@ -116,7 +119,7 @@ export function ChecksSheet({ runs }: { runs: CheckRun[] }) {
             <span className="rev-when">
               <span className="fig">{when.day}</span>
               <span className="fig">{when.time}</span>
-              {several ? <span className="t-min">{plain(run.projectName)}</span> : null}
+              {several ? <span className="t-min">{jobWords({ id: run.projectId, name: run.projectName, place: '' }, lang).name}</span> : null}
             </span>
           </Link>
         </td>
@@ -142,12 +145,12 @@ export function ChecksSheet({ runs }: { runs: CheckRun[] }) {
         <TitleBlock
           back={paths.home}
           title={title}
-          {...(only ? { sub: plain(only.name) } : {})}
+          {...(only ? { sub: jobWords({ id: only.id, name: only.name, place: '' }, lang).name } : {})}
           mark={count}
           markName={t(`${count} check${count === 1 ? '' : 's'}`, `${count} जाँच`)}
         >
           {newest ? (
-            <Key kind="ink" pictogram="record" to={reportPath(newest.projectId)}>
+            <Key kind="ink" pictogram="record" to={sendingLinks.report(newest.projectId, localDay(new Date(newest.createdAt)))}>
               {t('Day report', 'दिन की रिपोर्ट')}
             </Key>
           ) : (

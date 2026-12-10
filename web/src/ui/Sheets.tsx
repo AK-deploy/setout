@@ -82,7 +82,7 @@ function SheetsOf({ project }: { project: Project }) {
   /** The words of a sheet's caption in the page's language when the Hindi exists, else the English, marked as English. */
   const place = (a: Anchor) => {
     const words = isFloorSheet(a) ? floorPlace(project, a) : atWords(a);
-    return lang === 'hi' && words[1] !== undefined ? { text: words[1], lang: 'hi' } : { text: words[0], lang: 'en' };
+    return lang === 'hi' && words[1] !== undefined ? { text: words[1], lang: 'hi' } : { text: words[0].charAt(0).toUpperCase() + words[0].slice(1), lang: 'en' };
   };
   const local = isLocalHost(HOST()) ? <Notice className="pr-local">{t('These codes point to this computer; a phone cannot open them.', 'ये कोड इसी कंप्यूटर पर खुलते हैं; फ़ोन इन्हें नहीं खोल सकता।')}</Notice> : null;
 

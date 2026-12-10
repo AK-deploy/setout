@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { reviewList } from '../../../../shared/findings';
-import { elementName, plain, splitLabel, whereText } from '../../../../shared/words';
+import { jobWords } from '../start/jobs';
+import { elementName, splitLabel, whereText } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
 import { useProject } from '../../lib/project';
 import { navigate } from '../../lib/router';
@@ -100,7 +101,7 @@ export function SentPage(props: { run: CheckRun; n: number; place?: string; head
         </>
       }
       foot={
-        <TitleBlock back={findingHref(n)} title={title} sub={plain(run.projectName)} mark={run.anchorId}>
+        <TitleBlock back={findingHref(n)} title={title} sub={jobWords({ id: run.projectId, name: run.projectName, place: '' }, lang).name} mark={run.anchorId}>
           {next ? (
             <Key kind="ink" to={findingHref(next.n)} after={<Plate n={next.n} kind={next.status === 'cannot_judge' ? 'cj' : 'nb'} />}>
               {t('Next', 'अगला')}

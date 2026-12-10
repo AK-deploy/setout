@@ -24,6 +24,7 @@
 .s1tbl { margin: 0 var(--pad); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; border-top: var(--w2) solid var(--ink); border-bottom: 0; }
 .s1tbl > * { min-height: 64px; padding: 8px 4px 5px 12px; display: grid; justify-items: start; align-content: space-between; gap: 4px; font: 500 var(--s-label)/1.25 var(--f-text); text-align: left; }
 .s1tbl > *:first-child { border-left: 0; padding-left: 0; }
+.s1tbl--one > * { grid-column: 1 / -1; }
 .s1tbl .pg { width: 24px; height: 24px; }
 .s1tbl span { text-wrap: balance; }
 .s1tbl > *:lang(hi) { line-height: 1.4; }
@@ -32,7 +33,7 @@
 /* returning: the latest job is one object, its sheet on the board, its title block, its places, seated on the foot */
 .cover { display: grid; place-items: center; position: relative; padding: 20px var(--gut); background: var(--board); }
 .cover .fsheet { width: 100%; height: auto; max-height: 100%; }
-.cover .kp { width: min(100%, 320px); height: auto; background: var(--paper); outline: var(--w1) solid var(--ink); outline-offset: 12px; }
+.cover .kp { width: min(100%, 344px); height: auto; max-height: max(230px, calc(100dvh - 510px)); padding: 12px; background: var(--paper); border: var(--w1) solid var(--ink); }
 .cover:focus-visible { outline-offset: -6px; box-shadow: none; }
 .s1r .wm-wrap { flex: 0 0 auto; padding-top: 14px; padding-bottom: 12px; }
 .s1r .wm { font-size: 56px; }

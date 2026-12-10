@@ -8,7 +8,8 @@
 .notes .fig { display: inline; }
 .notes-sheet .notice, .notes-sheet .state { margin-top: 16px; }
 @media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
-  .notes-sheet .frame > .field { overflow: auto; padding: 0 32px 32px; }
+  .notes-sheet .frame > .field { grid-column: 1 / -1; grid-row: 1 / -1; overflow: auto; padding: 0 32px 96px; }
+  .notes-sheet .frame > .tb { position: relative; z-index: 2; background: var(--paper); border-top: var(--w3) solid var(--ink); }
   .notes { column-width: 420px; column-gap: 40px; }
   .notes > * { break-inside: avoid; }
 }

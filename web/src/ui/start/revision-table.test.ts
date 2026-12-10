@@ -197,7 +197,7 @@ describe('the title block', () => {
     expect(foot).toContain('<p class="t1">Checks</p><p class="t2">Shanti Residency Block A</p>');
     expect(foot).toContain('<span class="m" role="img" aria-label="3 checks">3</span>');
     expect(foot.split('class="key key--ink"').length - 1).toBe(1);
-    expect(foot).toContain('href="/checks?report=shanti-a"');
+    expect(foot).toMatch(/href="\/checks\?report=shanti-a&amp;day=2026-12-0[78]"/);
     expect(foot).toContain('pg pg-record');
     expect(foot).toContain('<span>Day report</span>');
     expect(markup).not.toContain('class="t-min"');

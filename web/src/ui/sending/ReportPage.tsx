@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { navigate, paths } from '../../lib/router';
 import { recall } from '../../lib/session';
-import { plain } from '../../../../shared/words';
+import { jobWords } from '../start/jobs';
 import { FailureState, LoadingState, Notice, Sheet, TitleBlock } from '../kit';
 import { CrewLanguage, DraftField, DraftNote, EditKey, SendKeys, useDraftText } from './Draft';
 import { sendingLinks } from './links';
@@ -114,7 +114,7 @@ export function ReportPage(props: { projectId: string; day?: string; projectName
 
   const shownProject = reply?.project ?? projectName;
   const foot = (
-    <TitleBlock back={paths.checks} title={title} {...(shownProject ? { sub: plain(shownProject) } : {})}>
+    <TitleBlock back={paths.checks} title={title} {...(shownProject ? { sub: jobWords({ id: projectId, name: shownProject, place: '' }, lang).name } : {})}>
       {ready ? <SendKeys text={draft.text} /> : null}
     </TitleBlock>
   );

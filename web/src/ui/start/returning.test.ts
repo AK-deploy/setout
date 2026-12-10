@@ -146,17 +146,18 @@ describe('a job with no floor sheet leads with its grid', () => {
     expect(markup).toMatch(/class="cover"[^>]*><svg class="kp keyplan/);
   });
 
-  it('marks P1, inks the camera alone, and has one place with two empty cells', () => {
+  it('marks P1, inks the camera with its word, and has one place spanning the row', () => {
     const lead = markup.slice(markup.indexOf('<section class="jobb is-lead">'));
     expect(lead).toContain('aria-label="Sheet P1">P1</span>');
     const go = tagWith(lead, 'jobb-go');
-    expect(go).toContain('class="key key--ink jobb-go jobb-cam"');
+    expect(go).toContain('class="key key--ink jobb-go"');
+    expect(lead).toContain('<span>Check</span>');
     expect(go).toContain('href="/site"');
-    const row = lead.slice(lead.indexOf('<nav class="cells s1tbl s1tbl--job"'));
+    const row = lead.slice(lead.indexOf('<nav class="cells s1tbl s1tbl--job s1tbl--one"'));
     const cells = row.slice(0, row.indexOf('</nav>'));
     expect(cells.match(/<a /g)).toHaveLength(1);
     expect(cells).toContain('QR sheets');
-    expect(cells.match(/<span aria-hidden="true"><\/span>/g)).toHaveLength(2);
+    expect(cells.match(/<span aria-hidden="true"><\/span>/g)).toBeNull();
   });
 });
 

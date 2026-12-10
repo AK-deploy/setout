@@ -5,7 +5,7 @@
 .sd .field { padding: 0 var(--gut) 20px; }
 .sd .pair { margin: 12px 0 0; }
 .sd-text { font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
-.sd-edit { display: block; width: 100%; min-height: 320px; border: 0; padding: 0; background: var(--paper); resize: vertical; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.msg textarea.sd-edit { display: block; width: 100%; min-height: 320px; border: 0; padding: 0; background: var(--paper); resize: vertical; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
 .sd-bar { display: flex; justify-content: flex-end; padding-top: 8px; }
 .sd .msg { margin-top: 4px; }
 .sd-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding-top: 16px; }
@@ -18,5 +18,5 @@
 .sd .notice, .sd .state { margin-top: 16px; }
 @media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
   .sd .frame > .field { overflow: auto; padding: 0 32px 32px; }
-  .sd-edit { min-height: 420px; }
+  .msg textarea.sd-edit { min-height: 420px; }
 }

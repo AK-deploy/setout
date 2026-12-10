@@ -1,6 +1,6 @@
 /* Checks: a revision table, ruled by rows only; each check carries its own picture (RevisionTable.tsx). Ported from the design's mocks/more.css. */
 .rev td + td, .rev th + th { padding-left: 8px; }
-.rev-go { display: grid; grid-template-columns: 64px auto; align-items: center; gap: 10px; min-height: 48px; padding: 2px 0; }
+.rev-go { display: grid; grid-template-columns: 64px auto; align-items: center; gap: 8px; min-height: 48px; padding: 2px 0; }
 .rev-go:focus-visible { outline-offset: -2px; box-shadow: none; }
 .rev-pic { width: 64px; height: 48px; border: var(--w1) solid var(--ink); background: var(--board); }
 .rev-pic .case { stroke-width: calc(4px * var(--k, 1)); }
@@ -10,4 +10,5 @@
 .revt path { fill: none; stroke: var(--ink); stroke-width: 2.5px; }
 .revt text { font: 700 1rem/1 var(--f-letter); text-anchor: middle; fill: var(--ink); }
 .rev .plate { vertical-align: middle; }
-.rev .rev-of { display: inline-block; margin-left: 6px; vertical-align: middle; }
+.mx .rev td .rev-of { display: inline-block; margin-left: 4px; vertical-align: middle; }
+.rev td:last-child { white-space: nowrap; padding-right: 0; }

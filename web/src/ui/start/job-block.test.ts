@@ -118,7 +118,8 @@ describe('a row of three places', () => {
   it('keeps the row ruled with one place', () => {
     const markup = render(h(Places, { kind: 'job', cells: [job[0]] }));
     expect((markup.match(/<a /g) ?? []).length).toBe(1);
-    expect((markup.match(/<span aria-hidden="true"><\/span>/g) ?? []).length).toBe(2);
+    expect((markup.match(/<span aria-hidden="true"><\/span>/g) ?? []).length).toBe(0);
+    expect(markup).toContain('s1tbl--one');
   });
 });
 

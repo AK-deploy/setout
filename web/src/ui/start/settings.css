@@ -3,14 +3,14 @@
 .settings .wm { font-size: 56px; }
 .settings .panel { flex: 0 0 auto; background: var(--paper); border-top: var(--w3) solid var(--ink); position: relative; z-index: 1; }
 .settings .tb { border-top-width: var(--w2); margin-top: 0; }
-.set > * { display: grid; grid-template-columns: minmax(0, 1fr) 152px; align-items: stretch; min-height: 64px; padding: 0; gap: 0; border-top: var(--w2) solid var(--ink); }
+.set > * { display: grid; grid-template-columns: minmax(0, 1fr) max(152px, 9.5rem); align-items: stretch; min-height: 64px; padding: 0; gap: 0; border-top: var(--w2) solid var(--ink); }
 .set > *:first-child { border-top: 0; }
 .set > *:last-child { border-bottom: 0; }
 .set > * > .t-title, .set-go > .t-title { align-self: center; padding: 6px 12px 6px var(--gut); }
 .set .set-cell { display: grid; place-items: center; min-width: 64px; border-left: var(--w2) solid var(--ink); padding: 0; }
 .set .cut { border: 0; height: 100%; width: 100%; grid-auto-columns: 1fr; }
-.set .cut > * { min-width: 76px; min-height: 64px; font-size: var(--s-title); }
-.set-go { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 152px; min-height: 64px; }
+.set .cut > * { min-width: 0; min-height: 64px; font-size: var(--s-title); }
+.set-go { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) max(152px, 9.5rem); min-height: 64px; }
 .set-go:focus-visible { outline-offset: -6px; box-shadow: none; }
 .set .set-cell--key { padding: 0 12px; }
 .set .set-erase { border-color: var(--pen); color: var(--pen); }
@@ -20,4 +20,5 @@
   /* the block is the strip, seated on the title block; the board fills the rest of the sheet */
   .settings .frame > .panel { grid-row: 2; align-self: end; overflow: visible; }
   .settings .field { padding: 20px 24px; }
+  .settings .frame > .field { grid-column: 1 / -1; grid-row: 1 / -1; }
 }
