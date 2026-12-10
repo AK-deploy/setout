@@ -1,0 +1,27 @@
+/* the setting-out sketch: the sheet and two stations are one drawing at 1:1 on a phone; it stands at most 440 px wide and the board runs on either side */
+.sk { width: 100%; height: auto; max-width: 440px; }
+.sk .ptab rect { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); }
+.sk .ptab text { font: 600 1.375rem/1 var(--f-head); fill: var(--ink); dominant-baseline: central; }
+.sk .ptab:focus-visible { outline: none; }
+.sk .ptab:focus-visible rect { stroke-width: var(--w3); }
+/* the red sight line is the instrument's: station 1 solid; station 2 in broken ink, the way every station 2 mark is drawn */
+.sk .ray1 { fill: none; stroke: var(--pen); stroke-width: 3px; }
+.sk .ray2 { fill: none; stroke: var(--ink); stroke-width: var(--w2); stroke-dasharray: 7 5; }
+.sk .dot .dc { fill: var(--paper); }
+.sk .dot .dd { fill: var(--pen); }
+.sk .arc { fill: none; stroke: var(--ink); stroke-width: var(--w2); }
+.sk .arw { fill: var(--ink); }
+.sk .stn .st { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); stroke-linejoin: miter; }
+.sk .stn .sd { fill: var(--ink); }
+.sk .stn .sn { font: 700 1.375rem/1 var(--f-letter); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.sk .ph { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); }
+.sk .ph-l { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.sk .lens { fill: var(--ink); }
+.sk .ghost .ph { fill: var(--board); stroke-dasharray: 5 4; stroke-width: 2px; }
+/* the broken-line phone peels off the solid one and turns about the code to station 2, where it stays (one phone, next; no second solid phone, no swap) */
+@keyframes sk-swing { from { transform: rotate(0deg); } to { transform: rotate(var(--a)); } }
+.go .sk .walker { animation: sk-swing 1200ms cubic-bezier(.4, 0, .3, 1) 1200ms both; }
+
+/* the sheet's own code, for a laptop: it hands the page to a phone */
+.tophone { display: block; border: var(--w3) solid var(--ink); padding: 14px; background: var(--paper); }
+.tpq { display: block; width: 176px; height: 176px; }
