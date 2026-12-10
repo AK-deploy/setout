@@ -9,18 +9,22 @@ import { WORDS, plain } from '../../../../shared/words';
 import { CameraRefused, type CameraRefusal, type Unsent, cameraRefusal } from '../../check/problem';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { useProject } from '../../lib/project';
-import { navigate, paths } from '../../lib/router';
-import { forget, recall } from '../../lib/session';
-import { Button, FailureState, FootBand, Header, LoadingState, NotFoundState, PhonePage, StateMessage, StatePage, TextButton, useFrame } from '../kit';
-import type { Lock } from '../capture/LiveBand';
-import { LiveStart } from '../capture/LiveStart';
-import { type LiveSession, type LockDetail, startLiveSession } from '../capture/session';
+import { rememberJob, useProject } from '../../lib/project';
+import { navigate, paths, useQuery } from '../../lib/router';
+import { recall } from '../../lib/session';
+import { FailureState, Key, LoadingState, NotFoundState, Notice, Sheet, StateMessage, StatePage, TitleBlock, useWide } from '../kit';
+import { CamView, CheckKey, useKeyReady } from '../capture/CamView';
+import type { CodeTicksHandle } from '../capture/CodeTicks';
+import { codeBoxInView, codeCornersInModel } from '../capture/codeBox';
 import { useNoModel } from '../capture/hooks';
-import { CAP, problemWords, sheetLine, tell, type Line, type T } from '../capture/words';
+import { type Lock, type LiveSession, type LockDetail, startLiveSession } from '../capture/session';
+import { StartField, StartHead, StartPanel } from '../capture/SheetStart';
+import { centreOf } from '../capture/ticks';
+import { CAP, problemWords, tell, type Line, type T } from '../capture/words';
+import { jobName, sheetRoom, showsPrint, useLanguageSettled } from './arrival';
 import { coverPoint, floorElements, livePlace, tagAim, tagsOf } from './live';
 import { unitApi } from './unitApi';
-import './unit.css';
+import '../capture/cam.css';
 
 interface DeviceOrientationWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -42,6 +46,11 @@ function said(line: Line, t: T): { text: string; lang?: 'en' } {
 export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId: string }) {
   const { t, w } = useT();
   const loaded = useProject(projectId);
+  const job = loaded.state === 'ready' ? loaded.project : undefined;
+  // A page a scan lands on notes the job on this phone, so the start page can offer it.
+  useEffect(() => {
+    if (job !== undefined) rememberJob({ id: job.id, name: job.name });
+  }, [job?.id, job?.name]);
 
   if (loaded.state === 'loading') {
     return (
@@ -53,7 +62,7 @@ export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId
   if (loaded.state === 'error') {
     return (
       <StatePage>
-        <StateMessage alert lang="en" what={loaded.message} action={<Button kind="paper" to={paths.home}>{w(WORDS.goToStart)}</Button>} />
+        <StateMessage alert lang="en" what={loaded.message} action={<Key to={paths.home}>{w(WORDS.goToStart)}</Key>} />
       </StatePage>
     );
   }
@@ -62,7 +71,7 @@ export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId
   if (!anchor) {
     return (
       <StatePage project={plain(loaded.project.name)}>
-        <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Button kind="paper" to={paths.sheets(loaded.project.id)}>{tell(t, CAP.seeSheets)}</Button>} />
+        <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Key to={paths.sheets(loaded.project.id)}>{tell(t, CAP.seeSheets)}</Key>} />
       </StatePage>
     );
   }
@@ -78,17 +87,21 @@ export function UnitsLive({ projectId, anchorId }: { projectId: string; anchorId
 
 function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) {
   const { t, w, lang } = useT();
-  const frame = useFrame();
+  const wide = useWide();
+  const settled = useLanguageSettled();
+  const query = useQuery();
   const noModel = useNoModel();
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pic = useRef<HTMLDivElement>(null);
+  const ticks = useRef<CodeTicksHandle>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const session = useRef<LiveSession>(undefined);
   const alive = useRef(true);
   const busy = useRef(false);
   const tagButtons = useRef(new Map<string, HTMLButtonElement>());
   const tagAims = useRef(new Map<string, [number, number]>());
   const placeKey = useRef('');
+  const dotAt = useRef(0);
   const [on, setOn] = useState(false);
   const [starting, setStarting] = useState(false);
   const [refusal, setRefusal] = useState<CameraRefusal>();
@@ -99,9 +112,13 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
   const [place, setPlace] = useState<Place>();
   const [sending, setSending] = useState(false);
   const [stopped, setStopped] = useState<Stopped>();
+  const [seen, setSeen] = useState<[boolean, boolean]>([false, false]);
+  const [dot, setDot] = useState<[number, number]>();
 
   const tags = useMemo(() => tagsOf(project, anchor), [project, anchor]);
   const elements = useMemo(() => floorElements(project, anchor), [project, anchor]);
+  const corners = useMemo(() => codeCornersInModel(anchor, project), [anchor, project]);
+  const keyReady = useKeyReady(lock, calibrated);
 
   useEffect(() => {
     alive.current = true;
@@ -116,6 +133,7 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
     setLock('searching');
     setPlace(undefined);
     placeKey.current = '';
+    if (recall<number>('focal') === undefined) setSeen([false, false]);
     setOn(false);
   }, []);
   useEffect(() => stop, [stop]);
@@ -132,10 +150,10 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
   /** Once per animation frame, also while the pose is held: each tag goes to where its unit's top stands in the picture. */
   const onRender = useCallback(
     (camera: THREE.PerspectiveCamera, now: Lock) => {
-      const stage = pic.current;
+      const el = stage.current;
       const width = video.current?.videoWidth ?? 0;
       const height = video.current?.videoHeight ?? 0;
-      const shown = (now === 'locked' || now === 'held') && stage !== null && width > 0 && height > 0 && stage.clientWidth > 0;
+      const shown = (now === 'locked' || now === 'held') && el !== null && width > 0 && height > 0 && el.clientWidth > 0;
       const point = new THREE.Vector3();
       for (const tag of tags) {
         const button = tagButtons.current.get(tag.padId);
@@ -147,7 +165,7 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
           point.project(camera);
           const aim = tagAim({ x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height, behind }, width, height);
           if (aim && Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1) {
-            const at = coverPoint(aim[0], aim[1], { width, height }, { width: stage.clientWidth, height: stage.clientHeight });
+            const at = coverPoint(aim[0], aim[1], { width, height }, { width: el.clientWidth, height: el.clientHeight });
             if (at.inside) {
               tagAims.current.set(tag.padId, aim);
               spot = at;
@@ -163,8 +181,16 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
           tagAims.current.delete(tag.padId);
         }
       }
+      const view = { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
+      const box = (now === 'locked' || now === 'held') && width > 0 ? codeBoxInView(camera, corners, { width, height }, view) : undefined;
+      ticks.current?.place(box, view);
+      // The first-time sight line ends on the dot: four updates a second, not one a frame.
+      if (performance.now() - dotAt.current > 250) {
+        dotAt.current = performance.now();
+        setDot(box ? centreOf(box) : undefined);
+      }
     },
-    [tags],
+    [tags, corners],
   );
 
   const start = async () => {
@@ -199,6 +225,7 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
           setDetail(d);
         },
         onCalibrated: setCalibrated,
+        onStations: setSeen,
         onWrongCode: () => setWrongCode(true),
       });
       if (!alive.current) {
@@ -241,102 +268,102 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
     }
   };
 
-  const ready = lock === 'locked' || lock === 'held';
-  const room = anchor.floor?.room;
-  const view = sheetLine(anchor, lang);
-  const word = lock === 'searching' ? CAP.search : lock === 'locked' ? CAP.locked : lock === 'held' ? CAP.held : CAP.lost;
-  const heldLeft = Math.round(detail.holdLeft ?? 0);
+  const room = sheetRoom(anchor, lang) ?? w(UNIT_WORDS.unitCheck);
 
-  // What stands under the centre mark, said only while the lock is current; a place that cannot be stated says why.
+  // What stands under the centre mark, said only while the lock is current, and heard rather than seen.
   let underMark: string | undefined;
   if (lock === 'locked' && place) {
     const words = placeWords(place);
     const line = place.status === 'placed' ? (words.short ?? words.line) : words.reason;
     if (line) underMark = w(line);
   }
-  if (wrongCode && (lock === 'searching' || lock === 'lost')) underMark = tell(t, CAP.wrongCode, { id: anchor.id });
 
-  let foot: ReactNode;
-  if (!on) {
-    foot = <FootBand layout="stack" main={<Button onClick={start} blocked={starting} sub={starting ? tell(t, CAP.starting) : undefined}>{refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}</Button>} />;
-  } else {
-    foot = (
-      <FootBand
-        className="un-band"
-        main={
-          ready && !sending ? (
-            <Button onClick={() => void send({ aimAt: 'unit' })}>{w(UNIT_WORDS.checkThisUnit)}</Button>
-          ) : (
-            <Button kind="alt" blocked sub={sending ? w(WORDS.loading) : tell(t, CAP.lockFirst)}>
-              {w(UNIT_WORDS.checkThisUnit)}
-            </Button>
-          )
-        }
-      >
-        <div className="cap-top">
-          <p className="un-word" role="status" data-lock={lock}>
-            {tell(t, word, { s: heldLeft })}
-          </p>
-          <TextButton className="cap-link" onClick={stop}>
-            {tell(t, CAP.stop)}
-          </TextButton>
-        </div>
-        <p className="un-sub">{underMark ?? ''}</p>
-      </FootBand>
-    );
-  }
+  const link = anchorLink(location.origin, project.id, anchor.id);
 
-  let failure: ReactNode;
-  if (stopped) failure = <Stopping stopped={stopped} onAgain={() => setStopped(undefined)} />;
+  const foot = on ? (
+    <TitleBlock back={stop} title={room} sub={jobName(project.name, lang)} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
+      <CheckKey ready={keyReady && !sending} onCheck={() => void send({ aimAt: 'unit' })} />
+    </TitleBlock>
+  ) : (
+    <TitleBlock back={paths.home} title={jobName(project.name, lang)}>
+      <Key kind={wide ? 'paper' : 'ink'} pictogram="camera" onClick={start} disabled={starting}>
+        {refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}
+      </Key>
+    </TitleBlock>
+  );
+
+  const wrong =
+    wrongCode && (lock === 'searching' || lock === 'lost') ? (
+      <Notice className="cam-note" alert>
+        {tell(t, CAP.wrongCode, { id: anchor.id })}
+      </Notice>
+    ) : null;
+
+  const failure: ReactNode = stopped ? <Stopping stopped={stopped} onAgain={() => setStopped(undefined)} /> : null;
+
+  const tagButtonsList = tags.map((tag) => (
+    <button
+      key={tag.padId}
+      type="button"
+      className="cam-tag"
+      data-pad={tag.padId}
+      hidden
+      ref={(el) => {
+        if (el) tagButtons.current.set(tag.padId, el);
+        else tagButtons.current.delete(tag.padId);
+      }}
+      onClick={() => {
+        const aim = tagAims.current.get(tag.padId);
+        if (aim) void send({ aimAt: 'pad', aim });
+      }}
+    >
+      {tag.label}
+    </button>
+  ));
 
   return (
-    <PhonePage
-      title={w(UNIT_WORDS.checkThisUnit)}
-      {...(on ? { className: 'un-live' } : {})}
-      header={<Header project={plain(project.name)} place={room ?? w(UNIT_WORDS.unitCheck)} />}
-      foot={foot}
-    >
-      <div className="pic" ref={pic} hidden={!on}>
-        <video ref={video} playsInline muted aria-label={tell(t, CAP.cameraAltDesign, { view })} />
-        <canvas ref={canvas} aria-hidden="true" />
-        {tags.map((tag) => (
-          <button
-            key={tag.padId}
-            type="button"
-            className="un-tag"
-            data-pad={tag.padId}
-            hidden
-            ref={(el) => {
-              if (el) tagButtons.current.set(tag.padId, el);
-              else tagButtons.current.delete(tag.padId);
-            }}
-            onClick={() => {
-              const aim = tagAims.current.get(tag.padId);
-              if (aim) void send({ aimAt: 'pad', aim });
-            }}
+    <Sheet
+      title={on ? t(`Camera, ${anchor.id}`, `कैमरा, ${anchor.id}`) : `${anchor.id}, ${room}`}
+      {...(on ? { h1: t(`Camera, sheet ${anchor.id}`, `कैमरा, शीट ${anchor.id}`) } : {})}
+      className={on ? 's6c' : 's6'}
+      ready={settled}
+      {...(on ? {} : { head: <StartHead anchor={anchor} /> })}
+      field={
+        <>
+          <CamView
+            video={video}
+            canvas={canvas}
+            stage={stage}
+            ticks={ticks}
+            on={on}
+            lock={lock}
+            calibrated={calibrated}
+            seen={seen}
+            {...(dot ? { dot } : {})}
+            waiting={sending}
+            {...(underMark ? { note: underMark } : {})}
           >
-            {tag.label}
-          </button>
-        ))}
-        <div className="un-aim" aria-hidden="true" />
-        {failure ? <div className="un-fail">{failure}</div> : null}
-      </div>
-      {on ? null : (
-        <LiveStart
-          project={project}
-          anchor={anchor}
-          {...(refusal ? { refusal } : {})}
-          noModel={noModel}
-          calibrated={calibrated}
-          onMeasureAgain={() => {
-            forget('focal');
-            setCalibrated(false);
-          }}
-          wide={frame === 'wide'}
-          link={anchorLink(location.origin, project.id, anchor.id)}
-        />
-      )}
-    </PhonePage>
+            {tagButtonsList}
+            {wrong}
+            {failure ? <div className="cam-fail">{failure}</div> : null}
+          </CamView>
+          {on ? null : (
+            <StartField
+              project={project}
+              anchor={anchor}
+              link={link}
+              calibrated={calibrated}
+              wide={wide}
+              print={showsPrint(query, wide)}
+              {...(refusal ? { refusal } : {})}
+              noModel={noModel}
+            />
+          )}
+        </>
+      }
+      {...(on ? {} : { panel: <StartPanel link={link} /> })}
+      foot={foot}
+    />
   );
 }
 
@@ -356,7 +383,7 @@ function Stopping({ stopped, onAgain }: { stopped: Stopped; onAgain: () => void 
         lang={head.lang}
         what={head.text}
         todo={todo.length > 0 ? todo.map((line, i) => <span key={i} lang={line.lang}>{line.text} </span>) : undefined}
-        action={<Button kind="paper" onClick={onAgain}>{w(WORDS.tryAgain)}</Button>}
+        action={<Key onClick={onAgain}>{w(WORDS.tryAgain)}</Key>}
       />
     );
   }
@@ -364,10 +391,10 @@ function Stopping({ stopped, onAgain }: { stopped: Stopped; onAgain: () => void 
   if (!(failure instanceof ApiFailure)) throw failure;
   // The request was made and no answer came back, or the server failed on it: it may have arrived.
   if (failure.status === 0 || failure.code === 'offline') {
-    return <StateMessage alert what={w(WORDS.offline)} todo={w(WORDS.offlineDo)} action={<Button kind="paper" onClick={onAgain}>{w(WORDS.tryAgain)}</Button>} />;
+    return <StateMessage alert what={w(WORDS.offline)} todo={w(WORDS.offlineDo)} action={<Key onClick={onAgain}>{w(WORDS.tryAgain)}</Key>} />;
   }
   if (failure.status >= 500) {
-    return <StateMessage alert lang="en" what={failure.message} action={<Button kind="paper" onClick={onAgain}>{w(WORDS.tryAgain)}</Button>} />;
+    return <StateMessage alert lang="en" what={failure.message} action={<Key onClick={onAgain}>{w(WORDS.tryAgain)}</Key>} />;
   }
   return <FailureState failure={failure} onRetry={onAgain} />;
 }
