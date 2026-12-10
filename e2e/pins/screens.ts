@@ -10,14 +10,12 @@ import type { Pin } from '../words';
 export const W = {} as const satisfies Record<string, Pin>;
 
 export const S = {
-  /** The kit's state message announced as an alert: the offline state and the server state (web/src/ui/kit/State.tsx). */
+  /** The kit's state message announced as an alert: the offline state, the server state and a refused photograph (web/src/ui/kit/State.tsx, web/src/ui/capture/ProblemBody.tsx). */
   alert: 'section.state[role="alert"]',
   /** The kit's loading state: busy while the page is not ready. */
   busy: 'section.state[aria-busy="true"]',
-  /** What a check in progress says, announced as a status (web/src/ui/capture/WaitBand.tsx). */
-  waitStatus: 'p.cap-wait[role="status"]',
+  /** The status element of the virtual site's wait: a screen reader's line, no visible word (web/src/ui/capture/PlumbWait.tsx). */
+  waitStatus: '.wait[role="status"]',
   /** The one heading of the repair page of the scoreboard (web/src/ui/Scoreboard.tsx). */
   repairLead: 'h1.sb-lead',
-  /** The heading of one finding on a phone: the name of the element (web/src/ui/result/FindingBody.tsx). */
-  findingName: '.f-top h1.name',
 } as const;

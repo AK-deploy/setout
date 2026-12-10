@@ -5,13 +5,13 @@ import { DEMO, PLANT, STORAGE } from './env';
 import { HARD } from './fixtures/hard';
 import { ALL_PASS, MEASURED, REVIEW_ORDER } from './fixtures/measured';
 import { CLEAN, MIXED, type ReadReply } from './fixtures/reading';
-import { act, CHECK_URL, chooseLang, foot, openCheck, runSiteCheck, useSession, type Lang } from './helpers';
+import { act, CHECK_URL, chooseLang, openCheck, runSiteCheck, storeFocal, titleBlock, useSession, type Lang } from './helpers';
 import { S as FLOW, W as F } from './pins/flow';
 import { W as FIND } from './pins/finding';
 import { S as LIVE, W as L } from './pins/live';
 import { S as MODEL } from './pins/model';
 import { S as PHOTO, W as P } from './pins/photo';
-import { rowOf, S as PROJECT, W as PJ } from './pins/project';
+import { figureOf, gradeOf, S as PROJECT, W as PJ } from './pins/project';
 import { S as SCREEN } from './pins/screens';
 import { S as SENDING, W as SEND } from './pins/sending';
 import { S as START, W as ST } from './pins/start';
@@ -21,30 +21,32 @@ import { SEL } from './selectors';
 import { said, W } from './words';
 
 /**
- * Every screen and state a browser test can reach, each tied to its reference page in `W/final/ui/screens.json`, and the reference
- * pages that are not on the list with the reason. Three lists, and every page of `screens.json` is in exactly one of them (or is
- * one of the two printed pages, `PRINTED`): `npx tsx e2e/static-check.ts --screens <screens.json>` holds the lists to that.
+ * Every screen and state a browser test can reach, each tied to the working screen of the redesign it is held against
+ * (`/Users/akashkumar/pramaan-best-design/final/redesign/final/mocks/<ref>.html`), and the working screens that are not on the
+ * list with the reason. Three lists, and every file of that folder is in exactly one of them (or is `PRINTED`): `SCREENS[].refs`,
+ * `NOT_BUILT` or `NOT_REACHED`. The option `--screens` of `static-check.ts` reads a `screens.json`, which the redesign does not
+ * have, so that part of the static check is not run this round; the list is held to the mocks by reading.
  *
- * `open(page, lang)` brings a fresh page to the state and returns when the state is on the screen. It chooses the language and the
- * session itself. It does not set the size of the window: the caller sets the entry's frame first (360 x 800 for `phone`,
- * 1280 x 720 for `wide`), because some states (a unit check, the model) are the same address on both frames.
+ * One markup serves the phone and the laptop, so there is one entry a screen. `open(page, lang)` brings a fresh page to the state
+ * and returns when the state is on the screen. It chooses the language and the session itself (so no language block shows; the
+ * entry `language` is the one that does not). It does not set the size of the window: the walkers open an entry at a phone size
+ * (360 x 800) and, unless `wideToo` is false, at a laptop size (1280 x 720).
  * Every answer a check holds comes from `e2e/fixtures` (model name `e2e-fixture`), a reading served to the drawing reader is
  * `MIXED` or `CLEAN`, and a screen with no model is the real server with none connected; nothing is made up for a screen.
  */
 export interface Screen {
   /** The name of the entry; unique. It names the test and, with the language, the proof screenshot. */
   name: string;
-  /** File names of `screens.json` without `.html`: the reference pages this state is held against. Empty when there is none. */
+  /** File names of the redesign's mocks without `.html`: the working screens this state is held against. Empty when there is none. */
   refs: readonly string[];
-  frame: 'phone' | 'wide';
-  /** A wide screen the design draws in one frame, with no scrolling: it must fit 1280 x 720. */
-  fits?: boolean;
   /** The state needs a camera, so only the `live` project can open it. */
   needs?: 'camera';
+  /** Default true: the walkers open the entry at a phone size and at a laptop size. False for a state that exists on a phone only, with the reason in a comment. */
+  wideToo?: boolean;
   open(page: Page, lang: Lang): Promise<void>;
 }
 
-/** The two printed pages of `screens.json`. They are not screens: BT-23 writes them as PDFs (`proof.e2e.ts`), so the static check counts them as covered. */
+/** The two printed pages of the design. They are not screens: `proof.e2e.ts` writes them as PDFs, so they count as covered. */
 export const PRINTED: readonly string[] = ['sheet-a4', 'check-a4'];
 
 // the elements the screens are opened on
@@ -68,15 +70,28 @@ const SHEET_FILE = {
 
 // What every opening shares
 
-/** The language chosen and a session of its own, so a list starts empty. */
+/** The job a phone holds on its returning start page: the built-in plant job, stored as the project form and the opened pages store a job (`{ id, name }` under `setout.jobs`). */
+const HELD_JOB = { id: PLANT.project, name: 'Plant building, sample job' } as const;
+
+/** The language chosen and a session of its own, so a list starts empty. No language block shows. */
 async function begin(page: Page, lang: Lang): Promise<string> {
   await chooseLang(page, lang);
   return useSession(page);
 }
 
-/** The result of a check is on the screen, on a phone or on a laptop. */
+/** The result of a check is on the screen (one sheet, on a phone or on a laptop). */
 async function resultShown(page: Page): Promise<void> {
-  await expect(page.locator(SEL.resultPage).or(page.locator(SEL.wideResult)).first()).toBeVisible();
+  await expect(page.locator(SEL.resultPage)).toBeVisible();
+}
+
+/** One finding of a check is on the screen. */
+async function findingShown(page: Page): Promise<void> {
+  await expect(page.locator(SEL.findingPage)).toBeVisible();
+}
+
+/** The virtual site's scene is on the screen, named as the sheet names it. */
+async function siteShown(page: Page, lang: Lang): Promise<void> {
+  await expect(page.getByRole('application', { name: said(F.sceneName, lang) })).toBeVisible();
 }
 
 /** A check made from a sample photograph with the answers of `set`, opened at `query`. The session is the page's. */
@@ -87,7 +102,7 @@ async function openSeeded(page: Page, lang: Lang, set: AnswerSet, query = ''): P
   return seeded;
 }
 
-/** One finding of a seeded check, opened on a phone. */
+/** One finding of a seeded check. */
 async function openFinding(page: Page, lang: Lang, set: AnswerSet, element: string, query = ''): Promise<{ run: CheckRun; session: string; n: number }> {
   await chooseLang(page, lang);
   const seeded = await seedPhotoCheck(page, set);
@@ -116,20 +131,19 @@ async function seedDecided(page: Page, lang: Lang): Promise<{ run: CheckRun; ses
 async function openIssue(page: Page, lang: Lang): Promise<{ run: CheckRun; session: string; n: number }> {
   const seeded = await seedDecided(page, lang);
   await openCheck(page, seeded.run.id, `?n=${seeded.n}`);
-  await act(foot(page), FIND.draftIssue, lang).click();
+  await act(titleBlock(page), FIND.draftIssue, lang).click();
   await expect(page).toHaveURL(new RegExp(`/checks/${seeded.run.id}\\?n=${seeded.n}&issue=1$`));
   await expect(page.locator(SEL.messageText), 'the draft is shown').toBeVisible();
   return seeded;
 }
 
-/** The list of checks, on a phone or on a laptop, with one check that has answers and a newer one made with no model. */
+/** The list of checks, with one check that has answers and a newer one made with no model. */
 async function openChecks(page: Page, lang: Lang): Promise<void> {
   await chooseLang(page, lang);
   await seedPhotoCheck(page, MEASURED);
   await runSiteCheck(page, lang);
   await page.goto('/checks');
-  // a row of the phone's list, or on a laptop the picked row of the table (the table's rows have no class of their own)
-  await expect(page.locator(SEL.checkRow).or(page.locator(SEL.wideListPicked)).first()).toBeVisible();
+  await expect(page.locator(FLOW.checkRow).first()).toBeVisible();
 }
 
 /** The check made on the virtual site is answered with the fixture, and the page ends on its result. */
@@ -137,7 +151,7 @@ async function openSiteResult(page: Page, lang: Lang): Promise<void> {
   await begin(page, lang);
   await answerNextCheck(page, MEASURED);
   await page.goto('/site');
-  await expect(page.getByRole('application', { name: said(F.siteAria, lang) })).toBeVisible();
+  await siteShown(page, lang);
   await act(page, W.check, lang).click();
   await expect(page).toHaveURL(CHECK_URL, { timeout: 45_000 });
   await resultShown(page);
@@ -149,22 +163,26 @@ async function stateShown(page: Page): Promise<void> {
   await expect(page.locator(SCREEN.busy)).toHaveCount(0);
 }
 
-/** The upload screen, reached the way a person reaches it: "Check a photo instead". */
+/** The upload screen, reached the way a person reaches it: the key "Check a photo" in the title block of the camera's first page. */
 async function openUpload(page: Page, lang: Lang): Promise<void> {
   await chooseLang(page, lang);
   await page.goto(SITE_LINK);
-  await act(foot(page), L.photoInstead, lang).click();
+  await act(titleBlock(page), P.uploadHead, lang).click();
   await expect(page).toHaveURL(new RegExp(`/a/${DEMO.project}/${P1}\\?(.*&)?photo=1`));
-  await expect(page.locator(SEL.answer)).toHaveText(said(P.uploadHead, lang));
+  await expect(page.locator(PHOTO.fileInput)).toHaveCount(1);
+  await expect(act(titleBlock(page), P.checkThis, lang)).toBeVisible();
 }
 
-/** A unit check of the sample job made from a checked-in still, opened on its own address; `frame` decides which of its screens is drawn. */
-async function openUnit(page: Page, lang: Lang, what: UnitSeed): Promise<void> {
+/** A unit check of the sample job made from a checked-in still, opened on its own address (one markup at every width). */
+async function openUnit(page: Page, lang: Lang, what: UnitSeed, query = ''): Promise<void> {
   await chooseLang(page, lang);
   const { check } = await seedUnitCheck(page, what);
-  await page.goto(`/unit/${check.id}`);
-  // a phone page marks its root with the answer; the room view of a laptop marks its heading
-  await expect(page.locator(UNIT.unitPage).or(page.locator(SEL.answer)).first()).toBeVisible();
+  await page.goto(`/unit/${check.id}${query}`);
+}
+
+/** The unit answer is on the screen: the sheet's top carries the outcome. */
+async function unitAnswerShown(page: Page): Promise<void> {
+  await expect(page.locator(UNIT.answerTop)).toBeVisible();
 }
 
 /** The model viewer with column C2 picked through the address. */
@@ -173,13 +191,16 @@ async function openModel(page: Page, lang: Lang): Promise<void> {
   await page.goto(`/model/${DEMO.project}?el=${GROUND_C2}`);
   await expect(page.locator(SEL.main)).toBeVisible();
   await expect(page.locator(MODEL.canvas)).toHaveCount(1);
-  await expect(page.locator(MODEL.elName)).toBeVisible();
+  await expect(page.locator(MODEL.view)).toBeVisible();
 }
 
-/** The drawing reader with a model said to be connected and a reading served, and a file chosen; returns once the reader has read it. */
+/**
+ * The drawing reader with a model said to be connected and a reading served, and a file chosen; returns once the reader has read
+ * it: the first bay figure holds what was read.
+ */
 async function openReader(page: Page, lang: Lang, reply: ReadReply): Promise<void> {
   await chooseLang(page, lang);
-  // The page offers the upload only while the server says a model is connected; the test server has none, so the reply of the
+  // The page offers the reading only while the server says a model is connected; the test server has none, so the reply of the
   // server's own health route is changed in its mode alone, and the reading is served by the test.
   await page.route('**/api/health', async (route) => {
     const res = await route.fetch();
@@ -188,59 +209,97 @@ async function openReader(page: Page, lang: Lang, reply: ReadReply): Promise<voi
   });
   await page.route('**/api/drawings/read', (route) => route.fulfill({ status: 200, json: reply }));
   await page.goto('/new');
-  await expect(page.getByText(said(PJ.upload, lang), { exact: true })).toBeVisible();
+  await expect(act(page, PJ.readDrawing, lang)).toBeEnabled();
   await page.locator(PROJECT.fileInput).setInputFiles(SHEET_FILE);
-  await expect(page.locator(PROJECT.head)).toBeVisible();
-  await expect(page.getByRole('img', { name: said(PJ.sheetAlt, lang) })).toBeVisible();
+  await expect(page.locator(figureOf('baysX', 0))).not.toHaveValue('');
 }
 
-/** The values of a three-storey frame typed in, as the project test types them (every value is a person's, none is a default). */
-const TYPED: readonly (readonly [string, string])[] = [
-  [PROJECT.inBaysX, '3000, 3600, 3000'],
-  [PROJECT.inBaysZ, '4200, 3600'],
-  [PROJECT.inStoreys, '3'],
-  [PROJECT.inStoreyHeight, '3000'],
-  [PROJECT.inPlinth, '450'],
-  [PROJECT.inColumnX, '300'],
-  [PROJECT.inColumnZ, '450'],
-  [PROJECT.inBeamWidth, '230'],
-  [PROJECT.inBeamDepth, '450'],
-  [PROJECT.inSlab, '150'],
-  [PROJECT.inConcreteGrade, 'M25'],
-  [PROJECT.inSteelGrade, 'Fe 500'],
-  [PROJECT.inColumnBars, '4 bars of 16 mm'],
-];
+/**
+ * The drawing of a frame filled in as the project test fills it: the name, two bays along one string and three along the other,
+ * one value in each figure, the bars as four figures, the two grades pressed. Every value is a person's, none is a default; the
+ * storey count is the one the section draws.
+ */
+async function fillDrawing(page: Page): Promise<void> {
+  await page.locator(PROJECT.nameInput).fill('Shanti Residency Block A');
+  // the first plus is the numbered string's, the second the lettered string's
+  const plus = page.locator(PROJECT.addBay);
+  await plus.nth(0).click();
+  await plus.nth(0).click();
+  await plus.nth(1).click();
+  const bays: readonly (readonly [string, number, string])[] = [
+    ['baysX', 0, '3000'],
+    ['baysX', 1, '3600'],
+    ['baysX', 2, '3000'],
+    ['baysZ', 0, '4200'],
+    ['baysZ', 1, '3600'],
+  ];
+  for (const [key, index, value] of bays) await page.locator(figureOf(key, index)).fill(value);
+  const single: readonly (readonly [string, string])[] = [
+    ['slab', '150'],
+    ['storeyHeight', '3000'],
+    ['plinth', '450'],
+    ['columnX', '300'],
+    ['columnZ', '450'],
+    ['beamWidth', '230'],
+    ['beamDepth', '450'],
+  ];
+  for (const [key, value] of single) await page.locator(figureOf(key)).fill(value);
+  const bars = ['4', '16', '4', '12'];
+  for (const [index, value] of bars.entries()) await page.locator(figureOf('columnBars', index)).fill(value);
+  await page.locator(gradeOf('concreteGrade')).getByRole('radio', { name: 'M25', exact: true }).click();
+  await page.locator(gradeOf('steelGrade')).getByRole('radio', { name: 'Fe 500', exact: true }).click();
+}
 
-const phone = (name: string, refs: readonly string[], open: Screen['open'], extra: Pick<Screen, 'needs'> = {}): Screen => ({ name, refs, frame: 'phone', open, ...extra });
-const wide = (name: string, refs: readonly string[], open: Screen['open'], fits = false): Screen => ({ name, refs, frame: 'wide', ...(fits ? { fits: true } : {}), open });
+/** An entry. One markup serves every width, so there is no frame; `wideToo: false` marks a state that exists on a phone only. */
+function screen(name: string, refs: readonly string[], open: Screen['open'], opts: Pick<Screen, 'needs' | 'wideToo'> = {}): Screen {
+  return { name, refs, open, ...opts };
+}
 
 export const SCREENS: readonly Screen[] = [
-  // The start, the settings and the states
-  phone('start', ['start-phone'], async (page, lang) => {
+  // The first landing, the start, the settings and the states
+  // No stored language: the block that asks stands over the page the person came to, and no helper chooses a language here.
+  screen('language', ['s0'], async (page) => {
+    await page.goto(`/units/${PLANT.project}/${PLANT.sheet}`);
+    await expect(page.locator(SEL.langBlock)).toBeVisible();
+  }),
+  screen('start', ['s1'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/');
     await expect(page.locator(SEL.main)).toBeVisible();
-    await expect(page.locator(SEL.footStack)).toBeVisible();
+    await expect(page.locator(START.hero)).toBeVisible();
   }),
-  phone('settings', ['settings-phone'], async (page, lang) => {
+  screen('start-returning', ['s1-returning'], async (page, lang) => {
+    await begin(page, lang);
+    // one job held on this phone, stored as the product stores a job
+    await page.addInitScript(([key, job]) => localStorage.setItem(key as string, JSON.stringify([job])), [STORAGE.jobs, HELD_JOB] as const);
+    await page.goto('/');
+    await expect(page.locator(START.job).first()).toBeVisible();
+  }),
+  screen('settings', ['settings'], async (page, lang) => {
     await begin(page, lang);
     await page.goto('/privacy');
-    await expect(page.locator(START.keptLines).first()).toBeVisible();
+    await expect(page.locator(START.settingsRows).first()).toBeVisible();
   }),
-  phone('settings-confirm', ['settings-phone'], async (page, lang) => {
+  screen('settings-erase', ['settings'], async (page, lang) => {
     await chooseLang(page, lang);
     await seedPhotoCheck(page, MEASURED);
     await page.goto('/privacy');
-    await act(page, ST.eraseOpen, lang).click();
-    await expect(page.locator(SEL.footAsk)).toBeVisible();
+    await act(page, ST.erase, lang).click();
+    await expect(act(titleBlock(page), ST.eraseNow, lang)).toBeVisible();
   }),
-  phone('state-none', ['states-phone'], async (page, lang) => {
+  screen('measured', [], async (page, lang) => {
+    await begin(page, lang);
+    await page.goto('/privacy?view=measured');
+    await expect(page.locator(START.notesTitle).first()).toBeVisible();
+  }),
+  // with no check the list is the empty ruled table (its ghost rows) and one key, not a state message
+  screen('state-none', ['checks'], async (page, lang) => {
     await begin(page, lang);
     await page.goto('/checks');
-    await expect(page.locator(SEL.stateWhat)).toHaveText(said(ST.noChecks, lang));
-    await stateShown(page);
+    await expect(page.locator(START.ghostRow).first()).toBeVisible();
+    await expect(page.locator(FLOW.checkRow)).toHaveCount(0);
   }),
-  phone('state-offline', ['states-phone'], async (page, lang) => {
+  screen('state-offline', [], async (page, lang) => {
     await begin(page, lang);
     // only this one request fails: the page itself loads
     await page.route('**/api/checks', (route) => route.abort('internetdisconnected'));
@@ -248,7 +307,7 @@ export const SCREENS: readonly Screen[] = [
     await expect(page.locator(SEL.stateWhat)).toHaveText(said(ST.offlineWhat, lang));
     await stateShown(page);
   }),
-  phone('state-server', ['states-phone'], async (page, lang) => {
+  screen('state-server', [], async (page, lang) => {
     await begin(page, lang);
     // a 503 with no body of the server's own, as a proxy sends it
     await page.route('**/api/checks', (route) => route.fulfill({ status: 503, contentType: 'text/html', body: '<h1>Service Unavailable</h1>' }));
@@ -256,7 +315,7 @@ export const SCREENS: readonly Screen[] = [
     await expect(page.locator(SEL.stateWhat)).toHaveText(said(ST.serverWhat, lang));
     await stateShown(page);
   }),
-  phone('state-not-found', ['states-phone'], async (page, lang) => {
+  screen('state-not-found', [], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/nowhere');
     await expect(page.locator(SEL.stateWhat)).toHaveText(said(ST.notFound, lang));
@@ -264,12 +323,12 @@ export const SCREENS: readonly Screen[] = [
   }),
 
   // The virtual site, the wait and the result of a check
-  phone('site', [], async (page, lang) => {
+  screen('site', ['s2'], async (page, lang) => {
     await begin(page, lang);
     await page.goto('/site');
-    await expect(page.getByRole('application', { name: said(F.siteAria, lang) })).toBeVisible();
+    await siteShown(page, lang);
   }),
-  phone('wait', ['wait-phone'], async (page, lang) => {
+  screen('wait', ['s2-wait'], async (page, lang) => {
     await begin(page, lang);
     // the answer is held, so the wait stays on the screen; a request that comes back late is let through and its failure is not the test's
     await page.route('**/api/checks', async (route) => {
@@ -281,191 +340,202 @@ export const SCREENS: readonly Screen[] = [
       await route.continue().catch(() => undefined);
     });
     await page.goto('/site');
-    await expect(page.getByRole('application', { name: said(F.siteAria, lang) })).toBeVisible();
+    await siteShown(page, lang);
     await act(page, W.check, lang).click();
-    await expect(page.locator(FLOW.waitLine)).toBeVisible();
+    await expect(page.locator(SCREEN.waitStatus)).toBeVisible();
   }),
-  phone('result-no-model', ['result-standin-phone'], async (page, lang) => {
+  screen('result-no-model', [], async (page, lang) => {
     await begin(page, lang);
     await runSiteCheck(page, lang);
-    await expect(page.locator(SEL.resultNoModel)).toBeVisible();
+    await expect(page.locator(SEL.state)).toBeVisible();
   }),
-  phone('result-site', ['result-site-phone'], openSiteResult),
-  phone('result', ['result-phone', 'result-repaired-phone'], async (page, lang) => {
+  screen('result-site', ['s3'], openSiteResult),
+  screen('result', ['s3'], async (page, lang) => {
     await openSeeded(page, lang, MEASURED);
     await resultShown(page);
   }),
-  phone('result-hard', ['result-hard-phone'], async (page, lang) => {
+  screen('result-hard', ['s3'], async (page, lang) => {
     await openSeeded(page, lang, HARD);
     await resultShown(page);
   }),
-  phone('result-none', ['result-none-phone'], async (page, lang) => {
+  screen('result-none', [], async (page, lang) => {
     await openSeeded(page, lang, ALL_PASS);
-    await expect(page.locator(SEL.resultNone)).toBeVisible();
+    await resultShown(page);
+    await expect(page.locator(SEL.count)).toBeVisible();
   }),
 
-  // One finding
-  phone('finding', ['finding-phone', 'finding-repaired-phone'], async (page, lang) => {
+  // One finding and the Details sheets
+  screen('finding', ['s4'], async (page, lang) => {
     await openFinding(page, lang, MEASURED, B3);
-    await expect(page.locator(SEL.findingTop)).toBeVisible();
+    await findingShown(page);
   }),
-  phone('finding-cannot', ['finding-cannot-phone'], async (page, lang) => {
+  screen('finding-cannot', ['s4-cannot'], async (page, lang) => {
     await openFinding(page, lang, HARD, STARTER_A1);
-    await expect(page.locator(SEL.findingTop)).toBeVisible();
+    await findingShown(page);
   }),
-  phone('finding-decided', ['finding-decided-phone'], async (page, lang) => {
+  screen('finding-decided', ['s4-confirmed'], async (page, lang) => {
     await chooseLang(page, lang);
     const seeded = await seedPhotoCheck(page, MEASURED);
     const n = numberOf(seeded.run, B3);
     await decide(page, seeded.session, seeded.run, n, 'confirmed');
     await openCheck(page, seeded.run.id, `?n=${n}`);
-    await expect(page.locator(SEL.decided)).toBeVisible();
+    await findingShown(page);
+    await expect(page.locator(SEL.stamp).first()).toBeVisible();
   }),
-  phone('finding-pass', ['finding-pass-phone', 'pass-repaired-phone'], async (page, lang) => {
+  screen('finding-pass', [], async (page, lang) => {
     await openFinding(page, lang, MEASURED, GROUND_C2);
-    await expect(page.locator(SEL.findingTop)).toBeVisible();
+    await findingShown(page);
+  }),
+  // a finding's Details (`?n=<n>&view=record`) and a check's Details (`?view=record`)
+  screen('details-finding', [], async (page, lang) => {
+    await chooseLang(page, lang);
+    const seeded = await seedPhotoCheck(page, MEASURED);
+    await openCheck(page, seeded.run.id, `?n=${numberOf(seeded.run, REVIEW_ORDER[0])}&view=record`);
+    await expect(page.locator(SEL.detailsPage)).toBeVisible();
+  }),
+  screen('details-check', [], async (page, lang) => {
+    await openSeeded(page, lang, MEASURED, '?view=record');
+    await expect(page.locator(SEL.detailsPage)).toBeVisible();
   }),
 
   // Sending
-  phone('issue', ['issue-phone'], async (page, lang) => {
+  screen('issue', [], async (page, lang) => {
     await openIssue(page, lang);
   }),
-  phone('issue-hindi', ['issue-hindi-phone'], async (page, lang) => {
+  screen('issue-hindi', [], async (page, lang) => {
     await openIssue(page, lang);
     await page.getByRole('combobox', { name: said(SEND.crewLanguage, lang) }).selectOption('hi');
     await expect(page.locator(SEL.messageText)).toHaveAttribute('lang', 'hi');
   }),
-  phone('sent', ['sent-phone'], async (page, lang) => {
+  screen('sent', [], async (page, lang) => {
     const { run, n } = await openIssue(page, lang);
     // the link is let through to the browser and refused there: nothing is opened, and no other site is visited
     await page.context().route('https://wa.me/**', (route) => route.abort());
-    const [tab] = await Promise.all([page.context().waitForEvent('page'), act(foot(page), SEND.sendWhatsApp, lang).click()]);
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), act(titleBlock(page), SEND.send, lang).click()]);
     await tab.close();
     await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${n}&sent=1$`));
-    await expect(page.locator(SENDING.sentLines).first()).toBeVisible();
+    await expect(page.locator(SENDING.sentRows).first()).toBeVisible();
   }),
-  phone('report', ['report-phone'], async (page, lang) => {
+  screen('report', [], async (page, lang) => {
     await seedDecided(page, lang);
     await page.goto(`/checks?report=${DEMO.project}`);
     await expect(page.locator(SEL.messageText)).toBeVisible();
   }),
-  phone('checks', ['checks-phone'], openChecks),
+  screen('checks', ['checks'], openChecks),
 
   // The camera
-  phone('live-start', ['live-start-phone'], async (page, lang) => {
+  screen('live-start', [], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto(SITE_LINK);
-    await expect(act(foot(page), L.startCamera, lang)).toBeVisible();
+    await expect(act(titleBlock(page), L.startCamera, lang)).toBeVisible();
   }),
-  phone(
+  screen(
     'live-locked',
-    ['live-locked-phone'],
+    [],
     async (page, lang) => {
       await chooseLang(page, lang);
       // the camera sees the virtual site from P1; a calibrated phone has its focal length stored
-      await page.addInitScript(([key, focal]) => localStorage.setItem(key as string, JSON.stringify(focal)), [STORAGE.focal, FOCAL] as const);
+      await storeFocal(page, FOCAL);
       await page.goto(SITE_LINK);
-      await act(page, L.startCamera, lang).click();
-      await expect(page.locator(LIVE.locked)).toBeVisible({ timeout: 20_000 });
+      await act(titleBlock(page), L.startCamera, lang).click();
+      await expect(page.locator(LIVE.camLocked)).toBeVisible({ timeout: 20_000 });
     },
     { needs: 'camera' },
   ),
-  phone('upload', ['upload-phone'], openUpload),
-  phone('refused', ['refused-phone'], async (page, lang) => {
+  screen('upload', [], openUpload),
+  screen('refused', [], async (page, lang) => {
     await openUpload(page, lang);
     await page.locator(PHOTO.fileInput).setInputFiles(NO_SHEET);
-    await act(foot(page), P.checkThis, lang).click();
-    await expect(page.locator(PHOTO.problem)).toBeVisible();
+    await act(titleBlock(page), P.checkThis, lang).click();
+    await expect(page.locator(SCREEN.alert)).toBeVisible();
   }),
 
   // The model, the planned units and the unit checks
-  phone('model', ['model-phone'], openModel),
-  phone('unit-start', [], async (page, lang) => {
+  screen('model', ['s5-picked'], openModel),
+  screen('unit-start', ['s6'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto(`/units/${PLANT.project}/${PLANT.sheet}`);
-    await expect(page.locator(SEL.answer)).toBeVisible();
+    await expect(page.locator(UNIT.unitStart)).toBeVisible();
   }),
-  phone('unit-right', ['unit-right-phone'], (page, lang) => openUnit(page, lang, 'right')),
-  phone('unit-elsewhere', ['unit-result-phone'], (page, lang) => openUnit(page, lang, 'elsewhere')),
-  phone('unit-no-order', ['unit-noorder-phone'], (page, lang) => openUnit(page, lang, 'no_order')),
-  phone('unit-cannot-read', ['unit-cannot-phone'], (page, lang) => openUnit(page, lang, 'cannot_read')),
-  phone('place-no-sheet', ['place-nosheet-phone'], (page, lang) => openUnit(page, lang, 'no_sheet')),
+  screen('unit-right', ['s7-right'], async (page, lang) => {
+    await openUnit(page, lang, 'right');
+    await unitAnswerShown(page);
+  }),
+  screen('unit-elsewhere', ['s7-elsewhere'], async (page, lang) => {
+    await openUnit(page, lang, 'elsewhere');
+    await unitAnswerShown(page);
+  }),
+  screen('unit-no-order', ['s7-noorder'], async (page, lang) => {
+    await openUnit(page, lang, 'no_order');
+    await unitAnswerShown(page);
+  }),
+  screen('unit-cannot-read', ['s7-noplate'], async (page, lang) => {
+    await openUnit(page, lang, 'cannot_read');
+    await unitAnswerShown(page);
+  }),
+  screen('place-no-sheet', ['s7-cannot'], async (page, lang) => {
+    await openUnit(page, lang, 'no_sheet');
+    await unitAnswerShown(page);
+  }),
+  // a unit check's Details sheet
+  screen('unit-details', [], async (page, lang) => {
+    await openUnit(page, lang, 'elsewhere', '?show=record');
+    await expect(page.getByRole('heading', { name: said(W.details, lang), level: 1 }).first()).toBeVisible();
+  }),
 
-  // The laptop
-  wide('start-wide', ['start-wide'], async (page, lang) => {
-    await chooseLang(page, lang);
-    await page.goto('/');
-    await expect(page.locator(SEL.wideAct)).toBeVisible();
-  }),
-  wide('result-wide', ['result-wide'], async (page, lang) => {
-    await openSeeded(page, lang, MEASURED);
-    await expect(page.locator(SEL.wideResult)).toBeVisible();
-  }, true),
-  wide('result-site-wide', ['result-site-wide'], openSiteResult, true),
-  wide('record-wide', ['record-wide'], async (page, lang) => {
-    await chooseLang(page, lang);
-    const seeded = await seedPhotoCheck(page, MEASURED);
-    await openCheck(page, seeded.run.id, `?n=${numberOf(seeded.run, REVIEW_ORDER[0])}&view=record`);
-    await expect(page.locator(SEL.wideRecord)).toBeVisible();
-  }, true),
-  wide('checks-wide', ['checks-wide'], openChecks, true),
-  wide('reader-start', ['reader-start-wide'], async (page, lang) => {
+  // The new project, the QR sheets, the records
+  screen('new-project', ['s8'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/new');
     await expect(page.locator(SEL.main)).toBeVisible();
-    await expect(page.locator(PROJECT.row).first()).toBeVisible();
+    await expect(page.locator(PROJECT.figure).first()).toBeVisible();
   }),
-  wide('reader', ['reader-wide'], (page, lang) => openReader(page, lang, MIXED)),
-  wide('reader-clean', ['reader-clean-wide'], (page, lang) => openReader(page, lang, CLEAN)),
-  wide('project', ['project-wide'], async (page, lang) => {
+  screen('new-project-read', ['s8-read'], (page, lang) => openReader(page, lang, MIXED)),
+  screen('new-project-clean', [], (page, lang) => openReader(page, lang, CLEAN)),
+  // step two: the drawing filled in, then the key that places the sheets
+  screen('new-project-sheets', ['s8-qr'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/new');
-    for (const [selector, value] of TYPED) await page.locator(selector).fill(value);
-    await act(page, PJ.next, lang).click();
+    await fillDrawing(page);
+    await act(titleBlock(page), PJ.placeSheets, lang).click();
     await expect(page).toHaveURL(/\/new\?step=sheets$/);
-    await expect(page.locator(PROJECT.planTitle)).toBeVisible();
+    await expect(page.locator(PROJECT.columnButton).first()).toBeVisible();
   }),
-  wide('sheets', ['sheets-wide'], async (page, lang) => {
+  screen('sheets', ['sheets'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto(`/sheets/${DEMO.project}`);
-    await expect(page.locator(PROJECT.sheetRow).first()).toBeVisible();
+    await expect(page.locator(PROJECT.sheetOne).first()).toBeVisible();
   }),
-  wide('model-wide', ['model-wide'], openModel, true),
-  wide('unit-room', ['unit-room-wide'], (page, lang) => openUnit(page, lang, 'elsewhere')),
-  wide('records', ['records-wide'], async (page, lang) => {
+  screen('records', ['records'], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto(`/records/${PLANT.project}`);
-    await expect(page.locator(SEL.answer)).toBeVisible();
+    await expect(page.locator(UNIT.schedule)).toBeVisible();
   }),
-  wide('scoreboard', ['scoreboard-wide'], async (page, lang) => {
+  screen('scoreboard', [], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/scoreboard');
-    await expect(page.locator(SEL.answer)).toBeVisible();
+    await expect(page.locator(UNIT.boardTable)).toBeVisible();
   }),
-  wide('repair', ['repair-wide'], async (page, lang) => {
+  screen('repair', [], async (page, lang) => {
     await chooseLang(page, lang);
     await page.goto('/scoreboard?show=repair');
     await expect(page.locator(SCREEN.repairLead)).toBeVisible();
   }),
 ];
 
-/** Reference pages the product does not build, with the reason. */
-export const NOT_BUILT: Record<string, string> = {
-  'proposal-wide': 'the finished code has no wide page of the delivery-issue proposal with the proposal as JSON; the wide frame of that check is the room view (unit-room-wide), and the JSON stands on the drop-off page only',
-  'result-recorded-phone': 'needs the owner\'s yes: no real model check is recorded anywhere in the repository, and the answers of the browser tests are composed (model name e2e-fixture)',
-  'twoshot-phone': 'the feature was not built: TWO_PHOTO_PLACE is false in shared/place/carry.ts',
-  'whatsapp-phone': 'not a product screen: it shows the two messages as the crew reads them; their text is asserted in sending.e2e.ts',
-};
+/** Working screens of the redesign the product does not build, with the reason. None this round: every mock has its screen. */
+export const NOT_BUILT: Record<string, string> = {};
 
-/** Reference pages the product builds that a test cannot bring about on a server with no model and a still camera, with the reason. Every one is a gap in the browser tests. */
+/** Working screens the product builds that a test cannot bring about, with the reason. Every one is a gap in the browser tests. */
 export const NOT_REACHED: Record<string, string> = {
-  'live-search-phone': 'a still picture played as the camera shows the code from the first frame and never moves',
-  'live-held-phone': 'a still picture played as the camera shows the code from the first frame and never moves',
-  'live-lost-phone': 'a still picture played as the camera shows the code from the first frame and never moves',
-  'unit-live-phone': 'needs camera footage of the floor sheet; the live project plays footage of the housing sheet only',
-  'unit-pad-phone': 'needs a still of the table aimed at an empty pad; the two checked-in stills are aimed at CH-01 on pad P-1 and at no sheet',
-  'place-between-phone': 'needs a still that stands across the line between two pads; no checked-in still does',
-  'dropoff-phone': 'needs a unit other than the booked one (G-01) read by a model on pad P-1, which is booked for D-013; e2e/seed.ts has no such seeded unit check',
-  'dropoff-withdrawn-phone': 'needs the drop-off proposal raised by a seeded unit check of G-01 on pad P-1 and then withdrawn by a later check of G-01 elsewhere; e2e/seed.ts has neither',
-  'dropoff-wide': 'needs a unit other than the booked one (G-01) read by a model on pad P-1, which is booked for D-013; e2e/seed.ts has no such seeded unit check',
+  's0-chosen': 'a moment between two frames: the chosen language cell inks and the block lifts, and the page is on the next frame before a test can stop on it',
+  's5': 'the first frames of the cue, before the part is sighted; the cue is a motion of the first second and the model page ends on the sighted frame (s5-picked)',
+  's5-beam': 'the cue\'s beam needs a pick on the canvas, and a test cannot aim a pick at a part of a drawn scene by a stated position',
+  's6-cam-search': 'a state of a live camera: a still picture played as the camera shows the code from the first frame and never searches',
+  's6-cam-found': 'a state of a live camera; `live-locked` covers the found state in the live project',
+  's6-cam-held': 'a state of a live camera: a still picture played as the camera never loses the code, so it never holds one',
+  's6-cam-lost': 'a state of a live camera: a still picture played as the camera never loses the code',
+  's6-cam-first': 'a state of a live camera: the first station of a measure needs the code seen from two stations, which a still camera never gives',
+  's6-camera': 'a state of a live camera: the camera view of a floor sheet needs footage of the floor sheet; the live project plays footage of the housing sheet only',
+  's6-cam-done': 'a state of a live camera: the finished measure needs the code seen from both stations, which a still camera never gives',
 };
