@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type DrawingReading, FIELD_KEYS, FIELD_LABEL, type FieldKey, type ReadField, type Trust } from '../../../../shared/reading';
-import { MM_FIELDS, ROW_ORDER, bayNumbers, chainOf, droppedChars, gridEnds, isClean, needed, readerRows } from './reader';
+import { ROW_ORDER, bayNumbers, chainOf, gridEnds, needed, readerRows } from './reader';
 
 const f = (key: FieldKey, value: string, readAs: string, trust: Trust, extra: Partial<ReadField> = {}): ReadField => ({ key, label: FIELD_LABEL[key], value, readAs, trust, ...extra });
 
@@ -57,11 +57,8 @@ const fieldOf = (r: DrawingReading, key: FieldKey): ReadField => {
 };
 
 describe('the rows', () => {
-  it('lists every field once, nine of them in millimetres', () => {
+  it('lists every field once', () => {
     expect([...ROW_ORDER].sort()).toEqual([...FIELD_KEYS].sort());
-    expect(MM_FIELDS.size).toBe(9);
-    expect(MM_FIELDS.has('slab')).toBe(true);
-    expect(MM_FIELDS.has('storeys')).toBe(false);
   });
 
   it('sorts the rows as the screen shows them', () => {
@@ -115,14 +112,6 @@ describe('the chain is numbers', () => {
   });
 });
 
-describe('the dropped character', () => {
-  it('names what the value left out of the quote', () => {
-    expect(droppedChars(fieldOf(mixed, 'steelGrade'))).toEqual({ kept: 'Fe 500', dropped: 'D' });
-    expect(droppedChars(fieldOf(clean, 'steelGrade'))).toBeUndefined();
-    expect(droppedChars(fieldOf(mixed, 'storeyHeight'))).toBeUndefined();
-  });
-});
-
 describe('how many still need the person', () => {
   const values = (over: Partial<Record<FieldKey, string>>): Record<FieldKey, string> => {
     const out = Object.fromEntries(mixed.fields.map((x) => [x.key, x.value])) as Record<FieldKey, string>;
@@ -134,13 +123,6 @@ describe('how many still need the person', () => {
     expect(needed(rows, values({}), new Set())).toEqual(['baysX', 'storeyHeight', 'steelGrade', 'slab']);
     expect(needed(rows, values({ slab: '125' }), new Set<FieldKey>(['baysX']))).toEqual(['storeyHeight', 'steelGrade']);
     expect(needed(rows, values({ slab: '  ' }), new Set<FieldKey>(['baysX']))).toHaveLength(3);
-  });
-
-  it('knows a clean reading', () => {
-    expect(isClean(clean)).toBe(true);
-    expect(isClean(mixed)).toBe(false);
-    const noOverall: DrawingReading = { ...clean, fields: clean.fields.map((x) => (x.key === 'baysX' || x.key === 'baysZ' ? { ...x, trust: 'read' as const } : x)) };
-    expect(isClean(noOverall)).toBe(false);
   });
 });
 

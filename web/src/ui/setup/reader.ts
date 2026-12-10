@@ -4,9 +4,6 @@ import { gridLetter } from '../../../../shared/types';
 /** The rows of the reader, in the order of the reference screen. */
 export const ROW_ORDER: readonly FieldKey[] = ['baysX', 'baysZ', 'storeyHeight', 'plinth', 'columnX', 'columnZ', 'beamWidth', 'beamDepth', 'slab', 'storeys', 'concreteGrade', 'steelGrade', 'columnBars'];
 
-/** The fields that carry the unit "mm": the first nine rows. */
-export const MM_FIELDS: ReadonlySet<FieldKey> = new Set(ROW_ORDER.slice(0, 9));
-
 export type RowKind = 'loud' | 'none' | 'quiet' | 'form';
 
 export interface ReaderRow {
@@ -80,13 +77,6 @@ export function chainOf(field: ReadField): Chain | undefined {
   return { bays, overall, sum, gap: overall - sum, sameWithin: Math.max(2, overall * 0.002) };
 }
 
-/** The characters of the quote that the value does not hold, as the "D" of "Fe 500D". */
-export function droppedChars(field: ReadField): { kept: string; dropped: string } | undefined {
-  if (field.trust !== 'unsure' || field.readAs === field.value || !field.readAs.startsWith(field.value)) return undefined;
-  const dropped = field.readAs.slice(field.value.length).trim();
-  return dropped === '' ? undefined : { kept: field.value, dropped };
-}
-
 /** The last grid line on each side: n bays along the numbers end at n + 1, m bays along the letters at the m-th letter. */
 export function gridEnds(baysX: string, baysZ: string): { lastNumber?: number; lastLetter?: string } {
   const x = bayNumbers(baysX);
@@ -100,10 +90,4 @@ export function gridEnds(baysX: string, baysZ: string): { lastNumber?: number; l
 /** The rows that still need the person: loud rows not yet confirmed, then empty rows the drawing did not give. */
 export function needed(rows: ReaderRows, values: Readonly<Record<FieldKey, string>>, confirmed: ReadonlySet<FieldKey>): FieldKey[] {
   return [...rows.loud.filter((r) => !confirmed.has(r.key)).map((r) => r.key), ...rows.none.filter((r) => values[r.key].trim() === '').map((r) => r.key)];
-}
-
-/** Nothing unsure, nothing missing, and both bay fields checked by the arithmetic of the sheet. */
-export function isClean(reading: DrawingReading): boolean {
-  if (reading.missing.length > 0 || reading.fields.some((f) => f.trust === 'unsure')) return false;
-  return (['baysX', 'baysZ'] as const).every((k) => reading.fields.find((f) => f.key === k)?.trust === 'checked');
 }

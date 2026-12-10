@@ -40,12 +40,8 @@ export const FACE_WORDS: Record<FaceWord, Two> = {
   rear: ['Rear face', 'पीछे का फ़ेस'],
 };
 
-/** The plan to press, the sheet rows and what stands today. {grid}, {n} and {total} are filled by the screen. */
+/** The sheet rows and what stands today. */
 export const PLAN_WORDS = {
-  where: ['Where the QR sheets go', 'QR शीट कहाँ लगेंगी'],
-  planAria: ['Plan of the bays. Press a column to put a QR sheet on it.', 'बे का प्लान। QR शीट लगाने के लिए कॉलम दबाएँ।'],
-  press: ['Press a column to put a QR sheet on it.', 'QR शीट लगाने के लिए कॉलम दबाएँ।'],
-  column: ['Column {grid}', 'कॉलम {grid}'],
   face: ['Face', 'फ़ेस'],
   height: ['Height', 'ऊँचाई'],
   eight: ['Eight sheets is the most a project can have.', 'एक प्रोजेक्ट में आठ से ज़्यादा शीट नहीं हो सकतीं।'],
@@ -56,29 +52,14 @@ export const PLAN_WORDS = {
   scaffold: ['Scaffold', 'मचान'],
   up: ['Up', 'लगी है'],
   none: ['None', 'नहीं है'],
-  of: ['{n} of {total}', '{total} में से {n}'],
   columnsAbove: ['Columns of the next storey are cast', 'अगली मंज़िल के कॉलम ढल चुके हैं'],
 } as const satisfies Record<string, Two>;
 
-/** The new project page: the values step, the sheets step and the save. {n}, {total}, {model}, {s} and {inr} are filled by the screen. */
+/** The new project page: the words the product already had and the drawing sheet keeps. The words of the redesign are in s8-words.ts. */
 export const NEW_WORDS = {
   title: ['New project', 'नया प्रोजेक्ट'],
-  need: ['{n} of {total} values need you', '{total} में से {n} वैल्यू आपको देखनी हैं'],
-  needOne: ['1 of {total} values needs you', '{total} में से 1 वैल्यू आपको देखनी है'],
-  read: ['{n} of {total} read.', '{total} में से {n} पढ़े गए।'],
-  chains: ['Both bay chains add up.', 'दोनों बे चेन का जोड़ सही है।'],
-  compare: ['Still compare it with the sheet.', 'फिर भी शीट से मिलाएँ।'],
-  next: ['Where the QR sheets go', 'QR शीट कहाँ लगेंगी'],
-  stillNeed: ['{n} values still need you', '{n} वैल्यू अभी आपको देखनी हैं'],
-  stillNeedOne: ['1 value still needs you', '1 वैल्यू अभी आपको देखनी है'],
-  run: ['Read by {model} in {s} s for {inr}.', '{model} ने {s} s में {inr} में पढ़ा।'],
-  unsaved: ['Nothing is saved until you save.', 'आपके सेव करने तक कुछ सेव नहीं होता।'],
   name: ['Project name', 'प्रोजेक्ट का नाम'],
   place: ['Place', 'जगह'],
-  link: ['Anyone with a sheet’s link can open the model.', 'जिसके पास शीट का लिंक है, वह मॉडल खोल सकता है।'],
-  save: ['Save and get the QR sheets', 'सेव करें और QR शीट लें'],
-  saving: ['Saving…', 'सहेज रहे हैं…'],
-  back: ['Back', 'वापस'],
   notBuilding: ['The numbers do not make a building', 'ये आँकड़े इमारत नहीं बनाते'],
   sheets: ['QR sheets', 'QR शीट'],
   noConnection: ['No connection.', 'कनेक्शन नहीं है।'],
