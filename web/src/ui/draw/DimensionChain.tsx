@@ -59,7 +59,7 @@ export function DimensionChain({ bays, overall, width, letters, sameWithin }: Di
         <>
           <Line l={g.gap.witness} className="ch-line" />
           <Line l={g.gap.line} className="ch-gap" />
-          <text className="gap" x={g.gap.figure.x} y={g.gap.figure.y} textAnchor="middle">
+          <text className="gap" x={g.gap.figure.x} y={g.gap.figure.y} textAnchor={g.gap.figure.anchor}>
             {words.gap}
           </text>
         </>

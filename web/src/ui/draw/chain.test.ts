@@ -32,6 +32,8 @@ describe('dimensionChain', () => {
     expect(g.gap?.line.x2).toBeCloseTo(14 + 11400 * k, 1);
     expect(g.gap?.line.y1).toBe(76);
     expect(g.gap?.witness).toMatchObject({ y1: 38, y2: 82 });
+    expect(g.gap?.figure).toEqual({ x: 14 + 11400 * k, y: 100, anchor: 'end' });
+    expect(g.height).toBe(106);
     expect(chainWords(g, en).gap).toBe('3600 short');
     expect(chainWords(g, hi).gap).toBe('3600 कम');
   });

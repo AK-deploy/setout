@@ -111,7 +111,7 @@
 .today .figf { flex: none; }
 .today .fld { min-height: var(--tap); border-bottom: 0; }
 .today .cut { flex: none; }
-.np-tick { display: flex; align-items: center; gap: 12px; min-height: var(--tap); flex: 1; }
+.np-tick { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--tap); flex: 1; }
 .np-box { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: var(--w1) solid var(--ink); }
 .np-box .pg { width: 20px; height: 20px; }
 .np-tick:focus-within .np-box { outline: var(--w2) solid var(--ink); outline-offset: 3px; }
@@ -156,4 +156,10 @@
   .s8 .grades { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 24px; padding: 16px 0 12px; }
   .s8 .panel .bars, .s8 .panel .mems { max-width: none; }
   .s8.is-step2 .frame > .field { grid-template-columns: 1fr; }
+  .s8:not(.is-step2) .frame > .field { grid-template-rows: max-content auto auto; align-content: safe center; }
+  .s8 .v-plan:has(.np-chains) .dw-plan { max-width: var(--nw); }
+  .s8 .v-plan:has(.np-chains) { padding-block: 16px 8px; }
+  .s8 .v-plan .np-chains { padding-top: 4px; }
+  .s8 .v-plan .np-chains + .vt { padding-top: 0; }
+  .s8 .np-notes { margin-bottom: 4px !important; }
 }

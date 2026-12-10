@@ -306,3 +306,28 @@ export function countWrong(text: string, least: number, most: number): boolean {
   const v = Number(s);
   return v < least || v > most;
 }
+
+export interface ReadNote {
+  lead?: string;
+  text: string;
+  /** Left as the reader wrote it, so it is set in English. */
+  en: boolean;
+}
+
+const FIXED_NOTE = /^(The drawing is in feet and inches|The drawing does not say what|No units on the sheet)/;
+
+/** What the reader said of the sheet as a whole, in the page's language: the fixed notes are written here, the rest stand as read. */
+export function readNotes(notes: string[], units: DrawingReading['units'] | undefined, t: (en: string, hi: string) => string): ReadNote[] {
+  return notes.map((note): ReadNote => {
+    if (FIXED_NOTE.test(note) && units === 'ft-in') return { text: t('The drawing is in feet and inches. Every length was converted to millimetres.', 'ड्रॉइंग फ़ुट और इंच में है। हर नाप मिलीमीटर में बदली गई।'), en: false };
+    if (FIXED_NOTE.test(note) && units === 'unknown') return { text: t('No units on the sheet. Read as millimetres.', 'शीट पर इकाई नहीं लिखी। मिलीमीटर मानकर पढ़ा।'), en: false };
+    const nr = /^(?:Not read|The model could not read): ([\s\S]*)$/.exec(note);
+    if (nr) return { lead: t('Not read', 'नहीं पढ़ा गया'), text: nr[1] ?? '', en: true };
+    const db = /^(\d+) bay widths? along the (numbered|lettered) grid/.exec(note);
+    if (db) {
+      const g = db[2] === 'numbered' ? '1, 2, 3' : 'A, B, C';
+      return { text: t(`${db[1]} bay${db[1] === '1' ? '' : 's'} not read on grid ${g}. Count the bays.`, `ग्रिड ${g} पर ${db[1]} बे नहीं पढ़ी गई। बे गिन लें।`), en: false };
+    }
+    return { text: note, en: true };
+  });
+}

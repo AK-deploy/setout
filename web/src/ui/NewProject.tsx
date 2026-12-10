@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { FieldKey } from '../../../shared/reading';
 import { ApiFailure } from '../lib/api';
 import { useT } from '../lib/i18n';
+import { readNotes } from '../lib/specForm';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { Key, Notice, Pictogram, Sheet, TextField, TitleBlock, cx } from './kit';
 import { DrawingField, DrawingPanel } from './setup/DrawingStep';
@@ -77,12 +78,7 @@ export function NewProject() {
 
   // What the reader said of the sheet as a whole stands at the foot of the drawing's field, so the head and the plan do not move when a reading lands.
   const units = p.read?.reading.units;
-  const fixedNote = /^(The drawing is in feet and inches|The drawing does not say what|No units on the sheet)/;
-  const notes = (p.read?.reading.notes ?? []).map((note) => {
-    if (fixedNote.test(note) && units === 'ft-in') return { text: t('The drawing is in feet and inches. Every length was converted to millimetres.', 'ड्रॉइंग फ़ुट और इंच में है। हर नाप मिलीमीटर में बदली गई।'), en: false };
-    if (fixedNote.test(note) && units === 'unknown') return { text: t('No units on the sheet. Read as millimetres.', 'शीट पर इकाई नहीं लिखी। मिलीमीटर मानकर पढ़ा।'), en: false };
-    return { text: note, en: true };
-  });
+  const notes = readNotes(p.read?.reading.notes ?? [], units, t);
   const field =
     step === 'values' ? (
       <>
@@ -90,7 +86,10 @@ export function NewProject() {
         {notes.length > 0 ? (
           <div className="np-notes" style={{ gridColumn: '1 / -1', margin: '0 var(--gut) 12px' }}>
             {notes.map((note, i) => (
-              <Notice key={i}>{note.en ? <span lang="en">{note.text}</span> : note.text}</Notice>
+              <Notice key={i}>
+                {note.lead ? `${note.lead}: ` : null}
+                {note.en ? <span lang="en">{note.text}</span> : note.text}
+              </Notice>
             ))}
           </div>
         ) : null}

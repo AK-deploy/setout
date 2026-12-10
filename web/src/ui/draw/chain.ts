@@ -43,7 +43,7 @@ export interface ChainGap {
   to: number;
   size: number;
   line: ChainLine;
-  figure: { x: number; y: number };
+  figure: { x: number; y: number; anchor: 'middle' | 'end' };
   /** The extra witness line at the overall figure. */
   witness: ChainLine;
 }
@@ -140,14 +140,16 @@ export function dimensionChain(bays: readonly number[], overall?: number, option
     if (state === 'short' || state === 'over') {
       const from = Math.min(sum, overall);
       const to = Math.max(sum, overall);
+      const narrow = X(to) - X(from) < 104;
       geometry.gap = {
         from,
         to,
         size: clean(to - from),
         line: line(X(from), yC, X(to), yC),
-        figure: { x: X((from + to) / 2), y: yC - 6 },
+        figure: narrow ? { x: X(to), y: yC + 24, anchor: 'end' } : { x: X((from + to) / 2), y: yC - 6, anchor: 'middle' },
         witness: line(X(overall), OVERALL_Y - 8, X(overall), yC + 6),
       };
+      if (narrow) geometry.height = yC + 30;
     }
   }
   return geometry;
