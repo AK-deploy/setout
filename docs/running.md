@@ -52,8 +52,8 @@ npm run build && npm run test:e2e   # browser tests on the built app
   - the software rasteriser and the photo route against synthetic photographs with a known camera
   - every API route with a scripted model, and every MCP tool through a real MCP client
   - the model providers with a faked client, the cost ledger and the spending cap
-  - the stylesheet and the copy against `docs/DESIGN.md` (token values, contrast of every colour pair, the style rules, the wording rules)
-- Browser tests (Playwright, `e2e/`) have been rewritten for this build's screens. Their first run, on GitHub on 9 Dec 2026, passed 344 and failed 170; 52 were skipped and 17 did not run. `npx tsx e2e/static-check.ts` checks that the words and selectors they pin are in the source, and prints one line per problem.
+  - the stylesheets, the tokens and the copy against `docs/DESIGN.md` and the design's rules (token values, contrast of every colour pair, the style and motion rules, the wording rules), and the text rules on every screen in both languages (`web/src/rules/`)
+- The browser tests (Playwright, `e2e/`) were rewritten for the drawing-sheet screens by reading the finished source; they have not been run on this build. Their last run, on GitHub on 9 Dec 2026, was of the screens before the redesign. `npx tsx e2e/static-check.ts` checks that the words and selectors they pin are in the source, and prints one line per problem.
 
 ## Deploy
 

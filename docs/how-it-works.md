@@ -21,7 +21,7 @@ The sample job is in `examples/plant-building/`: its pads, units and records as 
 
 ## The structure check
 
-The Round 1 structure check is still here, with one repair. The first build, before the repair, was measured once: it passed three defects wrongly at confidence 0.95. All three were defects of position or size. The model no longer gives a verdict on position or size. A pass now reads "Seen built. Position and size not checked from this photo." The model's own confidence number is no longer shown. The repair stops the check from passing those three defects and does not find them. The repaired build has not been measured. [measured.md](measured.md) has the run.
+The Round 1 structure check is still here, with one repair. The first build, before the repair, was measured once: it passed three defects wrongly at confidence 0.95. All three were defects of position or size. The model no longer gives a verdict on position or size. A pass now reads "Seen built. Position and size not checked from this photo." The model's own confidence number is no longer shown with a finding. The repair stops the check from passing those three defects and does not find them. The repaired build has not been measured. [measured.md](measured.md) has the run.
 
 ```mermaid
 flowchart LR
@@ -65,11 +65,11 @@ The reader works like the check: a model reads the sheet and code decides what t
 
 - Every value must come with `read_as`, the characters it was read from on the sheet. A value with no quote is dropped as "not found on the drawing".
 - The quote is parsed by code (millimetres, metres, centimetres, feet and inches, levels such as `+450`, `125 thk`). If the model's number and its own quote disagree, the quote is used and the field is marked for a person to check.
-- The bay widths are added up and compared with the overall dimension printed beside the chain. If they match the grid is marked "Checked by arithmetic"; if not, a bay was misread or missed, and it says so.
+- The bay widths are added up and compared with the overall dimension printed beside the chain. If they match, the dimension chain on the plan closes; if not, it stands open and says how much it is short or over, because a bay was misread or missed.
 - Sizes outside what a building frame has are not believed.
 - Nothing is saved until a person has looked at the table and pressed save.
 
-The sample grid can also be drawn out as a column layout plan with a schedule and notes ("Get a sample drawing" on `/new`), which gives a known sheet to test the reader against.
+The sample grid can also be drawn out as a column layout plan with a schedule and notes ("Sample" on `/new`), which gives a known sheet to test the reader against.
 
 ## Where each part of a finding comes from
 
@@ -77,16 +77,18 @@ The sample grid can also be drawn out as a column layout plan with a schedule an
 |---|---|
 | The element and its sizes | The project record, generated from the drawing's numbers. Every finding names the element id, its grid reference and the schedule fields. |
 | Where to look | The element's design position in the photo. The photo is stored with its SHA-256. |
-| Status, band and basis | The model, after repair. A finding shows a band word (high, medium or low) and its basis, seen by eye, and never the model's number. Seen by eye never means that position or size was checked. A band is not proof: in one measured run of the first build, which showed the number, three wrong passes each carried 0.95. |
+| Status, band and basis | The model, after repair. A finding shows a band word (high, medium or low) and its basis, seen by eye, and not the model's number. Seen by eye never means that position or size was checked. A band is not proof: in one measured run of the first build, which showed the number, three wrong passes each carried 0.95. |
 | Severity, the reason it matters, the standard | A table in the code. |
 | "Two looks agree" / "Two looks disagree" / "No second look" | Fixed rules in the code. |
 | What to do next | Written by code from the status, the severity and the second look. |
 | Issue text, report text, answers | Drafted by the model and checked against a schema. With no model, or when the model fails, the draft is a fixed template written by code, and the screen says so. A report that drops a safety item is replaced by the template. An answer that cites no real field of the element is not shown. |
 
+The model's words, its name, the time, the cost, the confidence and the two looks are shown on the Details sheet of a finding, one press from the finding. The finding itself shows the answer, the severity, the reason and the standard.
+
 On every screen and in every tool:
 
 - It is a visual check, not a survey. Offsets are in tens of centimetres, never millimetres.
-- With no model connected there are no findings. The result says "No AI model is connected. Nothing looked at this picture." and the simulated site shows no scorecard.
+- With no model connected there are no findings. The result says "No AI model is connected. Nothing looked at this picture." and the Details sheet of such a check shows no pegs.
 - A person decides: nothing is sent, saved as an issue or counted as confirmed until someone says so. Decisions are stored with the server's time and can be undone.
 - The photo is untrusted input. The model has no tools and no write access. Uploads are re-encoded on arrival, which removes location and device data from them.
 - There are no accounts. Each browser holds a random session id; checks, photos and issues are visible only to it. The privacy page says what is kept, where and for how long, and has a button that erases it.
@@ -97,17 +99,18 @@ The answer is drawn the way a structural sheet draws it. Where the product says 
 
 It is made for a site engineer outdoors, with one hand free, often reading Hindi, on a phone. Its rules:
 
-- Five colours have one job each. Paper is the ground. Ink is text, the lines of a drawing and the band where a person acts. Second ink is for words that qualify another word. Red pen means "a person must look here" and nothing else. Drawing magenta is the design line on a picture and nothing else.
-- There is no green. A pass is unmarked and counted. "Cannot judge" is a dashed plate, told apart by shape and not by hue.
-- There is one type family: Anek Latin with Anek Devanagari, served by the app, with tabular figures on every number.
-- The foot of a phone screen is the ink band where a person acts. The top is for reading.
+- Five colours have one job each. Paper is the ground. Ink is every line and every word. Red pen means "a person must look here" and nothing else. Magenta is the drawing laid over the building, in lines only. The board tone is what is not the sheet.
+- Three type families are served by the app. Khand is for answers and keys, Hind for labels, and National Park for every figure.
 - Every fixed string has both languages. The model's words, the rule table's reasons, the standards' names and the server's refusals are English, and are marked as English on a Hindi screen.
+- The language is asked once, on a first landing, and is changed in Settings.
+- There is no green. A pass is shown as "seen built", with an eye whose screen-reader name says that position and size were not checked. "Cannot judge" is a plate with a broken red edge, told apart by shape and not by hue.
 
 The unit test that holds each rule:
 
-- `web/src/design-lint.test.ts`: a colour is written only in `tokens.css`, and only the five. No colour by word, shadow, gradient, pill or bar down one side of a box. No text under 17 px on the phone, 18 px in Hindi, 16 px on wide. No capitals as a style, no letter spacing, one family. Every phone control at least 48 px high. The two Anek faces come from the app, within 1100 KB, and nothing is requested from another host. A component writes no colour, and no icon library comes in.
-- `web/src/design-tokens.test.ts`: `tokens.css` carries the five colours of `docs/DESIGN.md` and no other, with its type sizes, spacing and radius; every pair that carries text or a line holds its contrast.
+- `web/src/design-lint.test.ts`: a colour is written only in `tokens.css`, and only the five; no shadow, no radius but a true round, no gradient but a hatch, three line weights, three type families, nothing under 16 px, no capitals as a style; motion is finite, moves only what may move and stops for reduced motion; every control at least 48 px; the fonts are files of the app and nothing is requested from another host.
+- `web/src/design-tokens.test.ts`: `tokens.css` carries the five colours of `docs/DESIGN.md` and no other, with its line weights, type sizes, spacing and motion times; every pair that carries text or a line holds its contrast.
 - `web/src/copy-lint.test.ts`: the fixed words and every string of a screen pass the copy rules, and no screen source holds a dot or an arrow between facts.
+- `web/src/rules/*.test.ts`: the text rules on the screens: the word budget of each screen in both languages, no sentence outside its places, nothing about the inside outside the Details sheet and the measured page.
 - `shared/words.test.ts`: every fixed word has both languages and the same placeholders, and no retired word is used.
 - `web/src/brand.test.ts`: the page title, the manifest and the tab icon use the product's name and its paper and ink colours, and the name is written once.
 
