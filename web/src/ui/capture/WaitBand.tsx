@@ -1,73 +1,49 @@
-import { useEffect, useState } from 'react';
 import { useT } from '../../lib/i18n';
-import { Button, FootBand } from '../kit';
-import { CAP, tell, waitRange, type T } from './words';
-import './capture.css';
+import { WaitString } from '../draw/WaitString';
+import { Key } from '../kit';
+import { useExpectedCheckMs } from './hooks';
+import { SITE } from './site-words';
+import { tell, type T } from './words';
+import './wait-band.css';
 
-/** Whole seconds since `startedAt` (a clock time in ms), refreshed twice a second. */
-export function useElapsed(startedAt: number): number {
-  const [seconds, setSeconds] = useState(() => Math.floor((Date.now() - startedAt) / 1000));
-  useEffect(() => {
-    const tick = () => setSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    tick();
-    const id = setInterval(tick, 500);
-    return () => clearInterval(id);
-  }, [startedAt]);
-  return seconds;
+/** What a screen reader hears while a check is out: 'Checking'. The count of elements is no longer said. */
+export function waitWhat(_marks: number | undefined, t: T): string {
+  return tell(t, SITE.checking);
 }
 
 /**
- * What the check is doing. With the number of elements sent, that and the second look; with none (an uploaded photo: the
- * server chooses the elements, so the browser has no count to state), the second look alone.
+ * The foot of the camera and photo pages while a check is out (M13): a title block whose top rule carries the wait's string
+ * and whose action row holds one key, Stop. No sentence, no second, no bar that runs for ever.
  */
-export function waitWhat(marks: number | undefined, t: T): string {
-  const second = tell(t, CAP.waitSecond);
-  return marks === undefined ? second : `${tell(t, CAP.waitWhat, { n: marks })} ${second}`;
-}
-
-/**
- * The lines of the wait: what is being done, the seconds since the check was sent, and what checks have taken. The progress line
- * has no value: the product does not know how far a check is.
- */
-export function WaitLines(props: { what: string; startedAt: number; times?: readonly number[] }) {
-  const { what, startedAt, times } = props;
+export function WaitBand(props: {
+  /** the status words for a screen reader (waitWhat) */
+  what: string;
+  /** given by the pages of today; not read: the string runs from when the band appears */
+  startedAt: number;
+  /** given by the pages of today; not read: the expected length is asked from the list of checks */
+  times?: readonly number[];
+  onStop: () => void;
+  /** given by the camera page of today; not read */
+  band?: boolean;
+  /** the expected length of this check in ms; absent, useExpectedCheckMs() */
+  expectedMs?: number;
+  /** the answer is in: the rest of the string inks in 240 ms */
+  done?: boolean;
+  onClosed?: () => void;
+}) {
+  const { what, onStop, done, onClosed } = props;
   const { t } = useT();
-  const s = useElapsed(startedAt);
-  const span = waitRange(times);
-  const range = span ? tell(t, CAP.range, { a: span.a, b: span.b }) : tell(t, CAP.oneMeasured);
+  const own = useExpectedCheckMs();
+  const ms = props.expectedMs ?? own;
   return (
-    <>
-      <p className="cap-wait" role="status">
-        {what}
-      </p>
-      <p className="cap-time">
-        <b role="timer">{tell(t, CAP.seconds, { s })}</b>
-        <span>{range}</span>
-      </p>
-      <div className="cap-prog" role="progressbar" aria-label={tell(t, CAP.running)}>
-        <i />
+    <footer className="tb wait-tb">
+      <div className="wait-rule" role="status">
+        <span className="sr">{what}</span>
+        <WaitString expectedMs={ms} {...(done ? { done: true } : {})} {...(onClosed ? { onClosed } : {})} />
       </div>
-    </>
-  );
-}
-
-/**
- * The foot band while a check is out: the lines of the wait and the way out. With `band` false it is the ordinary sticky foot
- * band of a scrolling page; otherwise it has the fixed height of the camera page.
- */
-export function WaitBand(props: { what: string; startedAt: number; times?: readonly number[]; onStop: () => void; band?: boolean }) {
-  const { what, startedAt, times, onStop, band } = props;
-  const { t } = useT();
-  return (
-    <FootBand
-      className={band === false ? undefined : 'cap-band'}
-      main={
-        <Button kind="alt" onClick={onStop}>
-          {tell(t, CAP.stopWaiting)}
-        </Button>
-      }
-    >
-      <WaitLines what={what} startedAt={startedAt} {...(times ? { times } : {})} />
-    </FootBand>
+      <div className="tb-act">
+        <Key onClick={onStop}>{tell(t, SITE.stop)}</Key>
+      </div>
+    </footer>
   );
 }

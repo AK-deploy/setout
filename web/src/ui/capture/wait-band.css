@@ -1,0 +1,3 @@
+/* The wait of the camera and photo pages (M13): the timing string along the title block's top rule. */
+.wait-tb .wait-rule { position: absolute; left: var(--gut); right: var(--gut); top: -14px; }
+.wait-tb .wait-rule .prog { width: auto; padding: 0; }

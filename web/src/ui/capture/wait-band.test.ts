@@ -1,87 +1,91 @@
+import { readFileSync } from 'node:fs';
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { WaitBand, useElapsed, waitWhat } from './WaitBand';
-import { tell } from './words';
+import { waitTotalMs } from '../draw/WaitString';
+import { shotPage } from '../draw/testing/shot';
+import { WaitBand, waitWhat } from './WaitBand';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
 }
 
 const noop = () => undefined;
+const band = (lang: UiLanguage = 'en', extra: Record<string, unknown> = {}) =>
+  render(h(WaitBand, { what: 'Checking', startedAt: 0, onStop: noop, expectedMs: 12000, ...extra }), lang);
 
-function textOf(markup: string, needle: string): string {
-  const at = markup.indexOf(needle);
-  if (at < 0) return '';
-  const open = markup.indexOf('>', at) + 1;
-  const tag = /^<(\w+)/.exec(markup.slice(markup.lastIndexOf('<', at)))?.[1] ?? 'p';
-  const close = markup.indexOf(`</${tag}>`, open);
-  return markup.slice(open, close).replace(/<[^>]*>/g, '');
-}
+const css = readFileSync(new URL('./wait-band.css', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./WaitBand.tsx', import.meta.url), 'utf8');
 
-/** The opening tag that carries `needle`, whole. */
-function tagWith(markup: string, needle: string): string {
-  const at = markup.indexOf(needle);
-  if (at < 0) return '';
-  return markup.slice(markup.lastIndexOf('<', at), markup.indexOf('>', at) + 1);
-}
-
-const count = (markup: string, needle: string): number => markup.split(needle).length - 1;
-
-describe('the wait', () => {
-  afterEach(() => vi.useRealTimers());
-  const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
-  const wait = (times: readonly number[] | undefined, lang: UiLanguage = 'en') => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    return render(h(WaitBand, { what: 'What', startedAt: T0 - 38_000, ...(times ? { times } : {}), onStop: noop }), lang);
-  };
-
-  it('counts the seconds and gives the measured range', () => {
-    const markup = wait([40, 26, 96]);
-    expect(textOf(markup, 'role="timer"')).toBe('38 s');
-    expect(textOf(markup, '<span>')).toBe('Checks have taken 26 to 96 s.');
-    const bar = tagWith(markup, 'class="cap-prog"');
-    expect(bar).toContain('role="progressbar"');
-    expect(bar).not.toContain('aria-valuenow');
-    expect(tagWith(markup, 'Stop waiting')).toContain('class="btn btn--alt"');
-    expect(markup).toContain('>Stop waiting</button>');
-    expect(markup.toLowerCase()).not.toContain('sample data');
-    expect(wait([40, 26, 96], 'hi')).toContain('जाँचों में 26 से 96 s लगे हैं।');
+describe('the band', () => {
+  it('is a title block whose top rule carries the string, with one key, Stop', () => {
+    const markup = band();
+    expect(markup).toContain('<footer class="tb wait-tb">');
+    expect(markup).toContain('<div class="wait-rule" role="status">');
+    expect(markup).toContain('<span class="sr">Checking</span>');
+    expect(markup).toContain('class="prog"');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('class="lf"');
+    expect(markup).toContain('<div class="tb-act">');
+    expect(markup.split('<button').length - 1).toBe(1);
+    expect(markup).toContain('class="key"');
+    expect(markup).not.toContain('key--ink');
+    expect(markup).toContain('<span>Stop</span></button>');
+    expect(band('hi')).toContain('<span>रोकें</span></button>');
   });
+});
 
-  it('gives the one measured check when there is no range', () => {
-    for (const times of [undefined, [], [40], [50, 50]]) {
-      const markup = wait(times);
-      expect(textOf(markup, '<span>')).toBe('One measured check of a full view took 96 s.');
-      expect(markup.toLowerCase()).not.toContain('sample data');
+describe('what is gone', () => {
+  const bare = (markup: string) => markup.replace(/<span class="sr">[^<]*<\/span>/, '');
+  for (const [name, extra] of [['plain', {}], ['with the old props', { times: [40, 26, 96], band: false }]] as const) {
+    it(`holds no letter but Stop, no digit and no bar (${name})`, () => {
+      const markup = bare(band('en', extra));
+      const text = markup.replace(/<[^>]*>/g, '');
+      expect(text).toBe('Stop');
+      expect(text).not.toMatch(/\d/);
+      for (const bad of ['role="timer"', 'role="progressbar"', 'class="cap-', 'class="foot', 'class="btn']) expect(markup).not.toContain(bad);
+    });
+  }
+});
+
+describe('waitWhat', () => {
+  it('says Checking, with no count and no second', () => {
+    const en = (a: string, _b: string) => a;
+    const hi = (_a: string, b: string) => b;
+    expect(waitWhat(75, en)).toBe('Checking');
+    expect(waitWhat(undefined, en)).toBe('Checking');
+    expect(waitWhat(75, hi)).toBe('जाँच चल रही है');
+    for (const text of [waitWhat(75, en), waitWhat(undefined, en)]) {
+      expect(text).not.toMatch(/\d/);
+      expect(text).not.toContain('second');
     }
   });
+});
 
-  it('counts whole seconds from the moment the check was sent', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    const seen = render(h(function Probe() { return h('i', null, String(useElapsed(T0 - 5_900))); }, null));
-    expect(seen).toBe('<i>5</i>');
+describe("the time is the string's", () => {
+  it('has no clock of its own', () => {
+    for (const bad of ['setInterval', 'Date.now', 'useElapsed', 'WaitLines']) expect(source).not.toContain(bad);
   });
 
-  it('is the ordinary foot band of a scrolling page when it is not the camera page’s band', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    const props = { what: 'What', startedAt: T0 - 5_000, onStop: noop };
-    expect(tagWith(render(h(WaitBand, props)), '<footer')).toContain('class="foot cap-band"');
-    const scrolling = tagWith(render(h(WaitBand, { ...props, band: false })), '<footer');
-    expect(scrolling).toContain('class="foot"');
-    expect(scrolling).not.toContain('cap-band');
+  it('draws the string over the length given', () => {
+    expect(band()).toContain(`--t:${waitTotalMs(12000)}ms`);
+  });
+});
+
+describe('the sheet', () => {
+  it('has no old-look first line, no colour and nothing that runs for ever', () => {
+    expect(css.trimStart().startsWith('/* The wait of the camera and photo pages (M13)')).toBe(true);
+    for (const bad of ['#', 'infinite']) expect(css).not.toContain(bad);
   });
 
-  it('says what the check is doing, without the claim that fails past 16 flags', () => {
-    const en = (a: string, _b: string) => a;
-    const text = waitWhat(75, en);
-    expect(text).toBe('Checking 75 elements, each on its own close-up. It looks a second time at what it flags, up to 16 in one check.');
-    expect(text).not.toContain('Anything flagged');
-    expect(waitWhat(undefined, en)).toBe('It looks a second time at what it flags, up to 16 in one check.');
-    expect(tell((_a, b) => b, ['x {n}', 'y {n}'], { n: 3 })).toBe('y 3');
+  it('writes the still page', () => {
+    const markup = band();
+    expect(markup).toContain('wait-tb');
+    shotPage(
+      'wait-band',
+      `<div class="page go" style="min-height:200px;display:flex;flex-direction:column;justify-content:flex-end">${markup}</div>`,
+      ['web/src/styles/system.css', 'web/src/ui/draw/wait.css', 'web/src/ui/capture/wait-band.css'],
+    );
   });
 });
