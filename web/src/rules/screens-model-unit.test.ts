@@ -125,7 +125,7 @@ const OVER: Record<string, Over> = {};
 const KNOWN: Record<string, string[]> = {
   // Rule 2: the hidden h1 of the model page names the sheet and the job ("3D model, Shanti Residency Block A"): six words, the job's own name being three.
   's5-en-rule2': ['3D model, Shanti Residency Block A'],
-  's5-hi-rule2': ['3D मॉडल, Shanti Residency Block A'],
+  's5-hi-rule2': ['3D मॉडल, शांति रेज़िडेंसी ब्लॉक A'],
   // Rule 3: the title block's second line is the job's own name, which the buyer wrote (four words in the sample job).
   's6-en-rule3': ['"Plant building, sample job" (4 words)'],
   's6-hi-rule3': ['"प्लांट बिल्डिंग, सैंपल जॉब" (4 words)'],

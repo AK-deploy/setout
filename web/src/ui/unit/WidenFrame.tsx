@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, type CSSProperties } from 'react';
 import type { UnitCheck } from '../../../../shared/unit/types';
 import { useT } from '../../lib/i18n';
 import { useRunImage } from '../draw';
 import { Notice, useK } from '../kit';
+import { kOf } from '../kit/useK';
 import './answer.css';
 
 type Box = [number, number, number, number];
@@ -38,6 +39,16 @@ export function widenGeometry(
   return { sheet, code, from, to, arm: Math.round(0.045 * width) };
 }
 
+/** 'slice' (the photograph fills the field, its top edge on the head's rule, the sides cut equally) when the widened viewfinder still stands in what is left of the picture; otherwise the whole picture ('meet'), still from the top. */
+export function widenFit(width: number, height: number, to: Box, box: { width: number; height: number }, pad = 0): 'slice' | 'meet' {
+  if (!(box.width > 0) || !(box.height > 0)) return 'meet';
+  const s = Math.max(box.width / width, box.height / height);
+  const seenW = box.width / s;
+  const seenH = box.height / s;
+  const left = (width - seenW) / 2;
+  return to[0] - pad >= left && to[2] + pad <= left + seenW && to[1] - pad >= 0 && to[3] + pad <= seenH ? 'slice' : 'meet';
+}
+
 const rect = ([l, t, r, b]: Box): string => `M${l} ${t}H${r}V${b}H${l}Z`;
 
 /** The three finder marks of a QR code, inside the code's square. */
@@ -67,9 +78,27 @@ const CORNERS: ReadonlyArray<readonly [0 | 2, 1 | 3, 1 | -1, 1 | -1]> = [
 export function WidenFrame({ check }: { check: Pick<UnitCheck, 'images' | 'width' | 'height' | 'aim'> }) {
   const { t } = useT();
   const image = useRunImage(check.images.photo);
-  const g = widenGeometry(check.width, check.height, check.aim);
+  const g = useMemo(() => widenGeometry(check.width, check.height, check.aim), [check.width, check.height, check.aim]);
   const ref = useK<SVGSVGElement>();
   const eyes = eyesOf(g.code);
+  const { width, height } = check;
+  const to = g.to;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = (): void => {
+      const box = el.getBoundingClientRect();
+      const mode = widenFit(width, height, to, box, 6 * (kOf({ width, height }, box, true) ?? 1));
+      el.setAttribute('preserveAspectRatio', `xMidYMin ${mode}`);
+      const k = kOf({ width, height }, box, mode === 'slice');
+      if (typeof k === 'number') el.style.setProperty('--k', String(k));
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, width, height, to]);
 
   return (
     <div className="u-photo-wrap">
@@ -78,7 +107,7 @@ export function WidenFrame({ check }: { check: Pick<UnitCheck, 'images' | 'width
           ref={ref}
           className="over keep"
           viewBox={`0 0 ${check.width} ${check.height}`}
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio="xMidYMin meet"
           role="img"
           aria-label={t(
             'No floor sheet is in this photo. Step back until the unit and the sheet are both in the frame.',

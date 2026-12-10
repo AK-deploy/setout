@@ -104,6 +104,8 @@ describe('labels and values in Hindi', () => {
   it('a long value wraps between its terms', () => {
     expect(terms('4 nos. 16 mm + 4 nos. 12 mm')).toEqual(['4 nos. 16 mm +', '4 nos. 12 mm']);
     expect(terms('40 mm')).toEqual(['40 mm']);
+    expect(terms('8 mm @ 150 c/c both ways')).toEqual(['8 mm @ 150 c/c', 'both ways']);
+    expect(terms('8 mm @ 150 c/c दोनों ओर')).toEqual(['8 mm @ 150 c/c', 'दोनों ओर']);
   });
 });
 

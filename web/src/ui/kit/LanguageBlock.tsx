@@ -56,11 +56,33 @@ export function LanguageBlock(props: { onDone: () => void }) {
   }, []);
 
   useLayoutEffect(() => {
-    const place = () => setBox(blockBox(document.querySelector('.tb')?.getBoundingClientRect() ?? null, wide));
+    // The title block may be swapped or grow after mount (the Loading sheet's one-row block, then the page's own): measure again when the page changes or the current one resizes.
+    let watched: Element | null = null;
+    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => place());
+    const place = () => {
+      const tb = document.querySelector('.tb');
+      if (tb !== watched) {
+        if (watched) sizes?.unobserve(watched);
+        watched = tb;
+        if (tb) sizes?.observe(tb);
+      }
+      setBox(blockBox(tb?.getBoundingClientRect() ?? null, wide));
+    };
+    let alive = true;
+    const placeIfAlive = () => {
+      if (alive) place();
+    };
     place();
-    void document.fonts?.ready.then(place);
+    void document.fonts?.ready.then(placeIfAlive);
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const mutations = new MutationObserver(place);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      alive = false;
+      window.removeEventListener('resize', place);
+      mutations.disconnect();
+      sizes?.disconnect();
+    };
   }, [wide]);
 
   function pick(code: UiLanguage) {

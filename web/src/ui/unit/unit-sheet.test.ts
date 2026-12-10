@@ -36,6 +36,18 @@ describe('one sheet, the title block names the room, the job and the sheet', () 
   });
 });
 
+describe('a place that cannot be stated still names the room of its sheet', () => {
+  const lost = (over: { project?: typeof PLANT } = {}) =>
+    h(UnitSheet, { check: SAMPLE.noSheet, title: 'Cannot place', className: 's7-cannot', head: h('h1', null, 'H'), drawing: h('i', null, 'D'), ...over });
+  it('takes the room of the floor sheet the check was taken at', () => {
+    expect(render(lost({ project: PLANT }))).toContain('<p class="t1">Level 3 plant room</p>');
+    expect(render(lost({ project: PLANT }), 'hi')).toContain('<p class="t1">लेवल 3 प्लांट रूम</p>');
+  });
+  it('says Unit check when the project is not loaded', () => {
+    expect(render(lost())).toContain('<p class="t1">Unit check</p>');
+  });
+});
+
 describe('Details is one press away, off the main path', () => {
   it('ends the panel with the row that opens the record', () => {
     const m = render(sheet());

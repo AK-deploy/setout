@@ -353,8 +353,9 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       );
     };
     if (cueStage.current === 'wait') {
-      const root = document.documentElement;
-      const moving = () => root.classList.contains('go') || !root.classList.contains('js');
+      // Sheet puts `go` on its own .page element, never on <html>.
+      const sheet = el.closest('.page');
+      const moving = () => !!sheet?.classList.contains('go') || !document.documentElement.classList.contains('js');
       void document.fonts.ready.then(() => {
         if (!alive || cueStage.current !== 'wait') return;
         if (moving()) {
@@ -364,7 +365,7 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
         cueWatch = new MutationObserver(() => {
           if (moving()) beginCue();
         });
-        cueWatch.observe(root, { attributes: true, attributeFilter: ['class'] });
+        if (sheet) cueWatch.observe(sheet, { attributes: true, attributeFilter: ['class'] });
       });
     }
 

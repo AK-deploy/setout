@@ -63,6 +63,7 @@ export function AnswerCannotPlace({ check, project }: { check: UnitCheck; projec
       check={check}
       title={w(p.outcome)}
       className="s7-cannot"
+      {...(project ? { project } : {})}
       head={<AnswerHead words={w(p.outcome)} kind="cannot" pen="cj" />}
       drawing={p.drawing ?? <UnitDrawing check={check} {...(project ? { project } : {})} />}
       keys={

@@ -9,6 +9,7 @@ import { SK_H, SK_SHEET, SK_W, sketchGeometry } from './sketch';
 import './floor.css';
 import './sketch.css';
 
+const r1 = (v: number): number => Math.round(v * 10) / 10;
 const style = (v: Record<string, string>): CSSProperties => v as CSSProperties;
 const cls = (animate: boolean, ...names: string[]): string => names.filter((n) => animate || !n.startsWith('a-')).join(' ');
 
@@ -65,7 +66,7 @@ export function StationSketch({
     <svg
       ref={ref}
       className="sk fsheet keep"
-      viewBox={`0 0 ${SK_W} ${SK_H}`}
+      viewBox={stations ? `0 0 ${SK_W} ${SK_H}` : `${SK_SHEET.x} ${SK_SHEET.y} 300 ${r1(210 * SK_SHEET.scale) + (print ? 56 : 0)}`}
       role="group"
       aria-label={stations ? t(`Sheet ${anchor.id}, stations 1 and 2`, `शीट ${anchor.id}, स्टेशन 1 और 2`) : t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}
     >
@@ -74,11 +75,15 @@ export function StationSketch({
       </g>
       {print && (
         <a className="ptab" href={print.href} aria-label={t('Print this sheet', 'यह शीट प्रिंट करें')}>
-          <rect x={g.tab.x} y={g.tab.y} width={116} height={56} />
-          <g transform={`translate(${g.tab.x + 10} ${g.tab.y + 14})`}>{print.icon}</g>
-          <text x={g.tab.x + 48} y={g.tab.y + 29}>
-            {t('Print', 'प्रिंट')}
-          </text>
+          <g transform={`translate(${g.tab.x} ${g.tab.y})`}>
+            <g className="fix">
+              <rect x={0} y={0} width={116} height={56} />
+              <g transform="translate(10 14)">{print.icon}</g>
+              <text x={48} y={29}>
+                {t('Print', 'प्रिंट')}
+              </text>
+            </g>
+          </g>
         </a>
       )}
       {stations && (

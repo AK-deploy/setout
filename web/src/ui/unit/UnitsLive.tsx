@@ -21,7 +21,8 @@ import { type Lock, type LiveSession, type LockDetail, startLiveSession } from '
 import { StartField, StartHead, StartPanel } from '../capture/SheetStart';
 import { centreOf } from '../capture/ticks';
 import { CAP, problemWords, tell, type Line, type T } from '../capture/words';
-import { jobName, sheetRoom, showsPrint, useLanguageSettled } from './arrival';
+import { sheetRoom, showsPrint, useLanguageSettled } from './arrival';
+import { jobWords } from '../start/jobs';
 import { coverPoint, floorElements, livePlace, tagAim, tagsOf } from './live';
 import { unitApi } from './unitApi';
 import '../capture/cam.css';
@@ -281,11 +282,11 @@ function UnitsCamera({ project, anchor }: { project: Project; anchor: Anchor }) 
   const link = anchorLink(location.origin, project.id, anchor.id);
 
   const foot = on ? (
-    <TitleBlock back={stop} title={room} sub={jobName(project.name, lang)} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
+    <TitleBlock back={stop} title={room} sub={jobWords(project, lang).name} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
       <CheckKey ready={keyReady && !sending} onCheck={() => void send({ aimAt: 'unit' })} />
     </TitleBlock>
   ) : (
-    <TitleBlock back={paths.home} title={jobName(project.name, lang)}>
+    <TitleBlock back={paths.home} title={jobWords(project, lang).name}>
       <Key kind={wide ? 'paper' : 'ink'} pictogram="camera" onClick={start} disabled={starting}>
         {refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}
       </Key>

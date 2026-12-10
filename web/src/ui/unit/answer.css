@@ -86,7 +86,9 @@
 .s7 .u-fail { margin: 0 var(--gut) 12px; }
 /* the Details sheet */
 .s7 .u-rec { margin: 0 var(--gut) 12px; }
-.s7 .u-json .msg-text { white-space: pre; overflow-x: auto; }
+.s7 .u-json .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.s7 .u-rec, .s7 .u-json, .s7 .u-json .msg { min-width: 0; max-width: 100%; }
+.s7 .u-rec .lab { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 359px) {
   .s7 .chars, .s7 .cmp { grid-auto-columns: 26px; }
 }

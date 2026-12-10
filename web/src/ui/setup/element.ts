@@ -86,9 +86,9 @@ export function valueText(value: string, lang: 'en' | 'hi'): string {
   return lang === 'hi' ? valueHi(value) : value;
 }
 
-/** A long value wraps between its terms, never inside one. */
+/** A long value wraps between its terms, never inside one; the spacing of a slab ("8 mm @ 150 c/c both ways") is one term and its two directions another. */
 export function terms(value: string): string[] {
-  return value.split(/(?<=\+) |(?<=,) /);
+  return value.split(/(?<=\+) |(?<=,) | (?=both ways$|दोनों ओर$)/);
 }
 
 /** The storeys that occur among the elements, lowest first. */

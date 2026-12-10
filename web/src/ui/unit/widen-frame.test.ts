@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => state.image }));
 
-import { WidenFrame, widenGeometry } from './WidenFrame';
+import { WidenFrame, widenFit, widenGeometry } from './WidenFrame';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -88,5 +88,18 @@ describe('a photograph that cannot be loaded says so', () => {
     const out = render(h(WidenFrame, { check: SAMPLE.noSheet }));
     expect(out).toMatch(/<p class="notice" role="alert">The picture could not be loaded\.<\/p>/);
     expect(out).not.toContain('<image');
+  });
+});
+
+describe('the photograph fills the field when the viewfinder still stands in it', () => {
+  const g = widenGeometry(1600, 1200, [590 / 1600, 570 / 1200]);
+  it('fills a field of the mock shape and keeps the whole picture in a taller or wider one', () => {
+    expect(widenFit(1600, 1200, g.to, { width: 360, height: 355 })).toBe('slice');
+    expect(widenFit(1600, 1200, g.to, { width: 360, height: 480 })).toBe('meet');
+    expect(widenFit(1600, 1200, g.to, { width: 800, height: 400 })).toBe('meet');
+    expect(widenFit(1600, 1200, g.to, { width: 0, height: 0 })).toBe('meet');
+  });
+  it('starts at the top of the field in the markup', () => {
+    expect(render(h(WidenFrame, { check: SAMPLE.noSheet }))).toContain('preserveAspectRatio="xMidYMin meet"');
   });
 });

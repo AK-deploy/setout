@@ -87,7 +87,8 @@ describe('a part is picked from the start', () => {
     const en = render();
     expect(en.match(/<h1/g)).toHaveLength(1);
     expect(en).toContain('<h1 class="sr">3D model, Shanti Residency Block A</h1>');
-    expect(render('hi')).toContain('<h1 class="sr">3D मॉडल, Shanti Residency Block A</h1>');
+    expect(render('hi')).toContain('<h1 class="sr">3D मॉडल, शांति रेज़िडेंसी ब्लॉक A</h1>');
+    expect(render('hi')).toContain('<span class="t-title">शांति रेज़िडेंसी ब्लॉक A</span><span class="t-min">बाणेर, पुणे</span>');
   });
 
   it('asks no question where no model is connected, and says nothing about the inside', () => {
@@ -163,5 +164,15 @@ describe('the cue', () => {
     expect(markup).toContain('<span class="tt tt-pre">Shanti Residency Block A</span>');
     expect(markup).toContain('<span class="tt tt-el">');
     expect(markup).not.toContain('class="ent"');
+  });
+});
+
+describe('the cue starts when the sheet moves', () => {
+  it('reads `go` on the sheet that holds the model, which is where Sheet puts it, not on <html>', () => {
+    const src = readFileSync(new URL('../ModelView.tsx', import.meta.url), 'utf8');
+    expect(src).toContain("const sheet = el.closest('.page');");
+    expect(src).toContain("sheet?.classList.contains('go')");
+    expect(src).toContain('cueWatch.observe(sheet,');
+    expect(src).not.toContain('cueWatch.observe(root');
   });
 });

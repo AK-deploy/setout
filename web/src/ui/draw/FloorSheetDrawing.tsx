@@ -47,7 +47,7 @@ export function FloorSheetGroup({ project, anchor, link, form = 'full', hot, uni
       ))}
       {p.pads.map((pad) => {
         const r = pad.rect;
-        const under = pad.id === hot && unit !== undefined;
+        const under = pad.id === hot && (unit !== undefined || aim !== undefined);
         return (
           <g key={pad.id} className={pad.id === hot ? 'fs-pad is-hot' : 'fs-pad'} data-pad={pad.id}>
             <rect className="case" x={r.x} y={r.y} width={r.width} height={r.height} />

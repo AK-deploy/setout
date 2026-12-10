@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Answer, CheckRun, Health } from '../../../shared/api';
 import type { BuildingElement } from '../../../shared/types';
-import { WORDS, elementName, plain, splitLabel, whereText } from '../../../shared/words';
+import { WORDS, elementName, splitLabel, whereText } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
@@ -15,6 +15,7 @@ import { FloorStaff } from './setup/FloorStaff';
 import { PartsList, ViewRail } from './setup/ModelTools';
 import { ScheduleEntry } from './setup/ScheduleEntry';
 import { cueSeen, firstElement, hasPressed, markCueSeen, markPressed, sightOf, stepElement } from './setup/sighting';
+import { jobWords } from './start/jobs';
 import { useLanguageSettled } from './unit/arrival';
 import './model.css';
 
@@ -180,7 +181,8 @@ export function Viewer({ projectId }: { projectId: string }) {
     );
   };
 
-  const name = plain(shownProject.name);
+  const words = jobWords(shownProject, lang);
+  const name = words.name;
   const floors = floorsOf(shownProject.elements);
   const lastCheck = selected ? lastCheckOf(last.run, last.failure, selected.id) : undefined;
   const mark = lastCheck ? lastMark(lastCheck) : undefined;
@@ -188,7 +190,7 @@ export function Viewer({ projectId }: { projectId: string }) {
   const head = (
     <p className="pj">
       <span className="t-title">{name}</span>
-      {shownProject.place ? <span className="t-min">{shownProject.place}</span> : null}
+      {words.place ? <span className="t-min">{words.place}</span> : null}
     </p>
   );
 

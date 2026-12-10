@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { floorSheetId } from '../../../../shared/place/sheet';
+import { whereText } from '../../../../shared/words';
 import type { Project } from '../../../../shared/types';
 import type { UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS } from '../../../../shared/unit/words';
@@ -62,11 +63,15 @@ export function UnitSheet(props: {
   keys?: ReactNode;
   /** false: no row to the Details sheet (while the plate is being read) */
   details?: boolean;
+  /** the check's project, when it could be loaded: a place that cannot be stated still names the room of the sheet it was taken at */
+  project?: Project;
   children?: ReactNode;
 }) {
-  const { check, title, className, head, drawing, keys, details, children } = props;
+  const { check, title, className, head, drawing, keys, details, project, children } = props;
   const { t, w, lang } = useT();
-  const room = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
+  const placed = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
+  const sheetRoom = check.anchorId ? project?.anchors.find((a) => a.id === check.anchorId)?.floor?.room : undefined;
+  const room = placed ?? (sheetRoom !== undefined ? whereText(sheetRoom, lang) : undefined);
   const sheet = check.anchorId ?? check.place.sheet;
   return (
     <Sheet
