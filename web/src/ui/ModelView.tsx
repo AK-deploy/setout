@@ -1,10 +1,12 @@
-import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { type KeyboardEvent, type Ref, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BuildingElement, type Project, type Vec3, gridLetter } from '../../../shared/types';
 import { type GridBubble, boundsOf, fitView, gridBubbles, nearestWithin } from '../scene/fit';
 import { type PaperModel, paperModel, tokenColours } from '../scene/lines';
-import { SightLayer, type SightHandle } from './draw/SightLayer';
+import { SightLayer, SightLeader, type SightHandle } from './draw/SightLayer';
+import { type Rect4, sightLayout } from './draw/sight';
 
 interface Props {
   project: Project;
@@ -19,6 +21,14 @@ interface Props {
   ref?: Ref<ModelViewHandle>;
   /** The arrow keys on the focused model: the page picks the next (1) or the previous (-1) part of its schedule order. */
   onStep?: (dir: 1 | -1) => void;
+  /** The tag of the picked element: its mark ('B3', 'C2-C3') and its level ('+6.450'; absent for an element with none). */
+  sight?: { mark: string; level?: string };
+  /** The element whose top left corner the leader ends on: the plate of the entry, or its first rule. */
+  leaderTo?: RefObject<Element | null>;
+  /** A positioned element that holds both this view and `leaderTo` (the sheet): the leader is drawn in it. */
+  leaderHost?: RefObject<HTMLElement | null>;
+  /** The reticle's ring rests on the picked element until the first pick (the default). Give false when a part has already been picked in this session. */
+  rest?: boolean;
 }
 
 export interface ModelViewHandle {
@@ -37,7 +47,7 @@ const HIT_PX = 48;
 const FRAME_KINDS: ReadonlySet<string> = new Set(['beam', 'plinth_beam', 'slab', 'chajja']);
 
 /** The design model drawn plain, as ink lines on paper, fitted to its grid bubbles. Turn it by a drag or by the handle, zoom by a pinch or by the handle, touch a part to pick it. */
-export function ModelView({ project, shown, selected, onPick, unsupported, label, ref, onStep }: Props) {
+export function ModelView({ project, shown, selected, onPick, unsupported, label, ref, onStep, sight, leaderTo, leaderHost, rest }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const canvasHost = useRef<HTMLDivElement>(null);
   const layer = useRef<SightHandle>(null);
@@ -63,6 +73,16 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
   pick.current = onPick;
   const unsupportedText = useRef(unsupported);
   unsupportedText.current = unsupported;
+  // what the loop and the layout read: the picked id, and the page's tag and places
+  const selectedId = useRef(selected);
+  const live = useRef({ sight, leaderTo, leaderHost });
+  live.current = { sight, leaderTo, leaderHost };
+  const relayout = useRef<() => void>(undefined);
+  const [pressN, setPressN] = useState(0);
+  const [tagAt, setTagAt] = useState<{ rows: boolean; at: [number, number] }>();
+  const [route, setRoute] = useState<[number, number][]>();
+  const [clip, setClip] = useState<Rect4>();
+  const lastSelected = useRef(selected);
 
   useEffect(() => {
     const el = host.current;
@@ -112,6 +132,14 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     };
     state.current.render = render;
     controls.addEventListener('change', render);
+    // The leader is hidden while the model turns and laid out again 300 ms after the view last changed.
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const onChange = () => {
+      clearTimeout(settle);
+      setRoute(undefined);
+      settle = setTimeout(() => relayout.current?.(), 300);
+    };
+    controls.addEventListener('change', onChange);
     const refit = () => {
       const width = el.clientWidth;
       const height = el.clientHeight;
@@ -133,6 +161,7 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       controls.maxDistance = fitDistance;
       controls.update();
       dirty = true;
+      relayout.current?.();
     };
     controls.addEventListener('end', () => {
       zoom = clamp(fitDistance / camera.position.distanceTo(controls.target), 1, MAX_ZOOM);
@@ -169,6 +198,17 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     };
     const frameNow = () => {
       camera.updateMatrixWorld();
+      let reticle: { x: number; y: number } | undefined;
+      const id = selectedId.current;
+      if (id !== undefined) {
+        for (const group of model.pickRoot.children) {
+          const element = group.userData.element as BuildingElement | undefined;
+          if (element?.id === id && group.visible) {
+            reticle = toPixels(element.center);
+            break;
+          }
+        }
+      }
       return {
         width: el.clientWidth,
         height: el.clientHeight,
@@ -177,6 +217,7 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
           const from = toPixels(b.from);
           return { x: at.x, y: at.y, fromX: from.x, fromY: from.y };
         }),
+        ...(reticle ? { reticle } : {}),
       };
     };
     api.current = {
@@ -235,30 +276,36 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     };
     const box = new THREE.Box3();
     const corner = new THREE.Vector3();
-    const columnNear = (x: number, y: number, rect: DOMRect, hitDistance: number | undefined): BuildingElement | undefined => {
+    /** The box of a group's eight projected corners in client pixels; absent when a corner is behind the camera. `box` is left holding the group's world box. */
+    const screenBox = (group: THREE.Object3D, rect: DOMRect): Rect4 | undefined => {
       camera.updateMatrixWorld();
+      box.setFromObject(group);
+      let left = Infinity;
+      let right = -Infinity;
+      let top = Infinity;
+      let bottom = -Infinity;
+      let behind = false;
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+        if (corner.z > 1) behind = true;
+        const sx = rect.left + ((corner.x + 1) / 2) * rect.width;
+        const sy = rect.top + ((1 - corner.y) / 2) * rect.height;
+        left = Math.min(left, sx);
+        right = Math.max(right, sx);
+        top = Math.min(top, sy);
+        bottom = Math.max(bottom, sy);
+      }
+      return behind ? undefined : [left, top, right, bottom];
+    };
+    const columnNear = (x: number, y: number, rect: DOMRect, hitDistance: number | undefined): BuildingElement | undefined => {
       let best: { element: BuildingElement; away: number } | undefined;
       for (const group of model.pickRoot.children) {
         const element = group.userData.element as BuildingElement;
         if (element.kind !== 'column' || !group.visible) continue;
-        box.setFromObject(group);
+        const around = screenBox(group, rect);
         if (hitDistance !== undefined && box.distanceToPoint(camera.position) >= hitDistance) continue;
-        let left = Infinity;
-        let right = -Infinity;
-        let top = Infinity;
-        let bottom = -Infinity;
-        let behind = false;
-        for (let i = 0; i < 8; i++) {
-          corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
-          if (corner.z > 1) behind = true;
-          const sx = rect.left + ((corner.x + 1) / 2) * rect.width;
-          const sy = rect.top + ((1 - corner.y) / 2) * rect.height;
-          left = Math.min(left, sx);
-          right = Math.max(right, sx);
-          top = Math.min(top, sy);
-          bottom = Math.max(bottom, sy);
-        }
-        if (behind) continue;
+        if (!around) continue;
+        const [left, top, right, bottom] = around;
         const padX = Math.max(0, (HIT_PX - (right - left)) / 2);
         const padY = Math.max(0, (HIT_PX - (bottom - top)) / 2);
         if (x < left - padX || x > right + padX || y < top - padY || y > bottom + padY) continue;
@@ -267,10 +314,58 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       }
       return best?.element;
     };
+    // The tag and the leader of the picked element, laid out once the view has settled (never from the loop).
+    relayout.current = () => {
+      const id = selectedId.current;
+      const { sight: tag, leaderTo: to, leaderHost: hostRef } = live.current;
+      let picked: THREE.Object3D | undefined;
+      for (const group of model.pickRoot.children) {
+        if ((group.userData.element as BuildingElement | undefined)?.id === id && group.visible) picked = group;
+      }
+      if (id === undefined || !picked || !tag || !layer.current) {
+        setTagAt(undefined);
+        setRoute(undefined);
+        return;
+      }
+      const M = el.getBoundingClientRect();
+      const holder = hostRef?.current ?? undefined;
+      const origin = holder ? holder.getBoundingClientRect() : M;
+      const here = frameNow().reticle;
+      if (!here) return;
+      const at: [number, number] = [M.left + here.x - origin.left, M.top + here.y - origin.top];
+      const bubblesAt = frameNow().bubbles.map((b) => ({
+        c: [M.left + b.x - origin.left, M.top + b.y - origin.top] as [number, number],
+        r: 11.5 + 8,
+      }));
+      const columns: Rect4[] = [];
+      for (const group of model.pickRoot.children) {
+        const element = group.userData.element as BuildingElement | undefined;
+        if (!element || element.kind !== 'column' || element.id === id || !group.visible) continue;
+        const around = screenBox(group, M);
+        if (around) columns.push([around[0] - origin.left - 3, around[1] - origin.top - 3, around[2] - origin.left + 3, around[3] - origin.top + 3]);
+      }
+      const [w1, w2] = layer.current.textWidths();
+      const frame: Rect4 = [M.left - origin.left, M.top - origin.top, M.right - origin.left, M.bottom - origin.top];
+      const input = { at, frame, bubbles: bubblesAt, columns, w1, w2 };
+      const end = to?.current && holder ? to.current.getBoundingClientRect() : undefined;
+      if (end) {
+        const T: [number, number] = [end.left - origin.left, end.top - origin.top];
+        const out = sightLayout({ ...input, target: T, below: T[1] > M.bottom - origin.top - 6, stop: T[0] - 18 });
+        setTagAt(out.tag);
+        setRoute(out.route);
+        setClip(frame);
+      } else {
+        const out = sightLayout({ ...input, target: [frame[0], frame[3]], below: true });
+        setTagAt(out.tag);
+        setRoute(undefined);
+      }
+    };
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
 
     return () => {
+      clearTimeout(settle);
+      relayout.current = undefined;
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
@@ -290,13 +385,36 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     if (!model) return;
     model.setShown(shown ?? (() => true));
     model.setSelected(selected);
+    selectedId.current = selected;
     render?.();
   }, [shown, selected, project]);
 
+  // Every pick after the view's first render is a press: the ring closes once on the reticle.
+  useEffect(() => {
+    if (lastSelected.current === selected) return;
+    lastSelected.current = selected;
+    if (selected !== undefined) setPressN((n) => n + 1);
+  }, [selected]);
+
+  // The tag and the leader are laid out after the texts stand in the layer, so they are measured as drawn.
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => relayout.current?.());
+    return () => cancelAnimationFrame(id);
+  }, [selected, sight?.mark, sight?.level]);
+
   return (
-    <div ref={host} className="mv-view" role="application" aria-label={label} tabIndex={0} onKeyDown={onKey} style={{ position: 'relative' }}>
-      <div ref={canvasHost} className="mv-canvas" />
-      <SightLayer ref={layer} names={names} />
-    </div>
+    <>
+      <div ref={host} className="mv-view" role="application" aria-label={label} tabIndex={0} onKeyDown={onKey} style={{ position: 'relative' }}>
+        <div ref={canvasHost} className="mv-canvas" />
+        <SightLayer
+          ref={layer}
+          names={names}
+          rest={rest !== false && pressN === 0}
+          press={pressN}
+          {...(sight && tagAt ? { tag: { ...sight, ...tagAt } } : {})}
+        />
+      </div>
+      {leaderHost?.current ? createPortal(<SightLeader route={route} clip={clip} />, leaderHost.current) : null}
+    </>
   );
 }

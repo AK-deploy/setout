@@ -16,4 +16,20 @@ describe('the model view', () => {
     expect(source).toContain('paperModel(');
     expect(source).toContain('tokenColours(');
   });
+
+  it('the picked element is sighted', () => {
+    for (const call of ['sightLayout(', 'textWidths(', '<SightLeader', 'createPortal(']) expect(source).toContain(call);
+    expect(source).toMatch(/interface Props \{[\s\S]*sight\?:[\s\S]*leaderTo\?:[\s\S]*leaderHost\?:[\s\S]*rest\?:/);
+    expect(source).toMatch(/<SightLayer[^>]*rest=[^>]*press=/s);
+    expect(source).toMatch(/<SightLeader[^>]*clip=/);
+    expect(source).toMatch(/controls\.addEventListener\('change', onChange\)/);
+    expect(source).toMatch(/const onChange = \(\) => \{[^}]*setTimeout\([^}]*300\)/s);
+    const start = source.indexOf('const loop = () => {');
+    const end = source.indexOf('\n    };', start);
+    expect(start).toBeGreaterThan(-1);
+    const loop = source.slice(start, end);
+    expect(loop).toContain('place(');
+    expect(loop).not.toContain('setRoute(');
+    expect(loop).not.toContain('setTagAt(');
+  });
 });
