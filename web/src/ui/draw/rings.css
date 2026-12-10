@@ -1,0 +1,15 @@
+/* rings, leaders, plates and the aim target as the design draws them: tokens only */
+.pu-rings .pu-ring { fill: none; stroke-linejoin: round; }
+.pu-plate .pp rect { stroke: var(--paper); stroke-width: var(--w2); }
+.pu-plate .pp.nb rect { fill: var(--pen); }
+.pu-plate .pp.cj rect { fill: var(--paper); stroke: var(--pen); stroke-dasharray: 5 3; }
+.pu-plate .pp text { font: 700 1.0625rem/1 var(--f-letter); font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.pu-plate .pp.cj text { fill: var(--pen); }
+.pu-plate .pp.ok rect { fill: var(--paper); stroke: var(--ink); }
+.pu-plate .pp.ok text { fill: var(--ink); }
+.pu-leads .pl-c { fill: none; stroke: var(--ink); stroke-width: 5px; }
+.pu-leads .pl-l { fill: none; stroke: var(--paper); stroke-width: 2px; }
+.pu-plate:focus-visible { outline: none; }
+.pu-plate:focus-visible .pu-hit { fill: var(--ink); stroke: var(--paper); stroke-width: var(--w2); }
+.pu-aim .aim-case { fill: none; stroke: var(--paper); stroke-width: 7px; }
+.pu-aim .aim-pen { fill: none; stroke: var(--pen); stroke-width: 3px; }

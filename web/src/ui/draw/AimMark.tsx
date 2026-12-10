@@ -1,15 +1,19 @@
 import './draw.css';
+import './rings.css';
 
 const ARM = 14;
+const R = 9;
 
-/** The aim cross, drawn inside a PictureFrame's SVG: two ink strokes of 3 px crossing at `at`, each 28 px long, in a paper casing of 6 px. */
+/** The red target, drawn inside a PictureFrame's SVG: a circle of radius 9 and a cross of 28 px centred on `at`, red pen 3 px in a paper casing of 7 px. */
 export function AimMark({ at }: { at: { x: number; y: number }; imgW: number; imgH: number }) {
   const r = (v: number): number => Math.round(v * 10) / 10;
   const d = `M${r(at.x - ARM)} ${r(at.y)}H${r(at.x + ARM)}M${r(at.x)} ${r(at.y - ARM)}V${r(at.y + ARM)}`;
   return (
     <g aria-hidden="true" className="pu-aim">
-      <path className="pu-paper" d={d} fill="none" strokeWidth={6} strokeLinecap="round" />
-      <path className="pu-ink" d={d} fill="none" strokeWidth={3} strokeLinecap="round" />
+      <circle className="aim-case" cx={r(at.x)} cy={r(at.y)} r={R} />
+      <path className="aim-case" d={d} />
+      <circle className="aim-pen" cx={r(at.x)} cy={r(at.y)} r={R} />
+      <path className="aim-pen" d={d} />
     </g>
   );
 }
