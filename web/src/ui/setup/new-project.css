@@ -1,0 +1,150 @@
+/* S8, the new project: the form is the drawing. The lines of the drawings are web/src/ui/draw/figures.css (.dwg);
+   this sheet lays out the page, places the figures and the steppers over the drawings, and draws the steps string.
+   Copied from the design (final/redesign/final/mocks/s8.css, REVISION-5), each selector under a class of this sheet. */
+
+/* the name is the sheet's title cell: a drawn mark, the name, a heavy writing rule */
+.np-top { padding: 10px var(--gut) 0; }
+.np-name { display: flex; align-items: center; gap: 12px; border-bottom: var(--w3) solid var(--ink); }
+.np-name .pg { width: 32px; height: 32px; }
+.np-name .fldl { flex: 1; }
+.np-name .fld { border: 0; font-size: var(--s-sub); min-height: 56px; padding: 8px 0 6px; }
+.np-name .fld:focus-visible { outline-offset: -4px; }
+.np-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; }
+.np-keys .key { padding: 0 12px; gap: 8px; }
+.np-keys .key:only-of-type { grid-column: 1 / -1; }
+.np-top .notice { margin-top: 12px; }
+
+/* the steps: one dimension string, the bay being worked on inked heavy; no numerals, the ticks carry the order */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); position: relative; margin: 14px 0 0; padding: 0; border-bottom: var(--w1) solid var(--ink); }
+.steps li { position: relative; display: grid; place-items: center; min-height: 52px; padding-bottom: 10px; }
+.steps .pg { width: 28px; height: 28px; }
+.steps li::after { content: ''; position: absolute; left: 0; bottom: -6px; width: var(--w2); height: 14px; background: var(--ink); transform: rotate(40deg); }
+.steps li:last-child::before { content: ''; position: absolute; right: 0; bottom: -6px; width: var(--w2); height: 14px; background: var(--ink); transform: rotate(40deg); }
+.steps .steps-bar { position: absolute; left: 0; right: 0; bottom: -4px; height: 6px; background: var(--ink); }
+
+/* a drawing with its title under it */
+.s8 .view { padding: 14px var(--gut) 12px; border-top: var(--w2) solid var(--ink); margin-top: 12px; }
+.s8 .view + .view { margin-top: 0; }
+.dw { position: relative; width: 100%; max-width: 420px; margin: 0; }
+.dw > .dwg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vt { display: flex; align-items: center; min-height: 40px; margin-top: 8px; }
+.vt .t-title { border-bottom: var(--w2) solid var(--ink); padding: 0 18px 1px 0; }
+
+/* a figure on a dimension string: an input placed over the drawing, in per cent of the drawing's box */
+.dw .figf { position: absolute; transform: translate(-50%, -50%); padding: 0 2px; outline-offset: -4px; min-width: calc(4ch + 22px); }
+.dw .figf:focus, .dw .figf:focus-visible { outline-offset: -4px; }
+.dw .figf.top { min-width: calc(4ch + 14px); }   /* the top string's bays are 55 px: its boxes stand apart above the line */
+/* the steppers that are part of a string, and a column that takes a QR sheet: 48 px targets centred on a point of the drawing */
+.bayb, .colb { position: absolute; width: var(--tap); height: var(--tap); transform: translate(-50%, -50%); padding: 0; }
+.bayb:focus-visible { outline-offset: -8px; box-shadow: none; }
+.colb:focus-visible { outline-offset: 0; box-shadow: none; }   /* the ring stands outside the square, so an inked square keeps a visible ring */
+
+/* a figure the reader was unsure of: a broken red-pen box with the query mark hung on its corner */
+.s8 .figf.is-unsure { outline-style: dashed; }
+.uq { position: absolute; width: 26px; height: 26px; color: var(--pen); pointer-events: none; transform: translate(calc(-50% + var(--bw, 56px) / 2 - 8px), calc(-50% - 24px)); }
+.uq .pg { width: 26px; height: 26px; }
+.uq .pg > path:first-child { fill: var(--paper); }
+/* the storey count has no figure of its own: its query mark is a key beside the storey steppers */
+.uq.uq--key { width: var(--tap); height: var(--tap); display: grid; place-items: center; pointer-events: auto; transform: translate(calc(-50% + 52px), -50%); }
+.uq.uq--key:focus-visible { outline-offset: -8px; box-shadow: none; }
+.bars .uq, .gr .uq { top: -14px; right: -6px; transform: none; }
+
+/* the open chain of a string that does not add up to the printed overall figure: under the plan's drawing, above its title */
+.np-chains { display: grid; gap: 8px; padding: 12px 0 0; }
+
+/* the member details and the main bars as four figures */
+.s8 .panel { padding: 0; }
+.s8 .panel .bars, .s8 .panel .mems { max-width: 420px; margin-inline: 0; }
+.mems { display: grid; grid-template-columns: 131fr 189fr; gap: 8px; }
+.mem .dw { max-width: none; }
+.bars { position: relative; display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
+.bars .figf.sm { width: 60px; position: static; transform: none; margin: 0 -6px; padding: 6px; outline-offset: -6px; }
+.bars .pl { padding: 0 8px; }
+.bars .fig { font-size: var(--s-label); padding: 0 3px; }
+.bars .dia { padding-right: 0; font-size: var(--s-title); }
+.bars .fld { font: 600 var(--s-fig)/1.2 var(--f-letter); }
+
+/* the grades: a hatch beside its cut cells */
+.grades { display: grid; gap: 10px; margin: 0 var(--gut); padding: 12px 0 14px; border-top: var(--w1) solid var(--ink); }
+.gr { position: relative; display: flex; align-items: center; gap: 12px; }
+.gr .sw { width: 36px; height: 27px; flex: none; }
+.gr .sw-edge { stroke: var(--ink); stroke-width: 2.5px; }
+.gr .sw-bar { fill: none; stroke: var(--ink); stroke-width: 6px; }
+.gr .sw-rib { fill: none; stroke: var(--paper); stroke-width: 1.5px; }
+.gr .cut { flex: 1; grid-auto-columns: 1fr; }
+.s8 .tb-mark .m { font-size: var(--s-title); }
+
+/* reading a drawing: the instrument's line crosses the plan and the figures are left behind it */
+.scan { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+.scan::before { content: ''; position: absolute; left: -8px; right: -8px; top: 0; height: 3px; background: var(--pen); }
+@keyframes scan { 0% { visibility: visible; transform: none; } 99% { visibility: visible; transform: translateY(100%); } 100% { visibility: hidden; transform: translateY(100%); } }
+/* while the drawing is being read the line travels down the plan once and rests at its foot until the figures come */
+@keyframes scan-wait { from { visibility: visible; transform: none; } to { visibility: visible; transform: translateY(100%); } }
+.go .scan { animation: scan 1100ms linear 150ms both; }
+.go .scan.scan--wait { animation: scan-wait 4000ms linear 0ms both; }
+/* every drawing is read by its own line. On a phone the section's line follows the plan's (--sd);
+   where plan and section stand side by side the two lines cross together. */
+.s8 { --sd: 1100ms; }
+.go .dw-sec .scan { animation-delay: calc(var(--sd) + 150ms); }
+@media (min-width: 720px) and (max-width: 959px), (min-width: 1200px) { .s8 { --sd: 0ms; } }
+
+/* step two: the plan alone, its figures lettered; the sheets chosen as a ruled schedule; what stands today */
+.s8.is-step2 .figf { pointer-events: none; }
+.s8.is-step2 .dw-plan { max-width: 480px; }
+.s8 .sched { margin: 0 var(--gut) 16px; border-top: var(--w2) solid var(--ink); }
+.sched .fold-head { min-height: var(--row); }
+.sched .tag { height: 38px; }
+.sched .fig { margin-left: auto; font-size: var(--s-title); }
+.sched .fold-head .pg { margin-left: 12px; }
+.sched .fold-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.s8 .today { margin: 0 var(--gut) 16px; }
+.today .lab { flex: 1; }
+.today .fldl { flex: 1; }
+.today .figf { flex: none; }
+.today .fld { min-height: var(--tap); }
+.today .cut { flex: none; }
+.np-tick { display: flex; align-items: center; gap: 12px; min-height: var(--tap); flex: 1; }
+.np-box { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: var(--w1) solid var(--ink); }
+.np-box .pg { width: 20px; height: 20px; }
+.np-tick:focus-within .np-box { outline: var(--w2) solid var(--ink); outline-offset: 3px; }
+.s8 .panel .notice { margin: 0 var(--gut) 12px; }
+
+@media (min-width: 720px) and (max-width: 959px) and (not ((orientation: landscape) and (max-height: 540px))) {
+  .s8 .frame > .field { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+  .s8 .view { margin-top: 0; }
+  .s8 .v-plan { border-right: var(--w1) solid var(--ink); }
+  .s8 .v-plan, .s8 .v-sec { display: flex; flex-direction: column; }
+  .s8 .v-plan .vt, .s8 .v-sec .vt { margin-top: auto; padding-top: 8px; }
+  .s8 .grades { grid-column: 1 / -1; }
+  .s8.is-step2 .frame > .field { grid-template-columns: 1fr; }
+  .s8.is-step2 .v-plan { border-right: 0; }
+}
+
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s8 .frame > .field { overflow: auto; }
+  .np-top { padding: 20px 24px 0; }
+  .s8 .view { margin: 0; border-top: 0; padding: 20px 24px; }
+  .s8 .grades { margin: 0 24px; }
+  /* the strip closes on the title block: the details stand directly above it */
+  .s8 .panel { display: flex; flex-direction: column; }
+  .s8 .panel > :first-child { margin-top: auto; }
+  .s8 .panel .view { padding: 16px 24px 12px; }
+  .s8.is-step2 .frame > .field { display: grid; align-content: center; }
+  .s8.is-step2 .v-plan { padding: 32px; border: 0; display: grid; justify-items: center; }
+  .s8.is-step2 .dw-plan { width: min(calc(100vw - 560px), calc((100vh - 176px) * 328 / 394)); max-width: none; }
+  .s8.is-step2 .panel .sched, .s8.is-step2 .panel .today { margin: 16px 24px; }
+  .s8 .panel .notice { margin: 0 24px 12px; }
+}
+
+/* the pane, from 1200: plan and section side by side, the two grades under them */
+@media (min-width: 1200px) {
+  .s8 .frame > .field { display: grid; grid-template-columns: minmax(0, 1fr) 376px; grid-template-rows: auto auto; align-content: center; }
+  .s8 .v-plan { grid-column: 1; grid-row: 1; border-right: var(--w1) solid var(--ink); }
+  .s8 .v-sec { grid-column: 2; grid-row: 1; }
+  .s8 .v-plan .dw, .s8 .v-sec .dw { max-width: none; }
+  .s8 .v-plan, .s8 .v-sec { display: flex; flex-direction: column; }
+  .s8 .v-plan .vt, .s8 .v-sec .vt { margin-top: auto; padding-top: 8px; }
+  .s8 .grades { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 24px; padding: 16px 0 12px; }
+  .s8 .panel .bars, .s8 .panel .mems { max-width: none; }
+  .s8.is-step2 .frame > .field { grid-template-columns: 1fr; }
+}
