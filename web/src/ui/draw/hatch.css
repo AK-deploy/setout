@@ -1,0 +1,4 @@
+.hx-paper { fill: var(--paper); }
+.hx-ink { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.hx-dot { fill: var(--ink); }
+.hx-pen { fill: none; stroke: var(--pen); stroke-width: 2px; }
