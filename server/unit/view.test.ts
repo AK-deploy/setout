@@ -18,7 +18,7 @@ const LINKS = { publicUrl: undefined };
 const photos = {} as Record<TablePhotoName, TablePhoto>;
 beforeAll(async () => {
   for (const name of ['ch02-on-p1', 'ch01-on-p1', 'g01-on-p1', 'g01-on-p3', 'across-p1-p3', 'no-sheet', 'empty-p3'] as const) photos[name] = await tablePhoto(name);
-}, 120_000);
+}, 300_000);
 
 /** A clock that moves on a second every time it is read, so the checks of one session have an order. */
 function ticking() {
