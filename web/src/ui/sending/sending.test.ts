@@ -537,60 +537,87 @@ describe('the text of a day report', () => {
 });
 
 describe('the day report page, ready', () => {
-  it('lays out header, top, date and language, one message field, who wrote it and the foot band', () => {
+  it('lays out the two fields, the edit key, one message field and the title block', () => {
     const markup = reportPage(REPORT);
-    const order = ['<header class="hdr"', 'class="sd-top"', '<h1>Day report</h1>', 'class="btn-text"', 'class="sd-fields"', 'class="field sd-date"', '<b>8 Dec 2026</b>', 'name="day"', '<select name="crew"', 'class="msg msg--field"', 'class="sd-under"', '<footer class="foot sd-foot"'];
+    expect(markup.startsWith('<div class="page sd">')).toBe(true);
+    expect(markup.match(/<h1 class="sr">Day report<\/h1>/g)).toHaveLength(1);
+    expect(markup).not.toContain('<header');
+    const order = ['class="sd-fields"', '<label class="fldl sd-date"><span class="lab">Date</span><span class="fig">8 Dec 2026</span>', '<input class="sd-day" type="date"', '<select class="fld" name="crew"', 'class="key key--tool"', 'class="msg msg--field"', '<footer class="tb"'];
     let at = -1;
     for (const part of order) {
       const next = markup.indexOf(part, at + 1);
       expect(next, part).toBeGreaterThan(at);
       at = next;
     }
-    expect(markup).toContain('Shanti Residency Block A');
+    expect(markup.match(/<option /g)).toHaveLength(12);
     expect(markup).toContain('>Edit<');
     const dateInput = /<input [^>]*name="day"[^>]*>/.exec(markup)?.[0] ?? '';
-    expect(dateInput).toContain('type="date"');
     expect(dateInput).toContain('value="2026-12-08"');
     expect(dateInput).toContain(`max="${localDay()}"`);
     expect(markup.match(/class="msg msg--field"/g)).toHaveLength(1);
     const text = composeReport(REPORT);
     expect(messageOf(markup)).toBe(text);
     expect(text.split('\n')).toHaveLength(9);
-    expect(markup).toContain('Fixed template, not written by a model.');
     expect(markup).not.toContain('class="notice"');
-    const href = /<a [^>]*href="([^"]*)"/.exec(markup.slice(markup.indexOf('<footer')))?.[1] ?? '';
-    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(text);
+  });
+  it('has the title block name the sheet and the job, a way back to the checks, and Copy then the inked Send', () => {
+    const markup = reportPage(REPORT);
+    const foot = markup.slice(markup.indexOf('<footer class="tb"'));
+    expect(/<a [^>]*href="\/checks"[^>]*class="tb-back"|<a [^>]*class="tb-back"[^>]*href="\/checks"/.test(foot)).toBe(true);
+    expect(foot).toContain('<p class="t1">Day report</p><p class="t2">Shanti Residency Block A</p>');
+    const act = foot.slice(foot.indexOf('tb-act'));
+    expect(act.indexOf('>Copy<')).toBeGreaterThan(-1);
+    expect(act.indexOf('>Send<')).toBeGreaterThan(act.indexOf('>Copy<'));
+    expect(act).toContain('key--ink');
+    const href = /<a [^>]*href="(https:\/\/wa\.me[^"]*)"/.exec(act)?.[1] ?? '';
+    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(composeReport(REPORT));
   });
 });
 
 describe('the day report page, in Hindi', () => {
   it('reads the heading, the date label and the date in Hindi', () => {
     const markup = reportPage(REPORT, 'hi');
-    expect(markup).toContain('<h1>दिन की रिपोर्ट</h1>');
-    expect(markup).toContain('<span>तारीख</span>');
-    expect(markup).toContain('<b>8 दिसंबर 2026</b>');
+    expect(markup).toContain('<h1 class="sr">दिन की रिपोर्ट</h1>');
+    expect(markup).toContain('<p class="t1">दिन की रिपोर्ट</p>');
+    expect(markup).toContain('<span class="lab">तारीख</span>');
+    expect(markup).toContain('<span class="fig">8 दिसंबर 2026</span>');
   });
 });
 
-describe('checks with no model are said', () => {
+describe('checks with no model are said, in a notice and not in the message', () => {
   it('says how many in a notice and not in the message', () => {
     const reply = { ...REPORT, withoutModel: 2 };
     const markup = reportPage(reply);
-    expect(markup).toMatch(/<p class="notice">No model: 2<\/p>/);
+    expect(markup).toMatch(/<p class="notice">No model: 2<\/p>|class="notice"[^>]*>(<[^>]+>)*No model: 2/);
+    expect(markup.indexOf('No model: 2')).toBeGreaterThan(markup.indexOf('</p>', markup.indexOf('class="msg-text')));
     expect(messageOf(markup)).not.toContain('No AI model');
     expect(messageOf(markup)).not.toContain('No model');
-    expect(reportPage(reply, 'hi')).toMatch(/<p class="notice">मॉडल नहीं जुड़ा: 2<\/p>/);
+    expect(reportPage(reply, 'hi')).toMatch(/class="notice"[^>]*>(<[^>]+>)*मॉडल नहीं जुड़ा: 2/);
+  });
+});
+
+describe('no model is named and no sentence stands round the message', () => {
+  it('names no model and has no sentence about sending or templates', () => {
+    for (const lang of ['en', 'hi'] as const) {
+      const markup = reportPage({ ...REPORT, by: 'model', model: 'gemini-3.5-flash' }, lang);
+      expect(markup).not.toContain('gemini-3.5-flash');
+      expect(markup).not.toContain('Fixed template');
+      expect(markup).not.toContain('Nothing is sent until you send it.');
+      expect(markup).not.toContain(WORDS.nothingSent.hi);
+      expect(markup).not.toContain('Send on WhatsApp');
+    }
   });
 });
 
 describe('a day with no check', () => {
-  it('is a message of two lines with a foot band', () => {
+  it('is a message of two lines with the two keys', () => {
     const markup = reportPage(EMPTY);
     expect(messageOf(markup).split('\n')).toEqual([
       'Setout site check, day report. Shanti Residency Block A, 8 Dec 2026.',
       '0 elements checked.',
     ]);
-    expect(markup).toContain('<footer class="foot sd-foot"');
+    expect(markup).toContain('>Copy<');
+    expect(markup).toContain('>Send<');
   });
 });
 
@@ -604,14 +631,16 @@ describe('no optional fields of the old dialog', () => {
 });
 
 describe('before the report arrives', () => {
-  it('shows the heading, the two fields and the loading state, with no Edit and no foot band', () => {
+  it('shows the two fields and the loading state, with no edit key and no action', () => {
     const markup = reportPage(undefined);
-    expect(markup).toContain('<h1>Day report</h1>');
-    expect(markup).not.toContain('btn-text');
+    expect(markup).toContain('<h1 class="sr">Day report</h1>');
     expect(markup).toContain('name="day"');
-    expect(markup).toContain('<select name="crew"');
-    expect(markup).toContain('class="state"');
-    expect(markup).not.toContain('<footer');
+    expect(markup).toContain('<select class="fld" name="crew"');
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).not.toContain('key--tool');
+    expect(markup).not.toContain('class="msg');
+    expect(markup).toContain('<footer class="tb"');
+    expect(markup).not.toContain('tb-act');
   });
 });
 

@@ -3,18 +3,14 @@ import { wordedLanguage } from '../../../../shared/languages';
 import { messageDate, reportMessage } from '../../../../shared/messages';
 import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { navigate } from '../../lib/router';
+import { navigate, paths } from '../../lib/router';
 import { recall } from '../../lib/session';
-import { FailureState, Field, Header, LoadingState, Notice, PhonePage } from '../kit';
-import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy, useDraftText } from './Draft';
+import { plain } from '../../../../shared/words';
+import { FailureState, LoadingState, Notice, Sheet, TitleBlock } from '../kit';
+import { CrewLanguage, DraftField, DraftNote, EditKey, SendKeys, useDraftText } from './Draft';
 import { sendingLinks } from './links';
 import { localDay } from './when';
-
-// What differs from the reference page (report-phone.html), for the reader of this code:
-// - the data comes from api.report, not from sample data, so "Sample data" is not shown;
-// - the message text is the one of W/final/words/messages.md section 2;
-// - the weather and labour of the old dialog are not asked: neither the reference page nor messages.md has a place for them;
-// - nothing is recorded after "Send on WhatsApp": the design has a sent state for a finding only.
+import './sheet.css';
 
 export type ReportReply = Awaited<ReturnType<typeof api.report>>;
 
@@ -78,44 +74,50 @@ export function ReportPage(props: { projectId: string; day?: string; projectName
     navigate(sendingLinks.report(projectId, next), true, true);
   };
 
-  return (
-    <PhonePage title={title} header={<Header project={reply?.project ?? projectName} />} foot={ready ? <SendFoot text={draft.text} /> : undefined}>
-      <div className="gut">
-        <div className="sd-top">
-          <h1>{title}</h1>
-          {ready ? <EditButton editing={draft.editing} onToggle={draft.toggle} /> : null}
-        </div>
-        <div className="sd-fields">
-          <Field label={t('Date', 'तारीख')} className="sd-date">
-            <b>{messageDate(day, lang)}</b>
-            <input
-              name="day"
-              type="date"
-              value={day}
-              max={localDay()}
-              onChange={(e) => {
-                if (e.target.value) pick(e.target.value);
-              }}
-              onClick={(e) => {
-                const input = e.currentTarget;
-                if (typeof input.showPicker === 'function') input.showPicker();
-              }}
-            />
-          </Field>
-          <CrewLanguageField value={language} onChange={setLanguage} />
-        </div>
-        {failure !== undefined ? (
-          <FailureState failure={failure} onRetry={() => setAttempt((a) => a + 1)} />
-        ) : ready && reply ? (
-          <>
-            <DraftField text={draft.text} lang={messageLang} label={title} editing={draft.editing} value={draft.value} onChange={draft.setValue} />
-            <WrittenBy by={reply.by} model={reply.model} failure={reply.failure} />
-            {reply.withoutModel > 0 ? <Notice>{t(`No model: ${reply.withoutModel}`, `मॉडल नहीं जुड़ा: ${reply.withoutModel}`)}</Notice> : null}
-          </>
-        ) : (
-          <LoadingState />
-        )}
+  const field = (
+    <>
+      <div className="sd-fields">
+        <label className="fldl sd-date">
+          <span className="lab">{t('Date', 'तारीख')}</span>
+          <span className="fig">{messageDate(day, lang)}</span>
+          <input
+            className="sd-day"
+            name="day"
+            type="date"
+            value={day}
+            max={localDay()}
+            onChange={(e) => {
+              if (e.target.value) pick(e.target.value);
+            }}
+            onClick={(e) => {
+              const input = e.currentTarget;
+              if (typeof input.showPicker === 'function') input.showPicker();
+            }}
+          />
+        </label>
+        <CrewLanguage value={language} onChange={setLanguage} />
       </div>
-    </PhonePage>
+      {failure !== undefined ? (
+        <FailureState failure={failure} onRetry={() => setAttempt((a) => a + 1)} />
+      ) : ready && reply ? (
+        <>
+          <EditKey editing={draft.editing} onToggle={draft.toggle} />
+          <DraftField text={draft.text} lang={messageLang} label={title} editing={draft.editing} value={draft.value} onChange={draft.setValue} />
+          <DraftNote failure={reply.failure} />
+          {reply.withoutModel > 0 ? <Notice>{t(`No model: ${reply.withoutModel}`, `मॉडल नहीं जुड़ा: ${reply.withoutModel}`)}</Notice> : null}
+        </>
+      ) : (
+        <LoadingState />
+      )}
+    </>
   );
+
+  const shownProject = reply?.project ?? projectName;
+  const foot = (
+    <TitleBlock back={paths.checks} title={title} {...(shownProject ? { sub: plain(shownProject) } : {})}>
+      {ready ? <SendKeys text={draft.text} /> : null}
+    </TitleBlock>
+  );
+
+  return <Sheet className="sd" title={title} h1={title} field={field} foot={foot} />;
 }
