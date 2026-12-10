@@ -9,7 +9,7 @@ export const FRAME = { width: 1280, height: 720 };
 /** Where the proof screenshots go. The folder is in .gitignore. */
 export const PROOF_DIR = process.env.PROOF_DIR ?? path.resolve('test-results/proof');
 
-export const STORAGE = { lang: 'setout.lang', session: 'setout.session', focal: 'setout.focal' } as const;
+export const STORAGE = { lang: 'setout.lang', session: 'setout.session', focal: 'setout.focal', jobs: 'setout.jobs' } as const;
 // the keys of the product before it was renamed; used only by the test that an old value is carried over
 export const OLD_STORAGE = { lang: 'pramaan.lang', session: 'pramaan.session' } as const;
 
