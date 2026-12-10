@@ -8,3 +8,16 @@
 .turn polygon.tl { fill: var(--paper); stroke: none; }
 .turn-k { position: absolute; width: 48px; height: 48px; transform: translate(-50%, -50%); }
 .turn-k:focus-visible { outline-offset: -2px; }
+.s2 .field > .sc { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); height: clamp(220px, calc(100dvh - 128px - 276px), 320px); border-bottom: var(--w3) solid var(--ink); }
+.sc .scene { height: 100%; min-width: 0; touch-action: pan-y; }
+.sc .scene-view { position: absolute; inset: 0; cursor: grab; }
+.sc .scene-view:active { cursor: grabbing; }
+.sc .scene-view:focus-visible { outline-offset: -5px; }
+.sc .scene-view canvas { position: absolute; display: block; max-width: none; }
+.s2 .panel { padding: 12px var(--gut); display: grid; align-content: center; justify-items: center; }
+.s2 .panel .notice { justify-self: start; margin-bottom: 8px; }
+.s2.is-wait .panel { padding: 0 var(--gut) 18px; grid-template-rows: minmax(236px, 1fr); align-content: stretch; justify-items: stretch; }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s2 .field > .sc { height: 100%; border-bottom: 0; grid-template-columns: 5.75rem minmax(0, 1fr); }
+  .s2 .panel { padding: 24px; }
+}
