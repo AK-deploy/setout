@@ -5,11 +5,11 @@ Setout checks construction work against its drawing, on site, from a phone. One 
 It is an entry in the Kaya AI Grand Challenge, Track 02 (Contextual Intelligence), Professionals division, on the problem "Is this the right thing, in the right place?"
 
 <p>
-  <img src="docs/img/check-result.webp" width="230" alt="The result of a check on the virtual site: 8 of 75 need a person. 67 seen built. Position and size not checked. Numbered rings on the picture mark the eight elements.">
-  <img src="docs/img/finding.webp" width="230" alt="One finding of that check: Column B3, second floor, Not built. A key plan marks the column on the grid; the virtual site and the drawing are shown side by side with the same ring; severity High, with the Indian Standard references.">
+  <img src="docs/img/check-result.webp" width="230" alt="The result of a check on the virtual site, Shanti Residency Block A, Baner, Pune, from position P1: the picture of the site with eight numbered marks, then 8 of 75 need a person, 67 seen built, and the first two of the three findings under Not built (19, column B3, second floor; 56, starter bars, column B3, above second floor), with a Start with 19 button.">
+  <img src="docs/img/finding.webp" width="230" alt="One finding of that check, number 19: column B3, second floor, Not built, marked Serious. A key plan marks column B3 on the grid; the virtual site and the drawing are shown side by side with the same ring. Below are the reason (a column that is not there leaves the beams and slab above it without their support), the references IS 456:2000 and IS 13920:2016, Details, and the False alarm and Confirm buttons.">
 </p>
 
-Left: a check of the virtual site by claude-opus-5-5. Eight of the 75 elements in view go to a person. Right: one of them, column B3, not built.
+Left: a check of the virtual site. Eight of the 75 elements in view go to a person, and the first one to look at is number 19. Right: that finding, column B3 on the second floor, not built.
 
 Running at https://setout-tk6vnrxuuq-el.a.run.app.
 
