@@ -35,17 +35,3 @@ export function ScopeFields(props: { project: Project; scope: Scope; storey: num
     </div>
   );
 }
-
-/** What is chosen, in one line, with the button that opens the pickers. */
-export function ScopeLine(props: { text: string; open: boolean; onToggle: () => void; controls?: string }) {
-  const { text, open, onToggle, controls } = props;
-  const { t } = useT();
-  return (
-    <p className="cap-scope">
-      <span>{text}</span>
-      <button type="button" className="btn-text cap-link" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
-        {open ? tell(t, CAP.done) : tell(t, CAP.change)}
-      </button>
-    </p>
-  );
-}

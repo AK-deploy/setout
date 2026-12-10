@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEMO_DEFECTS, demoAnchors } from '../../../../shared/demo';
 import { SCOPES } from '../../../../shared/check/marks';
@@ -11,13 +12,11 @@ import {
   floorName,
   problemMain,
   problemWords,
-  scopeLine,
   scopeName,
   sheetLine,
   showsChecks,
   storyLine,
   tell,
-  waitRange,
   type P,
   type T,
 } from './words';
@@ -34,7 +33,7 @@ const anchor = (id: string) => {
 describe('the words of the capture screens', () => {
   it('every pair has both languages and the same placeholders', () => {
     const all: [string, P][] = [...Object.entries(CAP), ...Object.entries(STORY)];
-    expect(all.length).toBeGreaterThan(60);
+    expect(all.length).toBeGreaterThan(40);
     for (const [key, p] of all) {
       expect(p[0], key).not.toBe('');
       expect(p[1], key).not.toBe('');
@@ -49,8 +48,6 @@ describe('the words of the capture screens', () => {
 
   it('the words that never change', () => {
     expect(CAP.refusedHead[0]).toBe('No QR sheet was found in this photo.');
-    expect(tell(en, CAP.range, { a: 26, b: 96 })).toBe('Checks have taken 26 to 96 s.');
-    expect(tell(hi, CAP.range, { a: 26, b: 96 })).toBe('जाँचों में 26 से 96 s लगे हैं।');
   });
 
   it('sheet line', () => {
@@ -71,11 +68,6 @@ describe('the words of the capture screens', () => {
       expect(scopeName(s, en)).toBe(s.label);
       expect(scopeName(s, hi)).not.toBe(s.label);
     }
-    const auto = SCOPES[0]!;
-    const structure = SCOPES.find((s) => s.id === 'structure')!;
-    expect(scopeLine(auto, 'all', 'en', en)).toBe('Everything in view, all floors');
-    expect(scopeLine(auto, 'all', 'hi', hi)).toBe('जो दिख रहा है वह सब, सभी मंज़िलें');
-    expect(scopeLine(structure, 2, 'en', en)).toBe('Structure, second floor');
     expect(floorName(2, 'hi', hi)).toBe('दूसरी मंज़िल');
     expect(() => scopeName({ id: 'plumbing', label: 'Plumbing', kinds: [] }, en)).toThrow('No words for the scope plumbing');
   });
@@ -154,11 +146,19 @@ describe('the words of the capture screens', () => {
     expect(storyLine(rail, 'hi')).toEqual({ text: rail.story, lang: 'en' });
   });
 
-  it('wait range', () => {
-    expect(waitRange(undefined)).toBeUndefined();
-    expect(waitRange([])).toBeUndefined();
-    expect(waitRange([96])).toBeUndefined();
-    expect(waitRange([50, 50])).toBeUndefined();
-    expect(waitRange([40, 26, 96])).toEqual({ a: 26, b: 96 });
+  it('the retired sentences are gone', () => {
+    const source = readFileSync(new URL('./words.ts', import.meta.url), 'utf8');
+    for (const old of ['Drag to look around', 'Stop waiting', 'One measured check', 'planted on purpose', 'Save this view', 'second time at what it flags']) expect(source, old).not.toContain(old);
+  });
+
+  it('nothing runs for ever', () => {
+    const file = new URL('./capture.css', import.meta.url);
+    if (existsSync(file)) {
+      const css = readFileSync(file, 'utf8');
+      for (const bad of ['infinite', 'cap-run', 'old-look']) expect(css, bad).not.toContain(bad);
+    } else {
+      const found = readdirSync(new URL('../../', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith('.test.ts'));
+      for (const f of found) expect(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), f).not.toMatch(/capture\.css/);
+    }
   });
 });
