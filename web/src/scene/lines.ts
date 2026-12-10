@@ -5,6 +5,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import type { BuildingElement, ElementKind, Vec3 } from '../../../shared/types';
 import { SOLID_KINDS } from '../ui/draw/design';
 import { buildElements } from './build';
+import { NARROW_VIEW } from './fit';
 
 /**
  * The design over the live camera, as the visible edges of each element in the 3D scene.
@@ -141,6 +142,8 @@ const CORE_WIDTH = 2.5;
 const PAPER_WIDTH = 1.5;
 const PICKED_WIDTH = 4;
 const KEYLINE_WIDTH = 10;
+/** A member drawn narrower than this many CSS px is one 1.5 px line, not two edges. */
+const THIN_PX = 4;
 const DASH = 0.3;
 const GAP = 0.2;
 
@@ -161,6 +164,8 @@ interface BuilderSettings {
   dashable: boolean;
   /** The material of a wall's faces in the paper drawing; absent, a wall is filled like every solid. */
   wall?: THREE.Material;
+  /** A member whose cross-section is drawn narrower than this many CSS px keeps one edge, not two that merge into one fat bar. */
+  thinPx?: number;
   /** Kinds whose edges are drawn in a broken line measured on the screen, with its dash and gap in CSS pixels. */
   broken?: { kinds: readonly ElementKind[]; dashPx: number; gapPx: number };
 }
@@ -280,8 +285,62 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
   }
   let width = 1;
   let height = 1;
+  let pxPer = 1;
+  let sized = false;
   const corner = new THREE.Vector3();
   const other = new THREE.Vector3();
+  const thinPx = settings.thinPx ?? 0;
+  const section = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+  /** Whether the element is a long member whose cross-section is drawn under `thinPx` CSS px (in either direction on the screen). */
+  const isThin = (el: OverlayElement, camera: THREE.Camera): boolean => {
+    const size = el.size;
+    let la = 0;
+    if (size[1] > size[la]!) la = 1;
+    if (size[2] > size[la]!) la = 2;
+    const m1 = (la + 1) % 3;
+    const m2 = (la + 2) % 3;
+    if (size[la]! < 2 * Math.max(size[m1]!, size[m2]!)) return false;
+    let k = 0;
+    for (const s1 of [-1, 1]) {
+      for (const s2 of [-1, 1]) {
+        const p: number[] = [el.center[0], el.center[1], el.center[2]];
+        p[m1] = p[m1]! + (s1 * size[m1]!) / 2;
+        p[m2] = p[m2]! + (s2 * size[m2]!) / 2;
+        section[k++]!.set(p[0]!, p[1]!, p[2]!).project(camera);
+      }
+    }
+    const xs = section.map((v) => (v.x * width) / 2);
+    const ys = section.map((v) => (v.y * height) / 2);
+    const across = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return across / pxPer < thinPx;
+  };
+
+  /** Keep the one edge along the member's length that lies nearest its axis on the screen; returns the count kept (1), or `count` when there is none. */
+  const keepOneEdge = (el: OverlayElement, camera: THREE.Camera, at: number, count: number): number => {
+    let la = 0;
+    if (el.size[1] > el.size[la]!) la = 1;
+    if (el.size[2] > el.size[la]!) la = 2;
+    const mid = corner.set(el.center[0], el.center[1], el.center[2]).project(camera);
+    const mx = (mid.x * width) / 2;
+    const my = (mid.y * height) / 2;
+    let best = -1;
+    let bestAway = Infinity;
+    for (let k = 0; k < count; k++) {
+      const p = (at + k) * 6;
+      if (positions[p + la] === positions[p + 3 + la]) continue;
+      other.set((positions[p]! + positions[p + 3]!) / 2, (positions[p + 1]! + positions[p + 4]!) / 2, (positions[p + 2]! + positions[p + 5]!) / 2).project(camera);
+      const away = Math.hypot((other.x * width) / 2 - mx, (other.y * height) / 2 - my);
+      if (away < bestAway) {
+        bestAway = away;
+        best = p;
+      }
+    }
+    if (best < 0) return count;
+    const first = at * 6;
+    if (best !== first) for (let i = 0; i < 6; i++) positions[first + i] = positions[best + i]!;
+    return 1;
+  };
 
   const shown = new Uint8Array(elements.length).fill(1);
   const eyeAt = new THREE.Vector3();
@@ -315,7 +374,8 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
           m += count;
           continue;
         }
-        const count = boxEdges(el.center, el.size, eye, style, positions, n * 6);
+        let count = boxEdges(el.center, el.size, eye, style, positions, n * 6);
+        if (thinPx > 0 && sized && count > 1 && isThin(el, camera)) count = keepOneEdge(el, camera, n, count);
         for (let k = 0; k < count; k++) {
           const p = (n + k) * 6;
           distanceArray[(n + k) * 2] = 0;
@@ -336,6 +396,8 @@ function build(elements: readonly OverlayElement[], colours: OverlayColours, set
     setResolution(w: number, h: number, pxPerCssPx: number): void {
       width = w;
       height = h;
+      pxPer = pxPerCssPx;
+      sized = true;
       if (brokenMaterial && broken) {
         brokenMaterial.resolution.set(w, h);
         brokenMaterial.linewidth = settings.strokes[0]!.width * pxPerCssPx;
@@ -431,6 +493,7 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
     dashable: false,
     wall: hatch,
     broken: { kinds: ['scaffold'], dashPx: 6, gapPx: 4 },
+    thinPx: THIN_PX,
   });
   const ink = new THREE.MeshBasicMaterial({ color: colours.ink, ...offset });
   const groupOf = new Map<string, THREE.Object3D>();
@@ -485,7 +548,8 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
     },
     setResolution(width, height, pxPerCssPx) {
       built.setResolution(width, height, pxPerCssPx);
-      hatch.uniforms.uPeriod!.value = 6 * pxPerCssPx;
+      // on a view under 320 CSS px wide the hatch is twice as open, so the brick does not close up
+      hatch.uniforms.uPeriod!.value = (width / pxPerCssPx < NARROW_VIEW ? 12 : 6) * pxPerCssPx;
       hatch.uniforms.uLine!.value = 1.5 * pxPerCssPx;
       keylineMaterial.resolution.set(width, height);
       keylineMaterial.linewidth = KEYLINE_WIDTH * pxPerCssPx;

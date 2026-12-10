@@ -130,69 +130,81 @@ function routeFor1(input: SightInput, o: Obstacles): Pt[] | undefined {
   return best;
 }
 
-/** A clear route, the other columns counted first and then not; undefined when neither finds one. */
-function routeFor(input: SightInput, rects: Rect4[]): Pt[] | undefined {
-  const o: Obstacles = { circles: input.bubbles, rects, columns: input.columns, useCols: true };
+/**
+ * How much of each bubble's clearance (its radius plus 8) the second search gives up: the leader may then pass between two
+ * bubbles that stand shoulder to shoulder, 3 px clear of each. The model is broken under the leader, so it stays legible.
+ */
+export const LANE_SQUEEZE = 5;
+
+/** A clear route, the other columns counted first and then not; undefined when neither finds one. `squeeze` takes that much from every bubble's clearance. */
+function routeFor(input: SightInput, rects: Rect4[], squeeze = 0): Pt[] | undefined {
+  const circles = squeeze === 0 ? input.bubbles : input.bubbles.map((b) => ({ c: b.c, r: b.r - squeeze }));
+  const o: Obstacles = { circles, rects, columns: input.columns, useCols: true };
   const r = routeFor1(input, o);
   if (r) return r;
   return routeFor1(input, { ...o, useCols: false });
 }
+
+type TagAt = { rows: boolean; at: [number, number]; w: number; h: number };
 
 /** The tag first where it is clear, the leader round it; no route is a layout without a leader. */
 export function sightLayout(input: SightInput): SightLayout {
   const { at: s, frame: M, bubbles, w1, w2 } = input;
   const inner: Rect4 = [M[0] + 4, M[1] + 4, M[2] - 4, M[3] - 4];
   const modes = w2 > 0 ? [false, true] : [false];
-  let chosen: { rows: boolean; at: [number, number]; w: number; h: number } | undefined;
-  let route: Pt[] | undefined;
-  let soft: { rows: boolean; at: [number, number]; w: number; h: number } | undefined;
-  for (const rows of modes) {
-    if (chosen) break;
-    const [W, H] = tagSize(rows, w1, w2);
-    const cands: Pt[] = [
-      [22, -22 - H],
-      [-22 - W, -22 - H],
-      [22, 22],
-      [-22 - W, 22],
-      [26, -H / 2],
-      [-26 - W, -H / 2],
-      [22, -64 - H],
-      [-22 - W, -64 - H],
-      [22, 64],
-      [-22 - W, 64],
-      [64, -H / 2],
-      [-64 - W, -H / 2],
-    ];
-    for (let i = 0; i < cands.length && !chosen; i++) {
-      const [dx, dy] = cands[i]!;
-      const x = s[0] + dx;
-      const y = s[1] + dy;
-      const r: Rect4 = [x, y, x + W, y + H];
-      if (r[0] < inner[0] || r[2] > inner[2] || r[1] < inner[1] || r[3] > inner[3]) continue;
-      const onBubble = bubbles.some(
-        (c) => c.c[0] > r[0] - c.r && c.c[0] < r[2] + c.r && c.c[1] > r[1] - c.r && c.c[1] < r[3] + c.r,
-      );
-      if (onBubble) continue;
-      const rt = routeFor(input, [[r[0] - 5, r[1] - 5, r[2] + 5, r[3] + 5]]);
-      const here = { rows, at: [dx, dy + H / 2] as [number, number], w: W, h: H };
-      if (rt) {
-        chosen = here;
-        route = rt;
-      } else if (!soft) soft = here;
-    }
-  }
-  if (!chosen) {
-    if (soft) chosen = soft;
-    else {
-      const rows = w2 > 0;
+  let soft: TagAt | undefined;
+
+  // One row of the tag, then two; the first place with a lane for the leader wins.
+  const search = (squeeze: number): { chosen: TagAt; route: Pt[] } | undefined => {
+    for (const rows of modes) {
       const [W, H] = tagSize(rows, w1, w2);
-      chosen = { rows, at: [22, -40], w: W, h: H };
+      const cands: Pt[] = [
+        [22, -22 - H],
+        [-22 - W, -22 - H],
+        [22, 22],
+        [-22 - W, 22],
+        [26, -H / 2],
+        [-26 - W, -H / 2],
+        [22, -64 - H],
+        [-22 - W, -64 - H],
+        [22, 64],
+        [-22 - W, 64],
+        [64, -H / 2],
+        [-64 - W, -H / 2],
+      ];
+      for (const [dx, dy] of cands) {
+        const x = s[0] + dx;
+        const y = s[1] + dy;
+        const r: Rect4 = [x, y, x + W, y + H];
+        if (r[0] < inner[0] || r[2] > inner[2] || r[1] < inner[1] || r[3] > inner[3]) continue;
+        const onBubble = bubbles.some(
+          (c) => c.c[0] > r[0] - c.r && c.c[0] < r[2] + c.r && c.c[1] > r[1] - c.r && c.c[1] < r[3] + c.r,
+        );
+        if (onBubble) continue;
+        const rt = routeFor(input, [[r[0] - 5, r[1] - 5, r[2] + 5, r[3] + 5]], squeeze);
+        const here: TagAt = { rows, at: [dx, dy + H / 2], w: W, h: H };
+        if (rt) return { chosen: here, route: rt };
+        soft ??= here;
+      }
     }
-    // the leader may not cross the tag either: the tag's own box is kept clear in this case too
-    const tx = s[0] + chosen.at[0];
-    const ty = s[1] + chosen.at[1] - chosen.h / 2;
-    route = routeFor(input, [[tx - 5, ty - 5, tx + chosen.w + 5, ty + chosen.h + 5]]);
+    return undefined;
+  };
+
+  // Every place is tried with the full clearance round the bubbles first; only when none has a lane is the clearance squeezed.
+  const found = search(0) ?? search(LANE_SQUEEZE);
+  if (found) return { tag: found.chosen, route: found.route };
+
+  let chosen: TagAt;
+  if (soft) chosen = soft;
+  else {
+    const rows = w2 > 0;
+    const [W, H] = tagSize(rows, w1, w2);
+    chosen = { rows, at: [22, -40], w: W, h: H };
   }
+  // the leader may not cross the tag either: the tag's own box is kept clear in this case too
+  const tx = s[0] + chosen.at[0];
+  const ty = s[1] + chosen.at[1] - chosen.h / 2;
+  const route = routeFor(input, [[tx - 5, ty - 5, tx + chosen.w + 5, ty + chosen.h + 5]], LANE_SQUEEZE);
   return route ? { tag: chosen, route } : { tag: chosen };
 }
 

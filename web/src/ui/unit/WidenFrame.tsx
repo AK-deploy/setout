@@ -90,6 +90,9 @@ export function WidenFrame({ check }: { check: Pick<UnitCheck, 'images' | 'width
       const box = el.getBoundingClientRect();
       const mode = widenFit(width, height, to, box, 6 * (kOf({ width, height }, box, true) ?? 1));
       el.setAttribute('preserveAspectRatio', `xMidYMin ${mode}`);
+      // the whole picture: its frame is the picture's own shape, so no bare board stands under it; a cut picture fills the field
+      const frame = el.parentElement;
+      if (frame) frame.style.aspectRatio = mode === 'meet' ? `${width} / ${height}` : '';
       const k = kOf({ width, height }, box, mode === 'slice');
       if (typeof k === 'number') el.style.setProperty('--k', String(k));
     };

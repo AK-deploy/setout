@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { clock } from '../../../../shared/unit/words';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { AT, SAMPLE, decided } from './testing/checks';
+import { AT, PLANT, SAMPLE, decided } from './testing/checks';
 import { UnitRecord } from './UnitRecord';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
@@ -73,5 +73,12 @@ describe('what an agent receives is asked for only when the check holds a propos
   it('shows the wait only for a check with a proposal', () => {
     expect(render(h(UnitRecord, { check: SAMPLE.right }))).toContain('aria-busy');
     expect(render(h(UnitRecord, { check: SAMPLE.pad }))).not.toContain('aria-busy');
+  });
+});
+
+describe('the Details of a check whose place could not be stated', () => {
+  it('names the room of its sheet when the project is loaded, else the unit check', () => {
+    expect(render(h(UnitRecord, { check: SAMPLE.noSheet, project: PLANT }))).toContain('<p class="t1">Level 3 plant room</p>');
+    expect(render(h(UnitRecord, { check: SAMPLE.noSheet }))).toContain('<p class="t1">Unit check</p>');
   });
 });

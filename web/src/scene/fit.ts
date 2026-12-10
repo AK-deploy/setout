@@ -90,12 +90,21 @@ export interface GridBubble {
   from: Vec3;
 }
 
-/** The bubbles stand on the two sides of the building that face the eye. Numbers first, then letters. */
+/** A view narrower than this many CSS pixels brings its bubbles in, so the building gets more of the width. */
+export const NARROW_VIEW = 320;
+
+/**
+ * The bubbles stand on the two sides of the building that face the eye. Numbers first, then letters.
+ * `compact` (a view under `NARROW_VIEW` px wide) brings them in: the stub 0.3 m from the building, the bubble 1.2 m.
+ */
 export function gridBubbles(
   project: Pick<Project, 'gridX' | 'gridZ'>,
   bounds: Bounds,
   eye: Vec3,
+  compact = false,
 ): GridBubble[] {
+  const stub = compact ? 0.3 : 0.6;
+  const reach = compact ? 1.2 : 2.3;
   const out: GridBubble[] = [];
   const front = eye[2] >= (bounds.min[2] + bounds.max[2]) / 2;
   const zEdge = front ? bounds.max[2] : bounds.min[2];
@@ -103,8 +112,8 @@ export function gridBubbles(
   project.gridX.forEach((x, i) => {
     out.push({
       name: String(i + 1),
-      from: [x, 0, zEdge + zSign * 0.6],
-      at: [x, 0, zEdge + zSign * 2.3],
+      from: [x, 0, zEdge + zSign * stub],
+      at: [x, 0, zEdge + zSign * reach],
     });
   });
   const left = eye[0] < (bounds.min[0] + bounds.max[0]) / 2;
@@ -113,8 +122,8 @@ export function gridBubbles(
   project.gridZ.forEach((z, i) => {
     out.push({
       name: gridLetter(i),
-      from: [xEdge + xSign * 0.6, 0, z],
-      at: [xEdge + xSign * 2.3, 0, z],
+      from: [xEdge + xSign * stub, 0, z],
+      at: [xEdge + xSign * reach, 0, z],
     });
   });
   return out;

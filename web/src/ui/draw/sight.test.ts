@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoProject } from '../../../../shared/demo';
 import type { Vec3 } from '../../../../shared/types';
-import { boundsOf, fitView, gridBubbles, projectTo } from '../../scene/fit';
-import { leaderCasing, sightLayout, tagSize, type Rect4, type SightInput } from './sight';
+import { NARROW_VIEW, boundsOf, fitView, gridBubbles, projectTo } from '../../scene/fit';
+import { LANE_SQUEEZE, leaderCasing, sightLayout, tagSize, type Rect4, type SightInput } from './sight';
 
 const project = demoProject();
 const bounds = boundsOf(project.elements);
@@ -35,12 +35,13 @@ interface Model {
 }
 const models: Model[] = [
   { name: 'phone', frame: [84, 104, 360, 360], target: [142, 392], below: true },
+  { name: 'small phone', frame: [84, 92, 338, 337], target: [142, 362], below: true },
   { name: 'laptop', frame: [92, 76, 860, 720], target: [884, 150], below: false, stop: 866 },
 ];
 
 const scene = (m: Model) => {
   const size = { width: m.frame[2] - m.frame[0], height: m.frame[3] - m.frame[1] };
-  const gb = gridBubbles(project, bounds, eye);
+  const gb = gridBubbles(project, bounds, eye, size.width < NARROW_VIEW);
   const view = fitView(cornersOf(mid, [bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]]), gb.map((b) => b.at), direction, FOV, size);
   const to = (p: Vec3): [number, number] => {
     const [x, y] = projectTo(view, size, p);
@@ -150,7 +151,7 @@ describe('the rule, on every element of the sample', () => {
         }
         const grown: Rect4 = [box[0] - 5, box[1] - 5, box[2] + 5, box[3] + 5];
         for (let i = 0; i < r.length - 1; i++) {
-          for (const b of input.bubbles) expect(distToSeg(r[i]!, r[i + 1]!, b.c), `${e.id} bubble`).toBeGreaterThanOrEqual(b.r);
+          for (const b of input.bubbles) expect(distToSeg(r[i]!, r[i + 1]!, b.c), `${e.id} bubble`).toBeGreaterThanOrEqual(b.r - LANE_SQUEEZE);
           expect(hitsRect(r[i]!, r[i + 1]!, grown), `${e.id} tag`).toBe(false);
         }
       }
@@ -162,7 +163,7 @@ describe('the rule, on every element of the sample', () => {
 
 describe('the first element', () => {
   it('has a route on the laptop model', () => {
-    const m = models[1]!;
+    const m = models.find((x) => x.name === 'laptop')!;
     const out = sightLayout(scene(m).inputFor('COL-S2-B3'));
     expect(out.route).toBeDefined();
     expect(out.route![out.route!.length - 1]).toEqual(m.target);
@@ -177,6 +178,18 @@ describe('the first element', () => {
       expect(a[1]).toBeLessThan(m.target[1]);
     }
   });
+});
+
+describe('the parts a phone opens on', () => {
+  // the part the page opens on after a check, and two that stand low in front: each has a leader to its entry at a 254 x 245 view
+  const m = models.find((x) => x.name === 'small phone')!;
+  for (const id of ['COL-S2-B3', 'WAL-S0-C2-C3', 'CHJ-S0-C2-C3']) {
+    it(`${id} has a route to its entry`, () => {
+      const out = sightLayout(scene(m).inputFor(id));
+      expect(out.route, id).toBeDefined();
+      expect(out.route![out.route!.length - 1]).toEqual(m.target);
+    });
+  }
 });
 
 describe('no way through', () => {

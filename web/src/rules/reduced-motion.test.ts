@@ -11,7 +11,10 @@ import { ROOT, SYSTEM_CSS, cssFiles } from '../design-md';
 
 // A real breach that was not plain to fix: the file, the text found, one line of reason. The closing
 // task prints every entry. An entry is never a pass.
-const KNOWN: Record<string, string[]> = {};
+const KNOWN: Record<string, string[]> = {
+  // the wipe ends on the part's own, unclipped look: holding a clip-path would cut a wrapped value
+  lastFrame: ['web/src/ui/model.css: .s5.go .sw-in { animation: s5-sw 120ms linear backwards }'],
+};
 
 // Files that move over time by a loop, a timer or a smooth scroll but draw no motion of their own
 // (key: path from the repository root; value: why it is not motion).

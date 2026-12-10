@@ -84,7 +84,7 @@ function UnitLoaded({ check, onChange, record }: { check: UnitCheckRecord; onCha
     );
   }
   const project = loaded.state === 'ready' ? loaded.project : undefined;
-  return record ? <UnitRecord check={check} /> : <UnitScreen check={check} {...(project ? { project } : {})} onChange={onChange} />;
+  return record ? <UnitRecord check={check} {...(project ? { project } : {})} /> : <UnitScreen check={check} {...(project ? { project } : {})} onChange={onChange} />;
 }
 
 /** The screen of one stored check: the body is the screen its state names; each sheet sets the tab's title. */

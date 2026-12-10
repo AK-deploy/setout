@@ -144,6 +144,21 @@ describe('paperModel', () => {
     model.dispose();
   });
 
+  it('draws a member whose section is under 4 CSS px as one line, and the same member nearer as its edges', () => {
+    const at = (z: number) => {
+      const camera = new THREE.PerspectiveCamera(50, 1);
+      camera.position.set(0, 1.5, z);
+      return camera;
+    };
+    const model = paperModel(columns, colours);
+    model.setResolution(360, 360, 1);
+    // far: 0.3 m is under 2 px across, each column keeps the one edge along its length
+    expect(model.update(at(60))).toBe(2);
+    // near: 0.3 m is over 10 px across
+    expect(model.update(at(8))).toBeGreaterThan(2);
+    model.dispose();
+  });
+
   it("draws the 'outline' of a kind that is not solid, and lets it be picked", () => {
     const rail = element('RAIL-1', 'guardrail', [2, 3.5, 3], [4, 1, 0.05]);
     const model = paperModel([...columns, rail], colours);

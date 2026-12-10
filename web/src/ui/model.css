@@ -24,8 +24,8 @@
 .s5 .ent-rows .val { font-size: 1rem; line-height: 1.3; }
 .s5 .nw { white-space: nowrap; }
 .s5 .ent-rows .val { overflow-wrap: anywhere; }
-@keyframes s5-sw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-8px -8px -8px 0); } }
-.s5.go .sw-in { animation: s5-sw 120ms linear both; }
+@keyframes s5-sw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.s5.go .sw-in { animation: s5-sw 120ms linear backwards; }
 
 /* the title block: the project from frame 0, then the element */
 .s5 .tb-title .t1, .s5 .tb-title .t2 { display: grid; }

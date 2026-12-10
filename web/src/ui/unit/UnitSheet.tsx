@@ -29,6 +29,13 @@ export function drawingLabel(check: Pick<UnitCheck, 'place' | 'unit' | 'outcome'
   return t(`Floor sheet ${sheet}. The unit stands on pad ${pad}; the aim mark is on it.`, `फ़्लोर शीट ${sheet}। यूनिट पैड ${pad} पर है; निशाना उसी पर है।`);
 }
 
+/** The room a unit answer is titled with: the place's room, else the room of the sheet the photograph was taken at (when the project is loaded); undefined when neither is known. */
+export function roomOfCheck(check: Pick<UnitCheck, 'place' | 'anchorId'>, project: Project | undefined, lang: 'en' | 'hi'): string | undefined {
+  const placed = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
+  const sheetRoom = check.anchorId ? project?.anchors.find((a) => a.id === check.anchorId)?.floor?.room : undefined;
+  return placed ?? (sheetRoom !== undefined ? whereText(sheetRoom, lang) : undefined);
+}
+
 /** The drawing of a unit answer: the pad drawing when the check was placed on a floor sheet of a project that is loaded; otherwise the photograph that was taken. */
 export function UnitDrawing({ check, project }: { check: UnitCheck; /** the check's project, when it could be loaded */ project?: Project }) {
   const { t, w } = useT();
@@ -69,9 +76,7 @@ export function UnitSheet(props: {
 }) {
   const { check, title, className, head, drawing, keys, details, project, children } = props;
   const { t, w, lang } = useT();
-  const placed = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
-  const sheetRoom = check.anchorId ? project?.anchors.find((a) => a.id === check.anchorId)?.floor?.room : undefined;
-  const room = placed ?? (sheetRoom !== undefined ? whereText(sheetRoom, lang) : undefined);
+  const room = roomOfCheck(check, project, lang);
   const sheet = check.anchorId ?? check.place.sheet;
   return (
     <Sheet

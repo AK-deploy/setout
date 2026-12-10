@@ -66,7 +66,7 @@ export function StationSketch({
     <svg
       ref={ref}
       className="sk fsheet keep"
-      viewBox={stations ? `0 0 ${SK_W} ${SK_H}` : `${SK_SHEET.x} ${SK_SHEET.y} 300 ${r1(210 * SK_SHEET.scale) + (print ? 56 : 0)}`}
+      viewBox={stations ? `0 0 ${SK_W} ${SK_H}` : `${SK_SHEET.x - 14} ${SK_SHEET.y - 12} 328 ${r1(210 * SK_SHEET.scale) + (print ? 56 : 0) + 24}`}
       role="group"
       aria-label={stations ? t(`Sheet ${anchor.id}, stations 1 and 2`, `शीट ${anchor.id}, स्टेशन 1 और 2`) : t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}
     >

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Project } from '../../../../shared/types';
 import type { UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, clock, unitSentences } from '../../../../shared/unit/words';
 import { useT } from '../../lib/i18n';
@@ -7,6 +8,7 @@ import { FailureState, LoadingState, Message, Row, Rows, Sheet, TitleBlock } fro
 import { jobName } from './arrival';
 import { PlateCrop, ScenePicture } from './parts';
 import { quietItems, showsPlate } from './state';
+import { roomOfCheck } from './UnitSheet';
 import { unitApi, type UnitToolResult } from './unitApi';
 import './answer.css';
 
@@ -22,7 +24,7 @@ interface Asked {
  * check (the model, the seconds, the rupees, each only when the record holds it), the lines that say how the answer was
  * made, the time each proposal was decided, and what an agent receives. Drawn from the stored check only.
  */
-export function UnitRecord({ check }: { check: UnitCheck }) {
+export function UnitRecord({ check, project }: { check: UnitCheck; /** the check's project, when it could be loaded: the room of the sheet is named when the place has none */ project?: Project }) {
   const { t, w, lang } = useT();
   const proposed = check.proposals.length > 0;
   const [asked, setAsked] = useState<Asked>();
@@ -38,7 +40,7 @@ export function UnitRecord({ check }: { check: UnitCheck }) {
     };
   }, [check.id, check.proposals.length]);
 
-  const room = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
+  const room = roomOfCheck(check, project, lang);
   const sheet = check.anchorId ?? check.place.sheet;
   const said = unitSentences(check);
   const measured = quietItems(check);

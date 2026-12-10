@@ -61,6 +61,15 @@ describe('gridBubbles', () => {
     expect(first.at[2] - first.from[2]).toBeCloseTo(1.7);
     expect(lettered.from[0] - lettered.at[0]).toBeCloseTo(1.7);
   });
+  it('brings its bubbles in on a narrow view: the stub 0.3 m and the bubble 1.2 m from the building', () => {
+    const list = gridBubbles(project, bounds, eyeFrom(direction), true);
+    const first = list[0]!;
+    const lettered = list[4]!;
+    expect(first.from[2] - bounds.max[2]).toBeCloseTo(0.3);
+    expect(first.at[2] - bounds.max[2]).toBeCloseTo(1.2);
+    expect(bounds.min[0] - lettered.at[0]).toBeCloseTo(1.2);
+    expect(bounds.min[0] - lettered.from[0]).toBeCloseTo(0.3);
+  });
   it('stands on the rear and the right for an eye behind and to the right', () => {
     const list = gridBubbles(project, bounds, eyeFrom([-direction[0], direction[1], -direction[2]]));
     for (const b of list.slice(0, 4)) {

@@ -6,7 +6,7 @@ import { jobProject } from '../../../../shared/place/job';
 import { SAMPLE_JOB } from '../../../../shared/place/sample';
 import type { Anchor } from '../../../../shared/types';
 import { LanguageProvider } from '../../lib/i18n';
-import { cornerTicks, sightLine, sketchGeometry, SK_D } from './sketch';
+import { cornerTicks, sightLine, sketchGeometry, SK_D, SK_SHEET } from './sketch';
 import { PhoneHandoff, SheetMark, StationSketch } from './StationSketch';
 import { shotPage } from './testing/shot';
 
@@ -78,6 +78,17 @@ describe('sightLine and cornerTicks', () => {
 });
 
 describe('StationSketch markup', () => {
+  it('without stations the view keeps the board on both sides of the sheet and above and below it', () => {
+    const vb = draw('en', { stations: false }).match(/viewBox="([^"]*)"/)?.[1]?.split(' ').map(Number) ?? [];
+    const [x = NaN, y = NaN, w = NaN, h = NaN] = vb;
+    expect(x).toBeLessThan(SK_SHEET.x);
+    expect(x + w).toBeGreaterThan(SK_SHEET.x + 300);
+    expect(y).toBeLessThan(SK_SHEET.y);
+    expect(y + h).toBeGreaterThan(SK_SHEET.y + 210 * SK_SHEET.scale);
+    expect(SK_SHEET.x - x).toBe(14);
+    expect(x + w - (SK_SHEET.x + 300)).toBe(14);
+  });
+
   it('draws the sheet and two stations, one solid phone, named in both languages', () => {
     const en = draw('en');
     expect(en).toContain('role="group"');

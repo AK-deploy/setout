@@ -255,6 +255,16 @@ for (const lang of LANGS) {
 }
 
 for (const lang of LANGS) {
+  test(`a wrapped value of the schedule shows every line once the wipe has run (${lang})`, async ({ page }) => {
+    await open(page, lang, B3);
+    await page.waitForTimeout(600);
+    const clips = await page.locator('.s5 .sw-in').evaluateAll((els) => els.map((el) => getComputedStyle(el).clipPath));
+    expect(clips.length).toBeGreaterThan(0);
+    for (const clip of clips) expect(clip).toBe('none');
+  });
+}
+
+for (const lang of LANGS) {
   test(`what the last check said, never more (${lang})`, async ({ page, request }) => {
     const thrown = watchErrors(page);
     const project = await projectOf(request);

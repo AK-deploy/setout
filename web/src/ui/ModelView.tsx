@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BuildingElement, type Project, type Vec3, gridLetter } from '../../../shared/types';
-import { type GridBubble, boundsOf, fitView, gridBubbles, nearestWithin } from '../scene/fit';
+import { type GridBubble, NARROW_VIEW, boundsOf, fitView, gridBubbles, nearestWithin } from '../scene/fit';
 import { type PaperModel, paperModel, tokenColours } from '../scene/lines';
 import { SightLayer, SightLeader, type SightHandle } from './draw/SightLayer';
 import { type Rect4, sightLayout } from './draw/sight';
@@ -218,7 +218,7 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       const height = el.clientHeight;
       if (width === 0 || height === 0) return;
       dir.copy(camera.position).sub(controls.target).normalize();
-      bubbles = gridBubbles(project, bounds, [camera.position.x, camera.position.y, camera.position.z]);
+      bubbles = gridBubbles(project, bounds, [camera.position.x, camera.position.y, camera.position.z], width < NARROW_VIEW);
       let view;
       try {
         view = fitView(corners, bubbles.map((b) => b.at), [dir.x, dir.y, dir.z], camera.fov, { width, height });

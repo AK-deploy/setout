@@ -20,7 +20,7 @@
 .s7 .u-head .pu--cj { text-decoration-style: dashed; }
 .s7 .field { display: flex; flex-direction: column; flex: 1 0 auto; }
 .s7 .panel { flex: 0 0 auto; }
-.s7 .u-draw { background: var(--board); border-bottom: var(--w2) solid var(--ink); flex: 1 1 auto; position: relative; min-height: clamp(176px, 22vh, 260px); }
+.s7 .u-draw { background: var(--board); border-bottom: var(--w2) solid var(--ink); flex: 1 1 auto; position: relative; min-height: clamp(176px, 29vh, 260px); }
 .s7 .u-draw .fsheet { position: absolute; inset: 12px var(--gut); width: calc(100% - 2 * var(--gut)); height: calc(100% - 24px); }
 /* cannot place: the photograph whole, the missing sheet in broken line with an ink keyline, the tab hung below the picture */
 .s7 .u-photo-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
@@ -89,6 +89,9 @@
 .s7 .u-json .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .s7 .u-rec, .s7 .u-json, .s7 .u-json .msg { min-width: 0; max-width: 100%; }
 .s7 .u-rec .lab { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* a photograph in the field (cannot place, the Details sheets): on a phone the field is the picture's own height, so the panel follows it with no bare board between */
+.s7 .field:has(> .u-photo, > .u-photo-wrap) { flex: 0 0 auto; }
+.s7 .field > .u-photo, .s7 .u-photo-wrap, .s7 .u-photo-wrap > .u-photo { flex: 0 0 auto; min-height: 0; }
 @media (max-width: 359px) {
   .s7 .chars, .s7 .cmp { grid-auto-columns: 26px; }
 }
@@ -97,5 +100,7 @@
   .s7 .u-draw { border-bottom: 0; min-height: 0; }
   .s7 .u-draw .fsheet { inset: 32px; width: calc(100% - 64px); height: calc(100% - 64px); }
   .s7 .u-photo-wrap .u-photo { min-height: 0; }
+  .s7 .field:has(> .u-photo, > .u-photo-wrap) { flex: 1 0 auto; }
+  .s7 .field > .u-photo, .s7 .u-photo-wrap, .s7 .u-photo-wrap > .u-photo { flex: 1 1 auto; }
   .s7 .panel { display: flex; flex-direction: column; padding-bottom: 8px; }
 }
