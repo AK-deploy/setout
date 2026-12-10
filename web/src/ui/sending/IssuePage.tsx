@@ -7,18 +7,15 @@ import { api } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
 import { recall } from '../../lib/session';
-import { Field, FailureState, Header, LoadingState, NotFoundState, PhonePage, Plate, StatePage } from '../kit';
-import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy, useDraftText } from './Draft';
+import { elementName, plain, splitLabel, whereText } from '../../../../shared/words';
+import { useProject } from '../../lib/project';
+import { EvidencePair } from '../draw/EvidencePair';
+import { FailureState, LoadingState, NotFoundState, Notice, Plate, Sheet, StatePage, TextField, TitleBlock } from '../kit';
+import { CrewLanguage, DraftField, DraftNote, EditKey, SendKeys, useDraftText } from './Draft';
 import { sendingLinks } from './links';
 import { recordOpened } from './sent';
 import { localDay } from './when';
-
-// What differs from the reference page (issue-phone.html), for the reader of this code:
-// - the data comes from api.draftIssue and from the check, not from sample data;
-// - the message text is the one of W/final/words/messages.md, not the older lines the reference page still prints;
-// - there is no thumbnail, because the link carries text only and a picture would say it goes with it;
-// - "Copy" is on the left of "Send on WhatsApp";
-// - an assignee adds the line "Assign to: {name}" after the "To do" line while the text has not been edited.
+import './sheet.css';
 
 export type IssueReply = Awaited<ReturnType<typeof api.draftIssue>>;
 
@@ -44,7 +41,8 @@ export function composeIssue(run: CheckRun, finding: Finding, reply: IssueReply,
  */
 export function IssuePage(props: { run: CheckRun; n: number; place?: string; initial?: IssueReply }) {
   const { run, n, place, initial } = props;
-  const { t } = useT();
+  const { t, lang } = useT();
+  const loaded = useProject(run.projectId);
   const finding = run.findings.find((f) => f.n === n);
   // A finding has no issue when it was dismissed, when the element was not assessed, or when it is a pass (neither a deviation nor "cannot judge").
   const noIssue =
@@ -97,6 +95,8 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
   }
   if (noIssue) return null;
 
+  const { what, where } = splitLabel(finding.label);
+  const name = elementName(finding.kind, what, lang);
   const title = t('Issue for the crew', 'क्रू के लिए इश्यू');
   const ready = reply !== undefined && failure === undefined && (reply.language === language || draft.edited);
   const messageLang = reply === undefined ? language : reply.by === 'model' ? reply.language : wordedLanguage(reply.language);
@@ -107,31 +107,48 @@ export function IssuePage(props: { run: CheckRun; n: number; place?: string; ini
     setTimeout(() => navigate(sendingLinks.sent(run.id, n)), 300);
   };
 
-  return (
-    <PhonePage title={title} header={<Header project={run.projectName} place={place} />} foot={ready ? <SendFoot text={draft.text} onOpened={opened} /> : undefined}>
-      <div className="gut">
-        <div className="sd-top">
-          <Plate n={finding.n} cannot={finding.status === 'cannot_judge'} />
-          <h1>{title}</h1>
-          {ready ? <EditButton editing={draft.editing} onToggle={draft.toggle} /> : null}
-        </div>
-        {failure !== undefined ? (
-          <FailureState failure={failure} onRetry={() => setAttempt((a) => a + 1)} />
-        ) : ready && reply ? (
-          <>
-            <DraftField text={draft.text} lang={messageLang} label={title} editing={draft.editing} value={draft.value} onChange={draft.setValue} />
-            <WrittenBy by={reply.by} model={reply.model} failure={reply.failure} />
-          </>
-        ) : (
-          <LoadingState />
-        )}
-        <div className="sd-fields">
-          <CrewLanguageField value={language} onChange={setLanguage} />
-          <Field label={t('Assign to', 'किसे सौंपें')}>
-            <input name="assign" type="text" autoComplete="off" maxLength={80} placeholder={t('Optional', 'ज़रूरी नहीं')} value={assignee} onChange={(e) => setAssignee(e.target.value)} />
-          </Field>
-        </div>
-      </div>
-    </PhonePage>
+  const head = (
+    <>
+      <Plate n={finding.n} kind={finding.status === 'cannot_judge' ? 'cj' : 'nb'} size="l" />
+      <p className="sd-name">
+        <span className="t-title">{name}</span>
+        <span className="t-min">{whereText(where, lang)}</span>
+      </p>
+    </>
   );
+
+  const field = (
+    <>
+      {loaded.state === 'ready' ? (
+        <EvidencePair run={run} n={n} what={name} project={loaded.project} />
+      ) : loaded.state === 'error' ? (
+        <Notice alert>
+          <span lang="en">{loaded.message}</span>
+        </Notice>
+      ) : null}
+      {failure !== undefined ? (
+        <FailureState failure={failure} onRetry={() => setAttempt((a) => a + 1)} />
+      ) : ready && reply ? (
+        <>
+          <EditKey editing={draft.editing} onToggle={draft.toggle} />
+          <DraftField text={draft.text} lang={messageLang} label={title} editing={draft.editing} value={draft.value} onChange={draft.setValue} />
+          <DraftNote failure={reply.failure} />
+        </>
+      ) : (
+        <LoadingState />
+      )}
+      <div className="sd-fields">
+        <CrewLanguage value={language} onChange={setLanguage} />
+        <TextField label={t('Assign to', 'किसे सौंपें')} shown name="assign" autoComplete="off" maxLength={80} value={assignee} onChange={setAssignee} />
+      </div>
+    </>
+  );
+
+  const foot = (
+    <TitleBlock back={sendingLinks.finding(run.id, n)} title={title} sub={plain(run.projectName)} mark={run.anchorId}>
+      {ready ? <SendKeys text={draft.text} onOpened={opened} /> : null}
+    </TitleBlock>
+  );
+
+  return <Sheet className="sd" title={title} h1={title} head={head} field={field} foot={foot} />;
 }

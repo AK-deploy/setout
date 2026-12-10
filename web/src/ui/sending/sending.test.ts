@@ -5,7 +5,7 @@ import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
 import { MESSAGE_WORDS, issueMessage, messageDate } from '../../../../shared/messages';
 import { WORDS } from '../../../../shared/words';
-import { api } from '../../lib/api';
+import { ApiFailure, api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { SEVERITY_SENTENCE, STATUS_HI } from '../status-words';
 import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy } from './Draft';
@@ -15,6 +15,17 @@ import { ReportPage, composeReport, type ReportReply } from './ReportPage';
 import { markSent, recordOpened, sentRecord } from './sent';
 import { SentLines, SentPage } from './SentPage';
 import { clockOf, localDay } from './when';
+
+// What the project loader answers: the issue page loads the check's project for the evidence pair. The pair is the draw workstream's and has its own tests.
+const loader = vi.hoisted(() => ({ answer: undefined as unknown }));
+vi.mock('../../lib/project', async (original) => {
+  const { demoProject } = await import('../../../../shared/demo');
+  return { ...(await original<typeof import('../../lib/project')>()), useProject: () => loader.answer ?? { state: 'ready', project: demoProject() } };
+});
+vi.mock('../draw/EvidencePair', async () => {
+  const { createElement } = await import('react');
+  return { EvidencePair: (props: { n: number }) => createElement('div', { className: 'pair', 'data-n': props.n }) };
+});
 
 describe('links', () => {
   it('writes the four addresses', () => {
@@ -304,37 +315,56 @@ describe('the text of an issue', () => {
 });
 
 describe('the issue page, ready', () => {
-  it('lays out header, top, one message field, who wrote it, two fields and the foot band', () => {
+  it('lays out the head, the pair, the edit key, one message field, the two fields and the title block', () => {
     const markup = issue(REPLY);
-    const order = ['<div class="phone"', '<header class="hdr"', 'class="sd-top"', 'class="plate">19<', '<h1>Issue for the crew</h1>', 'class="btn-text"', 'class="msg msg--field"', 'class="sd-under"', 'class="sd-fields"', '<select name="crew"', 'name="assign"', '<footer class="foot sd-foot"'];
+    expect(markup.startsWith('<div class="page sd">')).toBe(true);
+    expect(markup.match(/<h1 class="sr">Issue for the crew<\/h1>/g)).toHaveLength(1);
+    const head = /<header class="head">([\s\S]*?)<\/header>/.exec(markup)?.[1] ?? '';
+    expect(head).toContain('<span class="plate plate--nb plate--l">19</span>');
+    expect(head).toContain('<p class="sd-name"><span class="t-title">Column B3</span><span class="t-min">second floor</span></p>');
+    const order = ['class="pair"', 'class="key key--tool"', 'class="msg msg--field"', '<p class="msg-text sd-text"', 'class="sd-fields"', '<select class="fld" name="crew"', 'name="assign"', '<footer class="tb"'];
     let at = -1;
     for (const part of order) {
       const next = markup.indexOf(part, at + 1);
       expect(next, part).toBeGreaterThan(at);
       at = next;
     }
-    expect(markup).toContain('Shanti Residency Block A');
-    expect(markup).toContain('P1 front, left corner');
-    expect(markup).toContain('>Edit<');
     expect(markup.match(/class="msg msg--field"/g)).toHaveLength(1);
     expect(markup).toContain('<p class="msg-text sd-text" lang="en">');
-    const text = composeIssue(RUN, F19, REPLY, '');
-    expect(messageOf(markup)).toBe(text);
-    expect(markup).toContain('Fixed template, not written by a model.');
-    expect(markup).toContain('placeholder="Optional"');
-    const href = /<a [^>]*href="([^"]*)"/.exec(markup.slice(markup.indexOf('<footer')))?.[1] ?? '';
-    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(text);
+    expect(markup).toContain('>Edit<');
+    expect(markup.match(/<option /g)).toHaveLength(12);
+    expect(messageOf(markup)).toBe(composeIssue(RUN, F19, REPLY, ''));
+    const assign = /<input [^>]*name="assign"[^>]*>/.exec(markup)?.[0] ?? '';
+    expect(assign).not.toContain('placeholder');
+    expect(markup).toMatch(/<span class="lab">Assign to<\/span>/);
   });
-  it('marks a cannot-judge finding with the dashed plate', () => {
+  it('has the title block name the sheet, the job and the view, a way back, and Copy then the inked Send', () => {
+    const markup = issue(REPLY);
+    const foot = markup.slice(markup.indexOf('<footer class="tb"'));
+    expect(/<a [^>]*href="[^"]*\?n=19"[^>]*class="tb-back"|<a [^>]*class="tb-back"[^>]*href="[^"]*\?n=19"/.test(foot)).toBe(true);
+    expect(foot).toContain('<p class="t1">Issue for the crew</p><p class="t2">Shanti Residency Block A</p>');
+    expect(foot).toContain('P1');
+    const act = foot.slice(foot.indexOf('tb-act'));
+    expect(act.indexOf('>Copy<')).toBeGreaterThan(-1);
+    expect(act.indexOf('>Send<')).toBeGreaterThan(act.indexOf('>Copy<'));
+    expect(act).toContain('key--ink');
+    const href = /<a [^>]*href="(https:\/\/wa\.me[^"]*)"/.exec(act)?.[1] ?? '';
+    expect(decodeURIComponent(decode(href).replace('https://wa.me/?text=', ''))).toBe(composeIssue(RUN, F19, REPLY, ''));
+  });
+});
+
+describe('a finding that cannot be judged has the broken plate', () => {
+  it('draws the cj plate', () => {
     const run = { ...RUN, findings: [{ ...F19, status: 'cannot_judge' as const }, F68] } as CheckRun;
-    expect(render(h(IssuePage, { run, n: 19, initial: REPLY }))).toContain('plate plate--cannot');
+    expect(render(h(IssuePage, { run, n: 19, initial: REPLY }))).toContain('class="plate plate--cj plate--l"');
   });
 });
 
 describe('the interface follows the page, the message the crew', () => {
   it('reads the page in Hindi and the message in English', () => {
     const markup = issue(REPLY, 'hi');
-    for (const word of ['क्रू के लिए इश्यू', 'एडिट करें', 'क्रू की भाषा', 'किसे सौंपें', 'ज़रूरी नहीं', 'WhatsApp पर भेजें', 'कॉपी करें']) expect(markup).toContain(word);
+    for (const word of ['क्रू के लिए इश्यू', 'क्रू की भाषा', 'किसे सौंपें', 'कॉपी करें', 'भेजें']) expect(markup).toContain(word);
+    expect(markup).not.toContain('ज़रूरी नहीं');
     expect(markup).toContain('<p class="msg-text sd-text" lang="en">');
     expect(messageOf(markup)).toBe(composeIssue(RUN, F19, REPLY, ''));
   });
@@ -353,27 +383,70 @@ describe('a template in a language with no wording is marked as English', () => 
   });
 });
 
-describe("a model's draft names the model", () => {
-  it('shows the model id and not the template sentence', () => {
-    const markup = issue({ ...REPLY, by: 'model', model: 'claude-opus-5-5' });
-    expect(markup).toContain('claude-opus-5-5');
+describe('no model is named, no sentence stands round the message', () => {
+  it('names no model and no template for a model draft', () => {
+    const markup = issue({ ...REPLY, by: 'model', model: 'gemini-3.5-flash' });
+    expect(markup).not.toContain('gemini-3.5-flash');
     expect(markup).not.toContain('Fixed template');
+  });
+  it('says nothing about a template draft either', () => {
+    const markup = issue(REPLY);
+    expect(markup).not.toContain('Fixed template');
+    expect(markup).not.toContain('class="sd-under"');
+  });
+  it('has no sentence about sending', () => {
+    for (const lang of ['en', 'hi'] as const) {
+      const markup = issue(REPLY, lang);
+      expect(markup).not.toContain('Nothing is sent until you send it.');
+      expect(markup).not.toContain(WORDS.nothingSent.hi);
+      expect(markup).not.toContain('Send on WhatsApp');
+    }
   });
 });
 
 describe('a failed call says why', () => {
-  it('shows the template sentence and the reason', () => {
+  it('shows the reason in a notice and keeps the message and the two keys', () => {
     const markup = issue({ ...REPLY, failure: { outcome: 'timeout', message: 'The model did not answer in time.' } });
-    expect(markup).toContain('Fixed template, not written by a model.');
-    expect(markup).toContain('<p lang="en">The model did not answer in time.</p>');
+    expect(markup).toMatch(/<p class="notice"><span lang="en">The model did not answer in time\.<\/span><\/p>/);
+    expect(markup).toContain('class="msg msg--field"');
+    expect(markup).toContain('>Copy<');
+    expect(markup).toContain('>Send<');
   });
 });
 
-describe('no picture is claimed', () => {
-  it('has no image or drawing in the message', () => {
+describe('the evidence pair needs the project', () => {
+  it('draws the pair for a project that is ready', () => {
+    expect(issue(REPLY)).toContain('<div class="pair" data-n="19">');
+  });
+  it('says so, in an alert, when the project cannot be loaded, and draws no pair', () => {
+    loader.answer = { state: 'error', message: 'No such project.', failure: new ApiFailure('No such project.', 404, 'not_found') };
+    try {
+      const markup = issue(REPLY);
+      expect(markup).not.toContain('class="pair"');
+      expect(markup).toMatch(/<p class="notice" role="alert"><span lang="en">No such project\.<\/span><\/p>/);
+    } finally {
+      loader.answer = undefined;
+    }
+  });
+  it('draws neither while the project loads', () => {
+    loader.answer = { state: 'loading' };
+    try {
+      const markup = issue(REPLY);
+      expect(markup).not.toContain('class="pair"');
+      expect(markup).not.toContain('No such project.');
+      expect(markup).not.toContain('role="alert"');
+    } finally {
+      loader.answer = undefined;
+    }
+  });
+});
+
+describe('no picture is claimed in the message', () => {
+  it('has no image or drawing in the message field', () => {
     const markup = issue(REPLY);
-    expect(markup).not.toContain('<img');
-    expect(markup).not.toContain('<svg');
+    const message = /<div class="msg msg--field">[\s\S]*?<\/div>/.exec(markup)?.[0] ?? '';
+    expect(message).not.toContain('<img');
+    expect(message).not.toContain('<svg');
   });
 });
 
@@ -405,14 +478,16 @@ describe('an element with no issue has no issue page', () => {
 });
 
 describe('before the draft arrives', () => {
-  it('shows the top, the loading state and the two fields, and no foot band', () => {
+  it('shows the head, the loading state and the two fields, and no edit key, message or action', () => {
     const markup = render(h(IssuePage, { run: RUN, n: 19 }));
-    expect(markup).toContain('class="sd-top"');
-    expect(markup).not.toContain('btn-text');
-    expect(markup).toContain('class="state"');
-    expect(markup).toContain('<select name="crew"');
+    expect(markup).toContain('class="sd-name"');
+    expect(markup).not.toContain('key--tool');
+    expect(markup).not.toContain('class="msg');
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('<select class="fld" name="crew"');
     expect(markup).toContain('name="assign"');
-    expect(markup).not.toContain('<footer');
+    expect(markup).toContain('<footer class="tb"');
+    expect(markup).not.toContain('tb-act');
   });
 });
 
