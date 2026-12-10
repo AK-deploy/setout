@@ -59,14 +59,11 @@ describe('keepScale', () => {
 describe('the style files', () => {
   it('hold no colour and the rules of the design', () => {
     const hatch = readFileSync(new URL('./hatch.css', import.meta.url), 'utf8');
-    const keep = readFileSync(new URL('./keep.css', import.meta.url), 'utf8');
     expect(hatch).not.toContain('#');
-    expect(keep).not.toContain('#');
     expect(hatch).toContain('.hx-paper { fill: var(--paper); }');
     expect(hatch).toContain('.hx-ink { fill: none; stroke: var(--ink); stroke-width: var(--w1); }');
     expect(hatch).toContain('.hx-dot { fill: var(--ink); }');
     expect(hatch).toContain('.hx-pen { fill: none; stroke: var(--pen); stroke-width: 2px; }');
-    expect(keep).toContain('.fix { transform: scale(var(--k, 1)); }');
   });
 });
 
@@ -87,9 +84,9 @@ describe('shotPage', () => {
     const dir = mkdtempSync(`${tmpdir()}/shot-`);
     process.env.DRAW_SHOT_DIR = dir;
     try {
-      shotPage('y', '<p></p>', ['web/src/ui/draw/keep.css']);
+      shotPage('y', '<p></p>', ['web/src/ui/draw/hatch.css']);
       expect(readdirSync(dir)).toEqual(['y.html']);
-      expect(readFileSync(`${dir}/y.html`, 'utf8')).toContain('.fix');
+      expect(readFileSync(`${dir}/y.html`, 'utf8')).toContain('.hx-ink');
     } finally {
       if (before === undefined) delete process.env.DRAW_SHOT_DIR;
       else process.env.DRAW_SHOT_DIR = before;

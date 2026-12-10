@@ -1,0 +1,25 @@
+/* the floor sheet, drawn */
+.fsheet { overflow: visible; }
+.fsheet { display: block; width: 100%; height: auto; }
+.fsheet .fs-paper { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); vector-effect: non-scaling-stroke; }
+.fsheet .fs-room { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); vector-effect: non-scaling-stroke; }
+.fsheet .chain { stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 12 3 2 3; vector-effect: non-scaling-stroke; }
+.fsheet .fs-pad .case { fill: none; stroke: none; }
+.fsheet .fs-pad .line { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); vector-effect: non-scaling-stroke; }
+.fsheet .fs-pad.is-hot .case { stroke: var(--ink); stroke-width: 8px; vector-effect: non-scaling-stroke; }
+.fsheet .fs-pad.is-hot .line { stroke: var(--magenta); stroke-width: 3.5px; }
+.fsheet .fs-tag { font: 600 1.0625rem/1 var(--f-letter); fill: var(--ink); }
+.fsheet.is-band .fs-tag { font-size: 1rem; }
+.fsheet .code-bg { fill: var(--paper); }
+.fsheet .qr { fill: var(--ink); }
+.fsheet .fs-unit rect { stroke: var(--ink); stroke-width: var(--w2); vector-effect: non-scaling-stroke; }
+.fsheet .fs-unit.is-away rect { stroke: var(--pen); stroke-dasharray: 8 5; }
+.fsheet .aim circle { fill: none; stroke: var(--pen); stroke-width: 3px; }
+.fsheet .aim path { stroke: var(--pen); stroke-width: 3px; fill: none; }
+.fsheet.thumb .fs-tag { display: none; }
+.fsheet.thumb .fs-room, .fsheet.thumb .fs-pad .line { stroke-width: var(--w1); }
+.fsheet.thumb .chain { stroke-width: var(--w1); stroke-dasharray: 6 2 1 2; }
+.fsheet .far { fill: none; stroke: var(--pen); stroke-width: var(--w2); vector-effect: non-scaling-stroke; }
+.fsheet .fah { fill: var(--pen); }
+.fsheet .frt { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); vector-effect: non-scaling-stroke; }
+.fsheet .frx { font: 600 1rem/1 var(--f-letter); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }

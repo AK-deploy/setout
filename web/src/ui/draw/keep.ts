@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import './keep.css';
 
 /** Drawing units per screen pixel of an svg shown in a box (`slice` is the picture-fills-the-box case). */
 export function keepScale(
