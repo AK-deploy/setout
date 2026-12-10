@@ -1,13 +1,18 @@
 /**
- * One finding open on a phone (`/checks/:id?n=<n>`, 360 x 800, touch), in each of its states: an element that was not built and
- * is not decided yet, "Cannot judge", a pass opened, "Not assessed", a pass the model was not sure of, and the foot band never
- * covering the evidence. Written by reading the finished code (`web/src/ui/result/FindingPhone.tsx`, `FindingBody.tsx`,
- * `decide.ts`, `text.ts`, `web/src/ui/draw/EvidencePair.tsx`, `KeyPlanView.tsx`, `web/src/ui/unit/repair/`) and not run.
+ * One finding open (`/checks/:id?n=<n>`, one sheet at every width, here at 360 x 800 with touch), in each of its states: an element
+ * that was not built and is not decided yet, "Cannot judge", a pass opened, "Not assessed", a pass the model was not sure of, and the
+ * title block never covering the sheet. Written by reading the finished code (`web/src/ui/result/FindingSheet.tsx`, `PlateStrip.tsx`,
+ * `Severity.tsx`, `foot.ts`, `sheet-words.ts`, `text.ts`, `web/src/ui/draw/EvidencePair.tsx`, `KeyPlanView.tsx`) and not run.
  *
- * The first describes press no decision: they assert what is offered, in the settled order, and the lines under the two decisions.
- * The last describe, "deciding", presses them (Confirm, False alarm, Undo) against the real server, each test on its own seeded
- * check, so a decision never leaks into another test. Every figure is worked out from the record the test seeded, never typed: the numbers of the strip
- * from the fixture's review order, the centimetres of the outline from `run.view`, the grid reference from the project.
+ * A finding is a strip of plates, the answer on its own line, the severity mark (or the eye of a pass) beside the key plan, the
+ * site and the drawing side by side with a ring on each, the reason, the standards and the row "Details". The model, the
+ * confidence and the time are on the Details sheet; no test here looks for them on the face, and several hold that they are not there.
+ * The title block holds the name and the floor, the number, and the keys that act.
+ *
+ * The first describes press no decision: they assert what is offered. The last describe, "deciding", presses the decisions
+ * (Confirm, False alarm, Undo) against the real server, each test on its own seeded check, so a decision never leaks into another test.
+ * Every figure is worked out from the record the test seeded, never typed: the numbers of the strip from the fixture's review
+ * order, the grid reference from the project.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CheckRun } from '../shared/api';
@@ -15,7 +20,7 @@ import type { Finding } from '../shared/findings';
 import { FIXTURE_MODEL } from './env';
 import { HARD, HARD_REVIEW } from './fixtures/hard';
 import { MEASURED, REVIEW_ORDER } from './fixtures/measured';
-import { act, chooseLang, expectFootOrder, expectShell, foot, openCheck, shownName, type Lang } from './helpers';
+import { act, chooseLang, expectKeyOrder, expectShell, openCheck, titleBlock, type Lang } from './helpers';
 import { S, W } from './pins/finding';
 import { underFoot } from './probes';
 import { numberOf, seedPhotoCheck, storedRun, tally, type AnswerSet } from './seed';
@@ -27,6 +32,10 @@ test.use({ viewport: { width: 360, height: 800 }, hasTouch: true });
 const LANGS: readonly Lang[] = ['en', 'hi'];
 const DEVANAGARI_DIGIT = /[०-९]/;
 const langName = (lang: Lang): string => (lang === 'en' ? 'English' : 'Hindi');
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The words of the old face that the Details sheet holds now: none of them stands on a finding. */
+const CONFIDENCE_WORDS = /Confidence|भरोसा|Two looks|दोनों जाँच/;
 
 /** Which finding to open: an element of the fixture, or whatever the record holds that fits. */
 type Which = { element: string } | { status: Finding['status'] };
@@ -50,7 +59,7 @@ async function gridOf(page: Page, run: CheckRun, elementId: string): Promise<str
   return element.grid;
 }
 
-/** Seeds a check from `set`, opens one finding of it in `lang`, and waits for the top block of the finding. */
+/** Seeds a check from `set`, opens one finding of it in `lang`, and waits for the sheet of the finding. */
 async function openFinding(page: Page, set: AnswerSet, lang: Lang, which: Which): Promise<Open> {
   await chooseLang(page, lang);
   const { run, session } = await seedPhotoCheck(page, set);
@@ -59,16 +68,9 @@ async function openFinding(page: Page, set: AnswerSet, lang: Lang, which: Which)
   else f = run.findings.find((x) => x.status === which.status);
   if (!f) throw new Error(`Check ${run.id} holds no finding for ${JSON.stringify(which)}.`);
   await openCheck(page, run.id, `?n=${f.n}`);
-  await expect(page.locator(SEL.findingTop)).toBeVisible();
-  await expectShell(page, lang, 'phone');
+  await expect(page.locator(SEL.findingPage)).toBeVisible();
+  await expectShell(page, lang);
   return { run, session, f, grid: await gridOf(page, run, f.elementId) };
-}
-
-/** The centimetres the outline of this photograph is placed within, as the page rounds them. */
-function outlineCm(run: CheckRun): number {
-  const cm = run.view?.outlineErrorCm;
-  if (cm === undefined) throw new Error(`Check ${run.id} stored no outline error; an uploaded photograph carries one.`);
-  return Math.round(cm);
 }
 
 /** The standards of a finding as the rule table's line says them: the full names with their brackets taken off, joined by commas. */
@@ -80,39 +82,81 @@ function standardsOf(reference: string): string {
     .join(', ');
 }
 
+/** The kind of plate a finding wears in the strip: solid red for a deviation, a broken red edge for "Cannot judge", an ink edge for the rest. */
+function plateKindOf(status: Finding['status']): 'nb' | 'cj' | 'ok' {
+  if (status === 'cannot_judge') return 'cj';
+  return status === 'missing' || status === 'shifted' || status === 'different' ? 'nb' : 'ok';
+}
+
+/** The name a screen reader hears for one plate of the strip, as `plateName` of sheet-words.ts writes it (the status is lower case in English only). */
+function plateNameOf(lang: Lang, n: number, what: string, where: string, status: string): string {
+  return said(W.plateName, lang, { n, what, where, status: lang === 'en' ? status.toLowerCase() : status });
+}
+
+/** The strip: one navigation named "Findings", and its links. */
+const stripLinks = (page: Page): Locator => page.locator(SEL.strip).getByRole('link');
+
 /** The numbers in the strip, in the order the page shows them. */
 async function stripNumbers(page: Page, lang: Lang): Promise<number[]> {
-  const strip = page.getByRole('navigation', { name: said(W.stripAria, lang) });
-  await expect(strip, 'one strip of the numbers that need a person').toHaveCount(1);
-  const texts = await strip.getByRole('link').allInnerTexts();
+  const strip = page.locator(SEL.strip);
+  await expect(strip, 'one strip of the findings that need a person').toHaveCount(1);
+  await expect(strip).toHaveAttribute('aria-label', said(W.stripAria, lang));
+  const texts = await stripLinks(page).allInnerTexts();
   return texts.map((x) => Number(x.trim()));
 }
 
-/** Both pictures of the pair have loaded. */
-async function picturesLoaded(page: Page): Promise<void> {
-  const images = page.locator(S.evImage);
-  await expect(images, 'the site and the drawing').toHaveCount(2);
-  for (const i of [0, 1]) {
-    const image = images.nth(i);
-    await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: `picture ${i + 1} of the pair has loaded` }).toBeGreaterThan(0);
+/**
+ * The strip holds one link for each finding that needs a person, in review order. Each is named by its number, its element, its
+ * floor and its answer, wears the plate of its answer and is 48 px square; the open one, when it is one of them, is `aria-current`.
+ */
+async function expectStrip(page: Page, { run, f }: Open, lang: Lang, order: readonly number[]): Promise<void> {
+  expect(await stripNumbers(page, lang)).toEqual([...order]);
+  const links = stripLinks(page);
+  for (const [i, n] of order.entries()) {
+    const own = run.findings.find((x) => x.n === n);
+    if (!own) throw new Error(`Check ${run.id} holds no finding ${n}.`);
+    const link = links.nth(i);
+    await expect(link).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${n}$`));
+    await expect(link, `plate ${n} is named by its number, element, floor and answer`).toHaveAccessibleName(
+      new RegExp(`^${n}, .+, ${escapeRe(lang === 'en' ? said(OUTCOME[own.status], lang).toLowerCase() : said(OUTCOME[own.status], lang))}$`),
+    );
+    await expect(link, `plate ${n} wears the plate of its answer`).toHaveClass(new RegExp(`(^|\\s)plate--${plateKindOf(own.status)}(\\s|$)`));
+    const box = await link.boundingBox();
+    expect(box, `number ${n} has a box`).not.toBeNull();
+    expect(box!.width, `number ${n} is 48 px wide`).toBeGreaterThanOrEqual(48);
+    expect(box!.height, `number ${n} is 48 px high`).toBeGreaterThanOrEqual(48);
+    if (n === f.n) await expect(link).toHaveAttribute('aria-current', 'true');
+    else await expect(link).not.toHaveAttribute('aria-current', /.*/);
   }
+  await expect(page.locator(SEL.stripCurrent), order.includes(f.n) ? 'the open one is marked' : 'none is marked').toHaveCount(order.includes(f.n) ? 1 : 0);
 }
 
-/** The pair, its tabs, its images and its one caption, for the finding opened. */
-async function expectPair(page: Page, { run, f }: Open, lang: Lang, what: string): Promise<void> {
-  const group = page.getByRole('group', { name: said(W.evGroup, lang) });
-  await expect(group, 'one group of evidence').toHaveCount(1);
-  await expect(group.locator(S.evCell)).toHaveCount(2);
-  await expect(page.locator(S.evTab), 'each picture is named by its tab').toHaveText([said(W.site, lang), said(W.drawing, lang)]);
-  await expect(group.getByRole('img', { name: said(W.evAltSite, lang, { what }) })).toHaveCount(1);
-  await expect(group.getByRole('img', { name: said(W.evAltDrawing, lang, { what }) })).toHaveCount(1);
+/** The photograph of the pair has loaded (the drawing beside it is drawn from it and is an SVG, named by its description). */
+async function picturesLoaded(page: Page): Promise<void> {
+  const images = page.locator(S.evImage);
+  await expect(images, 'the photograph of the site').toHaveCount(1);
+  await expect.poll(() => images.first().evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: 'the photograph of the pair has loaded' }).toBeGreaterThan(0);
+}
+
+/**
+ * The pair: the site and the drawing side by side, each named by its tab, a ring on each (broken when the finding cannot be
+ * judged), and no caption. There is no switch: both are always shown, and the sheet holds no radio group of pictures.
+ */
+async function expectPair(page: Page, { run, f }: Open, lang: Lang, what: string, broken = false): Promise<void> {
+  await expect(page.locator(SEL.pair), 'one pair of pictures').toHaveCount(1);
+  await expect(page.getByRole('group', { name: said(W.evGroup, lang) }), 'named as one group of evidence').toHaveCount(1);
+  await expect(page.locator(SEL.evCell)).toHaveCount(2);
+  await expect(page.locator(SEL.evTab), 'each picture is named by its tab').toHaveText([said(W.site, lang), said(W.drawing, lang)]);
+  await expect(page.getByRole('img', { name: said(W.evAltSite, lang, { what }) })).toHaveCount(1);
+  await expect(page.getByRole('img', { name: said(W.evAltDrawing, lang, { what }) })).toHaveCount(1);
   await picturesLoaded(page);
-  // there is no switch: both pictures are always shown
-  await expect(page.locator(SEL.switchButton)).toHaveCount(0);
-  await expect(page.getByRole('button', { pressed: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { pressed: false })).toHaveCount(0);
-  // the caption says where the ring is, with this photograph's centimetres
-  await expect(page.locator(S.caption)).toHaveText(said(W.ringCaption, lang, { cm: outlineCm(run) }));
+  // a ring on each picture; the ring of a finding that cannot be judged is broken on both
+  await expect(page.locator(S.evRing), 'a ring on the site and on the drawing').toHaveCount(2);
+  await expect(page.locator(S.evRingBroken), broken ? 'both rings are broken' : 'no ring is broken').toHaveCount(broken ? 2 : 0);
+  // no caption under the pair, and no switch between the pictures
+  await expect(page.locator(SEL.pair).locator(S.caption)).toHaveCount(0);
+  await expect(page.locator(SEL.cut)).toHaveCount(0);
+  await expect(page.getByRole('radiogroup')).toHaveCount(0);
   expect(run.marks.some((m) => m.n === f.n), 'the finding has a mark to ring').toBe(true);
 }
 
@@ -120,7 +164,7 @@ async function expectPair(page: Page, { run, f }: Open, lang: Lang, what: string
  * A grid reference as a heading writes it. The project gives a bay as "B1-C1"; the product joins the two with a non-breaking
  * hyphen (U+2011, `elementName` in shared/words.ts) so that a bay reference never breaks across two lines. A single reference ("B3") is unchanged.
  */
-const shownGrid = (grid: string): string => grid.replace(/([A-Z]\d)-([A-Z]\d)/g, '$1\u2011$2');
+const shownGrid = (grid: string): string => grid.replace(/([A-Z]\d)-([A-Z]\d)/g, '$1‑$2');
 
 /** The number is nowhere on the page: not as the stored figure and not rounded to two places. */
 async function noConfidenceNumber(page: Page, f: Finding): Promise<void> {
@@ -129,17 +173,40 @@ async function noConfidenceNumber(page: Page, f: Finding): Promise<void> {
   }
 }
 
-/** The page's header is the one row with the sheet, and it carries no project name. */
-async function expectHeaderRow(page: Page, run: CheckRun): Promise<void> {
-  await expect(page.locator(SEL.headerRow)).toHaveCount(1);
-  // the name as a screen would write it (no middle dot); the stored name, with its dot, could never be on a screen
-  await expect(page.locator(SEL.headerRow)).not.toContainText(shownName(run.projectName));
-  await expect(page.locator(SEL.headerRow)).not.toContainText('·');
+/** Nothing of how sure the check was stands on the face: no string, no word, no figure. */
+async function noConfidence(page: Page, f: Finding): Promise<void> {
+  await expect(page.locator(S.conf), 'no confidence string').toHaveCount(0);
+  await expect(page.locator(SEL.page)).not.toContainText(CONFIDENCE_WORDS);
+  await noConfidenceNumber(page, f);
+}
+
+/** The words of the Details sheet stand on no finding: no quote, no model, no table's name, no fold of sources. */
+async function noRecordOnFace(page: Page, f: Finding): Promise<void> {
+  await expect(page.locator(SEL.page)).not.toContainText(FIXTURE_MODEL);
+  await expect(page.locator(SEL.page)).not.toContainText('From the rule table');
+  await expect(page.locator(SEL.page)).not.toContainText('Sources and record');
+  if (f.note !== '') await expect(page.locator(SEL.page), 'the model\'s words are not on the face').not.toContainText(f.note);
+  await expect(page.locator(SEL.fold)).toHaveCount(0);
+}
+
+/** The answer: the outcome word on its own line. */
+async function expectAnswer(page: Page, lang: Lang, status: Finding['status']): Promise<void> {
+  await expect(page.locator(S.answer)).toHaveCount(1);
+  await expect(page.locator(S.answer)).toHaveText(said(OUTCOME[status], lang));
+}
+
+/** The row "Details": one link to the record of this finding. */
+async function expectDetailsRow(page: Page, run: CheckRun, f: Finding, lang: Lang): Promise<void> {
+  const row = page.locator(SEL.detailsRow);
+  await expect(row, 'the one row of Details, and no row to draft an issue yet').toHaveCount(1);
+  await expect(row).toContainText(said(SHARED.details, lang));
+  await expect(row).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${f.n}&view=record$`));
+  await expect(page.locator(S.draftRow)).toHaveCount(0);
 }
 
 /** Back goes to the check this finding is of. */
 async function expectBack(page: Page, run: CheckRun, lang: Lang): Promise<void> {
-  const back = page.locator(SEL.back);
+  const back = page.locator(SEL.tbBack);
   await expect(back).toHaveCount(1);
   await expect(back).toHaveAccessibleName(said(W.back, lang));
   await expect(back).toHaveAttribute('href', `/checks/${run.id}`);
@@ -149,98 +216,86 @@ async function expectBack(page: Page, run: CheckRun, lang: Lang): Promise<void> 
   expect(box!.height, 'back is 48 px high').toBeGreaterThanOrEqual(48);
 }
 
+/** The title block: line 1 the element, line 2 its floor, the mark cell the finding's number, named for a screen reader. */
+async function expectTitleBlock(page: Page, f: Finding, lang: Lang, line1: string | RegExp, line2: string | RegExp): Promise<void> {
+  await expect(titleBlock(page)).toHaveCount(1);
+  await expect(page.locator(SEL.tbTitle)).toHaveText(line1);
+  await expect(page.locator(SEL.tbSub)).toHaveText(line2);
+  const mark = page.locator(SEL.tbMark).getByRole('img', { name: said(W.findingMark, lang, { n: f.n }) });
+  await expect(mark, 'the mark cell is the number of the finding').toHaveCount(1);
+  await expect(mark).toHaveText(String(f.n));
+}
+
+/** Nothing is decided: no stamp, no focus frame for one. */
+async function expectUndecided(page: Page): Promise<void> {
+  await expect(page.locator(SEL.stamp), 'nothing is decided yet').toHaveCount(0);
+  await expect(page.locator(S.decided)).toHaveCount(0);
+}
+
 test.describe('a finding, open and undecided', () => {
   for (const lang of LANGS) {
     test(`measured, column B3, ${langName(lang)}`, async ({ page }) => {
       const opened = await openFinding(page, MEASURED, lang, { element: 'COL-S2-B3' });
       const { run, f, grid } = opened;
       expect(f.status, 'the example finding was not built').toBe('missing');
-      expect(f.note, 'the note is the fixture\'s').toBe(MEASURED.named['COL-S2-B3']?.note);
       const name = `${said(W.kindColumn, lang)} ${grid}`;
-      await expectHeaderRow(page, run);
       await expectBack(page, run, lang);
 
-      // the strip: one link for each number that needs a person, in review order, the open one marked, each 48 px
+      // the strip: one link for each finding that needs a person, in review order, the open one marked, each named and 48 px
       const order = REVIEW_ORDER.map((id) => numberOf(run, id));
       expect(tally(run).need.slice().sort((a, b) => a - b), 'the strip holds exactly what needs a person').toEqual([...order].sort((a, b) => a - b));
-      expect(await stripNumbers(page, lang)).toEqual(order);
-      await expect(page.locator(S.stripCurrent)).toHaveCount(1);
-      await expect(page.locator(S.stripCurrent)).toHaveText(String(f.n));
-      await expect(page.locator(S.stripCannot), 'nothing here cannot be judged').toHaveCount(0);
-      const links = page.getByRole('navigation', { name: said(W.stripAria, lang) }).getByRole('link');
-      for (const [i, n] of order.entries()) {
-        await expect(links.nth(i)).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${n}$`));
-        const box = await links.nth(i).boundingBox();
-        expect(box, `number ${n} has a box`).not.toBeNull();
-        expect(box!.width, `number ${n} is 48 px wide`).toBeGreaterThanOrEqual(48);
-        expect(box!.height, `number ${n} is 48 px high`).toBeGreaterThanOrEqual(48);
-      }
+      await expectStrip(page, opened, lang, order);
+      // the open plate is named in full: its number, the element, the floor and the answer
+      await expect(page.locator(SEL.stripCurrent)).toHaveAccessibleName(plateNameOf(lang, f.n, name, said(W.secondFloor, lang), said(OUTCOME.missing, lang)));
+      await expect(page.locator(SEL.strip).locator(SEL.plateCj), 'nothing here cannot be judged').toHaveCount(0);
 
-      // the top block: the name, its place, the outcome, the confidence and the second look, and the key plan
-      const top = page.locator(SEL.findingTop);
-      await expect(top).toHaveAttribute('data-outcome', f.status);
-      await expect(top.locator(S.name)).toHaveText(name);
-      await expect(top.locator(S.where)).toHaveText(said(W.secondFloor, lang));
-      await expect(top.locator(S.outcome)).toHaveText(said(OUTCOME.missing, lang));
-      await expect(top.locator(S.conf), 'the band and "seen by eye", then what the second look did').toHaveText([
-        said(W.confSeen, lang, { band: said(W.bandHigh, lang) }),
-        said(W.looksAgree, lang),
-      ]);
-      await noConfidenceNumber(page, f);
-      await expect(page.getByRole('img', { name: said(W.planAria, lang, { grid }) }), 'the key plan is named by the grid reference').toHaveCount(1);
-      await expect(page.locator(S.reasonLine), 'two looks that agree say all there is to say').toHaveCount(0);
-      await expect(page.locator(SEL.decided), 'nothing is decided yet').toHaveCount(0);
+      // the answer, and nothing about how sure the check was under it
+      await expectAnswer(page, lang, 'missing');
+      await noConfidence(page, f);
+      await expectUndecided(page);
 
-      // the evidence: the site and the drawing side by side, and the caption
+      // the severity is one mark on one word, from the rule table
+      await expect(page.locator(SEL.severity), 'one severity mark').toHaveCount(1);
+      await expect(page.locator(S.sevHigh)).toHaveCount(1);
+      await expect(page.locator(S.sevHigh)).toContainText(said(SHARED.serious, lang));
+      await expect(page.locator(S.sevMed)).toHaveCount(0);
+      await expect(page.locator(S.sevLow)).toHaveCount(0);
+
+      // the key plan, named by the element and so by its grid reference
+      await expect(page.getByRole('img', { name: said(W.planAria, lang, { what: name }) }), 'the key plan is named by the element').toHaveCount(1);
+      expect(name).toContain(grid);
+
+      // the evidence: the site and the drawing side by side, a ring on each
       await expectPair(page, opened, lang, name);
 
-      // the model's words, attributed to the model, in quotation marks, equal to the record's
-      const saids = page.locator(SEL.said);
-      await expect(saids).toHaveCount(2);
-      await expect(saids.nth(0).locator(SEL.saidWho)).toHaveText(said(SHARED.saidModel, lang, { model: FIXTURE_MODEL }));
-      await expect(saids.nth(0).locator('q')).toHaveText(f.note);
-      await expect(saids.nth(0).locator('q')).toHaveAttribute('lang', 'en');
-
-      // the rule table's words: the severity in bold, the reason, the standards
-      await expect(saids.nth(1).locator(SEL.saidWho)).toHaveText(said(SHARED.saidTable, lang));
-      await expect(saids.nth(1).locator('b')).toHaveText(said(W.severityHigh, lang));
+      // the reason is the rule table's two sentences; the standards stand under it in the lettering face
       expect(f.why, 'the record holds the rule table\'s reason').toBe(W.whyColumnMissing.en);
-      await expect(saids.nth(1).locator(S.tableWhy)).toHaveText(W.whyColumnMissing[lang]);
-      await expect(saids.nth(1).locator(S.tableStandard)).toHaveText(standardsOf(f.reference));
-      await expect(saids.nth(1).locator(S.tableStandard)).toContainText('IS 456:2000');
+      await expect(page.locator(SEL.why)).toHaveCount(1);
+      await expect(page.locator(SEL.why)).toHaveText(W.whyColumnMissing[lang]);
+      await expect(page.locator(S.standards)).toHaveText(standardsOf(f.reference));
+      await expect(page.locator(S.standards)).toContainText('IS 456:2000');
 
-      // "Sources and record" is closed, and opens to a list that holds the start of the photograph's hash
-      const sources = page.locator(SEL.more);
-      await expect(sources).toHaveCount(1);
-      await expect(sources.locator('summary')).toHaveText(said(W.sourcesAndRecord, lang));
-      await expect(sources).not.toHaveAttribute('open', /.*/);
-      await expect(page.locator(S.sourcesDesc).first()).toBeHidden();
-      await sources.locator('summary').click();
-      await expect(sources).toHaveAttribute('open', /.*/);
-      await expect(page.locator(S.sourcesTerm).first()).toHaveText(said(W.decidedBy, lang).replace(/:$/, ''));
-      await expect(page.locator(S.sourcesDesc).first()).toHaveText(said(W.basisTwo, lang));
-      await expect(page.locator(S.sourcesDesc).filter({ hasText: run.hashes.photo.slice(0, 8) })).toHaveCount(1);
-      await expect(page.locator(S.sourcesDesc).filter({ hasText: f.elementId })).toHaveCount(1);
-      await expect(page.locator(S.sourcesDesc).filter({ hasText: FIXTURE_MODEL })).toHaveCount(1);
+      // the row Details; no quote, no model, no table's name and no fold on the face
+      await expectDetailsRow(page, run, f, lang);
+      await noRecordOnFace(page, f);
 
-      // the foot band: the ask, the outlined "False alarm" on the left, "Confirm" on the right, and the one line under them
-      const band = foot(page);
-      await expect(band).toHaveCount(1);
-      await expect(band.locator(SEL.footAsk)).toHaveText(said(W.personAsk, lang));
-      await expectFootOrder(page);
-      const falseAlarm = band.locator(SEL.altButton);
-      await expect(falseAlarm).toContainText(said(SHARED.falseAlarm, lang));
-      await expect(falseAlarm.locator(S.buttonSub)).toHaveText(said(SHARED.falseAlarmSub, lang));
-      await expect(falseAlarm.locator(S.buttonSub)).toBeVisible();
-      const confirm = act(band, SHARED.confirm, lang);
+      // the title block: the element and its floor, the number, and two keys with no sentence beside them
+      await expectTitleBlock(page, f, lang, name, said(W.secondFloor, lang));
+      const block = titleBlock(page);
+      await expectKeyOrder(page);
+      await expect(block.locator(SEL.key)).toHaveCount(2);
+      const falseAlarm = act(block, SHARED.falseAlarm, lang);
+      const confirm = act(block, SHARED.confirm, lang);
+      await expect(falseAlarm).toHaveCount(1);
+      await expect(falseAlarm, 'False alarm is on paper').not.toHaveClass(/(^|\s)key--ink(\s|$)/);
       await expect(confirm).toHaveCount(1);
-      await expect(confirm).toHaveClass(/(^|\s)btn(\s|$)/);
+      await expect(confirm, 'Confirm is inked').toHaveClass(/(^|\s)key--ink(\s|$)/);
       const main = await confirm.boundingBox();
-      expect(main, 'the main button has a box').not.toBeNull();
-      expect(main!.height, 'the main button is 64 px high').toBeGreaterThanOrEqual(64);
-      await expect(band.locator(SEL.footAfter)).toHaveText(said(SHARED.eitherUndone, lang));
-      await expect(page.locator('body'), 'the issue page says that nothing is sent, not this one').not.toContainText(said(SHARED.nothingSent, lang));
-      await expect(band.locator(SEL.mainButton), 'only the main button is not outlined').toHaveCount(1);
+      expect(main, 'the main key has a box').not.toBeNull();
+      expect(main!.height, 'the main key is at least 48 px high').toBeGreaterThanOrEqual(48);
+      await expect(block.locator(SEL.tbAct), 'the keys, and no sentence beside them').toHaveText(
+        new RegExp(`^\\s*${escapeRe(said(SHARED.falseAlarm, lang))}\\s*${escapeRe(said(SHARED.confirm, lang))}\\s*$`),
+      );
 
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
     });
@@ -258,20 +313,21 @@ test.describe('nothing is covered by the foot band', () => {
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
           await page.evaluate(() => window.scrollTo(0, 0));
 
-          // with the page at its top the pictures and the first attributed line end above the band; the fit settles after the pictures load
-          const above = async (what: ReturnType<Page['locator']>): Promise<number> => {
+          // with the page at its top the pair of pictures ends above the title block; the fit settles after the pictures load
+          const above = async (what: Locator): Promise<number> => {
             const box = await what.first().boundingBox();
-            const band = await foot(page).boundingBox();
-            if (!box || !band) throw new Error('A box is missing for the foot band test.');
+            const band = await titleBlock(page).boundingBox();
+            if (!box || !band) throw new Error('A box is missing for the title block test.');
             return box.y + box.height - band.y;
           };
-          await expect.poll(() => above(page.locator(S.pair)), { message: 'the pair of pictures ends above the foot band' }).toBeLessThanOrEqual(0.5);
-          await expect.poll(() => above(page.locator(SEL.said)), { message: 'the model\'s words end above the foot band' }).toBeLessThanOrEqual(0.5);
-          await expect(page.locator(SEL.said).first().locator(SEL.saidWho)).toHaveText(said(SHARED.saidModel, lang, { model: FIXTURE_MODEL }));
+          await expect.poll(() => above(page.locator(SEL.pair)), { message: 'the pair of pictures ends above the title block' }).toBeLessThanOrEqual(0.5);
           expect(opened.f.n).toBeGreaterThan(0);
 
-          // and at the end of the page nothing is left under the band
-          expect(await underFoot(page), 'nothing of the page lies under the foot band').toEqual([]);
+          // and at the end of the page nothing is left under the block: the last thing above it is the row Details
+          expect(await underFoot(page), 'nothing of the page lies under the title block').toEqual([]);
+          await expect
+            .poll(() => above(page.locator(SEL.detailsRow).last()), { message: 'the row Details ends above the title block at the end of the page' })
+            .toBeLessThanOrEqual(0.5);
         });
       }
     });
@@ -285,58 +341,56 @@ test.describe('"Cannot judge" says so and asks for a closer look', () => {
       const { run, f, grid } = opened;
       expect(f.status).toBe('cannot_judge');
       expect(f.secondLook, 'the fixture\'s second look settled nothing').toBe('unsure');
-      await expectHeaderRow(page, run);
 
-      // the strip: its number is one of the three dashed ones, and the open one
+      // the strip: its plate is one of the three broken ones, and the open one
       const order = HARD_REVIEW.map((id) => numberOf(run, id));
-      expect(await stripNumbers(page, lang)).toEqual(order);
+      await expectStrip(page, opened, lang, order);
       const cannot = run.findings.filter((x) => x.status === 'cannot_judge').map((x) => x.n);
       expect(cannot, 'the hard case has three that cannot be judged').toHaveLength(3);
-      await expect(page.locator(S.stripCannot)).toHaveCount(cannot.length);
-      const own = page.getByRole('navigation', { name: said(W.stripAria, lang) }).getByRole('link', { name: String(f.n), exact: true });
-      await expect(own).toHaveAttribute('data-cannot', '');
-      await expect(own).toHaveAttribute('aria-current', 'true');
-      await expect(page.locator(S.stripCurrent)).toHaveCount(1);
+      await expect(page.locator(SEL.strip).locator(SEL.plateCj), 'three broken plates in the strip').toHaveCount(cannot.length);
+      await expect(page.locator(SEL.stripCurrent)).toHaveClass(/(^|\s)plate--cj(\s|$)/);
 
-      // the top block: the dashed plate, "Cannot judge", the low band, and the second look that settled nothing
-      const top = page.locator(SEL.findingTop);
-      await expect(top).toHaveAttribute('data-outcome', 'cannot_judge');
-      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
-      if (lang === 'en') await expect(top.locator(S.name)).toHaveText(f.label.split(' · ')[0]!);
-      await expect(top.locator(SEL.plateCannot), 'the plate is the dashed one').toHaveCount(1);
-      await expect(top.locator(SEL.plateCannot)).toHaveText(String(f.n));
-      await expect(top.locator(S.outcome)).toContainText(said(OUTCOME.cannot_judge, lang));
-      await expect(top.locator(S.conf)).toHaveText([said(W.confSeen, lang, { band: said(W.bandLow, lang) }), said(W.notSettled, lang)]);
-      await noConfidenceNumber(page, f);
-      await expect(page.locator(SEL.plate), 'the one plate on the page is the dashed one').toHaveCount(1);
+      // the title block names the element, and its mark cell the number
+      await expectTitleBlock(page, f, lang, new RegExp(escapeRe(shownGrid(grid))), /\S/);
+      if (lang === 'en') await expect(page.locator(SEL.tbTitle)).toHaveText(f.label.split(' · ')[0]!);
 
-      await expectPair(page, opened, lang, await top.locator(S.name).innerText());
+      // the answer, the severity from the table (one level down), and no confidence
+      await expectAnswer(page, lang, 'cannot_judge');
+      await noConfidence(page, f);
+      await expect(page.locator(S.sevMed)).toHaveCount(1);
+      await expect(page.locator(S.sevMed)).toContainText(said(SHARED.moderate, lang));
+      await expect(page.locator(S.sevHigh)).toHaveCount(0);
 
-      // the model's words and the rule table's: a medium severity, and the standards
-      const saids = page.locator(SEL.said);
-      await expect(saids.nth(0).locator(SEL.saidWho)).toHaveText(said(SHARED.saidModel, lang, { model: FIXTURE_MODEL }));
-      await expect(saids.nth(0).locator('q')).toHaveText(f.note);
-      await expect(saids.nth(1).locator(SEL.saidWho)).toHaveText(said(SHARED.saidTable, lang));
-      await expect(saids.nth(1).locator('b')).toHaveText(said(W.severityMedium, lang));
-      await expect(saids.nth(1).locator(S.tableStandard)).toHaveText(standardsOf(f.reference));
+      // both rings are broken
+      await expectPair(page, opened, lang, await page.locator(SEL.tbTitle).innerText(), true);
 
-      // the foot band asks for a closer look, and offers "Check again from here" and "Confirm on site", and no verdict
-      const band = foot(page);
-      await expect(band.locator(SEL.footAsk)).toHaveText(said(W.personAskCannot, lang));
-      await expectFootOrder(page);
-      const again = act(band, W.checkAgainFromHere, lang);
+      // one reason sentence, the first of the table's line, and the standards
+      await expect(page.locator(SEL.why)).toHaveCount(1);
+      await expect(page.locator(SEL.why)).toHaveText(W.whyStarter[lang]);
+      await expect(page.locator(SEL.why)).not.toContainText(W.notSettled.en);
+      await expect(page.locator(S.standards)).toHaveText(standardsOf(f.reference));
+      await expectDetailsRow(page, run, f, lang);
+      await noRecordOnFace(page, f);
+      await expectUndecided(page);
+
+      // the title block offers "Check again" on paper, to the camera at the check's spot, and "Confirm on site" inked; no verdict
+      const block = titleBlock(page);
+      await expectKeyOrder(page);
+      await expect(block.locator(SEL.key)).toHaveCount(2);
+      const again = act(block, W.checkAgain, lang);
       await expect(again).toHaveCount(1);
-      await expect(again).toHaveClass(/(^|\s)btn--alt(\s|$)/);
+      await expect(again).not.toHaveClass(/(^|\s)key--ink(\s|$)/);
       await expect(again).toHaveAttribute('href', `/a/${run.projectId}/${run.anchorId}`);
-      const onSite = act(band, W.confirmOnSite, lang);
+      const onSite = act(block, W.confirmOnSite, lang);
       await expect(onSite).toHaveCount(1);
+      await expect(onSite).toHaveClass(/(^|\s)key--ink(\s|$)/);
       const box = await onSite.boundingBox();
-      expect(box, 'the main button has a box').not.toBeNull();
-      expect(box!.height, 'the main button is 64 px high').toBeGreaterThanOrEqual(64);
-      await expect(act(band, SHARED.confirm, lang), 'no plain "Confirm" on a finding that cannot be judged').toHaveCount(0);
-      await expect(band.getByText(said(SHARED.falseAlarm, lang)), 'no "False alarm" on a finding that cannot be judged').toHaveCount(0);
-      await expect(band.locator(SEL.footAfter)).toHaveCount(0);
-      await expect(page.locator(SEL.decided)).toHaveCount(0);
+      expect(box, 'the main key has a box').not.toBeNull();
+      expect(box!.height, 'the main key is at least 48 px high').toBeGreaterThanOrEqual(48);
+      await expect(act(block, SHARED.confirm, lang), 'no plain "Confirm" on a finding that cannot be judged').toHaveCount(0);
+      await expect(act(block, SHARED.falseAlarm, lang), 'no "False alarm" on a finding that cannot be judged').toHaveCount(0);
+      // the sentence that asked for a closer look is not on the face
+      await expect(page.locator(SEL.page)).not.toContainText(/closer or another side|पास से या दूसरी तरफ़/);
 
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
     });
@@ -350,42 +404,35 @@ test.describe('a pass opened never says position was looked at', () => {
       const { run, f, grid } = opened;
       expect(f.status, 'one of the three wrong passes').toBe('as_designed');
       expect(tally(run).need, 'a pass at high confidence needs no one').not.toContain(f.n);
-      await expectHeaderRow(page, run);
       await expectBack(page, run, lang);
+      await expectTitleBlock(page, f, lang, new RegExp(escapeRe(shownGrid(grid))), /\S/);
 
-      // the top block names the element and holds no outcome of its own; the outcome and what it means stand under it
-      const top = page.locator(SEL.findingTop);
-      await expect(top).toHaveAttribute('data-outcome', 'as_designed');
-      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
-      await expect(top.locator(S.outcome)).toHaveCount(0);
-      await expect(top.locator(S.conf), 'a pass shows no confidence line').toHaveCount(0);
-      await expect(page.locator(S.outcome)).toHaveCount(1);
-      await expect(page.locator(S.outcome)).toHaveText(said(OUTCOME.as_designed, lang));
-      await expect(page.locator(S.passLine)).toHaveText(`${said(W.passSeen, lang)} ${said(W.passOutline, lang, { cm: outlineCm(run) })}`);
-      await expect(page.locator(SEL.saidWho).first(), 'what it rests on comes first').toHaveText(said(W.decidedBy, lang));
-      await expect(page.locator(SEL.said).first()).toContainText(said(W.basisOne, lang));
-      await noConfidenceNumber(page, f);
-      await expect(page.locator(S.reasonLine)).toHaveCount(0);
+      // the answer; in place of a severity the eye stands, named by what it says and what it leaves unsaid
+      await expectAnswer(page, lang, 'as_designed');
+      await expect(page.locator(SEL.severity), 'a pass has no severity mark').toHaveCount(0);
+      await expect(page.getByRole('img', { name: said(SHARED.seenName, lang), exact: true }), 'the eye').toHaveCount(1);
+      await noConfidence(page, f);
 
-      // no number of the strip is current: a pass at high confidence is not one of the ones that need a person
-      await expect(page.locator(S.stripCurrent)).toHaveCount(0);
+      // the visible text never says position or size was looked at, and never says "match"
+      await expect(page.locator(SEL.page)).not.toContainText(said(SHARED.seenName, lang));
+      if (lang === 'en') await expect(page.locator(SEL.page)).not.toContainText(/Position|\bsize\b|match/i);
+      await expect(page.locator(SEL.page)).not.toContainText('No difference seen');
+
+      // it needs no one, so it is not one of the plates of the strip, and no plate of the strip is open
       expect(await stripNumbers(page, lang)).not.toContain(f.n);
+      await expect(page.locator(SEL.stripCurrent)).toHaveCount(0);
 
-      await expectPair(page, opened, lang, await top.locator(S.name).innerText());
+      await expectPair(page, opened, lang, await page.locator(SEL.tbTitle).innerText());
 
-      // the rule table has nothing to say about a pass, and "Decided by" is not repeated in the sources
-      await expect(page.locator(SEL.said).filter({ hasText: said(SHARED.saidTable, lang) })).toHaveCount(0);
-      await expect(page.locator(S.sourcesTerm).filter({ hasText: said(W.decidedBy, lang).replace(/:$/, '') })).toHaveCount(0);
-
-      // nothing to decide, so no foot band, no "Confirm" and no "False alarm"
-      await expect(foot(page)).toHaveCount(0);
+      // no reason, no standards, the row Details, and nothing to decide
+      await expect(page.locator(SEL.why)).toHaveCount(0);
+      await expect(page.locator(S.standards)).toHaveCount(0);
+      await expectDetailsRow(page, run, f, lang);
+      await noRecordOnFace(page, f);
+      await expect(page.locator(SEL.tbAct), 'a pass offers no key').toHaveCount(0);
       await expect(act(page, SHARED.confirm, lang)).toHaveCount(0);
-      await expect(page.getByText(said(SHARED.falseAlarm, lang))).toHaveCount(0);
-
-      // no word of agreement with the drawing, and none of a smaller shift being looked for
-      await expect(page.locator(SEL.main)).not.toContainText(/match/i);
-      await expect(page.locator(SEL.main)).not.toContainText('smallest shift');
-      await expect(page.locator(SEL.main)).not.toContainText('No difference seen');
+      await expect(act(page, SHARED.falseAlarm, lang)).toHaveCount(0);
+      await expectUndecided(page);
 
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
     });
@@ -398,38 +445,34 @@ test.describe('"Not assessed" has its reason and no confidence', () => {
       const opened = await openFinding(page, HARD, lang, { status: 'not_assessed' });
       const { run, f, grid } = opened;
       expect(tally(run).notAssessed, 'the hard case leaves elements not assessed').toBeGreaterThan(0);
-      await expectHeaderRow(page, run);
+      await expectTitleBlock(page, f, lang, new RegExp(escapeRe(shownGrid(grid))), /\S/);
 
-      const top = page.locator(SEL.findingTop);
-      await expect(top).toHaveAttribute('data-outcome', 'not_assessed');
-      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
-      await expect(top.locator(S.outcome)).toHaveText(said(OUTCOME.not_assessed, lang));
-      await expect(top.locator(SEL.plateCannot)).toHaveCount(0);
+      // the answer, with no severity and no confidence
+      await expectAnswer(page, lang, 'not_assessed');
+      await expect(page.locator(SEL.severity)).toHaveCount(0);
+      await noConfidence(page, f);
+      await noRecordOnFace(page, f);
 
-      // the reason the code gives, in English where no Hindi for it is approved, and no confidence anywhere
-      await expect(page.locator(S.reasonLine)).toHaveCount(1);
-      await expect(page.locator(S.reasonLine)).toHaveText(said(W.reasonNotAssessed, lang));
-      if (lang === 'hi') await expect(page.locator(S.reasonLine)).toHaveAttribute('lang', 'en');
-      await expect(top.locator(S.conf)).toHaveCount(0);
-      await expect(page.locator(SEL.main)).not.toContainText(said(W.confidence, lang));
-      await expect(page.locator(SEL.said), 'the model said nothing, so no words are attributed to it').toHaveCount(0);
+      // the reason is the table's line, whose first sentence is the code's reason; English on a Hindi page, and marked so
+      await expect(page.locator(SEL.why)).toHaveCount(1);
+      await expect(page.locator(SEL.why)).toContainText(W.reasonNotAssessed[lang]);
+      if (lang === 'hi') await expect(page.locator(SEL.why)).toHaveAttribute('lang', 'en');
 
       // it is not one of the ones that need a person
-      await expect(page.locator(S.stripCurrent)).toHaveCount(0);
       expect(await stripNumbers(page, lang)).not.toContain(f.n);
+      await expect(page.locator(SEL.stripCurrent)).toHaveCount(0);
 
-      // the only thing to do is to check again
-      const band = foot(page);
-      await expect(band).toHaveCount(1);
-      await expect(band.locator(SEL.footAsk)).toHaveCount(0);
-      await expect(band.locator(SEL.footTwo)).toHaveCount(0);
-      await expect(band.locator(SEL.mainButton)).toHaveCount(1);
-      await expect(band.locator(SEL.altButton)).toHaveCount(0);
-      const again = act(band, W.checkAgain, lang);
+      // the only key is "Check again", inked, to the camera at the check's spot; no decision key
+      const block = titleBlock(page);
+      await expect(block.locator(SEL.key)).toHaveCount(1);
+      const again = act(block, W.checkAgain, lang);
       await expect(again).toHaveCount(1);
+      await expect(again).toHaveClass(/(^|\s)key--ink(\s|$)/);
       await expect(again).toHaveAttribute('href', `/a/${run.projectId}/${run.anchorId}`);
-      await expect(act(band, SHARED.confirm, lang)).toHaveCount(0);
-      await expect(band.getByText(said(SHARED.falseAlarm, lang))).toHaveCount(0);
+      await expect(act(block, SHARED.confirm, lang)).toHaveCount(0);
+      await expect(act(block, W.confirmOnSite, lang)).toHaveCount(0);
+      await expect(act(block, SHARED.falseAlarm, lang)).toHaveCount(0);
+      await expectUndecided(page);
 
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
     });
@@ -443,32 +486,34 @@ test.describe('a low-confidence pass is in the list of those that need a person'
       const { run, f, grid } = opened;
       expect(f.status).toBe('as_designed');
       expect(tally(run).need, 'a pass the model was not sure of needs a person').toContain(f.n);
-      await expectHeaderRow(page, run);
 
-      // its number is in the strip, and it is the open one
+      // it is in the strip, open, with the ink-edged plate of a pass: it can be judged, so it is not broken
       expect(await stripNumbers(page, lang)).toContain(f.n);
-      await expect(page.locator(S.stripCurrent)).toHaveCount(1);
-      await expect(page.locator(S.stripCurrent)).toHaveText(String(f.n));
-      await expect(page.locator(S.stripCannot).filter({ hasText: new RegExp(`^${f.n}$`) }), 'it is not dashed: it can be judged').toHaveCount(0);
+      await expect(page.locator(SEL.stripCurrent)).toHaveCount(1);
+      await expect(page.locator(SEL.stripCurrent)).toHaveText(String(f.n));
+      await expect(page.locator(SEL.stripCurrent)).toHaveClass(/(^|\s)plate--ok(\s|$)/);
+      await expect(page.locator(SEL.stripCurrent)).not.toHaveClass(/(^|\s)plate--cj(\s|$)/);
+      await expect(page.locator(SEL.strip).locator(SEL.plateOk)).toHaveCount(1);
+      await expectTitleBlock(page, f, lang, new RegExp(escapeRe(shownGrid(grid))), /\S/);
 
-      // it opens as a pass, with the reason it was handed to a person, and no confidence figure
-      const top = page.locator(SEL.findingTop);
-      await expect(top).toHaveAttribute('data-outcome', 'as_designed');
-      await expect(top.locator(S.name)).toContainText(shownGrid(grid));
-      await expect(page.locator(S.outcome)).toHaveText(said(OUTCOME.as_designed, lang));
-      await expect(page.locator(S.passLine)).toHaveText(`${said(W.passSeen, lang)} ${said(W.passOutline, lang, { cm: outlineCm(run) })}`);
-      await expect(page.locator(S.reasonLine)).toHaveText(said(W.reasonPassLow, lang));
-      if (lang === 'hi') await expect(page.locator(S.reasonLine)).toHaveAttribute('lang', 'en');
-      await expect(top.locator(S.conf)).toHaveCount(0);
-      await noConfidenceNumber(page, f);
+      // it opens as a pass with the eye, and the reason it was handed to a person; no confidence word or figure on the face
+      await expectAnswer(page, lang, 'as_designed');
+      await expect(page.getByRole('img', { name: said(SHARED.seenName, lang), exact: true })).toHaveCount(1);
+      await expect(page.locator(SEL.severity)).toHaveCount(0);
+      await expect(page.locator(SEL.why)).toHaveCount(1);
+      await expect(page.locator(SEL.why)).toHaveText(W.reasonPassLow[lang]);
+      if (lang === 'hi') await expect(page.locator(SEL.why)).toHaveAttribute('lang', 'en');
+      await noConfidence(page, f);
+      await noRecordOnFace(page, f);
 
-      await expectPair(page, opened, lang, await top.locator(S.name).innerText());
+      await expectPair(page, opened, lang, await page.locator(SEL.tbTitle).innerText());
 
       // a pass offers no decision
-      await expect(foot(page)).toHaveCount(0);
+      await expect(page.locator(SEL.tbAct)).toHaveCount(0);
       await expect(act(page, SHARED.confirm, lang)).toHaveCount(0);
-      await expect(page.getByText(said(SHARED.falseAlarm, lang))).toHaveCount(0);
-      await expect(page.locator(SEL.main)).not.toContainText(/match/i);
+      await expect(act(page, SHARED.falseAlarm, lang)).toHaveCount(0);
+      await expect(page.locator(SEL.page)).not.toContainText(/match/i);
+      await expectDetailsRow(page, run, f, lang);
 
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
     });
