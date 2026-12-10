@@ -10,13 +10,14 @@ import { type Corners, type Intrinsics, type Pose, focalFromCorners, focalFromPl
 import { readAnchorLink } from '../../../../shared/qr/link';
 import type { QrReply, QrRequest } from '../../qr/worker';
 import { designOverlay, tokenColours } from '../../scene/lines';
-import type { Lock } from './LiveBand';
 
 /**
  * The camera and the pose loop: what starts the camera, finds the printed code, solves the pose and holds it on the
  * motion sensors, with the design drawn over the picture. The live page and the planned-units page both run it.
  * It holds no words and no components.
  */
+
+export type Lock = 'searching' | 'locked' | 'held' | 'lost';
 
 /** Focal length as a share of the frame's longer side, for a typical phone's main camera. */
 const DEFAULT_FOCAL = 0.78;
@@ -70,6 +71,8 @@ export interface LiveSessionOptions {
   onRender?: (camera: THREE.PerspectiveCamera, lock: Lock) => void;
   onLock: (lock: Lock, detail: LockDetail) => void;
   onCalibrated: (calibrated: boolean) => void;
+  /** First time on this phone: the code has been seen from station 1 (left), from station 2 (right). Told when either changes; never told on a phone that is already measured. */
+  onStations?: (seen: [boolean, boolean]) => void;
   onWrongCode: (other: { projectId: string; anchorId: string }) => void;
 }
 
@@ -91,9 +94,44 @@ export function scaleCorners(corners: Corners, factor: number): Corners {
   return corners.map(([x, y]) => [x * factor, y * factor]) as Corners;
 }
 
+/** Readings of the focal length taken from each station before the camera counts as measured: 7 and 7, 14 in all as before. */
+export const STATION_SAMPLES = 7;
+
+/** A reading counts for a station only when the camera stands at least this far off the code's centre line, in degrees. */
+export const STATION_MIN_DEG = 8;
+
+/** The station the camera stands at: 0 on the left of the code's centre line as the code reads, 1 on the right; undefined within 8 degrees of straight on. The camera's place in the code's frame is -Rᵀt (x to the right as printed, y up as printed, z out of the paper). */
+export function stationOf(pose: Pose): 0 | 1 | undefined {
+  const { r, t } = pose;
+  const x = -(r[0] * t[0] + r[3] * t[1] + r[6] * t[2]);
+  const y = -(r[1] * t[0] + r[4] * t[1] + r[7] * t[2]);
+  const z = -(r[2] * t[0] + r[5] * t[1] + r[8] * t[2]);
+  const deg = (Math.atan2(x, Math.hypot(y, z)) * 180) / Math.PI;
+  if (deg <= -STATION_MIN_DEG) return 0;
+  if (deg >= STATION_MIN_DEG) return 1;
+  return undefined;
+}
+
+export interface StationTally {
+  counts: [number, number];
+  focals: number[];
+}
+
+export const emptyTally = (): StationTally => ({ counts: [0, 0], focals: [] });
+
+/** Take one reading into the tally. A reading with no focal length, from no station, or from a station that already has its 7 changes nothing. Returns whether a station has just got its last reading (the page is told then). */
+export function tallyReading(tally: StationTally, station: 0 | 1 | undefined, focal: number | undefined): boolean {
+  if (focal === undefined || station === undefined || tally.counts[station] >= STATION_SAMPLES) return false;
+  tally.focals.push(focal);
+  tally.counts[station] += 1;
+  return tally.counts[station] === STATION_SAMPLES;
+}
+
+export const stationsSeen = (tally: StationTally): [boolean, boolean] => [tally.counts[0] >= STATION_SAMPLES, tally.counts[1] >= STATION_SAMPLES];
+
 /** Everything that runs while the camera is on: detection, pose, fusion and drawing. */
 export async function startLiveSession(options: LiveSessionOptions): Promise<LiveSession> {
-  const { project, anchor, video, canvas, sensorsAllowed, resolution, elements, onFrame, onRender, onLock, onCalibrated, onWrongCode } = options;
+  const { project, anchor, video, canvas, sensorsAllowed, resolution, elements, onFrame, onRender, onLock, onCalibrated, onStations, onWrongCode } = options;
   const ask = resolution ?? { width: 1280, height: 720 };
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: ask.width }, height: { ideal: ask.height } }, audio: false });
   video.srcObject = stream;
@@ -161,7 +199,7 @@ export async function startLiveSession(options: LiveSessionOptions): Promise<Liv
   let lastDistance: number | undefined;
   let lastFrame: LiveFrame | undefined;
   let noSensorPose: { position: THREE.Vector3; quaternion: THREE.Quaternion; at: number } | undefined;
-  const focals: number[] = [];
+  const tally = emptyTally();
   let calibrated = savedFocal !== undefined;
   let visible = false;
   let stopped = false;
@@ -187,9 +225,12 @@ export async function startLiveSession(options: LiveSessionOptions): Promise<Liv
     const image = found.points?.map((p) => (toStream === 1 ? p.image : ([p.image[0] * toStream, p.image[1] * toStream] as typeof p.image)));
     if (!calibrated) {
       const f = model && image ? focalFromPlane(model, image, width, height) : focalFromCorners(corners, width, height);
-      if (f) focals.push(f);
-      if (focals.length >= 14) {
-        const f0 = median(focals);
+      // Which side of the code the camera stands on does not depend on the focal length.
+      const seenFrom = model && image ? solvePlanar(model, image, k, previous) : solvePose(corners, k, anchor.codeSize, previous);
+      if (tallyReading(tally, seenFrom ? stationOf(seenFrom.pose) : undefined, f ?? undefined)) onStations?.(stationsSeen(tally));
+      const seen = stationsSeen(tally);
+      if (seen[0] && seen[1]) {
+        const f0 = median(tally.focals);
         if (f0) {
           k = { ...k, f: f0 };
           applyIntrinsics(camera, k, width, height, near, far);

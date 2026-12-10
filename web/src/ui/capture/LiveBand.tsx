@@ -6,7 +6,8 @@ import { ScopeLine } from './Scope';
 import { CAP, tell } from './words';
 import './capture.css';
 
-export type Lock = 'searching' | 'locked' | 'held' | 'lost';
+import type { Lock } from './session';
+export type { Lock } from './session';
 
 /**
  * The control band of the live camera, with no camera in it: the state word, the one line under it, the scope line with
