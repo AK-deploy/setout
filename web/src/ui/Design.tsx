@@ -28,6 +28,7 @@ import {
   Vial,
 } from './kit';
 import './setup/parts.css';
+import { BRAND } from '../../../shared/brand';
 
 // The parts page (development only: the route exists when `import.meta.env.DEV`). The specimen sheet of the shared kit: every part once, on the sample story's words, in both languages. It imports the kit and nothing else, and calls no API.
 function Part(props: { name: string; children: ReactNode }) {
@@ -193,7 +194,7 @@ export function Design() {
       className="pt"
       field={field}
       foot={
-        <TitleBlock back="/" title="Parts" sub="Setout" mark={PICTOGRAM_NAMES.length} markName={t('37 pictograms', '37 पिक्टोग्राम')}>
+        <TitleBlock back="/" title="Parts" sub={BRAND.name} mark={PICTOGRAM_NAMES.length} markName={t('37 pictograms', '37 पिक्टोग्राम')}>
           <Key>{t('Not right', 'सही नहीं')}</Key>
           <Key kind="ink">{t('Confirm', 'पुष्टि करें')}</Key>
         </TitleBlock>

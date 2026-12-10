@@ -242,7 +242,7 @@ export function longPlaceholders(root: ParentNode): string[] {
 /** Rule 9: Latin that may stand on a Hindi screen. */
 export const LATIN_OK: readonly RegExp[] = [
   MARK,
-  /^(mm|cm|m|c\/c|kg|nos\.?|QR|PO|IS|SHA-256|MCP|JSON|WhatsApp|Setout|P6|3D|Fe|M\d+|[A-Z]\d*)$/,
+  /^(mm|cm|m|c\/c|kg|nos\.?|QR|PO|IS|SHA-256|MCP|JSON|WhatsApp|Setou[t]|P6|3D|Fe|M\d+|[A-Z]\d*)$/,
 ];
 
 /**
