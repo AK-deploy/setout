@@ -253,6 +253,7 @@ export const needWords = (n: number, total: number, lang: Lang) => needLine(n, t
 export const CODE_TABLE_HI: Readonly<Record<string, string>> = {
   'A column that is not there leaves the beams and slab above it without their support. Stop loading that bay until the structural engineer has seen it.':
     'जो कॉलम नहीं बना, उसके ऊपर के बीम और स्लैब बिना सहारे के रह जाते हैं। स्ट्रक्चरल इंजीनियर के देखने तक उस बे पर लोड न डालें।',
+  'Edge protection keeps people from falling off the working slab.': 'किनारे की रेलिंग लोगों को काम वाली स्लैब से गिरने से बचाती है।',
   'Starter bars are the connection to the next lift of the column.': 'स्टार्टर बार कॉलम की अगली लिफ़्ट से जोड़ हैं।',
   'IS 456:2000 (plain and reinforced concrete)': 'IS 456:2000 (सादा और रीइनफ़ोर्स्ड कंक्रीट)',
   'IS 13920:2016 (ductile detailing)': 'IS 13920:2016 (डक्टाइल डिटेलिंग)',

@@ -97,6 +97,9 @@ describe('rule table', () => {
   it('gives the Hindi on a Hindi page, with no lang', () => {
     expect(codeTableText('IS 456:2000 (plain and reinforced concrete)', 'hi')).toEqual({ text: 'IS 456:2000 (सादा और रीइनफ़ोर्स्ड कंक्रीट)' });
   });
+  it('gives the Hindi of the guardrail reason, with no lang', () => {
+    expect(codeTableText('Edge protection keeps people from falling off the working slab.', 'hi')).toEqual({ text: 'किनारे की रेलिंग लोगों को काम वाली स्लैब से गिरने से बचाती है।' });
+  });
   it('keeps a sentence it does not hold, marked English', () => {
     expect(codeTableText('Something the table does not hold.', 'hi')).toEqual({ text: 'Something the table does not hold.', lang: 'en' });
     expect(codeTableText('toString', 'hi')).toEqual({ text: 'toString', lang: 'en' });
@@ -116,7 +119,7 @@ describe('rule table', () => {
       }
     }
     for (const key of Object.keys(CODE_TABLE_HI)) expect(written.has(key), key).toBe(true);
-    expect(Object.keys(CODE_TABLE_HI)).toHaveLength(6);
+    expect(Object.keys(CODE_TABLE_HI)).toHaveLength(7);
   });
 });
 

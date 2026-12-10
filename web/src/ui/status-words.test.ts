@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HANDOFF_REASON, type FindingStatus, type SecondLook } from '../../../shared/findings';
 import { WORDS } from '../../../shared/words';
-import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, STATUS_HI } from './status-words';
+import { CONFIDENCE_BAND_TEXT, HANDOFF_REASON_HI, SECOND_LOOK_TEXT, secondLookWords, SEVERITY_SENTENCE, SEVERITY_WORD, STATUS_HI } from './status-words';
 
 describe('STATUS_HI', () => {
   it('holds the six Hindi outcome words exactly', () => {
@@ -69,5 +69,12 @@ describe('HANDOFF_REASON_HI', () => {
     expect(Object.keys(HANDOFF_REASON_HI).sort()).toEqual(['one_look_sure', 'one_look_unsure']);
     expect(HANDOFF_REASON_HI.one_look_sure).toBe('एक जाँच में अंतर दिखा। दूसरी जाँच नहीं हुई। फ़ोटो से की गई जाँच इसे नाप नहीं सकती।');
     expect(HANDOFF_REASON_HI.one_look_unsure).toBe('एक जाँच में अंतर दिखा, पर ऊँचे भरोसे के साथ नहीं। दूसरी जाँच नहीं हुई।');
+  });
+});
+
+describe('SEVERITY_WORD', () => {
+  it('the one word of a severity', () => {
+    expect(SEVERITY_WORD).toEqual({ high: ['Serious', 'गंभीर'], medium: ['Moderate', 'मध्यम'], low: ['Minor', 'मामूली'] });
+    for (const [en] of Object.values(SEVERITY_WORD)) expect(['High', 'Medium', 'Low']).not.toContain(en);
   });
 });

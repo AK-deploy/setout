@@ -23,6 +23,13 @@ export const SEVERITY_SENTENCE: Record<'high' | 'medium' | 'low', [string, strin
   low: ['Low severity.', 'कम गंभीरता।'],
 };
 
+/** The one word of a finding's severity on its sheet, English then Hindi. A word that can only mean severity: 'High' alone reads as height on a site. */
+export const SEVERITY_WORD: Record<'high' | 'medium' | 'low', [string, string]> = {
+  high: ['Serious', 'गंभीर'],
+  medium: ['Moderate', 'मध्यम'],
+  low: ['Minor', 'मामूली'],
+};
+
 /** The word of each confidence band, English then Hindi. */
 export const CONFIDENCE_BAND_TEXT: Record<ConfidenceBand, [string, string]> = {
   high: ['high', 'ऊँचा'],
