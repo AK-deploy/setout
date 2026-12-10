@@ -26,7 +26,7 @@ describe('the parts page', () => {
   it('imports only the kit', () => {
     const source = readFileSync(new URL('../Design.tsx', import.meta.url), 'utf8');
     const paths = [...source.matchAll(/(?:from|import)\s+'([^']+)'/g)].map((m) => m[1]);
-    expect(paths).toEqual(['react', '../lib/i18n', './kit', './setup/parts.css']);
+    expect(paths).toEqual(['react', '../lib/i18n', './kit', './setup/parts.css', '../../../shared/brand']);
   });
 
   it('shows every shared part, in both languages', () => {
