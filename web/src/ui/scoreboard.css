@@ -1,41 +1,28 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-/* The scoreboard page: one column on the wide frame, ruled table, the lines under it. */
-.wide.sb-page { display: block; height: auto; min-height: 100vh; overflow: visible; padding: 0 24px 20px; }
-.sb-page .wide-pic, .sb-page .wide-side { height: auto; display: block; padding: 0; overflow: visible; }
-.sb-hdr.hdr { height: 44px; display: flex; align-items: center; gap: 16px; padding: 0; }
-.sb-hdr .lang { margin: 0 -10px 0 auto; }
-.sb-page .gut { padding: 0; }
-.sb-page .answer { line-height: 1.25; margin: 2px 0 0; }
-.sb-page .rest { margin: 0 0 10px; }
-.sb-table.tbl th, .sb-table.tbl td { height: 42px; padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-body); white-space: normal; }
-.sb-table.tbl thead th { height: 36px; font-size: var(--fs-q); }
-.sb-table thead th .q { display: block; }
-.sb-table.tbl tbody th { font-weight: 400; }
-.sb-table.tbl td { font-weight: 600; }
-.sb-table.tbl td.sb-no { font-weight: 400; color: var(--ink2); }
-.sb-table.tbl td.sb-no b { color: var(--ink); font-weight: 600; margin-right: 10px; }
-.sb-table td span { display: block; }
+.sb .field { display: block; padding: var(--gut); }
+.sb-lead { margin: 0 0 8px; font: 700 var(--s-sub)/var(--lh-head) var(--f-head); max-width: 1100px; }
+.sb-rest { margin: 0 0 16px; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.sb-scroll { overflow-x: auto; }
+.sb-table, .sb-repair { border-collapse: collapse; width: 100%; min-width: 960px; table-layout: fixed; border-top: var(--w2) solid var(--ink); border-bottom: var(--w2) solid var(--ink); font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.sb-table th, .sb-table td, .sb-repair th, .sb-repair td { border-bottom: var(--w1) solid var(--ink); padding: 8px 12px 8px 0; text-align: left; vertical-align: top; font-weight: 500; overflow-wrap: anywhere; }
+.sb-table thead th, .sb-repair thead th { border-bottom: var(--w2) solid var(--ink); font: 600 var(--s-label)/1.3 var(--f-head); }
+.sb-table td { font-weight: 600; }
+.sb-table td.sb-no, .sb-repair td.sb-no { font-weight: 500; }
+.sb-table td.sb-no b, .sb-repair td.sb-no b { font-weight: 600; margin-right: 10px; }
+.sb-table td span, .sb-table .sb-q, .sb-repair .sb-q { display: block; }
+.sb-table .sb-q, .sb-repair .sb-q { font: 500 var(--s-min)/var(--lh-text) var(--f-text); }
 .sb-table .sb-m { width: 31%; }
-.sb-table { min-width: 960px; }
-.sb-under { margin-top: 12px; line-height: 1.5; }
-.sb-loose { font-weight: 600; }
+.sb-under { margin-top: 12px; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.sb-under p { margin: 0 0 8px; }
+.sb-under .sb-loose { font-weight: 600; }
 .sb-seal { display: flex; flex-wrap: wrap; column-gap: 28px; }
 .sb-seal span { overflow-wrap: anywhere; }
-@media (max-width: 1023px) {
-  .wide.sb-page { overflow-x: auto; }
-}
-
-/* The repair page (?show=repair): a lead, one ruled table, a foot. */
-.wide.sb-page--repair { padding: 28px 48px 20px; }
-.sb-lead { font-size: var(--fs-answer); font-weight: 700; line-height: 1.25; margin: 20px 0 24px; max-width: 1100px; }
-.sb-page:lang(hi) .sb-lead { line-height: 1.4; }
-.sb-repair.tbl { font-size: var(--fs-body); min-width: 960px; }
-.sb-repair.tbl th, .sb-repair.tbl td { height: 104px; padding: 0 18px; }
-.sb-repair.tbl thead th { height: 48px; font-size: var(--fs-q); }
-.sb-repair.tbl tbody th { font-size: var(--fs-name); line-height: 1.25; }
-.sb-repair.tbl tbody th .q { display: block; font-weight: 400; }
+.sb-repair th, .sb-repair td { padding: 12px 18px 12px 0; }
+.sb-repair tbody th { font: 600 var(--s-title)/1.25 var(--f-head); }
+.sb-repair .sb-c1, .sb-repair .sb-c3 { width: 36%; }
+.sb-repair .sb-c2 { width: 28%; }
 .sb-el { display: grid; grid-template-columns: 1fr 44px; column-gap: 12px; align-items: center; }
-.sb-repair.tbl td.sb-after { font-weight: 600; }
-.sb-repair.tbl td.sb-no { font-weight: 400; color: var(--ink2); }
-.sb-repair.tbl td.sb-no b { color: var(--ink); font-weight: 600; margin-right: 10px; }
-.sb-foot { margin-top: 24px; line-height: var(--lh-run); }
+.sb-repair td.sb-after { font-weight: 600; }
+.sb-foot { margin-top: 24px; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .sb .frame > .field { overflow: auto; }
+}

@@ -15,7 +15,7 @@ import { useQuery } from '../lib/router';
 import { useT } from '../lib/i18n';
 import { getDemo } from '../lib/project';
 import { KeyPlan, planGrid, planMarkOf } from './draw';
-import { Answer, Header, Notice, WidePage, rupees } from './kit';
+import { Notice, Sheet, TitleBlock, rupees } from './kit';
 import { useStatusText } from './status-words';
 import './scoreboard.css';
 
@@ -81,64 +81,65 @@ export function ScoreboardView(props: { files: readonly ResultFile[]; seal?: Sea
   }
 
   return (
-    <WidePage
+    <Sheet
       title={w(BOARD_WORDS.title)}
-      className="sb-page"
-      mainIn="pic"
-      pic={
+      className="sb sb-board"
+      field={
         <>
-          <Header className="sb-hdr" />
-          <Answer rest={w(BOARD_WORDS.rest, { scale: FLOOR_SCALE })}>{w(BOARD_WORDS.title)}</Answer>
-          <table className="tbl sb-table">
-            <colgroup>
-              <col className="sb-m" />
-              <col />
-              <col />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">{w(BOARD_WORDS.measure)}</th>
-                {board.builds.map((b) => (
-                  <th key={b.id} scope="col" data-build={b.id}>
-                    {b.id}
-                    {b.committedAt === undefined ? null : <span className="q">{dayMonth(b.committedAt.slice(0, 10), lang)}</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {board.rows.map((row, i) => (
-                <tr key={row.id} data-row={row.id}>
-                  <th scope="row">{w(BOARD_WORDS[BOARD_ROWS[i]!.words], { cannot })}</th>
-                  {board.builds.map((b) => {
-                    const cell = row.cells[b.id];
-                    if (cell.kind === 'not_measured') {
-                      return (
-                        <td key={b.id} className="sb-no" data-build={b.id} data-cell={cell.kind}>
-                          {none(w(BOARD_WORDS.notMeasured), true)}
-                        </td>
-                      );
-                    }
-                    if (cell.kind === 'could_not_be_asked' || cell.kind === 'not_planned') {
-                      return (
-                        <td key={b.id} className="sb-no" data-build={b.id} data-cell={cell.kind}>
-                          {none(w(cell.kind === 'could_not_be_asked' ? BOARD_WORDS.couldNotBeAsked : BOARD_WORDS.notRun), false)}
-                        </td>
-                      );
-                    }
-                    return (
-                      <td key={b.id} data-build={b.id} data-cell={cell.kind}>
-                        {cellLines(cell, lang, { rupees }).map((line, j) => (
-                          <span key={j}>{line}</span>
-                        ))}
-                      </td>
-                    );
-                  })}
+          <h1 className="sb-lead">{w(BOARD_WORDS.title)}</h1>
+          <p className="sb-rest">{w(BOARD_WORDS.rest, { scale: FLOOR_SCALE })}</p>
+          <div className="sb-scroll">
+            <table className="sb-table">
+              <colgroup>
+                <col className="sb-m" />
+                <col />
+                <col />
+                <col />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">{w(BOARD_WORDS.measure)}</th>
+                  {board.builds.map((b) => (
+                    <th key={b.id} scope="col" data-build={b.id}>
+                      {b.id}
+                      {b.committedAt === undefined ? null : <span className="sb-q">{dayMonth(b.committedAt.slice(0, 10), lang)}</span>}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {board.rows.map((row, i) => (
+                  <tr key={row.id} data-row={row.id}>
+                    <th scope="row">{w(BOARD_WORDS[BOARD_ROWS[i]!.words], { cannot })}</th>
+                    {board.builds.map((b) => {
+                      const cell = row.cells[b.id];
+                      if (cell.kind === 'not_measured') {
+                        return (
+                          <td key={b.id} className="sb-no" data-build={b.id} data-cell={cell.kind}>
+                            {none(w(BOARD_WORDS.notMeasured), true)}
+                          </td>
+                        );
+                      }
+                      if (cell.kind === 'could_not_be_asked' || cell.kind === 'not_planned') {
+                        return (
+                          <td key={b.id} className="sb-no" data-build={b.id} data-cell={cell.kind}>
+                            {none(w(cell.kind === 'could_not_be_asked' ? BOARD_WORDS.couldNotBeAsked : BOARD_WORDS.notRun), false)}
+                          </td>
+                        );
+                      }
+                      return (
+                        <td key={b.id} data-build={b.id} data-cell={cell.kind}>
+                          {cellLines(cell, lang, { rupees }).map((line, j) => (
+                            <span key={j}>{line}</span>
+                          ))}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="sb-under">
             {unreadable.map((name) => (
               <Notice key={name} alert>
@@ -159,9 +160,8 @@ export function ScoreboardView(props: { files: readonly ResultFile[]; seal?: Sea
           </div>
         </>
       }
-    >
-      {null}
-    </WidePage>
+      foot={<TitleBlock />}
+    />
   );
 }
 
@@ -213,64 +213,63 @@ export function RepairView(props: { files: readonly ResultFile[]; view: ViewId }
   const grid = planGrid(project);
 
   return (
-    <WidePage
+    <Sheet
       title={w(REPAIR_WORDS.repairTitle)}
-      className="sb-page sb-page--repair"
-      mainIn="pic"
-      pic={
+      className="sb sb-repair-page"
+      field={
         <>
-          <Header project={project.name} place={anchor.label} className="sb-hdr" />
           <h1 className="sb-lead">
             {lead.passed > 0 ? w(REPAIR_WORDS.lead, { n: lead.passed }) : w(REPAIR_WORDS.repairTitle)}
             {lead.passed > 0 && lead.stopsClaiming ? ` ${w(REPAIR_WORDS.leadRest)}` : null}
           </h1>
-          <table className="tbl sb-repair">
-            <colgroup>
-              <col style={{ width: '36%' }} />
-              <col style={{ width: '28%' }} />
-              <col style={{ width: '36%' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">{w(REPAIR_WORDS.planted)}</th>
-                <th scope="col">{w(REPAIR_WORDS.round1)}</th>
-                <th scope="col">{w(REPAIR_WORDS.after)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {REPAIR_DEFECTS.map((defect, i) => {
-                const element = project.elements.find((e) => e.id === defect.elementId);
-                if (element === undefined) throw new Error(`The sample job has no element ${defect.elementId}.`);
-                const sentence = REPAIR_WORDS.defect[defect.id];
-                if (sentence === undefined) throw new Error(`The repair words have no sentence for ${defect.id}.`);
-                const label = splitLabel(element.label);
-                const row = rows[i]!;
-                return (
-                  <tr key={defect.id} data-defect={defect.id}>
-                    <th scope="row">
-                      <span className="sb-el">
-                        <span>
-                          {w(sentence, { mm: shiftMm(defect) ?? '' })}
-                          <span className="q">
-                            {elementName(element.kind, label.what, lang)}, {whereText(label.where, lang)}
+          <div className="sb-scroll">
+            <table className="sb-repair">
+              <colgroup>
+                <col className="sb-c1" />
+                <col className="sb-c2" />
+                <col className="sb-c3" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">{w(REPAIR_WORDS.planted)}</th>
+                  <th scope="col">{w(REPAIR_WORDS.round1)}</th>
+                  <th scope="col">{w(REPAIR_WORDS.after)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {REPAIR_DEFECTS.map((defect, i) => {
+                  const element = project.elements.find((e) => e.id === defect.elementId);
+                  if (element === undefined) throw new Error(`The sample job has no element ${defect.elementId}.`);
+                  const sentence = REPAIR_WORDS.defect[defect.id];
+                  if (sentence === undefined) throw new Error(`The repair words have no sentence for ${defect.id}.`);
+                  const label = splitLabel(element.label);
+                  const row = rows[i]!;
+                  return (
+                    <tr key={defect.id} data-defect={defect.id}>
+                      <th scope="row">
+                        <span className="sb-el">
+                          <span>
+                            {w(sentence, { mm: shiftMm(defect) ?? '' })}
+                            <span className="sb-q">
+                              {elementName(element.kind, label.what, lang)}, {whereText(label.where, lang)}
+                            </span>
                           </span>
+                          <KeyPlan {...grid} mark={planMarkOf(element)} grid={element.grid} size={44} />
                         </span>
-                        <KeyPlan {...grid} mark={planMarkOf(element)} grid={element.grid} size={44} />
-                      </span>
-                    </th>
-                    <RepairCellView cell={row.before} column="before" />
-                    <RepairCellView cell={row.after} column="after" />
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </th>
+                      <RepairCellView cell={row.before} column="before" />
+                      <RepairCellView cell={row.after} column="after" />
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <p className="sb-foot">{w(REPAIR_WORDS.foot)}</p>
         </>
       }
-    >
-      {null}
-    </WidePage>
+      foot={<TitleBlock back="/scoreboard" sub={project.name} />}
+    />
   );
 }
 

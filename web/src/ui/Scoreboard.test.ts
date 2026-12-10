@@ -140,15 +140,15 @@ describe('the scoreboard page', () => {
     expect(names).toEqual(['Measure', 'round1', 'r2-start', 'final']);
   });
 
-  it('the head of a dated column holds the tag and a span.q with the date; an open run gives no date', () => {
+  it('the head of a dated column holds the tag and a span.sb-q with the date; an open run gives no date', () => {
     const sealed = file('final', 'S3', stills(), { build: { id: 'final', commit: 'c', committedAt: '2026-12-09T00:00:00.000Z', dirty: false } });
     const open = file('round1', 'S1', [], { half: 'open', build: { id: 'round1', commit: 'c', committedAt: '2026-12-02T00:00:00.000Z', dirty: false } });
     const markup = page({ files: [sealed, open] });
     const head = /<thead><tr>(.*?)<\/tr><\/thead>/.exec(markup)![1]!;
-    expect(head).toContain('>final<span class="q">9 Dec</span></th>');
+    expect(head).toContain('>final<span class="sb-q">9 Dec</span></th>');
     const round1 = /<th[^>]*data-build="round1"[^>]*>(.*?)<\/th>/.exec(head)![1]!;
     expect(round1).toBe('round1');
-    expect(round1).not.toContain('class="q"');
+    expect(round1).not.toContain('class="sb-q"');
   });
 
   it('eleven measures as rows, in the order of the plan', () => {
@@ -210,9 +210,18 @@ describe('the scoreboard page', () => {
     expect(text(markup)).toContain('A result file cannot be read: final.S3.sealed.json.');
   });
 
+  it('the scoreboard stands on the sheet', () => {
+    const markup = page();
+    expect(markup).toContain('class="page sb sb-board');
+    expect(markup.match(/<main/g)).toHaveLength(1);
+    expect(markup.match(/<footer class="tb/g)).toHaveLength(1);
+    expect(markup).toContain('<h1 class="sb-lead">Same sealed cases, three builds.</h1>');
+    for (const gone of ['class="wide', 'class="hdr', 'class="lang"', 'class="answer"', 'class="tbl']) expect(markup).not.toContain(gone);
+  });
+
   it('the page in Hindi', () => {
     const markup = page({ files: [file('final', 'S3', stills())], seal: SEAL }, 'hi');
-    expect(markup).toContain('<h1 class="answer">वही सील किए केस, तीन बिल्ड।</h1>');
+    expect(markup).toContain('<h1 class="sb-lead">वही सील किए केस, तीन बिल्ड।</h1>');
     expect(text(cellsOf(markup, 'stills_wrong')[0]!)).toContain('अभी मापा नहीं गया');
     const head = /<thead><tr>(.*?)<\/tr><\/thead>/.exec(markup)![1]!;
     const tags = [...head.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => text(m[1]!).replace(/\d+ [^\s]+$/, '').trim());
@@ -273,6 +282,13 @@ describe('the repair page', () => {
     expect(text(third!)).toBe('Seen built. Position and size not checked from this photo.');
     const lead = /<h1 class="sb-lead">(.*?)<\/h1>/.exec(markup)![1]!;
     expect(text(lead)).toBe(`The first build passed these 3. ${REPAIR_WORDS.leadRest.en}`);
+  });
+
+  it('the repair page stands on the sheet', () => {
+    const markup = repair([before(), after()]);
+    expect(markup).toContain('class="page sb sb-repair-page');
+    expect(markup).toContain('href="/scoreboard"');
+    expect(markup).not.toContain('style="width');
   });
 
   it('says nothing it has no file for', () => {
