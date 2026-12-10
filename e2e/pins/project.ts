@@ -7,9 +7,10 @@
  * Where the finished code differs from the task as first written, the code is followed: the first step is the drawing (the plan,
  * the section, the column and the beam, every value a figure on it) and the second step (`/new?step=sheets`) is the plan with its
  * columns to press, the schedule of the sheets and what stands today; the printed sheet is lettered `100 mm` under its bar and
- * the floor sheet carries no bar; the bay figures of step two are lettered, not fields. The words of the drawing reader (the
- * upload, the groups of values, the confirmation, the run line) are the next task's: this file holds the pins the whole file
- * needs and no more.
+ * the floor sheet carries no bar; the bay figures of step two are lettered, not fields. The drawing reader has no words of its own: its keys
+ * (`readDrawing`, `sample`, `sampleName`), the sentence a screen reader hears on the hatched read key (`noModel`) and the name of
+ * a figure in doubt (`checkFigure`) are pinned here, and a reading is read off the figures (`S.figure`, `S.unsure`, `figureOf`,
+ * `gradeOf`) and the open chain.
  */
 import type { Pin } from '../words';
 

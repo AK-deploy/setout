@@ -77,11 +77,6 @@ let projectId = '';
 
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A button that may carry a second line (the reason it is blocked): found by the start of its name. */
-function startingWith(page: Page, pin: Pin, lang: Lang): Locator {
-  return page.getByRole('button', { name: new RegExp(`^${escapeRe(said(pin, lang))}`) });
-}
-
 /** A column square of the plan of step two by its grid reference: its name starts with the column, pressed or not. */
 function columnOnPlan(page: Page, lang: Lang, grid: string): Locator {
   return page.locator(S.columnButton).and(page.getByRole('button', { name: new RegExp(`^${escapeRe(said(W.column, lang, { grid }))},`) }));
@@ -577,12 +572,17 @@ test('the project opens from its link alone', async ({ browser }, testInfo) => {
  * The drawing reader. The test server has no model, so a reading is served to the page by the test (`MIXED` and `CLEAN` of
  * `fixtures/reading.ts`, readings made by the product's reader code); nothing here calls a model. These tests do not depend on the
  * project made above, so they do not wait for it.
+ *
+ * The reader has no page of its own: a reading arrives on the drawing of step one. Every value it read stands in its figure
+ * (a bay a figure, the bars four figures, a grade a cell pressed); a value it was unsure of, and a value the sheet did not give,
+ * stands in a red-pen box named "Check this figure" until its figure is touched (or, for a gap, written); a clean reading leaves
+ * no box. The model, the seconds and the cost are not on the page.
  */
 test.describe('the drawing reader', () => {
   test.describe.configure({ mode: 'default' });
-  // The 1280 x 720 frame of the whole file applies: the reader is drawn wide.
+  // The 1280 x 720 frame of the whole file applies: the drawing is one markup at every width.
 
-  /** A one-pixel picture: the page shows the file it was given beside the values, and the reading is what the test serves. */
+  /** A one-pixel picture: the page sends the file it was given, and the reading is what the test serves. */
   const SHEET_FILE = {
     name: 'column-layout.png',
     mimeType: 'image/png',
@@ -590,11 +590,13 @@ test.describe('the drawing reader', () => {
   };
   /** The name the page gives the picture it makes of the sample sheet (`sampleDrawing` in `web/src/ui/DrawingReader.tsx`). */
   const SAMPLE_FILE = 'column-layout-sample.png';
+  /** How long the red line that crosses the drawing stays after a reading (`REVEAL_MS` of `web/src/ui/setup/figures.ts`, 3 s). */
+  const SCAN_ENDS_MS = 10_000;
 
   /**
-   * Serves a reading to the page, and says a model is connected. The page offers the upload only while `GET /api/health` says a
-   * model is connected (`ReaderStart`), and the test server has none, so without the second route there would be no upload to use.
-   * The health reply is the server's own, changed only in `mode: 'live'`.
+   * Serves a reading to the page, and says a model is connected. The keys that read a drawing are live only while
+   * `GET /api/health` says a model is connected (`noModel` of `useNewProject`), and the test server has none, so without the
+   * second route the read key would be hatched. The health reply is the server's own, changed only in `mode: 'live'`.
    */
   async function serveReading(page: Page, reply: ReadReply | undefined): Promise<void> {
     await page.route('**/api/health', async (route) => {
@@ -605,103 +607,70 @@ test.describe('the drawing reader', () => {
     if (reply) await page.route('**/api/drawings/read', (route) => route.fulfill({ status: 200, json: reply }));
   }
 
-  /** Opens the page with a model connected and a reading served, and chooses a file; returns once the page has read it. */
-  async function readSheet(page: Page, lang: Lang, reply: ReadReply): Promise<void> {
-    await chooseLang(page, lang);
-    await serveReading(page, reply);
-    await page.goto('/new');
-    await expect(page.getByText(said(W.upload, lang), { exact: true })).toBeVisible();
-    await page.locator(S.fileInput).setInputFiles(SHEET_FILE);
-    await expect(page.locator(S.head)).toBeVisible();
-    await expect(page.getByRole('img', { name: said(W.sheetAlt, lang) })).toBeVisible();
-  }
-
-  /**
-   * The values that need a person, counted the way the reader counts: a field it is unsure of, a bay chain that does not close
-   * against the overall figure printed on the sheet (within the reader's own tolerance, which has already made such a field
-   * unsure), and a value the sheet did not give.
-   */
-  function needKeys(reading: DrawingReading): string[] {
-    const open = (f: ReadField): boolean => {
-      if (f.trust === 'unsure') return true;
-      if (f.overallMm === undefined) return false;
-      const sum = f.value.split(/[\s,]+/).reduce((total, bay) => total + Number(bay), 0);
-      return Math.abs(sum - f.overallMm) > Math.max(2, f.overallMm * 0.002);
-    };
-    return [...new Set([...reading.fields.filter(open).map((f) => f.key as string), ...reading.missing])];
-  }
-  /** Every one of the thirteen values is either a field or a gap. */
-  const totalOf = (reading: DrawingReading): number => reading.fields.length + reading.missing.length;
   const fieldOf = (reading: DrawingReading, key: string): ReadField => {
     const field = reading.fields.find((f) => f.key === key);
     if (!field) throw new Error(`the fixture has no field ${key}`);
     return field;
   };
-  /** A bay field as the chain is drawn from it: the bays, their sum, and the overall printed on the sheet. */
-  function chainFigures(field: ReadField): { bays: string; sum: string; overall: number; gap: number } {
+
+  /**
+   * The figures a value is written in on the drawing, each with the selector of its input and what the reading puts in it: a bay
+   * string a figure a bay, the main bars four figures (corner number and diameter, middle number and diameter), every other value
+   * one figure. The storey count and the two grades are not figures (the section draws the storeys, the grades are cells).
+   */
+  function figuresOf(field: ReadField): { at: string; value: string }[] {
+    if (field.key === 'baysX' || field.key === 'baysZ') return field.value.split(/[\s,;]+/).filter(Boolean).map((value, i) => ({ at: figureOf(field.key, i), value }));
+    if (field.key === 'columnBars') return field.value.split('+').flatMap((pair) => pair.match(/\d+/g) ?? []).map((value, i) => ({ at: figureOf('columnBars', i), value }));
+    if (field.key === 'storeys' || field.key === 'concreteGrade' || field.key === 'steelGrade') return [];
+    return [{ at: figureOf(field.key), value: field.value }];
+  }
+  const isGrade = (key: string): key is 'concreteGrade' | 'steelGrade' => key === 'concreteGrade' || key === 'steelGrade';
+
+  /** The input of a figure when it stands in the red-pen box. */
+  const boxedFigure = (page: Page, at: string): Locator => page.locator(at).and(page.locator(S.unsure));
+
+  /** A bay field as the open chain is drawn from it: the bays and the overall printed on the sheet. */
+  function chainFigures(field: ReadField): { bays: string; overall: number; gap: number } {
     if (field.overallMm === undefined) throw new Error(`the fixture gives no overall for ${field.key}`);
     const bays = field.value.split(/[\s,]+/).map(Number);
-    const total = bays.reduce((sum, bay) => sum + bay, 0);
-    return { bays: bays.join(', '), sum: `${bays.join(' + ')} = ${total}`, overall: field.overallMm, gap: field.overallMm - total };
+    return { bays: bays.join(', '), overall: field.overallMm, gap: field.overallMm - bays.reduce((sum, bay) => sum + bay, 0) };
   }
 
-  /** The rows and the group headings of the list, in the order of the page. */
-  async function order(page: Page): Promise<{ rows: { key: string; need: boolean }[]; groups: { title: string; keys: string[] }[] }> {
-    const items = await page.locator(S.rowOrGroup).evaluateAll((els) =>
-      els.map((el): { group: string } | { key: string; need: boolean } => (el.tagName === 'H2' ? { group: (el.textContent ?? '').trim() } : { key: (el as HTMLElement).dataset.key ?? '', need: el.hasAttribute('data-need') })),
-    );
-    const rows: { key: string; need: boolean }[] = [];
-    const groups: { title: string; keys: string[] }[] = [];
-    for (const item of items) {
-      if ('group' in item) groups.push({ title: item.group, keys: [] });
-      else {
-        rows.push(item);
-        groups[groups.length - 1]?.keys.push(item.key);
-      }
-    }
-    return { rows, groups };
-  }
-
-  /** The rows that were read quietly sit under the group of their trust: the heading is there exactly when there are such rows. */
-  async function expectGroups(page: Page, lang: Lang, reading: DrawingReading): Promise<void> {
-    const { groups, rows } = await order(page);
-    expect(rows.length, 'one row for each of the thirteen values').toBe(totalOf(reading));
-    const wanted: [Pin, string[]][] = [
-      [W.checkedGroup, reading.fields.filter((f) => f.trust === 'checked').map((f) => f.key)],
-      [W.readGroup, reading.fields.filter((f) => f.trust === 'read').map((f) => f.key)],
-    ];
-    const shown = wanted.filter(([, keys]) => keys.length > 0);
-    expect(
-      groups.map((g) => g.title),
-      'the headings of the quiet rows',
-    ).toEqual(shown.map(([pin]) => said(pin, lang)));
-    shown.forEach(([pin, keys], i) => {
-      expect([...groups[i]!.keys].sort(), `the rows under "${said(pin, lang)}"`).toEqual([...keys].sort());
-    });
+  /** Opens the page with a model connected and a reading served, and chooses a file; returns once the figures hold what was read and the red line has gone. */
+  async function readSheet(page: Page, lang: Lang, reply: ReadReply): Promise<void> {
+    await chooseLang(page, lang);
+    await serveReading(page, reply);
+    await page.goto('/new');
+    await expect(act(page, W.readDrawing, lang), 'a model is connected: the read key is live').not.toHaveAttribute('aria-disabled', 'true');
+    await page.locator(S.fileInput).setInputFiles(SHEET_FILE);
+    await expect(page.locator(figureOf('plinth')), 'the reading is on the drawing').toHaveValue(fieldOf(reply.reading, 'plinth').value);
+    await expect(page.locator(S.scan), 'the red line crosses the drawing once and goes').toHaveCount(0, { timeout: SCAN_ENDS_MS });
   }
 
   for (const lang of LANGS) {
     test(`before any reading, with no model: type the values in (${lang})`, async ({ page }) => {
       await chooseLang(page, lang);
       await page.goto('/new');
-      await expectShell(page, lang, 'wide');
-      await expect(page.locator(SEL.projectLink)).toHaveText(said(W.title, lang));
+      await expectShell(page, lang);
+      await expect(page.getByRole('heading', { level: 1, name: said(W.title, lang) })).toHaveCount(1);
 
-      // The server has no model: the line that says so stands where the upload would be, and there is no way to upload.
-      const noModel = page.locator(SEL.notice).filter({ hasText: said(W.noModel, lang) });
-      await expect(noModel).toBeVisible();
-      await expect(page.locator(S.fileInput)).toHaveCount(0);
-      await expect(page.getByText(said(W.upload, lang), { exact: true })).toHaveCount(0);
-      await expect(page.getByText(said(W.uploadSentence, lang), { exact: true })).toHaveCount(0);
-      // The sample sheet is a way to try the upload; with nothing to upload to, the page does not offer it.
+      // The server has no model: the read key is hatched and says why to a screen reader only; the sample key is not offered; the file input is shut.
+      await expect(page.locator(S.keys)).toBeVisible();
+      const read = act(page, W.readDrawing, lang);
+      await expect(read).toHaveAttribute('aria-disabled', 'true');
+      await expect(read).toHaveAccessibleDescription(said(W.noModel, lang));
       await expect(act(page, W.sample, lang)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: said(W.sampleName, lang), exact: true })).toHaveCount(0);
+      await expect(page.locator(S.fileInput)).toBeDisabled();
 
-      // The thirteen values are there to type, every one empty: nothing is filled with a default.
-      await expect(page.locator(S.row)).toHaveCount(Object.keys(INPUT).length);
-      for (const key of Object.keys(INPUT) as (keyof typeof VALUES)[]) await expect(page.locator(INPUT[key]), `the value ${key} starts empty`).toHaveValue('');
-      await expect(page.locator(S.head)).toHaveCount(0);
-      await expect(page.locator(S.needRow)).toHaveCount(0);
-      await expect(startingWith(page, W.next, lang)).toHaveAttribute('aria-disabled', 'true');
+      // Nothing is written for the person: one bay each way and one storey, and every figure of the drawing is empty.
+      expect(await page.locator(S.figure).evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual(Array<string>(13).fill(''));
+      await expect(page.locator(S.unsure)).toHaveCount(0);
+      await expect(page.locator(S.scan)).toHaveCount(0);
+
+      // The key of the title block is hatched too, and no sentence stands on the page: the reason is heard, not read.
+      await expect(act(titleBlock(page), W.placeSheets, lang)).toHaveAttribute('aria-disabled', 'true');
+      await expect(page.locator(SEL.notice)).toHaveCount(0);
     });
   }
 
@@ -709,127 +678,139 @@ test.describe('the drawing reader', () => {
     await chooseLang(page, 'en');
     await serveReading(page, undefined);
     await page.goto('/new');
-    await expect(page.getByText(said(W.uploadSentence, 'en'), { exact: true })).toBeVisible();
-    await expect(page.getByText(said(W.upload, 'en'), { exact: true })).toBeVisible();
-    await expect(page.locator(SEL.notice).filter({ hasText: said(W.noModel, 'en') })).toHaveCount(0);
+
+    // Two paper keys: the first opens the file input, the second is named for a screen reader as a sample drawing.
+    const read = act(page, W.readDrawing, 'en');
+    const sample = page.getByRole('button', { name: said(W.sampleName, 'en'), exact: true });
+    await expect(page.locator(S.keys)).toBeVisible();
+    await expect(read).toBeVisible();
+    await expect(read).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(sample).toBeVisible();
+    await expect(sample).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator(S.fileInput)).toBeEnabled();
+    await expect(page.getByText(said(W.noModel, 'en'), { exact: true })).toHaveCount(0);
+    await expect(page.locator(SEL.notice)).toHaveCount(0);
+
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), read.click()]);
+    expect(chooser.isMultiple(), 'one file is read at a time').toBe(false);
 
     // The sample sheet is the sample project's column layout plan, made as a picture in the page.
-    const [download] = await Promise.all([page.waitForEvent('download'), act(page, W.sample, 'en').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), sample.click()]);
     expect(download.suggestedFilename()).toBe(SAMPLE_FILE);
   });
 
   for (const lang of LANGS) {
-    test(`a mixed reading: what needs a person comes first (${lang})`, async ({ page }) => {
+    test(`a mixed reading: every figure stands on the drawing, and the ones in doubt in a red box until touched (${lang})`, async ({ page }) => {
       const reading = MIXED.reading;
-      const need = needKeys(reading);
-      const total = totalOf(reading);
       const loud = reading.fields.filter((f) => f.trust === 'unsure');
-      expect(need.length, 'the fixture is a sheet with values to check').toBeGreaterThan(1);
+      const check = said(W.checkFigure, lang);
+      const boxes = [...loud.flatMap(figuresOf), ...reading.missing.flatMap((key) => figuresOf({ key, value: '' } as ReadField))];
+      expect(loud.length, 'the fixture has values in doubt').toBeGreaterThan(1);
+      expect(reading.missing.length, 'the fixture has a value the sheet did not give').toBeGreaterThan(0);
 
       await readSheet(page, lang, MIXED);
-      await expectShell(page, lang, 'wide');
-      await expect(page.getByText(said(W.upload, lang), { exact: true })).toHaveCount(0);
+      await expectShell(page, lang);
 
-      // The head counts the values that need a person; the action counts them again.
-      const head = page.locator(S.head);
-      const go = page.getByRole('link', { name: new RegExp(`^${escapeRe(said(W.next, lang))}`) });
-      await expect(head).toHaveText(said(W.need, lang, { n: need.length, total }));
-      await expect(go).toContainText(said(W.stillNeed, lang, { n: need.length }));
-      await expect(page.locator(S.needRow)).toHaveCount(need.length);
-
-      // What needs a person comes first, and the rows read quietly follow, under their heading.
-      const { rows } = await order(page);
-      expect(
-        rows.slice(0, need.length).map((r) => r.key).sort(),
-        'the first rows are the ones that need a person',
-      ).toEqual([...need].sort());
-      expect(rows.slice(0, need.length).every((r) => r.need), 'each of them is marked as needing a person').toBe(true);
-      expect(rows.slice(need.length).some((r) => r.need), 'none of the others is').toBe(false);
-      await expectGroups(page, lang, reading);
-
-      // The values read are in their rows; the one the sheet did not give stays empty and says so.
-      for (const field of reading.fields) await expect(page.locator(rowOf(field.key)).getByRole('textbox'), `${field.key} holds what was read`).toHaveValue(field.value);
-      for (const key of reading.missing) {
-        await expect(page.locator(rowOf(key)), `${key} says it was not read`).toContainText(said(W.notRead, lang));
-        await expect(page.locator(rowOf(key)).getByRole('textbox'), `${key} is not filled with a default`).toHaveValue('');
-        await expect(act(page.locator(rowOf(key)), W.confirm, lang), `${key} has nothing to confirm`).toHaveCount(0);
+      // Every value read stands in its figure: a bay a field, the bars four, a grade the cell pressed.
+      for (const field of reading.fields) {
+        for (const { at, value } of figuresOf(field)) await expect(page.locator(at), `${field.key} holds what was read`).toHaveValue(value);
+        if (isGrade(field.key)) await expect(page.locator(gradeOf(field.key)).getByRole('radio', { name: field.value, exact: true }), `${field.key} is the grade read`).toHaveAttribute('aria-checked', 'true');
       }
+      // A bay string is one figure a bay.
+      expect(figuresOf(fieldOf(reading, 'baysX')).length, 'the numbered string has a figure for each bay it was read in').toBe(fieldOf(reading, 'baysX').value.split(/[\s,]+/).length);
 
-      // The bay chain that does not add up is drawn open, with the gap and the arithmetic in words.
-      const bays = fieldOf(reading, 'baysX');
-      const figures = chainFigures(bays);
-      expect(figures.gap, 'the fixture chain falls short of the overall').toBeGreaterThan(0);
+      // A value the reader was unsure of stands in a red-pen box, every figure of it, each described as "Check this figure".
+      for (const field of loud) {
+        if (isGrade(field.key)) await expect(page.locator(gradeOf(field.key)), `${field.key} is boxed`).toContainText(check);
+        for (const { at } of figuresOf(field)) {
+          await expect(boxedFigure(page, at), `a figure of ${field.key} is in the box`).toHaveCount(1);
+          await expect(page.locator(at)).toHaveAccessibleDescription(check);
+        }
+      }
+      // A value the sheet did not give is an empty boxed field, never filled with a default.
+      for (const key of reading.missing) {
+        for (const { at } of figuresOf({ key, value: '' } as ReadField)) {
+          await expect(boxedFigure(page, at), `${key} is an empty boxed field`).toHaveCount(1);
+          await expect(page.locator(at)).toHaveValue('');
+          await expect(page.locator(at)).toHaveAccessibleDescription(check);
+        }
+      }
+      // Nothing else is boxed: the values read quietly stand as they are.
+      await expect(page.locator(S.unsure)).toHaveCount(boxes.length);
+
+      // The string that does not add up to the overall figure on the sheet is drawn open under the plan, with the gap.
+      const bays = chainFigures(fieldOf(reading, 'baysX'));
+      expect(bays.gap, 'the fixture chain falls short of the overall').toBeGreaterThan(0);
       const chains = page.locator(SEL.chain);
       await expect(chains).toHaveCount(1);
       await expect(chains).toHaveAttribute('data-state', 'short');
-      await expect(chains.getByText(said(W.short, lang, { n: figures.gap }), { exact: true })).toBeVisible();
-      await expect(page.getByRole('img', { name: `${said(W.chainAria, lang, { bays: figures.bays })}, ${said(W.chainOverall, lang, { n: figures.overall })}` })).toBeVisible();
-      await expect(page.locator(S.openSay)).toHaveText(said(W.sum, lang, { sum: figures.sum, overall: figures.overall, gap: figures.gap }));
+      await expect(chains.getByText(said(W.short, lang, { n: bays.gap }), { exact: true })).toBeVisible();
+      await expect(chains).toHaveAccessibleName(`${said(W.chainAria, lang, { bays: bays.bays })}, ${said(W.chainOverall, lang, { n: bays.overall })}`);
 
-      // The other values to check say what the code found, in words; the notes of the sheet follow in the reader's English.
-      const quoted = fieldOf(reading, 'storeyHeight');
-      expect(quoted.said, 'the fixture floor height has the number the model reported').toBeDefined();
-      await expect(page.locator(S.say).filter({ hasText: said(W.modelSaid, lang, { said: quoted.said as number, quoted: quoted.value }) })).toBeVisible();
-      for (const field of loud.filter((f) => f.key !== 'baysX' && f.said === undefined && f.note)) await expect(page.locator(S.say).filter({ hasText: field.note as string })).toBeVisible();
-      for (const note of reading.notes) await expect(page.getByText(note, { exact: true })).toBeVisible();
+      // The reading's notes about the sheet show as notices, in the reader's English; nothing says who read it, how long or at what cost, and no characters are quoted.
+      for (const note of reading.notes) await expect(page.locator(SEL.notice).filter({ hasText: note })).toHaveCount(1);
+      await expect(page.locator(SEL.notice)).toHaveCount(reading.notes.length);
+      await expect(page.locator('body')).not.toContainText(FIXTURE_MODEL);
+      for (const field of reading.fields.filter((f) => /[·(]/.test(f.readAs))) await expect(page.locator('body'), `the characters read for ${field.key} are not quoted`).not.toContainText(field.readAs);
+      await expect(page.locator('body')).not.toContainText(/\d+ of 13/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
-      // Each value to check can be confirmed; a value that was not read can only be typed.
-      const confirm = page.getByRole('button', { name: said(W.confirm, lang), exact: true });
-      await expect(confirm).toHaveCount(loud.length);
-      for (const field of loud) await expect(act(page.locator(rowOf(field.key)), W.confirm, lang)).toBeVisible();
+      // The way on stays shut while a box is left or a value is missing.
+      const place = act(titleBlock(page), W.placeSheets, lang);
+      await expect(place).toHaveAttribute('aria-disabled', 'true');
 
-      // Who read it, and that nothing is kept yet.
-      await expect(page.locator(S.run)).toContainText(FIXTURE_MODEL);
-      await expect(page.locator(S.run)).toHaveText(like(W.run, lang));
-      await expect(page.locator(S.foot).getByText(said(W.unsaved, lang), { exact: true })).toBeVisible();
+      // Touching a figure takes its box away; the value counts as confirmed when the last of its figures is touched.
+      const [firstBay, lastBay] = [figureOf('baysX', 0), figureOf('baysX', 1)];
+      await page.locator(firstBay).focus();
+      await expect(boxedFigure(page, firstBay), 'the figure touched is out of its box').toHaveCount(0);
+      await expect(boxedFigure(page, lastBay), 'the other bay of the string is still boxed').toHaveCount(1);
+      await expect(page.locator(firstBay)).not.toHaveAccessibleDescription(check);
+      await expect(chains, 'the string is not confirmed while a bay is untouched').toHaveCount(1);
+      await page.locator(lastBay).focus();
+      await expect(boxedFigure(page, lastBay)).toHaveCount(0);
+      await expect(chains, 'the string is confirmed: its open chain is gone').toHaveCount(0);
 
-      // One Confirm lowers both counts by one, and that row says it was confirmed.
-      await act(page.locator(rowOf('baysX')), W.confirm, lang).click();
-      await expect(head).toHaveText(said(W.need, lang, { n: need.length - 1, total }));
-      await expect(go).toContainText(said(W.stillNeed, lang, { n: need.length - 1 }));
-      await expect(page.locator(S.needRow)).toHaveCount(need.length - 1);
-      await expect(page.locator(rowOf('baysX')).locator(S.done)).toHaveText(said(W.confirmed, lang));
-      await expect(confirm).toHaveCount(loud.length - 1);
+      await page.locator(figureOf('storeyHeight')).focus();
+      await expect(boxedFigure(page, figureOf('storeyHeight'))).toHaveCount(0);
+      await page.locator(gradeOf('steelGrade')).getByRole('radio').first().focus();
+      await expect(page.locator(gradeOf('steelGrade'))).not.toContainText(check);
+
+      // Every value in doubt is touched; the one the sheet did not give is still empty, and the key stays hatched until it is written.
+      for (const key of reading.missing) await expect(boxedFigure(page, figureOf(key))).toHaveCount(1);
+      await expect(place).toHaveAttribute('aria-disabled', 'true');
+      await page.locator(figureOf('slab')).fill('150');
+      await expect(page.locator(S.unsure), 'no box is left').toHaveCount(0);
+      await expect(place, 'no box left and nothing missing: the key is inked').not.toHaveAttribute('aria-disabled', 'true');
     });
   }
 
   for (const lang of LANGS) {
-    test(`a clean reading still asks to compare (${lang})`, async ({ page }) => {
+    test(`a clean reading leaves no box and the key inked (${lang})`, async ({ page }) => {
       const reading = CLEAN.reading;
-      const total = totalOf(reading);
-      expect(needKeys(reading), 'the fixture is a sheet with nothing to check').toEqual([]);
+      expect(reading.fields.filter((f) => f.trust === 'unsure'), 'the fixture is a sheet with nothing in doubt').toEqual([]);
+      expect(reading.missing, 'and nothing the sheet did not give').toEqual([]);
 
       await readSheet(page, lang, CLEAN);
-      await expectShell(page, lang, 'wide');
+      await expectShell(page, lang);
 
-      // Everything was read and both chains add up; the head still sends the person to the sheet.
-      await expect(page.locator(S.head)).toHaveText(`${said(W.read, lang, { n: reading.fields.length, total })} ${said(W.chains, lang)}`);
-      await expect(page.locator(S.foot).getByText(said(W.compare, lang), { exact: true })).toBeVisible();
-
-      // Both bay chains are drawn closed, each with its overall figure.
-      const chains = page.locator(S.closedChains).locator(SEL.chain);
-      await expect(chains).toHaveCount(2);
-      await expect(page.locator(SEL.chain)).toHaveCount(2);
-      for (const [i, key] of (['baysX', 'baysZ'] as const).entries()) {
-        const figures = chainFigures(fieldOf(reading, key));
-        expect(figures.gap, `the fixture chain ${key} closes`).toBe(0);
-        await expect(chains.nth(i)).toHaveAttribute('data-state', 'closed');
-        await expect(chains.nth(i)).toHaveAccessibleName(`${said(W.chainAria, lang, { bays: figures.bays })}, ${said(W.chainOverall, lang, { n: figures.overall })}`);
+      // Every value is on the drawing and none is in a box.
+      for (const field of reading.fields) {
+        for (const { at, value } of figuresOf(field)) await expect(page.locator(at), `${field.key} holds what was read`).toHaveValue(value);
+        if (isGrade(field.key)) await expect(page.locator(gradeOf(field.key)).getByRole('radio', { name: field.value, exact: true })).toHaveAttribute('aria-checked', 'true');
       }
-      await expect(page.locator(SEL.chain).getByText(like(W.short, lang))).toHaveCount(0);
+      await expect(page.locator(S.unsure)).toHaveCount(0);
+      await expect(page.locator(S.wrong)).toHaveCount(0);
+      for (const key of ['concreteGrade', 'steelGrade'] as const) await expect(page.locator(gradeOf(key))).not.toContainText(said(W.checkFigure, lang));
 
-      // The rows are under the group of their trust; none needs a person, none can be confirmed.
-      await expectGroups(page, lang, reading);
-      await expect(page.locator(S.needRow)).toHaveCount(0);
-      await expect(act(page, W.confirm, lang)).toHaveCount(0);
-      await expect(page.getByText(said(W.notRead, lang), { exact: true })).toHaveCount(0);
+      // Both strings add up to the overall figure on the sheet: no open chain is drawn, and the sheet's notes are none, so no notice stands.
+      await expect(page.locator(SEL.chain)).toHaveCount(0);
+      await expect(page.locator(SEL.notice)).toHaveCount(0);
+      await expect(page.locator('body')).not.toContainText(FIXTURE_MODEL);
 
-      // The action carries no count.
-      const go = act(page, W.next, lang);
-      await expect(go).toBeVisible();
-      await expect(go).not.toContainText(like(W.stillNeed, lang));
-      await expect(page.locator(S.run)).toContainText(FIXTURE_MODEL);
-      await expect(page.locator(S.foot).getByText(said(W.unsaved, lang), { exact: true })).toBeVisible();
+      // The key of the title block is inked: no hatch, no sentence asking to compare.
+      const place = act(titleBlock(page), W.placeSheets, lang);
+      await expect(place).toBeVisible();
+      await expect(place).not.toHaveAttribute('aria-disabled', 'true');
     });
   }
 });
