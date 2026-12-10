@@ -1,29 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { demoProject } from '../../../../shared/demo';
 import { SAMPLE_VIEWS } from '../../check/samples';
+import { shotPage } from '../draw/testing/shot';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { PhotoCheck } from './PhotoCheck';
 
+const read = (name: string): string => readFileSync(new URL(name, import.meta.url), 'utf8');
+
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
-}
-
-function textOf(markup: string, needle: string): string {
-  const at = markup.indexOf(needle);
-  if (at < 0) return '';
-  const open = markup.indexOf('>', at) + 1;
-  const tag = /^<(\w+)/.exec(markup.slice(markup.lastIndexOf('<', at)))?.[1] ?? 'p';
-  const close = markup.indexOf(`</${tag}>`, open);
-  return markup.slice(open, close).replace(/<[^>]*>/g, '');
-}
-
-/** The opening tag that carries `needle`, whole. */
-function tagWith(markup: string, needle: string): string {
-  const at = markup.indexOf(needle);
-  if (at < 0) return '';
-  return markup.slice(markup.lastIndexOf('<', at), markup.indexOf('>', at) + 1);
 }
 
 const count = (markup: string, needle: string): number => markup.split(needle).length - 1;
@@ -34,36 +22,56 @@ describe('check a photo, choosing', () => {
 
   it('asks for a photo and offers the four sample views', () => {
     const markup = page();
-    expect(textOf(markup, 'class="answer"')).toBe('Check a photo');
-    expect(textOf(markup, 'class="rest"')).toBe('The photo must show one of this project’s sheets.');
-    expect(textOf(markup, 'class="hdr-place"')).toBe('Baner, Pune');
-    expect(markup).toContain('Or use a view of the virtual site');
-    expect(markup).not.toMatch(/Simulated|drawn by code|not a photo/);
-    expect(count(markup, '<li><button')).toBe(4);
-    const views = markup.slice(markup.indexOf('class="cap-views"'));
-    const names = [...views.matchAll(/<span class="name">([^<]*)<\/span><span class="q">([^<]*)<\/span>/g)];
+    shotPage('photo-check', markup, ['web/src/styles/system.css', 'web/src/ui/capture/photo.css']);
+    expect(markup.startsWith('<div class="page ph">')).toBe(true);
+    expect(count(markup, '<h1 class="t-answer ph-h">Check a photo</h1>')).toBe(1);
+    expect(count(markup, '<h1')).toBe(1);
+    expect(markup).toMatch(/<h2[^>]*>Virtual site<\/h2>/);
+    const views = markup.slice(markup.indexOf('class="ph-views"'), markup.indexOf('</ul>', markup.indexOf('class="ph-views"')));
+    expect(count(views, '<li><button type="button"')).toBe(4);
+    expect(count(views, '<img')).toBe(4);
+    const names = [...views.matchAll(/<span class="t-title">([^<]*)<\/span><span class="t-min">([^<]*)<\/span>/g)];
     expect(names.map((m) => m[1])).toEqual(['P1', 'P2', 'P3', 'P4']);
+    expect(names[0]![2]).toBe('front, left corner');
     expect(names[3]![2]).toContain('neighbouring terrace');
-    expect(count(markup, '<label class="btn" for=')).toBe(1);
-    expect(markup).toContain('>Choose a photo</label>');
-    const input = tagWith(markup, 'class="cap-file"');
-    expect(input).toContain('type="file"');
-    expect(input).toContain('accept="image/jpeg,image/png,image/webp"');
+    const foot = markup.slice(markup.indexOf('<footer class="tb"'));
+    expect(foot).toContain('Baner, Pune');
+    expect(foot).not.toContain('·');
+    expect(foot).toContain('<button type="button" class="tb-back"');
+    expect(count(foot, 'class="key')).toBe(1);
+    expect(foot).toContain('key key--ink');
+    expect(foot).toContain('pg-camera');
+    expect(foot).toContain('Choose a photo');
     expect(count(markup, 'type="file"')).toBe(1);
+    expect(markup).toMatch(/<input[^>]*class="sr"[^>]*type="file"/);
+    expect(markup).toContain('accept="image/jpeg,image/png,image/webp"');
+  });
+
+  it('what is gone', () => {
+    const markup = page();
+    for (const s of ['must show', 'Or use a view', 'class="phone"', 'class="hdr"', 'class="lang"', 'class="foot', 'class="btn', 'cap-page']) expect(markup).not.toContain(s);
+    const text = markup
+      .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+      .replace(/<[^>]*>/g, '\n')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    for (const line of text) expect(line.endsWith('.')).toBe(false);
   });
 
   it('reads in Hindi', () => {
     const markup = page(project, 'hi');
-    expect(textOf(markup, 'class="answer"')).toBe('फ़ोटो जाँचें');
-    expect(markup).toContain('या वर्चुअल साइट का कोई व्यू लें');
-    expect(markup).toContain('>फ़ोटो चुनें</label>');
+    expect(markup).toContain('फ़ोटो जाँचें');
+    expect(markup).toContain('फ़ोटो चुनें');
+    expect(markup).toContain('वर्चुअल साइट');
+    expect(markup).toContain('सामने, बायाँ कोना');
   });
 
   it('has no samples for another project', () => {
     const markup = page({ ...project, id: 'another' });
-    expect(markup).not.toContain('cap-views');
-    expect(markup).not.toContain('Or use a sample view');
-    expect(markup).toContain('>Choose a photo</label>');
+    expect(markup).not.toContain('ph-views');
+    expect(markup).not.toContain('Virtual site');
+    expect(markup).toContain('Choose a photo');
   });
 
   it('the four samples are the repository’s files', () => {
@@ -74,5 +82,16 @@ describe('check a photo, choosing', () => {
       ['shanti-a', 'P4'],
     ]);
     expect(new Set(SAMPLE_VIEWS.map((v) => v.url)).size).toBe(4);
+  });
+});
+
+describe('the sheets', () => {
+  it('photo.css and scope.css are of the new language', () => {
+    for (const name of ['./photo.css', './scope.css']) {
+      const css = read(name);
+      expect(css).not.toMatch(/old-look/i);
+      expect(css).not.toContain('#');
+      expect(css).not.toContain('--side');
+    }
   });
 });

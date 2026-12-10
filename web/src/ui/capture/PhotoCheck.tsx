@@ -1,17 +1,18 @@
-import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import type { Project } from '../../../../shared/types';
-import { WORDS } from '../../../../shared/words';
+import { WORDS, plain } from '../../../../shared/words';
 import { sendPhotoCheck } from '../../check/photo';
 import { type CheckProblem, problemOf } from '../../check/problem';
 import { fetchPicture, sampleViews } from '../../check/samples';
 import { useT } from '../../lib/i18n';
 import { navigate, paths } from '../../lib/router';
-import { Answer, Button, FootBand, Header, Notice, PhonePage } from '../kit';
+import { Key, Notice, Sheet, TitleBlock } from '../kit';
 import { ProblemBody, ProblemFoot } from './ProblemBody';
+import { SITE } from './site-words';
 import { WaitBand, waitWhat } from './WaitBand';
 import { useCheckTimes, useNoModel } from './hooks';
 import { CAP, sheetParts, tell } from './words';
-import './capture.css';
+import './photo.css';
 
 type Phase = { at: 'choose'; file?: File; preview?: string } | { at: 'waiting'; startedAt: number; preview: string } | { at: 'problem'; problem: CheckProblem };
 
@@ -25,13 +26,13 @@ type Sample = ReturnType<typeof sampleViews>[number];
 export function PhotoCheck(props: { project: Project }) {
   const { project } = props;
   const { t, w, lang } = useT();
-  const id = useId();
   const [phase, setPhase] = useState<Phase>({ at: 'choose' });
   const stopper = useRef<AbortController>(undefined);
   const alive = useRef(true);
   const objectUrl = useRef<string>(undefined);
-  const heading = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const focusSamples = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const times = useCheckTimes();
   const noModel = useNoModel();
 
@@ -81,22 +82,23 @@ export function PhotoCheck(props: { project: Project }) {
     }
   };
 
-  const header = <Header project={project.name} place={project.place} />;
   const samples = sampleViews(project.id);
+  const title = tell(t, CAP.uploadHead);
+  const names = { title: plain(project.name), ...(project.place ? { sub: project.place } : {}) };
 
   if (phase.at === 'waiting') {
     return (
-      <PhonePage
-        title={tell(t, CAP.running)}
-        className="cap"
-        mainClassName="cap-main"
-        header={header}
+      <Sheet
+        className="ph is-wait"
+        title={tell(t, SITE.checking)}
+        h1={title}
+        field={
+          <div className="pic ph-still">
+            <img src={phase.preview} alt={title} />
+          </div>
+        }
         foot={<WaitBand what={waitWhat(undefined, t)} startedAt={phase.startedAt} {...(times ? { times } : {})} onStop={() => stopper.current?.abort()} />}
-      >
-        <div className="cap-stage">
-          <img className="cap-still cap-still--whole" src={phase.preview} alt={tell(t, CAP.uploadHead)} />
-        </div>
-      </PhonePage>
+      />
     );
   }
 
@@ -110,54 +112,35 @@ export function PhotoCheck(props: { project: Project }) {
       again();
     };
     return (
-      <PhonePage
-        title={tell(t, CAP.uploadHead)}
-        header={header}
+      <Sheet
+        className="ph"
+        title={title}
+        field={<ProblemBody problem={phase.problem} at="photo" />}
         foot={<ProblemFoot problem={phase.problem} at="photo" onMain={again} {...(samples.length ? { onExample: example } : {})} />}
-      >
-        <ProblemBody problem={phase.problem} at="photo" />
-      </PhonePage>
+      />
     );
   }
 
   const { file, preview } = phase;
-  const input = <input className="cap-file" id={id} type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} />;
-  const choose = (
-    <label className={file ? 'btn btn--alt' : 'btn'} htmlFor={id}>
-      {tell(t, CAP.choose)}
-    </label>
-  );
-  const foot = file ? (
-    <FootBand main={<Button onClick={() => void send(file, preview ?? '')}>{tell(t, CAP.checkThis)}</Button>} other={choose}>
-      {input}
-    </FootBand>
-  ) : (
-    <FootBand main={choose}>{input}</FootBand>
-  );
+  const input = <input ref={fileInput} className="sr" type="file" accept="image/jpeg,image/png,image/webp" tabIndex={-1} aria-hidden="true" onChange={pick} />;
+  const choose = () => fileInput.current?.click();
+  const back = () => navigate(location.pathname);
 
-  return (
-    <PhonePage title={tell(t, CAP.uploadHead)} mainClassName="cap-page" header={header} foot={foot}>
-      <Answer rest={tell(t, CAP.uploadMust)}>{tell(t, CAP.uploadHead)}</Answer>
-      {noModel ? (
-        <div className="gut">
-          <Notice>
-            {w(WORDS.noModelHead)} {tell(t, CAP.willNotLook)}
-          </Notice>
-        </div>
-      ) : null}
+  const field = (
+    <>
+      <h1 className="t-answer ph-h">{title}</h1>
+      {noModel ? <Notice>{w(WORDS.noModelHead)}</Notice> : null}
       {file && preview ? (
-        <div className="gut">
-          <img className="cap-chosen" src={preview} alt={file.name} />
+        <div className="pic ph-chosen">
+          <img src={preview} alt={file.name} />
         </div>
       ) : null}
       {!file && samples.length > 0 ? (
         <>
-          <div className="gut">
-            <p className="cap-list-head" ref={heading} tabIndex={-1}>
-              {tell(t, CAP.samples)}
-            </p>
-          </div>
-          <ul className="cap-views">
+          <h2 className="t-title ph-sub" ref={heading} tabIndex={-1}>
+            {tell(t, SITE.title)}
+          </h2>
+          <ul className="ph-views">
             {samples.map((sample) => {
               const anchor = project.anchors.find((a) => a.id === sample.anchorId);
               if (!anchor) return null;
@@ -167,8 +150,8 @@ export function PhotoCheck(props: { project: Project }) {
                   <button type="button" onClick={() => void send(sample, sample.url)}>
                     <img src={sample.url} alt="" width={104} height={78} loading="lazy" />
                     <span>
-                      <span className="name">{what}</span>
-                      <span className="q">{where}</span>
+                      <span className="t-title">{what}</span>
+                      <span className="t-min">{where}</span>
                     </span>
                   </button>
                 </li>
@@ -177,6 +160,25 @@ export function PhotoCheck(props: { project: Project }) {
           </ul>
         </>
       ) : null}
-    </PhonePage>
+      {input}
+    </>
   );
+  const foot = (
+    <TitleBlock back={back} {...names}>
+      {file ? (
+        <>
+          <Key onClick={choose}>{tell(t, CAP.choose)}</Key>
+          <Key kind="ink" onClick={() => void send(file, preview ?? '')}>
+            {tell(t, CAP.checkThis)}
+          </Key>
+        </>
+      ) : (
+        <Key kind="ink" pictogram="camera" onClick={choose}>
+          {tell(t, CAP.choose)}
+        </Key>
+      )}
+    </TitleBlock>
+  );
+
+  return <Sheet className="ph" title={title} field={field} foot={foot} />;
 }

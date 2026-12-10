@@ -1,0 +1,12 @@
+/* Check a photo: the state ?photo=1 of a sheet's address. */
+.ph .field { padding: 12px var(--gut) 16px; }
+.ph.is-wait .field { padding: 0; }
+.ph-h { padding: 0 0 8px; }
+.ph-sub { padding: 14px 0 6px; border-top: var(--w2) solid var(--ink); margin-top: 12px; }
+.ph-chosen { height: min(50dvh, 300px); margin-top: 8px; }
+.ph-chosen > img { object-fit: contain; }
+.ph-still { height: 100%; min-height: 50dvh; }
+.ph-still > img { object-fit: contain; }
+.ph-views button { display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; align-items: center; width: 100%; min-height: 86px; padding: 4px 0; text-align: left; border-top: var(--w1) solid var(--ink); }
+.ph-views img { width: 104px; height: 78px; object-fit: cover; }
+.ph-views span > span { display: block; }

@@ -23,7 +23,12 @@ describe('the scope pickers', () => {
 
   it('has two selects, the scopes and the floors', () => {
     const markup = fields('en');
-    expect(count(markup, '<select class="cap-pick"')).toBe(2);
+    expect(count(markup, '<select class="fld"')).toBe(2);
+    expect(count(markup, '<label class="fldl">')).toBe(2);
+    expect(markup).toMatch(/<label class="fldl"><span class="lab">What to check<\/span><select class="fld"/);
+    expect(markup).toMatch(/<label class="fldl"><span class="lab">Floor<\/span><select class="fld"/);
+    expect(markup).not.toContain('class="field"');
+    expect(markup).not.toContain('cap-pick');
     expect(options(markup, 0)).toEqual(['Everything in view', 'Structure', 'Safety and temporary works', 'Brickwork and chajjas']);
     const storeys = new Set(project.elements.map((e) => e.storey));
     const floors = options(markup, 1);
@@ -32,8 +37,15 @@ describe('the scope pickers', () => {
     expect(floors[1]).toBe('Ground floor');
   });
 
+  it('passes disabled to both', () => {
+    const markup = render(h(ScopeFields, { project, scope: SCOPES[0]!, storey: 'all', onScope: noop, onStorey: noop, disabled: true }));
+    expect(count(markup, '<select class="fld" disabled=""')).toBe(2);
+  });
+
   it('reads in Hindi', () => {
     const markup = fields('hi');
+    expect(markup).toContain('<span class="lab">क्या जाँचना है</span>');
+    expect(markup).toContain('<span class="lab">मंज़िल</span>');
     expect(options(markup, 0)[0]).toBe('जो दिख रहा है वह सब');
     expect(options(markup, 1)[0]).toBe('सभी मंज़िलें');
   });
