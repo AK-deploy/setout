@@ -1,0 +1,13 @@
+.sec { width: calc(var(--vw) * 1px); height: calc(var(--vh) * 1px); overflow: visible; }
+.sec .cut { fill: none; stroke: var(--ink); stroke-width: var(--w2); stroke-dasharray: 1; }
+.sec .cut:not(.a-draw) { stroke-dasharray: none; }
+.sec .tie { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.sec .rb { fill: var(--ink); }
+.sec .dl { stroke: var(--ink); stroke-width: var(--w1); fill: none; }
+.sec .dk { stroke: var(--ink); stroke-width: 2.2px; fill: none; }
+.sec .brk { stroke: var(--ink); stroke-width: var(--w1); fill: none; }
+.sec .dt { font: 600 1rem/1 var(--f-letter); text-anchor: middle; fill: var(--ink); }
+
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .sec { width: calc(var(--vw) * 1.3px); height: calc(var(--vh) * 1.3px); }
+}
