@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { DEFAULT_EXPECTED_MS, expectedMs } from './wait-time';
 
 /**
  * True only when the server has said there is no model connected. False until it answers, and false when the request fails:
@@ -41,4 +42,25 @@ export function useCheckTimes(): readonly number[] | undefined {
     };
   }, []);
   return times;
+}
+
+/**
+ * The expected length of a check on this phone, for the wait's string. DEFAULT_EXPECTED_MS until the list of checks is known,
+ * and when the request fails: the string is a drawing of time, never a result.
+ */
+export function useExpectedCheckMs(): number {
+  const [ms, setMs] = useState<number>(DEFAULT_EXPECTED_MS);
+  useEffect(() => {
+    let live = true;
+    api
+      .checks()
+      .then((runs) => {
+        if (live) setMs(expectedMs(runs));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  });
+  return ms;
 }
