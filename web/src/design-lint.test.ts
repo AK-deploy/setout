@@ -126,6 +126,14 @@ const LEGACY_FILE = rel(LEGACY_CSS);
 const tokenDecls = parseCss(readFileSync(TOKENS_CSS, 'utf8'), TOKENS_FILE);
 const systemDecls = parseCss(readFileSync(SYSTEM_CSS, 'utf8'), SYSTEM_FILE);
 
+/** The sheets of the new language: tokens.css above its old names, system.css, and every area sheet without the old-look mark. */
+const OLD_NAMES = '/* ---------- old names';
+const newSheets = allSheets
+  .filter((s) => !s.css.startsWith(OLD_MARK))
+  .map((s) => (s.file === TOKENS_FILE && s.css.includes(OLD_NAMES) ? { ...s, css: s.css.slice(0, s.css.indexOf(OLD_NAMES)) } : s));
+const newDecls: Decl[] = newSheets.flatMap((s) => parseCss(s.css, s.file));
+const inStyles = (d: Decl) => d.file.startsWith('web/src/styles/');
+
 /** Resolve `var(--x)` against the :root of tokens.css, so `min-height: var(--touch)` reads as 48px. */
 function resolveVars(value: string): string {
   let out = value;
@@ -377,6 +385,119 @@ function areaOwn(ds: Decl[]): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The rules of the drawing sheets (SPEC section 6, rules 11 and 12). A font face and print are not read.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const live = (d: Decl) => !d.inFontFace && !d.inPrint;
+
+/** No shadow but the paper gap of the focus ring; no blur; no filter but the grey print of a photograph. */
+function sheetShadows(ds: Decl[]): string[] {
+  const focusGap = /^0 0 0 \d+(\.\d+)?px var\(--(paper|ink)\)$/;
+  return ds
+    .filter(live)
+    .filter((d) => {
+      const value = noImportant(d.value);
+      if (d.prop === 'text-shadow') return value !== 'none';
+      if (/^(-webkit-)?box-shadow$/.test(d.prop)) return value !== 'none' && !(d.selectors.every((s) => s.includes(':focus')) && focusGap.test(value));
+      if (/^(-webkit-)?backdrop-filter$/.test(d.prop)) return value !== 'none';
+      if (/^(-webkit-)?filter$/.test(d.prop)) {
+        if (/drop-shadow\(|blur\(/i.test(value)) return true;
+        return value !== 'none' && !d.selectors.some((s) => /\.is-grey(?![\w-])/.test(s));
+      }
+      return false;
+    })
+    .map(where);
+}
+
+/** A corner is square or a true round. */
+function sheetRadius(ds: Decl[]): string[] {
+  return ds
+    .filter(live)
+    .filter((d) => /^border(-(top|bottom)-(left|right)|-(start|end)-(start|end))?-radius$/.test(d.prop))
+    .filter((d) => (noImportant(d.value).match(/var\([^)]*\)|[^\s/]+/g) ?? []).some((part) => !['0', '0px', '50%'].includes(part)))
+    .map(where);
+}
+
+/** A gradient is a hatch: linear, with transparent, and one ink. A token with a fallback reads as its first name. */
+function sheetGradients(ds: Decl[]): string[] {
+  return ds
+    .filter(live)
+    .filter((d) => /gradient\(/i.test(d.value))
+    .filter((d) => {
+      const value = d.value.replace(/var\(--([a-z0-9-]+)\s*,\s*var\(--[a-z0-9-]+\)\)/g, 'var(--$1)');
+      const calls = value.split(/(?<![\w-])(?=(?:repeating-)?[a-z]+-gradient\()/).filter((c) => /gradient\(/.test(c));
+      return calls.some((call) => {
+        if (!/^(repeating-)?linear-gradient\(/.test(call)) return true;
+        if (!/transparent/.test(call)) return true;
+        return new Set([...call.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1])).size !== 1;
+      });
+    })
+    .map(where);
+}
+
+/** Every border and outline is 1.5, 2.5 or 4 px (the tokens --w1, --w2, --w3 pass as tokens). */
+function sheetLineWeights(ds: Decl[]): string[] {
+  return ds
+    .filter(live)
+    .filter((d) => /^(border(-(top|right|bottom|left))?(-width)?|outline(-width)?)$/.test(d.prop))
+    .filter((d) => [...bare(d.value).matchAll(/(\d*\.?\d+)px\b/g)].some((m) => ![0, 1.5, 2.5, 4].includes(Number(m[1]))))
+    .map(where);
+}
+
+/** Type: three voices (the three tokens), three weights, never under 16 px, no italics. A page of paper is not read. */
+function sheetFonts(ds: Decl[]): string[] {
+  const out: string[] = [];
+  const sizeToken = /^var\(--s-[a-z0-9-]+\)$/;
+  const length = (value: string) => {
+    const m = /^(\d*\.?\d+)(px|rem)$/.exec(value);
+    return m ? Number(m[1]) * (m[2] === 'rem' ? 16 : 1) : undefined;
+  };
+  for (const d of ds.filter(live)) {
+    const value = noImportant(d.value);
+    if (/^--s-/.test(d.prop)) {
+      const px = toPx(value);
+      if (px === undefined || px < 16 - 1e-9) out.push(`${where(d)} (a type size under 16px or not a length)`);
+      continue;
+    }
+    if (d.selectors.every(isPaper)) continue;
+    if (d.prop === 'font') {
+      if (value === 'inherit') continue;
+      const m = /^(500|600|700) (\S+)\/(\S+) var\(--f-(head|text|letter)\)$/.exec(value);
+      const size = m?.[2] ?? '';
+      const px = length(size);
+      const ok = m !== null && (sizeToken.test(size) || (!inStyles(d) && px !== undefined && px >= 16 - 1e-9));
+      if (!ok) out.push(`${where(d)} (a font shorthand is a weight of 500, 600 or 700, a size of 16px or more, a line height and one of the three voices)`);
+    } else if (d.prop === 'font-size') {
+      const px = length(value);
+      const calc = /^calc\((\d*\.?\d+)px \* var\(--k, ?1\)\)$/.exec(value);
+      const ok =
+        value === 'inherit' ||
+        (value === '100%' && d.selectors.every((s) => s === 'html')) ||
+        sizeToken.test(value) ||
+        (!inStyles(d) && ((px !== undefined && px >= 16 - 1e-9) || (calc !== null && Number(calc[1]) >= 16 - 1e-9)));
+      if (!ok) out.push(`${where(d)} (a size is a token, or 16px or more outside system.css)`);
+    } else if (d.prop === 'font-family') {
+      if (!/^(inherit|var\(--f-(head|text|letter)\))$/.test(value)) out.push(where(d));
+    } else if (d.prop === 'font-weight') {
+      if (!/^(500|600|700|inherit)$/.test(value)) out.push(where(d));
+    } else if (d.prop === 'font-style') {
+      if (!/^(normal|inherit)$/.test(value)) out.push(where(d));
+    }
+  }
+  return out;
+}
+
+const sheetCapitals = (ds: Decl[]) => capitals(ds.filter(live));
+const sheetOpacity = (ds: Decl[]) => opacities(ds.filter(live));
+const sheetColours = (ds: Decl[]) => [...colourOutsideTokens(ds.filter(live)), ...colourByWord(ds.filter(live))];
+
+/** A sheet without the old-look mark may not lean on an alias of the old names. */
+function sheetOldTokens(ds: Decl[]): string[] {
+  const old = /var\(--(ink2|face|fs-[a-z]+|lh-label|lh-run|lh-head-old|side|s[1-5]|touch|btn-h|radius|pic-h|foot-h)\b/;
+  return ds.filter(live).filter((d) => old.test(d.value)).map(where);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The tests.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -473,6 +594,52 @@ describe('the old sheets, until the last screen is redrawn', () => {
       expect([s, [...selectors].some((x) => x === s || x.split(',').map((p) => p.trim()).includes(s))]).toEqual([s, true]);
     }
     expect([...selectors].filter((x) => x.includes('.row--long'))).toEqual([]);
+  });
+});
+
+describe('the drawing sheets', () => {
+  it('finds the sheets it checks', () => {
+    const files = newSheets.map((s) => s.file);
+    expect(files.slice(0, 2)).toEqual([TOKENS_FILE, SYSTEM_FILE]);
+    expect(files).not.toContain(LEGACY_FILE);
+    expect(newSheets.some((s) => s.css.startsWith(OLD_MARK))).toBe(false);
+    expect(newDecls.length).toBeGreaterThan(400);
+  });
+
+  it('paints with the five colours only', () => {
+    expect(sheetColours(newDecls)).toEqual([]);
+  });
+
+  it('has no shadow but the focus ring, and no filter but the grey print', () => {
+    expect(sheetShadows(newDecls)).toEqual([]);
+  });
+
+  it('has no radius but a true round', () => {
+    expect(sheetRadius(newDecls)).toEqual([]);
+  });
+
+  it('draws a gradient only as a hatch', () => {
+    expect(sheetGradients(newDecls)).toEqual([]);
+  });
+
+  it('rules with three line weights', () => {
+    expect(sheetLineWeights(newDecls)).toEqual([]);
+  });
+
+  it('sets type in three voices, three weights, never under 16 px', () => {
+    expect(sheetFonts(newDecls)).toEqual([]);
+  });
+
+  it('styles no capitals, no tracking, no italics', () => {
+    expect(sheetCapitals(newDecls)).toEqual([]);
+  });
+
+  it('uses no opacity as a tint', () => {
+    expect(sheetOpacity(newDecls)).toEqual([]);
+  });
+
+  it('reads no old token name', () => {
+    expect(sheetOldTokens(newDecls)).toEqual([]);
   });
 });
 
@@ -721,6 +888,118 @@ describe('the lint itself', () => {
       good: ['.rs-page main { margin: 0 } .fd-page { --pic-h: 264px }', '@page record { size: A4 } @page floor { size: A3 }', '@keyframes rs-spin { from { opacity: 0 } 50% { opacity: 1 } }', '[data-x] .rs-a, .btn.rs-a { margin: 0 }'],
     },
   ];
+
+  /** A sample is the CSS, or the CSS with the file it is read as. */
+  type Sample = string | [css: string, file: string];
+  const SYSTEM = 'web/src/styles/system.css';
+  const sheetCases: { rule: string; run: (ds: Decl[]) => string[]; bad: Sample[]; good: Sample[] }[] = [
+    {
+      rule: 'a colour outside the five',
+      run: sheetColours,
+      bad: ['.a { color: #123456 }', '.a { background: rgba(0, 0, 0, .5) }', '.a { border: 2.5px solid navy }', '.a { fill: white }'],
+      good: ['.a { color: var(--ink); background: var(--paper); fill: none; outline: var(--w3) solid var(--pen) }'],
+    },
+    {
+      rule: 'a shadow or filter of the drawing sheets',
+      run: sheetShadows,
+      bad: [
+        '.a { box-shadow: 0 1px 2px var(--ink) }',
+        '.a { text-shadow: 0 0 2px var(--ink) }',
+        '.a { filter: drop-shadow(0 1px 2px var(--ink)) }',
+        '.a { backdrop-filter: blur(4px) }',
+        '.a { filter: grayscale(1) }',
+        '.a { box-shadow: 0 0 0 3px var(--paper) }',
+      ],
+      good: ['.a:focus-visible { box-shadow: 0 0 0 3px var(--paper) }', '.a { box-shadow: none }', '.pic .is-grey { filter: grayscale(1) contrast(1.06) brightness(1.04) }'],
+    },
+    {
+      rule: 'a radius of the drawing sheets',
+      run: sheetRadius,
+      bad: ['.a { border-radius: 4px }', '.a { border-radius: 999px }', '.a { border-radius: var(--radius) }', '.a { border-top-left-radius: 8px }'],
+      good: ['.a { border-radius: 0 } .b { border-radius: 50% }'],
+    },
+    {
+      rule: 'a gradient that is not a hatch',
+      run: sheetGradients,
+      bad: [
+        '.a { background: linear-gradient(var(--ink), var(--paper)) }',
+        '.a { background-image: radial-gradient(circle, transparent, var(--ink)) }',
+        '.a { background: linear-gradient(var(--ink), var(--ink)) }',
+      ],
+      good: [
+        '.a { background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--ink) 5px 6.5px) }',
+        '.a { background: linear-gradient(45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%) }',
+        '.a::before { background: repeating-linear-gradient(to bottom, var(--tk, var(--ink)) 0 1.5px, transparent 1.5px 40px) left / 12px 100% no-repeat }',
+      ],
+    },
+    {
+      rule: 'a line weight outside the three',
+      run: sheetLineWeights,
+      bad: ['.a { border: 1px solid var(--ink) }', '.a { border-left: 2px solid var(--ink) }', '.a { outline: 3px solid var(--ink) }', '.a { border-width: 2.5px 1px }'],
+      good: [
+        '.a { border: var(--w2) solid var(--ink); border-bottom: 0; outline: var(--w3) solid var(--pen); outline-offset: -6px; border-width: var(--w2) 0 0 var(--w2) }',
+        '.a { border-top: 1.5px solid var(--ink) }',
+      ],
+    },
+    {
+      rule: 'type outside the three voices, three weights and the floor',
+      run: sheetFonts,
+      bad: [
+        '.a { font: 14px/1 var(--f-text) }',
+        '.a { font: 400 var(--s-label)/1.3 var(--f-text) }',
+        '.a { font: 600 15px/1 var(--f-letter) }',
+        '.a { font-size: 15px }',
+        '.a { font-size: .9rem }',
+        '.a { font-family: monospace }',
+        ".a { font-family: 'Hind' }",
+        '.a { font-weight: 400 }',
+        '.a { font-style: italic }',
+        '.a { font-size: calc(12px * var(--k, 1)) }',
+        ['.a { font-size: 1rem }', SYSTEM],
+        ['.a { font: 600 1.375rem/1 var(--f-head) }', SYSTEM],
+        [':root { --s-x: 14px }', TOKENS_FILE],
+      ],
+      good: [
+        '.a { font: 600 var(--s-title)/1.05 var(--f-head) }',
+        '.a { font: 700 84px/.92 var(--f-head) }',
+        '.a { font: 600 1.1875rem/1 var(--f-letter) }',
+        '.a { font-size: var(--s-min) }',
+        '.a { font-size: 56px }',
+        '.a { font-size: calc(16px * var(--k, 1)) }',
+        '.a { font: inherit; font-family: var(--f-letter); font-weight: 600 }',
+        '.a4 .b { font-size: 11px }',
+        '@media print { .a { font-size: 11px } }',
+        ['html { font-size: 100% }', SYSTEM],
+        [':root { --s-x: 1rem; --s-y: 112px }', TOKENS_FILE],
+      ],
+    },
+    {
+      rule: 'capitals, tracking and italics of the drawing sheets',
+      run: sheetCapitals,
+      bad: ['.a { text-transform: uppercase }', '.a { letter-spacing: .08em }'],
+      good: ['.a { letter-spacing: 0; text-transform: none }'],
+    },
+    {
+      rule: 'an opacity tint of the drawing sheets',
+      run: sheetOpacity,
+      bad: ['.a { opacity: .6 }'],
+      good: ['.a { opacity: 1 } .b { opacity: 0 }'],
+    },
+    {
+      rule: 'an old token name',
+      run: sheetOldTokens,
+      bad: ['.a { color: var(--ink2) }', '.a { padding: 0 var(--side) }', '.a { font-size: var(--fs-q) }', '.a { min-height: var(--touch) }', '.a { border-radius: var(--radius) }'],
+      good: ['.a { color: var(--ink); padding: 0 var(--gut); min-height: var(--tap) }'],
+    },
+  ];
+
+  for (const c of sheetCases) {
+    it(`reports ${c.rule} on a bad sample and not on a good one`, () => {
+      const read = (x: Sample) => (typeof x === 'string' ? sample(x) : sample(x[0], x[1]));
+      for (const css of c.bad) expect(c.run(read(css)), String(css)).not.toEqual([]);
+      for (const css of c.good) expect(c.run(read(css)), String(css)).toEqual([]);
+    });
+  }
 
   for (const c of cases) {
     it(`reports ${c.rule} on a bad sample and not on a good one`, () => {
