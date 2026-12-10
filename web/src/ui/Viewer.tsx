@@ -7,14 +7,15 @@ import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { recall } from '../lib/session';
-import { FailureState, LoadingState, Message, NotFoundState, Notice, Plate, Sheet, StatePage, TitleBlock, cx } from './kit';
-import { ModelView, type ModelViewHandle } from './ModelView';
+import { FailureState, LoadingState, Message, NotFoundState, Notice, Pictogram, Plate, Sheet, StatePage, TitleBlock, cx } from './kit';
+import { CUE_INK_MS, ModelView, type ModelViewHandle } from './ModelView';
 import { AskRow } from './setup/AskRow';
 import { floorsOf, lastCheckOf, lastMark, onFloor, partName } from './setup/element';
 import { FloorStaff } from './setup/FloorStaff';
 import { PartsList, ViewRail } from './setup/ModelTools';
 import { ScheduleEntry } from './setup/ScheduleEntry';
-import { firstElement, markPressed, sightOf, stepElement } from './setup/sighting';
+import { cueSeen, firstElement, hasPressed, markCueSeen, markPressed, sightOf, stepElement } from './setup/sighting';
+import { useLanguageSettled } from './unit/arrival';
 import './model.css';
 
 /** The element the address names (`?el=`), or none: an id that is not in the project picks nothing. */
@@ -24,6 +25,10 @@ export function pickedFromAddress(elements: readonly BuildingElement[], el: stri
 }
 
 type Last = { run?: CheckRun; failure?: unknown };
+
+/** The entry is drawn when the leader's dot has landed: 550 ms after the part inks. */
+const ENTRY_AFTER_INK_MS = 550;
+const CUE_ENTRY_MS = CUE_INK_MS + ENTRY_AFTER_INK_MS;
 
 /** The model page, one sheet: a part is always picked, its tag and leader name it, the title block carries its name, its plate and the question. */
 export function Viewer({ projectId }: { projectId: string }) {
@@ -40,6 +45,21 @@ export function Viewer({ projectId }: { projectId: string }) {
   const [askFailure, setAskFailure] = useState<unknown>();
   // A failure that is not the server's answer is thrown again, from render, so the error boundary shows it.
   const [crash, setCrash] = useState<unknown>();
+
+  // The cue plays once per model per session: not for a part named in the address, not for a person who asked for
+  // less motion, and not on a first landing where the language block is up (the picked state stands at once).
+  const languageSettled = useLanguageSettled();
+  const [cue] = useState(
+    () =>
+      !cueSeen(projectId) &&
+      new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('el') === null &&
+      languageSettled &&
+      !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+  );
+  const [phase, setPhase] = useState<'wait' | 'cue' | 'still'>(cue ? 'wait' : 'still');
+  const started = useRef(0);
+  const [pressed, setPressed] = useState(() => hasPressed());
+  const kindBefore = useRef<string>(undefined);
   if (crash !== undefined) throw crash;
 
   const keepFailure = useCallback((set: (failure: unknown) => void) => (e: unknown) => {
@@ -90,6 +110,10 @@ export function Viewer({ projectId }: { projectId: string }) {
   const first = useMemo(() => (project && settled ? firstElement(project.elements, last.run) : undefined), [project, settled, last.run]);
   const selected = fromAddress ?? first;
   const selectedId = selected?.id;
+  const selectedKind = selected?.kind;
+  useEffect(() => {
+    kindBefore.current = selectedKind;
+  }, [selectedKind]);
 
   // The question and its answer belong to the element they were asked about.
   useEffect(() => {
@@ -124,6 +148,8 @@ export function Viewer({ projectId }: { projectId: string }) {
   const pick = (element: BuildingElement | undefined) => {
     if (!element) return;
     markPressed();
+    setPressed(true);
+    setPhase('still');
     navigate(withQuery(paths.model(shownProject.id), { el: element.id }), true, true);
   };
   const step = (dir: 1 | -1) => pick(stepElement(shownProject.elements, shown, selected?.id, dir));
@@ -179,6 +205,16 @@ export function Viewer({ projectId }: { projectId: string }) {
           onPick={pick}
           onStep={step}
           {...(selected ? { sight: sightOf(selected, shownProject.levels) } : {})}
+          cue={cue}
+          onCueStart={() => {
+            started.current = performance.now();
+            setPhase('cue');
+          }}
+          onCueEnd={() => {
+            markCueSeen(projectId);
+            if (started.current === 0 || performance.now() - started.current < CUE_INK_MS) setPhase('still');
+          }}
+          rest={!pressed}
           leaderTo={side}
           leaderHost={frame}
           unsupported={t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D ग्राफ़िक्स नहीं दिखा सकता।')}
@@ -189,11 +225,20 @@ export function Viewer({ projectId }: { projectId: string }) {
     </div>
   );
 
+  // After the cue a part of another kind is drawn in; the first still entry stands at once.
+  const entryMotion = phase === 'cue' ? { animate: true, delay: CUE_ENTRY_MS } : phase === 'still' && kindBefore.current !== undefined && selected && kindBefore.current !== selected.kind ? { animate: true } : {};
   const panel = (
     <>
+      {phase !== 'still' ? (
+        <div className="rows ent-ruling" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, i) => (
+            <div key={i} />
+          ))}
+        </div>
+      ) : null}
       <div className="ent-box" aria-live="polite">
-        {selected && lastCheck ? (
-          <ScheduleEntry element={selected} last={lastCheck} anchor={side} {...(lastCheck.kind === 'finding' && last.run ? { checkPath: paths.check(last.run.id) } : {})} />
+        {phase !== 'wait' && selected && lastCheck ? (
+          <ScheduleEntry element={selected} last={lastCheck} anchor={side} {...entryMotion} {...(lastCheck.kind === 'finding' && last.run ? { checkPath: paths.check(last.run.id) } : {})} />
         ) : null}
       </div>
       <div className="s5-ans" aria-live="polite">
@@ -211,16 +256,49 @@ export function Viewer({ projectId }: { projectId: string }) {
   );
 
   const split = selected ? splitLabel(selected.label) : undefined;
+  const partTitle = selected && split ? elementName(selected.kind, split.what, lang) : t('3D model', '3D मॉडल');
+  const partFloor = selected && split ? whereText(split.where, lang) : name;
+  const plateOrNothing = mark ? <Plate n={mark.n} kind={mark.kind} /> : <span className="tt-none" />;
+  const cueing = phase !== 'still';
   const foot = (
     <TitleBlock
       back={paths.home}
-      title={selected && split ? elementName(selected.kind, split.what, lang) : t('3D model', '3D मॉडल')}
-      sub={selected && split ? whereText(split.where, lang) : name}
-      mark={mark ? <Plate n={mark.n} kind={mark.kind} /> : <span className="tt-none" />}
+      title={
+        cueing ? (
+          <>
+            <span className="tt tt-pre">{t('3D model', '3D मॉडल')}</span>
+            <span className="tt tt-el">{partTitle}</span>
+          </>
+        ) : (
+          partTitle
+        )
+      }
+      sub={
+        cueing ? (
+          <>
+            <span className="tt tt-pre">{name}</span>
+            <span className="tt tt-el">{partFloor}</span>
+          </>
+        ) : (
+          partFloor
+        )
+      }
+      mark={
+        cueing ? (
+          <>
+            <span className="tt-pre tt-mk" aria-hidden="true">
+              <Pictogram name="model" />
+            </span>
+            <span className="tt-el">{plateOrNothing}</span>
+          </>
+        ) : (
+          plateOrNothing
+        )
+      }
     >
       {live ? <AskRow value={question} onChange={setQuestion} onAsk={ask} busy={asking} /> : null}
     </TitleBlock>
   );
 
-  return <Sheet title={t('3D model', '3D मॉडल')} h1={t(`3D model, ${name}`, `3D मॉडल, ${name}`)} className="s5" head={head} field={field} panel={panel} foot={foot} />;
+  return <Sheet title={t('3D model', '3D मॉडल')} h1={t(`3D model, ${name}`, `3D मॉडल, ${name}`)} className={cx('s5', phase !== 'still' && 'is-cue', phase === 'cue' && 'cue-go')} head={head} field={field} panel={panel} foot={foot} />;
 }

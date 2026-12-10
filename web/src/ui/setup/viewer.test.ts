@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoProject } from '../../../../shared/demo';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { CUE_INK_MS } from '../ModelView';
 import { Viewer, pickedFromAddress } from '../Viewer';
 import { partName } from './element';
 
@@ -48,8 +49,17 @@ describe('the model is drawn with the kit’s tokens and nothing else', () => {
   });
 });
 
+const seen = { getItem: () => '1', setItem: () => undefined };
+const unseen = { getItem: () => null, setItem: () => undefined };
+
 describe('a part is picked from the start', () => {
   const parts = demoProject().elements;
+  beforeEach(() => {
+    vi.stubGlobal('sessionStorage', seen);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('is one sheet with its head, staff, rail, model, parts and the entry of the first ground-floor column', () => {
     const markup = render();
@@ -117,5 +127,41 @@ describe('a project that cannot be loaded', () => {
     expect(markup).toContain('The server failed.');
     expect(markup).toContain('Try again');
     expect(markup).not.toContain('Page not found');
+  });
+});
+
+describe('the cue', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is the page’s only instruction, and it is not a sentence', () => {
+    const text = source('../Viewer.tsx');
+    for (const part of ['cueSeen(', 'markCueSeen(', 'hasPressed(', 'prefers-reduced-motion', 'useLanguageSettled(', 'onCueStart', 'onCueEnd', 'rest={!pressed}'])
+      expect(text).toContain(part);
+    expect(text).not.toMatch(/tap an? |to see its|drag to|pinch|scroll to zoom/i);
+  });
+
+  it('follows the times of the model', () => {
+    expect(CUE_INK_MS).toBe(1150);
+    expect(source('../Viewer.tsx')).toContain('ENTRY_AFTER_INK_MS = 550');
+  });
+
+  it('is not played again in the same session: the picked state stands at once', () => {
+    vi.stubGlobal('sessionStorage', seen);
+    const markup = render();
+    for (const gone of ['is-cue', 'cue-go', 'ent-ruling', 'tt-pre']) expect(markup).not.toContain(gone);
+    expect(markup).toContain('<p class="t1">Column A1</p>');
+  });
+
+  it('starts with the ruling and both names in one cell when it has not been seen', () => {
+    vi.stubGlobal('sessionStorage', unseen);
+    const markup = render();
+    expect(markup.startsWith('<div class="page s5 is-cue">')).toBe(true);
+    expect(markup).toContain('<div class="rows ent-ruling" aria-hidden="true">' + '<div></div>'.repeat(9) + '</div>');
+    expect(markup).toContain('<span class="tt tt-pre">3D model</span>');
+    expect(markup).toContain('<span class="tt tt-pre">Shanti Residency Block A</span>');
+    expect(markup).toContain('<span class="tt tt-el">');
+    expect(markup).not.toContain('class="ent"');
   });
 });
