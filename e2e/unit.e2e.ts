@@ -10,8 +10,11 @@
  * table and completes the four plate answers by hand with a hand-written plate reading under the model name `e2e-fixture`; no
  * plate reading is ever served to the page, and no model is asked.
  *
- * The tests of the unit view before the camera and of the five answers are the next task's (they still name what the first half
- * of this file's rewrite removed); the records, the project with no records and the address that is no unit page are written here.
+ * The unit page a scanned floor sheet opens (S6: the sheet's mark F3, the room and the scale, the drawing with its two stations the
+ * first time on a phone, one inked key) and the answers (S7: the head with its outcome and its mark, the plate against the order line
+ * in cells, the planned rows led by named pictograms, the keys of the title block, Details one press away) are read from the
+ * finished components: the answer's sentences of the old pages are now the names a screen reader hears, found as an accessible name
+ * or as hidden text, and the model's name, the seconds and the basis lines live on the Details sheet only.
  *
  * Not reached, and why (BT-20 takes these for NOT_REACHED):
  *   - unit-live-phone (the planned units over the camera, with the tag plates): it needs a camera locked on the floor sheet; the
@@ -23,15 +26,15 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { BuyerRecords, LinkReport } from '../shared/records';
 import type { UnitCheck } from '../shared/unit/types';
 import { DEMO, FIXTURE_MODEL, FRAME, PLANT } from './env';
-import { act, chooseLang, expectShell, newSession, useSession, type Lang } from './helpers';
+import { act, chooseLang, expectKeyOrder, expectShell, newSession, titleBlock, useSession, type Lang } from './helpers';
 import { S, W } from './pins/unit';
 import { seedUnitCheck, stillAim, type UnitSeed } from './seed';
 import { SEL } from './selectors';
-import { like, said, W as SHARED } from './words';
+import { said, type Pin, W as SHARED } from './words';
 
 const LANGS: readonly Lang[] = ['en', 'hi'];
 const PHONE = { width: 360, height: 800 };
@@ -235,17 +238,52 @@ test.describe('the pages that say what is missing', () => {
     test(`the unit view before the camera (${lang})`, async ({ page }) => {
       await chooseLang(page, lang);
       await page.goto(`/units/${PLANT.project}/${PLANT.sheet}`);
-      await expectShell(page, lang, 'phone');
-      await expect(page.locator(SEL.projectLink)).toHaveText(said(W.projectName, lang));
-      // The room of the sheet, which this page writes in English in both languages.
-      await expect(page.locator(SEL.place)).toHaveText(said(W.roomBeforeCamera, lang));
-      await expect(page, 'the tab is named after the action').toHaveTitle(new RegExp(`^${escapeRe(said(W.checkThisUnit, lang))}, `));
-      await expect(page.locator(SEL.answer), 'the sheet is named').toBeVisible();
+      await expect(page.locator(S.unitStart)).toBeVisible();
+      await expectShell(page, lang);
+      const room = said(W.room, lang);
+      await expect(page, 'the tab is named after the sheet and its room').toHaveTitle(new RegExp(`^${escapeRe(`${PLANT.sheet}, ${room}`)}, `));
+
+      // The head: the sheet's mark at poster size and named, the room beside it, and a drawn scale bar with its ratio.
+      await expect(page.locator(S.sheetMark)).toHaveText(PLANT.sheet);
+      await expect(page.getByRole('img', { name: said(W.sheetName, lang, { id: PLANT.sheet }), exact: true })).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(room);
+      await expect(page.locator(SEL.scaleBar)).toContainText('1:50');
+      await expect(page.getByRole('img', { name: said(W.scaleName, lang, { n: 50 }), exact: true })).toHaveCount(1);
+
+      // The drawing is one group with a short name: the sheet and, the first time on this phone, its two stations.
+      await expect(page.getByRole('group', { name: said(W.sheetStations, lang, { id: PLANT.sheet }), exact: true })).toBeVisible();
+
+      // Reached by its own address, as a scan reaches it: no Print tab on a phone, and no handoff code (the page is already on the phone).
+      await expect(page.getByRole('link', { name: /Print|प्रिंट/ })).toHaveCount(0);
+      await expect(page.getByRole('img', { name: said(W.openOnPhone, lang), exact: true })).toHaveCount(0);
+
+      // The title block: the job's name, no mark cell (the head holds the mark), one inked key.
+      const block = titleBlock(page);
+      await expect(page.locator(SEL.tbTitle)).toHaveText(said(W.projectName, lang));
+      await expect(page.locator(SEL.tbSub)).toHaveCount(0);
+      await expect(page.locator(SEL.tbMark)).toHaveCount(0);
+      await expect(block.locator(SEL.key)).toHaveCount(1);
+      await expect(block.locator(SEL.inkKey)).toHaveCount(1);
+      await expect(act(block, W.startCamera, lang)).toBeVisible();
+
       // No model is connected: the page says so before a person points a camera.
       await expect(page.locator(SEL.notice)).toContainText(said(SHARED.noModelHead, lang));
       await expect(page.locator(SEL.notice)).toContainText(said(W.willNotLook, lang));
-      // The action to start. Nothing is started: the test has no camera for the plant room.
-      await expect(act(foot(page), W.startCamera, lang)).toBeVisible();
+
+      // Opened from inside the product on a laptop: the Print tab hangs from the sheet, the sheet's own code hands the page to a phone,
+      // the stations are not drawn, and Start camera is a paper key (a laptop's camera is not the one that is wanted).
+      await page.setViewportSize(FRAME);
+      await page.goto(`/units/${PLANT.project}/${PLANT.sheet}?from=home`);
+      await expect(page.locator(S.unitStart)).toBeVisible();
+      const print = page.getByRole('link', { name: said(W.printSheet, lang), exact: true });
+      await expect(print).toBeVisible();
+      await expect(print).toHaveAttribute('href', `/sheets/${PLANT.project}`);
+      await expect(page.getByRole('group', { name: said(W.sheetName, lang, { id: PLANT.sheet }), exact: true })).toBeVisible();
+      await expect(page.getByRole('group', { name: said(W.sheetStations, lang, { id: PLANT.sheet }), exact: true })).toHaveCount(0);
+      await expect(page.getByRole('img', { name: said(W.openOnPhone, lang), exact: true })).toBeVisible();
+      await expect(titleBlock(page).locator(SEL.paperKey)).toHaveCount(1);
+      await expect(titleBlock(page).locator(SEL.inkKey)).toHaveCount(0);
+      await expect(act(titleBlock(page), W.startCamera, lang)).toBeVisible();
     });
   }
 });
@@ -254,13 +292,14 @@ test.describe('place by position, with no model', () => {
   test('place by position answers without a model', async ({ page }) => {
     const aim = await stillAim();
     const headers = { 'x-session': newSession() };
+    const table = await readFile(path.resolve('examples/plant-building/table-CH-01-on-P-1.jpg'));
 
     // The still of CH-01 on pad P-1 (floor sheet F3 in view): placed on pad P-1, Level 3, with no model asked.
     const placed = await page.request.post('/api/place', {
       headers,
       multipart: {
         meta: JSON.stringify({ projectId: PLANT.project, aim }),
-        photo: { name: 'table.jpg', mimeType: 'image/jpeg', buffer: await readFile(path.resolve('examples/plant-building/table-CH-01-on-P-1.jpg')) },
+        photo: { name: 'table.jpg', mimeType: 'image/jpeg', buffer: table },
       },
     });
     expect(placed.status(), 'POST /api/place').toBe(200);
@@ -285,6 +324,32 @@ test.describe('place by position, with no model', () => {
     expect(answer.modelCalls).toBe(0);
     expect(answer.place).toMatchObject({ status: 'cannot_place', reason: 'no_sheet_in_view' });
     expect(answer.planned, 'nothing is said to be planned where no place is stated').toBeUndefined();
+
+    // The same still as a unit check, with no model: the place is stated and the plate is not assessed. The page's head carries the
+    // outcome in `data-outcome`, says "Not assessed" with the reason, and draws no mark: nothing was measured about the plate.
+    const made = await page.request.post('/api/unit-checks', {
+      headers,
+      multipart: {
+        meta: JSON.stringify({ projectId: PLANT.project, anchorId: PLANT.sheet, aim, aimAt: 'unit', wait: true }),
+        photo: { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: table },
+      },
+    });
+    expect(made.status(), 'POST /api/unit-checks').toBe(201);
+    const check = (await made.json()) as UnitCheck;
+    expect(check.place, 'the still is placed on pad P-1').toMatchObject({ status: 'placed', pad: { id: 'P-1', level: 3 } });
+    expect(check.plate, 'with no model the plate part is not assessed').toMatchObject({ status: 'not_assessed', reason: 'no_model' });
+    await chooseLang(page, 'en');
+    await useSession(page, headers['x-session']);
+    await page.goto(`/unit/${check.id}`);
+    await expect(page.locator(S.answerTop)).toBeVisible();
+    await expectShell(page, 'en');
+    await expect(page.locator(S.answerTop)).toHaveAttribute('data-outcome', 'not_assessed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(notAssessedLead('en'));
+    await expect(page.locator(S.answerMark), 'nothing was measured, so no mark').toHaveCount(0);
+    await expect(page.locator(S.why)).toHaveText(said(SHARED.noModelHead, 'en'));
+    const pad = placedPad(check);
+    await expectRows(page, 'en', [{ name: W.rowPad, tag: pad.id, words: levelIn('en', pad.level) }, ...plannedHereRows(check, 'en')]);
+    await expectKeys(page, 'en', []);
   });
 });
 
@@ -296,28 +361,35 @@ test.describe('cannot place, and the plate half as far as it can be answered', (
       await chooseLang(page, lang);
       const { check } = await seedUnitCheck(page, 'no_sheet');
       await page.goto(`/unit/${check.id}`);
-      await expect(page.locator(S.unitPage)).toBeVisible();
-      await expectShell(page, lang, 'phone');
-      await expect(page.locator(SEL.projectLink)).toHaveText(said(W.projectName, lang));
-      // With no pose from a sheet, the record has no outcome of its own: the page's hook is the state of the plate part.
-      await expect(page.locator(S.unitPage)).toHaveAttribute('data-outcome', 'not_assessed');
+      await expect(page.locator(S.answerTop)).toBeVisible();
+      await expectShell(page, lang);
 
-      // The outcome, why, and what to do.
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.cannotPlace, lang));
-      await expect(page.locator(SEL.rest)).toHaveText(said(W.noSheet, lang));
-      await expect(page.getByText(said(W.noSheetNext, lang), { exact: true })).toBeVisible();
+      // With no pose from a sheet the record has no outcome of its own: the head's hook is the state of the plate part. The answer is
+      // two words in broken red underline ('cannot tell') and a level in broken line with a red cross.
+      const words = said(W.cannotPlace, lang);
+      await expectHead(page, lang, { answer: W.cannotPlace, outcome: 'not_assessed', mark: W.markCannot, pen: [words], broken: true });
+      await expectTitleBlock(page, lang, (lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room) ?? said(W.unitCheck, lang));
+      await expectDetails(page, check, lang);
 
-      // The plate half, as far as it can be answered: no model was asked, and no reading is made up.
+      // The photograph carries the reason: the sentence is the picture's name, and no reason line stands under it.
+      await expect(page.getByRole('img', { name: new RegExp(`^${escapeRe(said(W.noSheet, lang))}`) })).toHaveCount(1);
+      await expect(page.locator(S.padDrawing)).toHaveCount(0);
+
+      // The plate half, as far as it can be answered: no model was asked, so one line says it, and no reading is made up.
       const half = lang === 'en' ? `${notAssessedLead(lang)}. ${said(SHARED.noModelHead, lang)}` : `${notAssessedLead(lang)}। ${said(SHARED.noModelHead, lang)}`;
-      await expect(page.getByText(half, { exact: true })).toBeVisible();
+      await expect(page.locator(S.why)).toHaveCount(1);
+      await expect(page.locator(S.why)).toHaveText(half);
       await expect(page.locator(S.chars), 'no characters of a plate are shown').toHaveCount(0);
+      await expect(page.locator(S.comparison)).toHaveCount(0);
       await expect(page.locator(SEL.main)).not.toContainText(/[A-Z]{2}-\d{3}-[A-Z]|K24-/);
-      await expect(page.locator(SEL.limits)).toContainText(said(SHARED.sample, lang));
+
+      // No unit was named (no model read a plate), so no row stands under the photograph.
+      expect(check.unit, 'the record names no unit').toBeUndefined();
+      await expect(page.locator(S.plannedRows)).toHaveCount(0);
 
       // The one way on: a photograph with the sheet in it, from the sheet the check named.
-      const again = act(foot(page), W.tryAgain, lang);
-      await expect(again).toBeVisible();
-      await expect(again).toHaveAttribute('href', `/units/${PLANT.project}/${PLANT.sheet}`);
+      await expectKeys(page, lang, [W.retake]);
+      await expect(act(titleBlock(page), W.retake, lang)).toHaveAttribute('href', `/units/${PLANT.project}/${PLANT.sheet}`);
     });
   }
 });
@@ -327,9 +399,8 @@ async function openUnit(page: Page, what: UnitSeed, lang: Lang): Promise<UnitChe
   await chooseLang(page, lang);
   const { check } = await seedUnitCheck(page, what);
   await page.goto(`/unit/${check.id}`);
-  await expect(page.locator(S.unitPage)).toBeVisible();
-  await expectShell(page, lang, 'phone');
-  await expect(page.locator(SEL.projectLink)).toHaveText(said(W.projectName, lang));
+  await expect(page.locator(S.answerTop)).toBeVisible();
+  await expectShell(page, lang);
   return check;
 }
 
@@ -343,6 +414,137 @@ function needUnit(check: UnitCheck): NonNullable<UnitCheck['unit']> {
   return check.unit;
 }
 
+/** What a unit is, in the page's language: the data's own words, the Hindi where the data has one. */
+const whatOf = (unit: { what?: string; whatHi?: string }, lang: Lang): string | undefined => (lang === 'hi' ? (unit.whatHi ?? unit.what) : unit.what);
+
+/** A day as the page letters it, '12 Dec' or '12 दिसंबर': the figure of the day, then the month (the same figure in both languages). */
+const dayRe = (iso: string): RegExp => new RegExp(`^${Number(iso.slice(8, 10))} \\S`);
+
+/** A serial as a screen reader hears it: the characters one by one. */
+const spoken = (text: string): string => [...text].join(' ');
+
+/** An answer in its two lines, broken after the first comma with the comma kept: the same cut as the page (`answerLines`). */
+function twoLines(words: string): string[] {
+  const at = words.indexOf(',');
+  return at < 0 ? [words] : [words.slice(0, at + 1), words.slice(at + 1).trim()];
+}
+
+/** An order line's id in its two lettered parts, the order and the line: 'PO 1045 line 3' is 'PO 1045' and 'line 3' ('लाइन 3'). */
+function orderParts(id: string, lang: Lang): string[] {
+  const at = /^(.*) line (\d+)$/.exec(id);
+  if (!at) return [id];
+  return [at[1] as string, said(W.line, lang, { n: Number(at[2]) })];
+}
+
+/**
+ * The head of an answer: its words in two lines, the half that names the fault in red pen (the whole answer for a one-part answer),
+ * the broken underline where the answer cannot tell, the outcome on the head, the tab's title, and the mark named.
+ */
+async function expectHead(
+  page: Page,
+  lang: Lang,
+  o: { answer: Pin; outcome: string; mark: Pin; pen: readonly string[]; broken?: boolean },
+): Promise<void> {
+  const words = said(o.answer, lang);
+  await expect(page.locator(S.answerTop)).toHaveAttribute('data-outcome', o.outcome);
+  await expect(page, 'the tab is named after the answer').toHaveTitle(new RegExp(`^${escapeRe(words)}, `));
+  await expect(page.getByRole('heading', { level: 1 }), 'one heading: the answer').toHaveText(words);
+  const lines = twoLines(words);
+  if (lines.length === 2) await expect(page.locator(S.answerLine), 'two lines, broken at the comma').toHaveText(lines);
+  else await expect(page.locator(S.answerLine), 'one line').toHaveCount(0);
+  if (o.pen.length === 0) await expect(page.locator(S.redPen), 'nothing in red pen: the answer is plain ink').toHaveCount(0);
+  else await expect(page.locator(S.redPen), 'the half that names the fault is in red pen').toHaveText([...o.pen]);
+  await expect(page.locator(S.redPenBroken), o.broken ? 'cannot tell: the broken underline' : 'no broken underline').toHaveCount(o.broken ? o.pen.length : 0);
+  await expect(page.locator(S.answerMark), 'one mark').toHaveCount(1);
+  await expect(page.locator(S.answerMark).getByRole('img', { name: said(o.mark, lang), exact: true }), 'the mark is named').toHaveCount(1);
+}
+
+/** The title block of an answer: the room, the job, and the sheet's mark named; the way back. */
+async function expectTitleBlock(page: Page, lang: Lang, room: string): Promise<void> {
+  await expect(page.locator(SEL.tbTitle)).toHaveText(room);
+  await expect(page.locator(SEL.tbSub)).toHaveText(said(W.projectName, lang));
+  await expect(page.locator(SEL.tbMark)).toHaveText(PLANT.sheet);
+  await expect(page.locator(SEL.tbMark).getByRole('img', { name: said(W.sheetName, lang, { id: PLANT.sheet }), exact: true })).toHaveCount(1);
+  await expect(page.locator(SEL.tbBack)).toBeVisible();
+}
+
+/** The keys of the title block, in order, the last one inked; with two the first is not inked. */
+async function expectKeys(page: Page, lang: Lang, keys: readonly Pin[]): Promise<void> {
+  const all = titleBlock(page).locator(SEL.key);
+  await expect(all, 'the keys of the title block').toHaveCount(keys.length);
+  for (const [i, pin] of keys.entries()) await expect(all.nth(i)).toHaveText(said(pin, lang));
+  if (keys.length > 0) await expect(all.last(), 'the last key is the main one').toHaveClass(/(^|\s)key--ink(\s|$)/);
+  await expectKeyOrder(page);
+}
+
+/** Details is one press away: a link on the answer's panel to the record of the check. */
+async function expectDetails(page: Page, check: UnitCheck, lang: Lang): Promise<void> {
+  const link = page.getByRole('link', { name: said(SHARED.details, lang), exact: true });
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveAttribute('href', new RegExp(`/unit/${check.id}\\?show=record$`));
+}
+
+/** One ruled row of what is planned, as the page draws it. A key left out means the row has none of that part. */
+interface RowSpec {
+  /** The word of the pictogram that leads the row: the row says no word of its own for it. */
+  name: Pin;
+  tag?: string | undefined;
+  /** Words after the tag. */
+  words?: string | undefined;
+  /** The lettered figure: a day, or a serial. */
+  fig?: string | RegExp | undefined;
+  /** The mark that ends the row. */
+  end?: 'tick' | 'cross' | undefined;
+  /** The red arrow of the drawing before the tag: it goes there. */
+  arrow?: boolean | undefined;
+  /** The words name a fault: red pen. */
+  pen?: boolean | undefined;
+  /** The sentence the row stands for, heard by a screen reader. */
+  said?: string | RegExp | undefined;
+}
+
+async function expectRows(page: Page, lang: Lang, specs: readonly RowSpec[]): Promise<void> {
+  await expect(page.locator(S.plannedRows), 'one list of ruled rows').toHaveCount(1);
+  const rows = page.locator(S.plannedRow);
+  await expect(rows, 'one row each').toHaveCount(specs.length);
+  for (const [i, spec] of specs.entries()) {
+    const row = rows.nth(i);
+    const which = `row ${i + 1} (${spec.name.en})`;
+    await expect(row.locator(S.rowLabel).locator(SEL.pictogram), `${which}: led by one pictogram`).toHaveCount(1);
+    await expect(row.locator(S.rowName), `${which}: the pictogram's word`).toHaveText(said(spec.name, lang));
+    if (spec.tag === undefined) await expect(row.locator(SEL.tag), `${which}: no tag`).toHaveCount(0);
+    else await expect(row.locator(SEL.tag), `${which}: the tag`).toHaveText(spec.tag);
+    if (spec.words !== undefined) await expect(row.locator(S.rowValue), `${which}: the words`).toContainText(spec.words);
+    if (spec.fig === undefined) await expect(row.locator(S.fig), `${which}: no figure`).toHaveCount(0);
+    else await expect(row.locator(S.fig), `${which}: the figure`).toHaveText(spec.fig);
+    await expect(row.locator(S.pen), `${which}: ${spec.pen ? 'the words are in red pen' : 'no red pen'}`).toHaveCount(spec.pen ? 1 : 0);
+    await expect(row.locator(S.rowArrow), `${which}: ${spec.arrow ? 'the red arrow' : 'no arrow'}`).toHaveCount(spec.arrow ? 1 : 0);
+    await expect(row.getByRole('img', { name: said(W.matches, lang), exact: true }), `${which}: ${spec.end === 'tick' ? 'a tick' : 'no tick'}`).toHaveCount(spec.end === 'tick' ? 1 : 0);
+    await expect(row.getByRole('img', { name: said(W.differs, lang), exact: true }), `${which}: ${spec.end === 'cross' ? 'a cross' : 'no cross'}`).toHaveCount(spec.end === 'cross' ? 1 : 0);
+    if (spec.end === undefined) await expect(row.locator(S.rowEnd), `${which}: nothing ends the row`).toHaveCount(0);
+    if (spec.said === undefined) await expect(row.locator(S.rowSaid), `${which}: no sentence`).toHaveCount(0);
+    else await expect(row.locator(S.rowSaid), `${which}: the sentence it stands for`).toHaveText(spec.said);
+  }
+}
+
+/** What the plan holds at the pad that was aimed at, as rows: the unit planned there and its delivery. Where the record holds none, no row. */
+function plannedHereRows(check: UnitCheck, lang: Lang): RowSpec[] {
+  const rows: RowSpec[] = [];
+  const unit = check.planned?.unit;
+  if (unit) rows.push({ name: W.rowPlannedHere, tag: unit.tag, words: whatOf(unit, lang) });
+  const delivery = check.planned?.records?.delivery;
+  if (delivery) rows.push({ name: W.delivery, tag: delivery.id, fig: dayRe(delivery.date) });
+  return rows;
+}
+
+/** Whether the first thing in the panel stands above the second, in the page's own order (the news in the first screenful). */
+async function expectAbove(upper: Locator, lower: Locator, what: string): Promise<void> {
+  const a = await upper.boundingBox();
+  const b = await lower.boundingBox();
+  if (!a || !b) throw new Error(`${what}: a part has no box on the screen.`);
+  expect(a.y, what).toBeLessThan(b.y);
+}
+
 test.describe('the five answers about a unit are said exactly', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
@@ -352,37 +554,58 @@ test.describe('the five answers about a unit are said exactly', () => {
       const pad = placedPad(check);
       const unit = needUnit(check);
       const line = check.unitRecords?.orderLine;
+      const delivery = check.unitRecords?.delivery;
+      const submittal = check.unitRecords?.submittal;
       const proposal = check.proposals[0];
-      if (!line || !proposal) throw new Error('The seeded check holds no order line or no proposal.');
-
-      await expect(page.locator(S.unitPage)).toHaveAttribute('data-outcome', 'right_unit_right_place');
-      await expect(page.locator(SEL.place)).toHaveText(said(W.room, lang));
-      await expect(page, 'the tab is named after the answer').toHaveTitle(new RegExp(`^${escapeRe(said(W.right, lang))}, `));
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.right, lang));
-      await expect(page.locator(SEL.rest)).toHaveText(said(W.rightLine, lang, { tag: unit.tag, pad: pad.id, level: levelIn(lang, pad.level) }));
-
-      // The serial the plate showed set over the serial of the order line, character by character.
-      expect(check.plate.serial?.text).toBe(line.row.serial);
-      await expect(page.locator(S.chars).nth(0)).toHaveText(line.row.serial ?? '');
-      await expect(page.locator(S.chars).nth(1)).toHaveText(line.row.serial ?? '');
-      await expect(page.getByRole('rowheader', { name: new RegExp(escapeRe(said(W.orderLineOf, lang, { po: line.purchaseOrder, n: line.row.line }))) })).toBeVisible();
-
-      // The one proposal waiting for a person, in its fixed words.
+      if (!line || !delivery || !submittal || !proposal) throw new Error('The seeded check holds no order line, delivery, submittal or proposal.');
       expect(proposal.kind).toBe('drop_off_confirmed');
-      await expect(page.locator(S.strong)).toHaveText(`${said(W.dropoffConfirmed, lang, { d: proposal.delivery })} ${said(W.waiting, lang)}`);
+      expect(check.submittalApproved, 'the story: the submittal is approved').toBe(true);
 
-      // How the answer was made: who read the plate, that code compared it, and how the place was found.
-      await expect(page.locator(S.basis)).toHaveText([said(W.plateReadBy, lang, { model: FIXTURE_MODEL }), said(W.comparedInCode, lang), said(W.basisShort, lang)]);
-      await expect(page.locator(SEL.limits)).toContainText(said(SHARED.sample, lang));
-      await expect(page.locator(SEL.notice)).toHaveText(W.tableNotice.en);
-      await expect(page.locator(SEL.notice).locator(S.english)).toHaveCount(1);
+      await expectHead(page, lang, { answer: W.right, outcome: 'right_unit_right_place', mark: W.markRight, pen: [] });
+      await expectTitleBlock(page, lang, said(W.room, lang));
+      await expect(page.getByRole('img', { name: said(W.drawingRight, lang, { sheet: PLANT.sheet, pad: pad.id }), exact: true }), 'the pad drawing is named').toHaveCount(1);
 
-      // The foot band: the outlined decision first and on the left, the main one second and on the right, and the sentence under them.
-      await expectFootOrder(page);
-      const two = page.locator(SEL.footTwo);
-      await expect(act(two, W.notRight, lang)).toBeVisible();
-      await expect(act(two, SHARED.confirm, lang)).toBeVisible();
-      await expect(page.locator(SEL.footAfter)).toHaveText(`${said(SHARED.eitherUndone, lang)} ${said(SHARED.nothingSent, lang)}`);
+      // The comparison first: the plate's serial as one image named by its characters, its model lettered once, the order line under it
+      // with its order and line, and the tick at the end that says it matches.
+      expect(check.plate.serial?.text).toBe(line.row.serial);
+      const serial = line.row.serial ?? '';
+      const comparison = page.locator(S.comparison);
+      await expect(comparison.locator(S.chars)).toHaveCount(2);
+      await expect(comparison.getByRole('img', { name: spoken(serial), exact: true }), 'the plate and the order line, each named by its characters').toHaveCount(2);
+      await expect(comparison.locator(S.chars).nth(0)).toHaveText(serial);
+      await expect(comparison.locator(S.chars).nth(1)).toHaveText(serial);
+      await expect(comparison.getByRole('img', { name: said(W.plate, lang), exact: true })).toHaveCount(1);
+      await expect(comparison.getByRole('img', { name: said(W.orderLineName, lang), exact: true })).toHaveCount(1);
+      await expect(comparison.locator(S.compareLabel).nth(0).locator(S.fig)).toHaveText(check.plate.model?.text ?? '');
+      await expect(comparison.locator(S.compareLabel).nth(1).locator(S.fig)).toHaveText([line.purchaseOrder, said(W.line, lang, { n: line.row.line })]);
+      await expect(comparison.getByRole('img', { name: said(W.matches, lang), exact: true })).toHaveCount(1);
+      await expect(comparison.getByRole('img', { name: said(W.differs, lang), exact: true })).toHaveCount(0);
+      await expect(page.locator(S.diffCell)).toHaveCount(0);
+      await expect(page.locator(S.hiddenCell)).toHaveCount(0);
+
+      // What is planned: a row for the unit, the pad, the delivery and the submittal, each led by a named pictogram, each with a tick.
+      // The answer sentence and the proposal's sentence are the names a screen reader hears, not lines of the page.
+      await expectRows(page, lang, [
+        { name: W.unit, tag: unit.tag, words: whatOf(unit, lang), end: 'tick' },
+        { name: W.rowPad, tag: pad.id, words: levelIn(lang, pad.level), end: 'tick', said: said(W.rightLine, lang, { tag: unit.tag, pad: pad.id, level: levelIn(lang, pad.level) }) },
+        { name: W.delivery, tag: delivery.id, fig: dayRe(delivery.date), end: 'tick', said: said(W.dropoffConfirmed, lang, { d: proposal.delivery }) },
+        { name: W.submittalLabel, tag: submittal.revision, end: 'tick' },
+      ]);
+      await expectAbove(comparison, page.locator(S.plannedRows), 'for a right unit the comparison stands above the rows');
+      await expect(page.locator(S.why), 'no reason line: nothing is wrong').toHaveCount(0);
+
+      // The keys: the outlined decision first, the main one inked and last.
+      await expectKeys(page, lang, [W.notRight, SHARED.confirm]);
+      await expectDetails(page, check, lang);
+
+      // The model's name is not in the normal flow; it is one press away, on the Details sheet, with how the answer was made.
+      await expect(page.locator(SEL.page)).not.toContainText(FIXTURE_MODEL);
+      await page.getByRole('link', { name: said(SHARED.details, lang), exact: true }).click();
+      await expect(page).toHaveURL(/show=record/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(said(SHARED.details, lang));
+      await expect(page.locator(SEL.page)).toContainText(FIXTURE_MODEL);
+      await expect(page.getByText(said(W.plateReadBy, lang, { model: FIXTURE_MODEL }), { exact: true })).toBeVisible();
+      await expect(page.getByText(said(W.comparedInCode, lang), { exact: true })).toBeVisible();
     });
 
     test(`right model, planned elsewhere (${lang})`, async ({ page }) => {
@@ -394,33 +617,49 @@ test.describe('the five answers about a unit are said exactly', () => {
       const proposal = check.proposals[0];
       if (!line || !activity || !proposal) throw new Error('The seeded check holds no order line, no activity or no proposal.');
       if (unit.plannedPad === undefined || unit.plannedLevel === undefined) throw new Error(`${unit.tag} has no planned pad.`);
-
-      await expect(page.locator(S.unitPage)).toHaveAttribute('data-outcome', 'right_model_planned_elsewhere');
-      await expect(page.locator(SEL.place)).toHaveText(said(W.room, lang));
-      await expect(page, 'the tab is named after the answer').toHaveTitle(new RegExp(`^${escapeRe(said(W.elsewhere, lang))}, `));
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.elsewhere, lang));
-      // Where the phone is, then where the unit is planned.
-      await expect(page.locator(SEL.rest)).toHaveText(
-        `${said(W.youAreAt, lang, { pad: pad.id, level: levelIn(lang, pad.level) })} ${said(W.plannedFor, lang, { tag: unit.tag, pad: unit.plannedPad, level: levelIn(lang, unit.plannedLevel) })}`,
-      );
-
-      // The plate and the order line hold the same characters, and the unit is not on this pad.
-      await expect(page.locator(S.chars).nth(0)).toHaveText(check.plate.serial?.text ?? '');
-      await expect(page.locator(S.chars).nth(1)).toHaveText(line.row.serial ?? '');
-      // What the schedule needs it for, in the buyer's own words.
-      await expect(page.getByText(said(W.neededBy, lang, { activity: '' }).trim())).toContainText(activity.name);
-
-      // The one consequence, waiting for a person.
       expect(proposal.kind).toBe('delivery_issue');
-      await expect(page.locator(S.strong)).toHaveText(said(W.deliveryIssue, lang, { d: proposal.delivery }));
-      await expect(page.locator(S.basis)).toHaveText([said(W.plateReadBy, lang, { model: FIXTURE_MODEL }), said(W.comparedInCode, lang), said(W.basisShort, lang)]);
+
+      // The second half of the answer is in red pen, as `Wrong location` is in its row; the level has its bubble at one end and a red arrow.
+      const lines = twoLines(said(W.elsewhere, lang));
+      await expectHead(page, lang, { answer: W.elsewhere, outcome: 'right_model_planned_elsewhere', mark: W.markElsewhere, pen: [lines[1] as string] });
+      await expectTitleBlock(page, lang, said(W.room, lang));
+      await expect(
+        page.getByRole('img', {
+          name: said(W.drawingElsewhere, lang, { sheet: PLANT.sheet, pad: pad.id, planned: unit.plannedPad, plannedSheet: `F${unit.plannedLevel}` }),
+          exact: true,
+        }),
+        'the pad drawing says where the unit stands and where it is planned',
+      ).toHaveCount(1);
+
+      // The place rows stand directly under the drawing: the unit, where it is (with the cross: it is here, wrong), where it is planned
+      // (the red arrow of the drawing leads it), what needs it and the proposal in red pen.
+      const youAre = said(W.youAreAt, lang, { pad: pad.id, level: levelIn(lang, pad.level) });
+      const plannedFor = said(W.plannedFor, lang, { tag: unit.tag, pad: unit.plannedPad, level: levelIn(lang, unit.plannedLevel) });
+      await expectRows(page, lang, [
+        { name: W.unit, tag: unit.tag, words: whatOf(unit, lang), end: 'tick' },
+        { name: W.rowHere, tag: pad.id, words: levelIn(lang, pad.level), end: 'cross', said: `${youAre} ${plannedFor}` },
+        { name: W.rowPlanned, tag: unit.plannedPad, words: levelIn(lang, unit.plannedLevel), arrow: true },
+        {
+          name: W.rowNeeded,
+          words: activity.name,
+          fig: dayRe(activity.date),
+          said: new RegExp(`^${escapeRe(said(W.neededBy, lang, { activity: '' }).trim())}\\s*${escapeRe(activity.name)}`),
+        },
+        { name: W.rowProposed, tag: proposal.delivery, words: said(W.wrongLocation, lang), pen: true, said: said(W.deliveryIssue, lang, { d: proposal.delivery }) },
+      ]);
+
+      // The serial comparison after them: the plate and the order line hold the same characters, so every end is a tick.
+      const comparison = page.locator(S.comparison);
+      await expectAbove(page.locator(S.plannedRows), comparison, 'for a unit planned elsewhere the rows stand above the comparison');
+      await expect(comparison.locator(S.chars).nth(0)).toHaveText(check.plate.serial?.text ?? '');
+      await expect(comparison.locator(S.chars).nth(1)).toHaveText(line.row.serial ?? '');
+      await expect(comparison.getByRole('img', { name: said(W.matches, lang), exact: true })).toHaveCount(1);
+      await expect(comparison.getByRole('img', { name: said(W.differs, lang), exact: true })).toHaveCount(0);
+      await expect(page.locator(S.diffCell)).toHaveCount(0);
 
       // The two decisions, the outlined one first: "False alarm", then "Confirm".
-      await expectFootOrder(page);
-      const two = page.locator(SEL.footTwo);
-      await expect(act(two, SHARED.falseAlarm, lang)).toBeVisible();
-      await expect(act(two, SHARED.confirm, lang)).toBeVisible();
-      await expect(page.locator(SEL.footAfter)).toHaveText(`${said(SHARED.eitherUndone, lang)} ${said(SHARED.nothingSent, lang)}`);
+      await expectKeys(page, lang, [SHARED.falseAlarm, SHARED.confirm]);
+      await expectDetails(page, check, lang);
     });
 
     test(`on no order (${lang})`, async ({ page }) => {
@@ -429,66 +668,87 @@ test.describe('the five answers about a unit are said exactly', () => {
       const serial = check.plate.serial?.text;
       if (model === undefined || serial === undefined) throw new Error('The seeded plate reading holds no model or serial.');
       expect(check.nearest.length, 'the two nearest order lines').toBeGreaterThan(0);
-
-      await expect(page.locator(S.unitPage)).toHaveAttribute('data-outcome', 'on_no_order');
-      await expect(page, 'the tab is named after the answer').toHaveTitle(new RegExp(`^${escapeRe(said(W.noOrder, lang))}, `));
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.noOrder, lang));
-      await expect(page.locator(SEL.rest)).toHaveText(said(W.noLine, lang));
-
-      // What the plate said, exactly as read: nothing is matched to a line that is not there.
-      await expect(page.locator(S.chars).nth(0)).toHaveText(model);
-      await expect(page.locator(S.chars).nth(1)).toHaveText(serial);
-      await expect(page.getByText(said(W.nearestHead, lang), { exact: true })).toBeVisible();
-
-      // The nearest lines, each with the one character where it differs and the reason under it.
-      await expect(page.locator(S.noteRow)).toHaveCount(check.nearest.length);
-      for (const [i, near] of check.nearest.entries()) {
-        await expect(page.getByRole('rowheader', { name: lineIn(near.id, lang), exact: true })).toBeVisible();
-        const note = page.locator(S.noteRow).nth(i);
-        await expect(note).toContainText(String(near.differsAt));
-        await expect(note).toHaveText(new RegExp(like(W.modelDiffers, lang).source, 'i'));
+      // The story: the model differs from the order lines' at the 8th character, on both.
+      for (const near of check.nearest) {
+        expect(near.field).toBe('model');
+        expect(near.differsAt).toBe(8);
       }
-      await expect(page.locator(S.diff), 'one differing character marked in each nearest line').toHaveCount(check.nearest.length);
 
-      // The place half is still answered: where the phone is, and what is planned there.
+      // The whole answer is in red pen, and the empty level has a red cross over it.
+      await expectHead(page, lang, { answer: W.noOrder, outcome: 'on_no_order', mark: W.markNoOrder, pen: [said(W.noOrder, lang)] });
+      await expectTitleBlock(page, lang, said(W.room, lang));
+
+      // What the plate said, exactly as read, set over each nearest line: the plate's model, then each line, one differing cell in each
+      // (the 8th), a red cross at the end of each line, and no tick: nothing is matched to a line that is not there.
+      const comparison = page.locator(S.comparison);
+      const n = check.nearest.length;
+      await expect(comparison.locator(S.chars)).toHaveCount(1 + n);
+      await expect(comparison.locator(S.chars).nth(0)).toHaveText(model);
+      await expect(comparison.getByRole('img', { name: spoken(model), exact: true })).toHaveCount(1);
+      await expect(comparison.locator(S.chars).nth(0).locator(S.charCell).nth(7)).toHaveClass(/is-diff/);
+      await expect(comparison.getByRole('img', { name: said(W.plate, lang), exact: true })).toHaveCount(1);
+      await expect(comparison.getByRole('img', { name: said(W.orderLineName, lang), exact: true })).toHaveCount(n);
+      await expect(comparison.getByRole('img', { name: said(W.differs, lang), exact: true })).toHaveCount(n);
+      await expect(comparison.getByRole('img', { name: said(W.matches, lang), exact: true })).toHaveCount(0);
+      await expect(page.locator(S.diffCell), 'one differing cell in the plate and in each nearest line').toHaveCount(1 + n);
+      await expect(page.locator(S.comparatorDiff), 'one red cross in the comparator row').toHaveCount(1);
+      for (const [i, near] of check.nearest.entries()) {
+        const strip = comparison.locator(S.chars).nth(1 + i);
+        await expect(strip).toHaveText(near.recordText);
+        await expect(strip.locator(S.charCell).nth(near.differsAt - 1)).toHaveClass(/is-diff/);
+        await expect(comparison.locator(S.compareLabel).nth(1 + i).locator(S.fig)).toHaveText(orderParts(near.id, lang));
+      }
+
+      // What is planned: the serial as read, and the pad the phone is at.
       const pad = placedPad(check);
-      await expect(page.getByText(said(W.placeShort, lang, { pad: pad.id, level: levelIn(lang, pad.level) }), { exact: true })).toBeVisible();
-      await expect(page.getByText(said(W.plannedHere, lang), { exact: true })).toBeVisible();
-      await expect(page.locator(S.plannedList)).toContainText(check.planned?.unit?.tag ?? '');
+      await expectRows(page, lang, [
+        { name: W.rowSerial, fig: serial },
+        { name: W.rowPad, tag: pad.id, words: levelIn(lang, pad.level) },
+      ]);
+      await expect(page.locator(S.why)).toHaveCount(0);
 
-      // One button, and nothing is sent until the person sends it.
-      await expect(act(foot(page), W.tellProcurement, lang)).toBeVisible();
-      await expect(page.locator(SEL.footTwo)).toHaveCount(0);
-      await expect(page.locator(SEL.footAfter)).toHaveText(said(SHARED.nothingSent, lang));
+      // One key, and nothing is sent until the person sends it: the text opens only on a press, so the page holds no message yet.
+      await expectKeys(page, lang, [W.tellProcurement]);
+      await expect(act(titleBlock(page), SHARED.confirm, lang)).toHaveCount(0);
+      await expect(page.locator(SEL.message)).toHaveCount(0);
+      await expectDetails(page, check, lang);
     });
 
     test(`cannot read the plate (${lang})`, async ({ page }) => {
       const check = await openUnit(page, 'cannot_read', lang);
       const read = check.plate.readSoFar;
       if (read?.model === undefined || read.serial === undefined) throw new Error('The seeded plate reading holds no model or serial read so far.');
+      const order = check.planned?.records?.orderLine;
+      if (!order?.row.serial) throw new Error('The unit planned at the pad has no order line with a serial.');
       expect(check.plate.hidden, 'the last characters of the serial are covered').toBe('last');
 
-      await expect(page.locator(S.unitPage)).toHaveAttribute('data-outcome', 'cannot_read_plate');
-      await expect(page, 'the tab is named after the answer').toHaveTitle(new RegExp(`^${escapeRe(said(W.cannotRead, lang))}, `));
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.cannotRead, lang));
-      await expect(page.locator(SEL.rest)).toHaveText(said(W.lastHidden, lang));
+      // The answer in the broken red underline of 'cannot tell', and the struck plate.
+      await expectHead(page, lang, { answer: W.cannotRead, outcome: 'cannot_read_plate', mark: W.markNoPlate, pen: [said(W.cannotRead, lang)], broken: true });
+      await expectTitleBlock(page, lang, said(W.room, lang));
 
-      // What was read, then one dashed cell for the covered part, whatever its length.
-      const table = page.locator(S.cannotReadTable);
-      await expect(table.locator(S.chars).nth(0)).toHaveText(read.model);
-      await expect(table.locator(S.chars).nth(1)).toHaveText(read.serial);
-      await expect(table.locator(S.hiddenCell)).toHaveCount(1);
-      await expect(page.locator(S.strong)).toHaveText(said(W.nothingMatched, lang));
-      await expect(page.getByText(said(W.hiddenNext, lang), { exact: true })).toBeVisible();
+      // What was read, then one hatched cell for the covered part, whatever its length, with a broken tick under it. The picture carries
+      // the reason, so the sentence is for a screen reader only and no reason line is drawn.
+      const comparison = page.locator(S.comparison);
+      await expect(comparison.locator(S.chars)).toHaveCount(2);
+      await expect(comparison.locator(S.chars).nth(0)).toHaveText(read.serial);
+      await expect(comparison.locator(S.chars).nth(0)).toHaveAttribute('aria-label', new RegExp(`^${escapeRe(spoken(read.serial))}\\s*$`));
+      await expect(comparison.locator(S.compareLabel).nth(0).locator(S.fig)).toHaveText(read.model);
+      await expect(page.locator(S.hiddenCell)).toHaveCount(1);
+      await expect(page.locator(S.comparatorHidden)).toHaveCount(1);
+      await expect(comparison.locator(S.chars).nth(1)).toHaveText(order.row.serial);
+      await expect(comparison.locator(S.compareLabel).nth(1).locator(S.fig)).toHaveText([order.purchaseOrder, said(W.line, lang, { n: order.row.line })]);
+      await expect(page.locator(S.diffCell)).toHaveCount(0);
+      await expect(comparison.locator(S.compareEnd), 'nothing was matched, so no tick and no cross at the end of the order line').toHaveCount(0);
+      await expect(page.locator(S.why)).toHaveCount(0);
+      await expect(page.locator(S.hiddenText)).toHaveText(`${said(W.lastHidden, lang)} ${said(W.hiddenNext, lang)}`);
 
-      // The place was still answered; no decision is offered, and nothing was matched.
+      // The place was still answered: the pad, and what is planned there. No decision is offered.
       const pad = placedPad(check);
-      await expect(page.getByText(said(W.placeShort, lang, { pad: pad.id, level: levelIn(lang, pad.level) }), { exact: true })).toBeVisible();
-      await expect(page.locator(SEL.footTwo)).toHaveCount(0);
-      await expect(act(page, SHARED.confirm, lang)).toHaveCount(0);
-      const retake = act(foot(page), W.retake, lang);
-      await expect(retake).toBeVisible();
-      await expect(retake).toHaveAttribute('href', `/units/${PLANT.project}/${PLANT.sheet}`);
+      await expectRows(page, lang, [{ name: W.rowPad, tag: pad.id, words: levelIn(lang, pad.level), end: 'tick' }, ...plannedHereRows(check, lang)]);
+      await expectKeys(page, lang, [W.retake]);
+      await expect(act(titleBlock(page), SHARED.confirm, lang)).toHaveCount(0);
+      await expect(act(titleBlock(page), W.retake, lang)).toHaveAttribute('href', `/units/${PLANT.project}/${PLANT.sheet}`);
+      await expectDetails(page, check, lang);
     });
   }
 });

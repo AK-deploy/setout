@@ -11,7 +11,11 @@
  *   pins 'does not match';
  * - the page before the camera (`/units/...`) still says the no-model notice, so `willNotLook` stays;
  * - a unit answer is the sheet `.page.s7`; its two-line answer is the page's `h1` (`.t-answer`), and `.u-top` carries `data-outcome`;
- * - the scoreboard's title is "Same sealed cases, three builds." (three builds, no "The"); a hash on it is shown whole.
+ * - the scoreboard's title is "Same sealed cases, three builds." (three builds, no "The"); a hash on it is shown whole;
+ * - the page before the camera writes its room in the page's language (`sheetRoom` runs `whereText`), so `room` is the pin of both
+ *   pages; the sheet's mark is named 'Sheet F3', the drawing 'Sheet F3, stations 1 and 2' the first time on a phone;
+ * - an answer's marks, rows and comparison are named by what a screen reader hears: the level's name (AnswerHead.tsx), the word of
+ *   a row's pictogram (a hidden span in its label, rows.ts) and the sentence a row stands for (a hidden span in its value).
  */
 import type { Pin } from '../words';
 
@@ -21,8 +25,6 @@ export const W = {
   projectName: { en: 'Plant building, sample job', hi: 'प्लांट बिल्डिंग, सैंपल जॉब', in: 'shared/place/sheet.ts' },
   /** The room of the seeded checks: the place's own room, which has its Hindi name. */
   room: { en: 'Level 3 plant room', hi: 'लेवल 3 प्लांट रूम', in: 'examples/plant-building/job.json' },
-  /** The room on the page before the camera: the sheet's `floor.room`, which the page writes in English in both languages. */
-  roomBeforeCamera: { en: 'Level 3 plant room', hi: 'Level 3 plant room', in: 'examples/plant-building/job.json' },
   level: { en: 'Level {n}', hi: 'लेवल {n}', in: 'shared/types.ts' },
 
   // The records page: one schedule of order lines
@@ -52,6 +54,15 @@ export const W = {
   /** The key of the camera view once the camera is on. */
   check: { en: 'Check', hi: 'जाँचें', in: 'web/src/ui/capture/CamView.tsx' },
   willNotLook: { en: 'A check will not look at the picture.', hi: 'जाँच में तस्वीर को कोई नहीं देखेगा।', in: 'web/src/ui/capture/words.ts' },
+  /** The sheet's mark at poster size, and the mark cell of the title block of an answer: named as the sheet. */
+  sheetName: { en: 'Sheet {id}', hi: 'शीट {id}', in: 'web/src/ui/draw/StationSketch.tsx' },
+  /** The drawing of the sheet the first time on a phone: the stations are in it. */
+  sheetStations: { en: 'Sheet {id}, stations 1 and 2', hi: 'शीट {id}, स्टेशन 1 और 2', in: 'web/src/ui/draw/StationSketch.tsx' },
+  /** The tab hung from the sheet's lower left corner: on a laptop, and where the page was opened from inside the product. */
+  printSheet: { en: 'Print this sheet', hi: 'यह शीट प्रिंट करें', in: 'web/src/ui/draw/StationSketch.tsx' },
+  /** The sheet's own code in a frame, for a laptop: it hands the page to a phone. */
+  openOnPhone: { en: 'Open on phone: scan this code', hi: 'फ़ोन पर खोलें: यह कोड स्कैन करें', in: 'web/src/ui/draw/StationSketch.tsx' },
+  scaleName: { en: 'Scale 1 to {n}', hi: 'स्केल 1:{n}', in: 'web/src/ui/capture/SheetStart.tsx' },
 
   // Missing pages
   notFound: { en: 'Page not found', hi: 'पेज नहीं मिला', in: 'shared/words.ts' },
@@ -86,6 +97,34 @@ export const W = {
   differs: { en: 'does not match', hi: 'मेल नहीं खाता', in: 'web/src/ui/unit/AnswerHead.tsx' },
   /** The row that names where a unit stands and where it is not planned: a proposal's words. */
   wrongLocation: { en: 'Wrong location', hi: 'ग़लत जगह', in: 'web/src/ui/unit/rows.ts' },
+
+  // The mark of an answer: the name of the level, or of the struck plate, that a screen reader hears
+  markRight: { en: 'Level: the unit is where it is planned', hi: 'लेवल: यूनिट अपनी तय जगह पर है', in: 'web/src/ui/unit/AnswerHead.tsx' },
+  markElsewhere: { en: 'Level: the unit is not where it is planned', hi: 'लेवल: यूनिट अपनी तय जगह पर नहीं है', in: 'web/src/ui/unit/AnswerHead.tsx' },
+  markNoOrder: { en: 'Level: no order for this unit', hi: 'लेवल: इस यूनिट का कोई ऑर्डर नहीं', in: 'web/src/ui/unit/AnswerHead.tsx' },
+  markNoPlate: { en: 'Plate cannot be read', hi: 'प्लेट पढ़ी नहीं जा सकी', in: 'web/src/ui/unit/AnswerHead.tsx' },
+  markCannot: { en: 'Level: no reading', hi: 'लेवल: कोई रीडिंग नहीं', in: 'web/src/ui/unit/AnswerHead.tsx' },
+  /** What the pad drawing of an answer is named: the sheet, the pad the unit stands on and where the aim mark is. */
+  drawingRight: { en: 'Floor sheet {sheet}. The unit stands on pad {pad}; the aim mark is on it.', hi: 'फ़्लोर शीट {sheet}। यूनिट पैड {pad} पर है; निशाना उसी पर है।', in: 'web/src/ui/unit/UnitSheet.tsx' },
+  drawingElsewhere: {
+    en: 'Floor sheet {sheet}. The unit stands on pad {pad}; it is planned on pad {planned}, sheet {plannedSheet}.',
+    hi: 'फ़्लोर शीट {sheet}। यूनिट पैड {pad} पर है; वह पैड {planned}, शीट {plannedSheet} पर तय है।',
+    in: 'web/src/ui/unit/UnitSheet.tsx',
+  },
+  /** The title block of an answer when the place names no room. */
+  unitCheck: { en: 'Unit check', hi: 'यूनिट की जाँच', in: 'shared/unit/words.ts' },
+
+  // The word of each pictogram that leads a planned row (a screen reader hears it; the row says no word)
+  rowPad: { en: 'Pad', hi: 'पैड', in: 'web/src/ui/unit/rows.ts' },
+  rowHere: { en: 'Here', hi: 'यहाँ', in: 'web/src/ui/unit/rows.ts' },
+  rowPlanned: { en: 'Planned', hi: 'तय जगह', in: 'web/src/ui/unit/rows.ts' },
+  rowPlannedHere: { en: 'Planned', hi: 'यहाँ तय', in: 'web/src/ui/unit/rows.ts' },
+  rowNeeded: { en: 'Needed', hi: 'ज़रूरत', in: 'web/src/ui/unit/rows.ts' },
+  rowProposed: { en: 'Proposed', hi: 'प्रस्ताव', in: 'web/src/ui/unit/rows.ts' },
+  rowSerial: { en: 'Serial', hi: 'सीरियल', in: 'web/src/ui/unit/rows.ts' },
+  /** The lines of the Details sheet that say how an answer was made. */
+  plateReadBy: { en: 'Plate read by {model}', hi: 'प्लेट {model} ने पढ़ी', in: 'shared/unit/words.ts' },
+  comparedInCode: { en: 'Compared in code, character for character', hi: 'कोड में मिलान, अक्षर-दर-अक्षर', in: 'shared/unit/words.ts' },
 
   // The proposals and the keys of the title block
   deliveryIssue: {
@@ -151,6 +190,34 @@ export const S = {
   answerTop: '.u-top[data-outcome]',
   /** The spirit level, or the struck plate, that marks the answer. */
   answerMark: '.u-mark',
+  /** The halves of the answer's two lines, broken at the comma; a one-part answer has none. */
+  answerLine: '.t-answer .l',
+  /** The half of the answer that names the fault, in red pen; `redPenBroken` is the broken underline of 'cannot tell'. */
+  redPen: '.t-answer .pu',
+  redPenBroken: '.t-answer .pu--cj',
+  /** The plate against the order line: the whole comparison, the label above each strip and the mark that ends an order line. */
+  comparison: '.pv',
+  compareLabel: '.pv-l',
+  compareEnd: '.pv-e',
+  /** A cell of a strip. */
+  charCell: 'i',
+  /** The comparator row under the plate's serial: a broken tick where a character is hidden, a red cross where it differs. */
+  comparatorHidden: '.cmp .is-hid',
+  comparatorDiff: '.cmp .is-diff',
+  /** The sentence of a reason that a picture carries, said to a screen reader only. */
+  hiddenText: 'p.sr',
+  /** The one press to the Details sheet. */
+  details: '.u-details',
+  /** One ruled row of what is planned, its pictogram's word, the sentence it stands for, the cross or tick that ends it and the red arrow. */
+  plannedRow: 'dl.u-rows > div',
+  rowLabel: 'dt.lab',
+  rowName: 'dt .sr',
+  rowValue: 'dd.val',
+  rowSaid: 'dd .sr',
+  rowEnd: 'dd .end',
+  rowArrow: 'dt .rarr',
+  /** Words in red pen with a red underline: a fault named. */
+  pen: '.pen',
   /** A serial or a model as ruled cells, one cell a character. */
   chars: '.chars',
   /** The comparator row under a serial. */
