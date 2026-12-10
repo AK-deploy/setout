@@ -1,0 +1,63 @@
+/* The layer over the 3D canvas: the grid bubbles on their chain lines, the reticle in red pen, the tag, and the leader with its paper casing. */
+
+/* the layer: one svg the size of the canvas; the touches go to the canvas under it */
+.sg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+
+/* the grid stands from the first frame, as a draughtsman sets the grid first */
+.sg .chain { stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 12 3 2 3; fill: none; }
+.sg .bub { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); width: auto; height: auto; }
+.sg .bubt { font: 600 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+
+/* the instrument, in red pen over a paper keyline. Until the first press of a session it rests in its sighting form,
+   a ring with four hairs: the mark that says a member can be pressed. A press closes the ring on the touched point. */
+.sg .sight { transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform var(--t-mark) var(--ease); }
+@keyframes sg-travel { from { transform: translate(var(--x0), var(--y0)); } to { transform: translate(var(--x), var(--y)); } }
+.sg.is-cue.sg-go .sight { animation: sg-travel 400ms var(--ease) 450ms both; }
+@media (prefers-reduced-motion: no-preference) { .sg.is-cue:not(.sg-go) .sight { visibility: hidden; } }
+.sg .sight .cs { fill: none; stroke: var(--paper); stroke-width: 8.5px; }
+.sg .sight .in { fill: none; stroke: var(--pen); stroke-width: var(--w2); }
+.sg .sight .rg { transform-box: fill-box; transform-origin: center; display: none; }
+.sg.is-cue .sight .rg, .sg.is-rest .sight .rg, .sg.is-press .sight .rg { display: inline; }
+
+/* the cue's ring closes once, 950 to 1150, is held closed while the member inks, then lets go and rests */
+@keyframes sg-press { 0% { transform: scale(1); animation-timing-function: var(--ease); } 45% { transform: scale(.58); animation-timing-function: linear; } 73% { transform: scale(.58); animation-timing-function: var(--ease); } 100% { transform: scale(1); } }
+.sg.is-cue.sg-go .sight .rg { animation: sg-press 440ms linear 950ms both; }
+
+/* every real press: the ring closes on the touched point in 160 ms as the reticle moves there, and is gone */
+@keyframes sg-pick-press { from { transform: scale(1); } to { transform: scale(.58); } }
+@keyframes sg-ring-gone { from { visibility: visible; } to { visibility: hidden; } }
+.sg.is-press .sight .rg { animation: sg-pick-press 160ms var(--ease) both, sg-ring-gone 1ms steps(1, start) 160ms both; }
+
+/* the tag: a mark and its level, sized to its text */
+.sg .sight .tagb rect { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); }
+.sg .sight .tagb .tl { stroke: var(--ink); stroke-width: var(--w1); }
+.sg .sight .tagb .lvm { fill: var(--ink); stroke: var(--ink); stroke-width: var(--w1); }
+.sg .sight .tagb text { font: 600 1rem/1 var(--f-letter); dominant-baseline: central; fill: var(--ink); }
+.sg .sight .tagb .tg { font-weight: 700; }
+@keyframes sg-wipe-r { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.sg.is-cue .sight .tagb { clip-path: inset(0 100% 0 0); }
+.sg.is-cue.sg-go .sight .tagb { animation: sg-wipe-r 160ms linear 1150ms both; }
+
+/* the leader: out of the reticle, down a clear lane, onto the corner of the entry. It draws when it is put in the page. */
+.sg-leader { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+.sg-leader .ld { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 1; stroke-linejoin: miter; }
+/* the model is broken under the leader, as a draughtsman breaks a line: a paper line under the ink one wherever it crosses the model */
+.sg-leader .lc { fill: none; stroke: var(--paper); stroke-width: 5.5px; stroke-dasharray: 1; stroke-linejoin: miter; }
+.sg-leader .le { fill: var(--ink); }
+@keyframes sg-ld { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes sg-appear { from { visibility: hidden; } to { visibility: visible; } }
+.sg-leader.is-drawn .ld, .sg-leader.is-drawn .lc { animation: sg-ld var(--ld, 300ms) linear var(--b, 0ms) both; }
+.sg-leader.is-drawn .le { animation: sg-appear 100ms linear calc(var(--b, 0ms) + var(--ld, 300ms) - 20ms) both; }
+
+/* the model's own box, and its plot in the cue: the members plot from the ground up in three wipes of 150 ms, one a storey;
+   the grid is in the layer above and is not clipped */
+.mv-canvas { position: absolute; inset: 0; }
+.mv-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+@keyframes sg-plot { 0% { clip-path: inset(var(--p0, 100%) 0 0 0); } 33.33% { clip-path: inset(var(--p1, 67%) 0 0 0); } 66.67% { clip-path: inset(var(--p2, 33%) 0 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+.mv-view.is-cue.sg-go .mv-canvas { animation: sg-plot 450ms linear both; }
+@media (prefers-reduced-motion: no-preference) { .mv-view.is-cue:not(.sg-go) .mv-canvas { clip-path: inset(100% 0 0 0); } }
+
+/* for people who asked for less motion */
+@media (prefers-reduced-motion: reduce) {
+  .sg *, .sg-leader *, .mv-canvas { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
