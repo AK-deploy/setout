@@ -282,8 +282,6 @@ const SCREENS: Screen[] = [
 // A screen over its budget of SPEC 6.1 for a reason the plan already gave the owner.
 // Each entry is reported to the owner by the round. Empty is the aim.
 const OVER: Record<string, Over> = {
-  // Heads When, View, Result, the title Checks, the project's four words, Day report, and the day and time of each check lettered as words (Dec, pm, am): 15 against 8 plus 2 a check of three.
-  'checks-en': { words: 15, why: 'the day and time of each check are lettered as words (Dec, pm, am) and count; the screen is one word over its 8 plus 2 a check' },
   // Order, Unit, Delivery, Submittal, Records, and the job's name of four words in the title block: 9 against 6.
   'records-en': { words: 9, why: 'the job name of the sample job stands in the title block with four words (Plant building, sample job); the screen has 5 words of its own' },
   'records-hi': { words: 9, why: 'the job name of the sample job stands in the title block with four words (प्लांट बिल्डिंग, सैंपल जॉब); the screen has 5 words of its own' },
@@ -297,8 +295,6 @@ const KNOWN: Record<string, string[]> = {
   // The block alone is a dialog named by its aria-label; the page behind it carries the h1.
   's0-en-2': ['no h1'],
   's0-hi-2': ['no h1'],
-  // The time of a check is lettered with am and pm on a Hindi screen (whenParts in RevisionTable.tsx).
-  'checks-hi-9': ['pm', 'pm', 'am'],
   // The title block's second line holds the job's name, which is four words (a name from the data, not a label the product wrote).
   'records-en-3': ['"Plant building, sample job" (4 words)'],
   'records-hi-3': ['"प्लांट बिल्डिंग, सैंपल जॉब" (4 words)'],

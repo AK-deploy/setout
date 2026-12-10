@@ -5,7 +5,6 @@ import { Link, paths } from '../../lib/router';
 import { hullPoints } from '../draw/picture';
 import { useRunImage } from '../draw/useRunImage';
 import { Key, Pictogram, Plate, Sheet, TitleBlock, useK } from '../kit';
-import { clock } from '../result/format';
 import { resultOf } from '../result/model';
 import { listFacts } from '../result/projects';
 import { sendingLinks } from '../sending/links';
@@ -14,7 +13,7 @@ import { RuledSchedule } from './RuledSchedule';
 import { jobWords } from './jobs';
 import './revision.css';
 
-/** The day and the time of a check as two lettered figures: 'Today' / 'आज' on the same local day, else '9 Dec' / '9 दिसंबर'; the time as the product writes it ('11:13 am'). */
+/** The day and the time of a check as two lettered figures: 'Today' / 'आज' on the same local day, else '9 Dec' / '9 दिसंबर'; the time as a 24-hour figure in both languages ('11:13', '15:42'), as the revision block of a drawing writes it. */
 export function whenParts(iso: string, lang: 'en' | 'hi', now: Date = new Date()): { day: string; time: string } {
   const d = new Date(iso);
   const same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
@@ -23,7 +22,7 @@ export function whenParts(iso: string, lang: 'en' | 'hi', now: Date = new Date()
       ? 'आज'
       : 'Today'
     : `${d.getDate()} ${d.toLocaleDateString(lang === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', { month: lang === 'hi' ? 'long' : 'short' })}`;
-  return { day, time: clock(iso) };
+  return { day, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
 }
 
 /** A revision triangle with its number; with no number, the column's head. */

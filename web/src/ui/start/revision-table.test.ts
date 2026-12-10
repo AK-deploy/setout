@@ -159,7 +159,8 @@ describe('a row: its picture, when, the view, the result', () => {
     expect(whenParts('2026-12-08T08:21:00Z', 'hi', now).day).toBe('8 दिसंबर');
     expect(whenParts('2026-12-09T00:00:00Z', 'en', now).day).toBe('Today');
     expect(whenParts('2026-12-09T00:00:00Z', 'hi', now).day).toBe('आज');
-    expect(whenParts('2026-12-08T08:21:00Z', 'en', now).time).toMatch(/^\d{1,2}:\d{2} (am|pm)$/);
+    expect(whenParts('2026-12-08T08:21:00Z', 'en', now).time).toMatch(/^\d{2}:\d{2}$/);
+    expect(whenParts('2026-12-08T08:21:00Z', 'hi', now).time).toBe(whenParts('2026-12-08T08:21:00Z', 'en', now).time);
   });
 });
 
