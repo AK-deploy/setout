@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* Print group of the setup area: the page rules, and the printed QR sheet. Paper and ink only; both languages on the sheet. */
 @page { size: A4; margin: 0; }
 @page floor { size: A4 landscape; margin: 0; }

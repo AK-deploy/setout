@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* the list of checks on a phone: flat rows */
 .cl-sum { font-weight: 600; line-height: 1.35; padding-top: 6px; }
 .cl-row { display: grid; grid-template-columns: 108px 1fr; column-gap: 12px; align-items: start; padding: 12px var(--side); text-decoration: none; min-height: 76px; }

@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* The unit screens: right unit, right place, by position. Loaded after system.css; same tokens, and no colour of its own.
    The picture is the photograph that was taken: it has no ground colour but paper. Every selector starts with a class of this file. */
 .un-b { margin-top: 6px; }

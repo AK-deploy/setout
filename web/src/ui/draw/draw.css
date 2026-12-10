@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* Drawn parts: pictures with lines over them. Tokens only, no hex. The .pic ground is foundation's (var(--paper)). */
 .pic--failed { display: grid; place-items: center; background: var(--paper); color: var(--ink); padding: var(--side); }
 

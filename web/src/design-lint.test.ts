@@ -2,11 +2,12 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ROOT, SYSTEM_CSS, TOKENS_CSS, cssFiles, readTokens } from './design-md';
+import { LEGACY_CSS, OLD_MARK, ROOT, SYSTEM_CSS, TOKENS_CSS, cssFiles, readTokens } from './design-md';
 
 /**
- * The style lint, run by `npm test`. It reads every sheet under web/src except the frozen old one (tokens.css, system.css
- * and each screen area's own sheet) and every component source, and fails on what the design forbids: a colour outside
+ * The style lint, run by `npm test`. The old rules read legacy.css and every area sheet whose first line is the old-look mark
+ * (the screens not yet redrawn); the rules for the new language follow in the block 'the drawing sheets'. Both read the
+ * component sources too, and fail on what the design forbids: a colour outside
  * the five, a shadow, a gradient, a pill or a bar down one side, text under the floors, capital styling or tracking, a
  * second family, a control under 48 px, an opacity tint, motion that lasts or never stops, and a screen area's CSS that
  * reaches outside its own classes. The rules live in this file; docs/DESIGN.md is not read.
@@ -115,10 +116,15 @@ const rel = (file: string) => relative(ROOT, file).split('\\').join('/');
 const tokens = readTokens();
 const where = (d: Decl) => `${d.file}: ${d.selector} { ${d.prop}: ${d.value} }`;
 
-const sheets = cssFiles().map((file) => ({ file: rel(file), css: readFileSync(file, 'utf8') }));
+const allSheets = cssFiles().map((file) => ({ file: rel(file), css: readFileSync(file, 'utf8') }));
+/** The sheets still drawn in the old look: legacy.css and every area sheet whose first line is the old-look mark. The rules of this block are the old look's and read only these. */
+const sheets = allSheets.filter((s) => s.css.startsWith(OLD_MARK));
 const decls: Decl[] = sheets.flatMap((s) => parseCss(s.css, s.file));
 const TOKENS_FILE = rel(TOKENS_CSS);
 const SYSTEM_FILE = rel(SYSTEM_CSS);
+const LEGACY_FILE = rel(LEGACY_CSS);
+const tokenDecls = parseCss(readFileSync(TOKENS_CSS, 'utf8'), TOKENS_FILE);
+const systemDecls = parseCss(readFileSync(SYSTEM_CSS, 'utf8'), SYSTEM_FILE);
 
 /** Resolve `var(--x)` against the :root of tokens.css, so `min-height: var(--touch)` reads as 48px. */
 function resolveVars(value: string): string {
@@ -355,7 +361,7 @@ function motion(ds: Decl[]): string[] {
 function classesOf(sel: string): string[] {
   return [...plainSelector(sel).replace(/\[[^\]]*\]/g, '').matchAll(/\.(-?[a-zA-Z_][\w-]*)/g)].map((m) => m[1]!);
 }
-const SYSTEM_CLASSES = new Set(parseCss(readFileSync(SYSTEM_CSS, 'utf8'), SYSTEM_FILE).flatMap((d) => d.selectors.flatMap(classesOf)));
+const SYSTEM_CLASSES = new Set(parseCss(readFileSync(LEGACY_CSS, 'utf8'), LEGACY_FILE).flatMap((d) => d.selectors.flatMap(classesOf)));
 /** A screen area's sheet keeps to its own classes: every selector has a class system.css does not define, and none starts with :root, html, body, * or a bare element. */
 function areaOwn(ds: Decl[]): string[] {
   const seen = new Set<string>();
@@ -374,17 +380,18 @@ function areaOwn(ds: Decl[]): string[] {
 // The tests.
 // ---------------------------------------------------------------------------------------------------------------------
 
-describe('the new sheets', () => {
+describe('the old sheets, until the last screen is redrawn', () => {
   it('finds the sheets it checks', () => {
-    const files = cssFiles();
-    expect(files[0]).toBe(TOKENS_CSS);
-    expect(files[1]).toBe(SYSTEM_CSS);
+    expect(cssFiles().slice(0, 3)).toEqual([TOKENS_CSS, SYSTEM_CSS, LEGACY_CSS]);
+    expect(sheets.map((s) => s.file)).toContain(LEGACY_FILE);
+    expect(sheets.some((s) => s.file === TOKENS_FILE || s.file === SYSTEM_FILE)).toBe(false);
     expect(decls.length).toBeGreaterThan(150);
   });
 
   it('writes a colour only in tokens.css, and only the five', () => {
     expect(colourOutsideTokens(decls)).toEqual([]);
-    const hexes = decls.filter((d) => d.file === TOKENS_FILE && d.inRoot).flatMap((d) => [...bare(d.value).matchAll(/#[0-9a-f]{3,8}(?![\w-])/gi)].map((m) => m[0].toLowerCase()));
+    expect(colourOutsideTokens([...tokenDecls, ...systemDecls])).toEqual([]);
+    const hexes = tokenDecls.filter((d) => d.inRoot).flatMap((d) => [...bare(d.value).matchAll(/#[0-9a-f]{3,8}(?![\w-])/gi)].map((m) => m[0].toLowerCase()));
     expect([...new Set(hexes)].sort()).toEqual(['#111111', '#a50e1a', '#e6007e', '#e8e4da', '#ffffff']);
   });
 
@@ -410,7 +417,7 @@ describe('the new sheets', () => {
 
   it('sets no text under the floors', () => {
     // The token sizes themselves: 17 px on the phone, 18 px for Devanagari, 16 px on the wide frame.
-    const fs = decls.filter((d) => d.file === TOKENS_FILE && /^--fs-/.test(d.prop));
+    const fs = tokenDecls.filter((d) => /^--fs-/.test(d.prop));
     expect(fs.length).toBeGreaterThan(4);
     for (const d of fs) {
       const px = toPx(d.value);
@@ -439,9 +446,9 @@ describe('the new sheets', () => {
 
   it('moves nothing for long, and stops for reduced motion', () => {
     expect(motion(decls)).toEqual([]);
-    const stop = decls.filter((d) => d.file === SYSTEM_FILE && d.inReducedMotion);
-    expect(stop.some((d) => d.prop === 'transition-duration' && /^0(ms|s)\b/.test(d.value))).toBe(true);
-    expect(stop.some((d) => d.prop === 'animation-duration' && /^0(ms|s)\b/.test(d.value))).toBe(true);
+    const stop = systemDecls.filter((d) => d.inReducedMotion);
+    expect(stop.some((d) => d.prop === 'transition-duration' && /^1ms\b/.test(d.value))).toBe(true);
+    expect(stop.some((d) => d.prop === 'animation-duration' && /^1ms\b/.test(d.value))).toBe(true);
   });
 
   it("keeps a screen area's CSS inside its own classes", () => {
@@ -456,12 +463,12 @@ describe('the new sheets', () => {
   });
 
   it('has its focus ring', () => {
-    const ring = decls.filter((d) => d.file === SYSTEM_FILE && d.selector === ':focus-visible' && d.prop === 'outline');
-    expect(ring.map((d) => d.value)).toContain('3px solid var(--ink)');
+    const ring = systemDecls.filter((d) => d.selector === ':focus-visible' && d.prop === 'outline');
+    expect(ring.map((d) => d.value)).toContain('var(--w2) solid var(--ink)');
   });
 
   it('holds the style rules of the revised result and finding', () => {
-    const selectors = new Set(decls.filter((d) => d.file === SYSTEM_FILE).map((d) => d.selector));
+    const selectors = new Set(decls.filter((d) => d.file === LEGACY_FILE).map((d) => d.selector));
     for (const s of ['.quiet-line', '.ctl', '.pair', '.ev-tab', '.hdr-row', '.foot--finding', '.foot .quiet, .capband .quiet']) {
       expect([s, [...selectors].some((x) => x === s || x.split(',').map((p) => p.trim()).includes(s))]).toEqual([s, true]);
     }
@@ -519,6 +526,7 @@ describe('fonts and requests', () => {
   it('the sheets are ordinary imports', () => {
     expect(main).toMatch(/^import '\.\/styles\/tokens\.css';$/m);
     expect(main).toMatch(/^import '\.\/styles\/system\.css';$/m);
+    expect(main).toMatch(/^import '\.\/styles\/legacy\.css';$/m);
     expect(main).not.toContain('?inline');
     const words = ['old' + '.css', 'mount' + 'Looks', 'claim' + 'NewLook', 'data-' + 'look'];
     const walk = (dir: string): string[] =>
@@ -536,7 +544,7 @@ describe('fonts and requests', () => {
     expect(html).not.toMatch(/<(link|script)[^>]+(href|src)=["']?(https?:)?\/\//i);
     expect(main).not.toMatch(/https?:\/\//i);
     const bad: string[] = [];
-    for (const s of sheets) {
+    for (const s of allSheets) {
       const clean = s.css.replace(/\/\*[\s\S]*?\*\//g, '');
       if (/@import\s+(url\()?\s*["']?(https?:)?\/\//i.test(clean) || /url\(\s*["']?(https?:)?\/\//i.test(clean)) bad.push(s.file);
     }

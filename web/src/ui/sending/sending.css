@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 .sd-top { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .sd-top h1 { flex: 1; font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }
 .sd-text { font-size: 19px; line-height: 1.4; }

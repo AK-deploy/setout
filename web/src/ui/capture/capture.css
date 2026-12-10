@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* Capture group: live camera, wait, refused, upload, virtual site. Loaded after system.css; same tokens. Every selector carries `cap` or a `cap-` class. */
 .cap { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; --cap-band-h: 256px; }
 .cap > .cap-main { flex: 1; min-height: 0; overflow: hidden; background: var(--ink); }

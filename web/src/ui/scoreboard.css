@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* The scoreboard page: one column on the wide frame, ruled table, the lines under it. */
 .wide.sb-page { display: block; height: auto; min-height: 100vh; overflow: visible; padding: 0 24px 20px; }
 .sb-page .wide-pic, .sb-page .wide-side { height: auto; display: block; padding: 0; overflow: visible; }

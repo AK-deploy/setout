@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* the result of a check on a laptop: the frame, the header of the picture pane, the list rows and the scorecard.
    Every rule carries a class of this sheet, so it wins over system.css without relying on the order of the sheets. */
 

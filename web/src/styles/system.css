@@ -1,307 +1,301 @@
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body {
-  margin: 0; background: var(--paper); color: var(--ink);
-  font-family: var(--face); font-size: var(--fs-body); line-height: var(--lh-label);
-  font-variant-numeric: tabular-nums; font-synthesis: none;
-}
-h1, h2, h3, p, ol, ul, dl, dd, dt, figure { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
-ol, ul { list-style: none; }
-a { color: inherit; }
-button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-main[tabindex="-1"]:focus { outline: none; }                                               /* the main landmark takes focus from code; it is not a control */
-.foot :focus-visible, .capband :focus-visible { outline-color: var(--paper); }
+/* Setout: the parts of the drawing sheet. Tokens are in tokens.css; a screen's own composition is in its area's sheet.
+   Copied from the design (final/redesign/final/tokens.css, base parts, REVISION-5; mocks/screens.css for the laptop frame; mocks/more.css for the language block).
+   Until the last screen is redrawn the old kit's rules stand in legacy.css, which is imported after this file. */
 
-.q { color: var(--ink2); font-size: var(--fs-q); }          /* qualifier, caption */
-.run { line-height: var(--lh-run); }                         /* running text */
-.gut { padding-left: var(--side); padding-right: var(--side); }
-
-/* ── phone page ── */
-.phone { min-height: 100vh; min-height: 100dvh; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
-.phone > main { flex: 1; }
-
-/* page header: project, place, the two-language switch */
-.hdr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 4px var(--side) 0; }   /* no height and no cap: the header grows with its text (WCAG 1.4.12); 96 px is what it measures at most at normal spacing */
-.hdr-proj { grid-column: 1 / -1; font-weight: 600; line-height: 1.3; }
-.hdr-place { color: var(--ink2); font-size: var(--fs-q); line-height: 1.3; }
-.lang { display: flex; margin: -8px -10px -8px 0; }
-.lang a {
-  min-height: 48px; min-width: 48px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center;
-  font-size: var(--fs-q); line-height: 1.4; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px;
-}
-.lang a[lang="hi"] { font-size: max(var(--fs-q), 18px); }                           /* Devanagari never under 18 px, even in an English page */
-.wide .lang a[lang="hi"] { font-size: var(--fs-q); }
-.lang a[aria-current] { text-decoration: none; font-weight: 600; }
-
-/* the answer and what the rest mean */
-.answer { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); text-wrap: balance; }
-.rest { line-height: 1.4; text-wrap: balance; }
-.rest span, .foot-after span, .foot-ask span { display: inline-block; }       /* a break falls between two sentences, never inside the second */
-.outcome { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); }   /* outcome line */
-.conf { font-size: var(--fs-body); line-height: var(--lh-label); }                           /* confidence line */
-.name { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }                    /* element name */
-.quiet { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; display: flex; flex-wrap: wrap; column-gap: 18px; }
-.foot .quiet, .capband .quiet { color: inherit; }
-
-/* picture frame: an image cropped to a window, an SVG of marks over it */
-.pic { position: relative; width: 100%; height: var(--pic-h); max-height: 300px; overflow: hidden; background: var(--paper); }
-.wide .pic { max-height: none; }
-.pic > img { position: absolute; left: 0; width: 100%; height: auto; display: block; }
-.pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pic svg text { font-family: var(--face); font-weight: 700; font-variant-numeric: tabular-nums; }
-
-/* ink caption band: attached to the bottom edge of the picture, one fact per line */
-.capband { background: var(--ink); color: var(--paper); padding: 6px var(--side) 7px; font-size: var(--fs-q); line-height: 1.3; }
-.capband li, .capband p { display: block; }
-.capband li { text-wrap: balance; }                          /* a caption that wraps never leaves one word alone */
-
-/* ring: classes on the SVG shapes PU.rings draws */
-.pu-ring { fill: none; stroke-linejoin: round; }
-/* number plate: the same mark on the picture and on its row */
-.plate {
-  display: inline-grid; place-items: center; min-width: 36px; height: 30px; padding: 0 5px;
-  background: var(--pen); color: var(--paper); border-radius: 4px; font-weight: 700; font-size: 19px; line-height: 1;
-}
-.plate--cannot { background: var(--paper); color: var(--ink); border: 2px dashed var(--ink); }    /* cannot judge */
-.plate--plain { background: none; color: var(--ink); }                                        /* a number that needs no one: an ink numeral, no fill */
-
-/* legend swatch: the design line */
-.swatch { display: inline-block; width: 28px; height: 2px; box-sizing: content-box; background: var(--magenta); border: 2px solid var(--ink); vertical-align: middle; margin-right: 8px; }
-.swatch--ring { height: 3px; background: var(--paper); }
-
-/* list header and rows */
-.list-head { display: flex; justify-content: space-between; gap: 12px; padding: 8px calc(var(--side) + 66px) 0 var(--side); font-size: var(--fs-q); line-height: 1.4; color: var(--ink2); }
-.row {
-  display: grid; grid-template-columns: 36px 1fr 56px; column-gap: 10px; align-items: start;
-  min-height: 64px; padding: 2px var(--side) 2px; text-decoration: none;
-}
-.row .plate { margin-top: 1px; }
-.row-main { min-width: 0; }
-:lang(en) .row-main { font-stretch: 95%; }
-.row-what { display: block; font-size: var(--fs-name); font-weight: 600; line-height: 1.2; }
-.row-where { display: block; color: var(--ink2); font-size: var(--fs-q); line-height: 1.25; }
-.row-out { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-body); line-height: 1.3; }
-.row-out b { font-weight: 700; }
-.row-conf { color: var(--ink2); font-size: var(--fs-q); white-space: nowrap; }
-.row-plan { padding-top: 4px; }
-.row-plan svg, .keyplan { display: block; }
-.keyplan text { font-family: var(--face); font-size: 15px; font-weight: 600; fill: var(--ink); }
-.wide .keyplan text { font-size: 16px; }                                                   /* nothing under 16 px on the wide frame */
-.row:active { background: var(--ink); color: var(--paper); }
-.row:active .row-where, .row:active .row-conf { color: var(--paper); }
-:lang(hi) .row { padding-top: 1px; padding-bottom: 1px; }
-:lang(hi) .row-what { line-height: 1.2; }
-:lang(hi) .row-where, :lang(hi) .row-out { line-height: 1.25; }
-:lang(hi) .answer, :lang(hi) .outcome { line-height: 1.3; }
-
-/* attributed sentence: who is speaking, then the words */
-.said { line-height: var(--lh-run); }
-.said-who { display: block; color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; }
-.said q { quotes: "\201C" "\201D"; }
-:lang(hi) .said q { quotes: "\201C" "\201D"; }
-
-/* number strip: the ones that need a person, worst first, the current one filled */
-.strip { display: flex; gap: 4px; padding: 0 calc(var(--side) - 4px); overflow-x: auto; scrollbar-width: none; }   /* eleven numbers scroll; no target shrinks */
-.strip::-webkit-scrollbar { display: none; }
-.strip a { flex: none; width: 48px; height: 48px; display: grid; place-items: center; text-decoration: none; }
-.strip a span {
-  min-width: 40px; height: 34px; display: grid; place-items: center; padding: 0 4px; border: 2px solid var(--ink); border-radius: 4px;
-  font-weight: 700; font-size: 19px; line-height: 1;
-}
-.strip a[aria-current] span { background: var(--pen); border-color: var(--pen); color: var(--paper); }
-
-/* two-way switch: Site and Drawing at the same registration */
-.switch { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
-.switch button { min-height: 48px; background: var(--paper); border: 0; font-size: var(--fs-body); font-weight: 600; }
-.switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-
-/* ink foot band: where a person acts. One 64 px button, or a sentence above two. */
-.foot { position: sticky; bottom: 0; background: var(--ink); color: var(--paper); padding: 16px var(--side) calc(16px + env(safe-area-inset-bottom, 0px)); }
-@media print {
-  .foot { position: static; }
-  .skip, .lang { display: none; }
-}
-.foot-ask { font-size: var(--fs-body); line-height: var(--lh-label); margin: -6px 0 10px; text-wrap: balance; }
-.foot-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.foot-two .btn--alt { order: 1; }              /* the same rule on the phone: outlined on the left, white main button at the thumb */
-.foot-two .btn:not(.btn--alt) { order: 2; }
-.foot-after { font-size: var(--fs-q); line-height: 1.4; margin: 8px 0 -8px; }
-.btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  min-height: var(--btn-h); width: 100%; padding: 6px 12px; background: var(--paper); color: var(--ink);
-  border: 2px solid var(--paper); border-radius: var(--radius);
-  font-size: var(--fs-btn); font-weight: 600; line-height: 1.25; text-decoration: none;
-}
-.btn:active { background: var(--ink); color: var(--paper); }
-.btn--alt { background: var(--ink); color: var(--paper); }
-.btn--alt:active { background: var(--paper); color: var(--ink); }
-.btn small { display: block; font-size: var(--fs-q); font-weight: 400; line-height: 1.3; }
-:lang(hi) .btn { line-height: 1.4; }
-
-/* secondary button: on paper */
-.btn2 {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: 100%;
-  min-height: 56px; padding: 6px 12px; background: var(--paper); color: var(--ink);
-  border: 2px solid var(--ink); border-radius: var(--radius);
-  font-size: var(--fs-body); font-weight: 600; line-height: 1.3; text-decoration: none;
-}
-.btn2:active { background: var(--ink); color: var(--paper); }
-.btn2 small { display: block; font-size: var(--fs-q); font-weight: 400; line-height: 1.3; }
-.wide .btn2 { width: auto; padding: 4px 18px; }
-.wide .btn, .wide .btn2 { min-height: 48px; }
-/* on the wide layout the main action is an ink button at the foot of the right column */
-.wide .btn { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.wide .btn { width: auto; min-width: 128px; }
-.wide .btn:active { background: var(--paper); color: var(--ink); }
-
-/* wide two-pane frame: 1280 x 720, picture left, list and finding right, no foot band */
-.wide { width: 100%; height: 100vh; display: grid; grid-template-columns: 760fr 520fr; overflow: hidden; }
-.wide-pic { position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-.wide-pic .pic { flex: 1; height: auto; }
-.wide-pic .pic--sized { flex: none; }                 /* a picture PU.picture sized to its frame: the caption band sits right under it */
-.wide-side { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 16px 0 20px; overflow: auto; }
-.wide-act { margin-top: auto; padding: 12px var(--side) 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: stretch; }
-.wide-act .btn2 { order: 1; flex: none; }          /* two decisions: the other one (outlined) on the left, sized to its words; the main one (ink) takes the rest of the column and ends at its edge (settled point 4) */
-.wide-act .btn { order: 2; flex: 1 1 0; }
-.wide-act > :not(.btn):not(.btn2) { order: 3; flex: 0 0 100%; }       /* the line that says what happens next sits under both */
-.wide .hdr { padding-top: 0; }
-
-/* table rows for the reader: the schedule as the sheet draws it */
-.tbl { border-collapse: collapse; width: 100%; table-layout: fixed; border: 2px solid var(--ink); font-size: var(--fs-q); }
-.tbl th, .tbl td { border: 1px solid var(--ink); padding: 0 9px; height: 40px; text-align: left; vertical-align: middle; font-weight: 400; overflow-wrap: anywhere; }
-.tbl thead th { color: var(--ink2); height: 34px; }
-.tbl tbody th { font-weight: 600; }
-.tbl td.v { padding: 0; }
-.tbl input { display: block; width: 100%; height: 39px; padding: 0 9px; border: 0; background: transparent; border-radius: 0; font-weight: 600; }
-.tbl input:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
-.tbl tr.loud td.v input { border: 2.5px solid var(--ink); padding: 0 6.5px; }
-.tbl .chars { color: var(--ink2); }
-.tbl .chars b { color: var(--pen); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }  /* the character that was dropped */
-.tbl tr.note td { height: auto; padding: 8px 9px 6px; }
-.mark { display: inline-block; width: 0; height: 0; margin-right: 6px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid var(--pen); vertical-align: -1px; }
-.mark--none { width: 12px; height: 12px; border: 2.5px solid var(--pen); }
-
-/* dimension chain */
-.chain { display: block; max-width: 100%; height: auto; }
-.chain text { font-family: var(--face); font-size: 16px; fill: var(--ink); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }   /* a figure masks the line behind it */
-.chain .gap { fill: var(--pen); font-weight: 700; }
-
-/* form field */
-.field { display: block; }
-.field > span { display: block; font-size: var(--fs-q); line-height: 1.4; color: var(--ink2); margin-bottom: 2px; }
-.field input::placeholder, .field textarea::placeholder, .tbl input::placeholder { color: var(--ink2); opacity: 1; font-weight: 400; }   /* the browser's grey is a sixth colour */
-.field input, .field select, .field textarea {
-  display: block; width: 100%; min-height: 52px; padding: 8px 12px; background: var(--paper);
-  border: 2px solid var(--ink); border-radius: var(--radius); font-size: var(--fs-body); font-weight: 600;
-}
-.wide .field input, .wide .field select { min-height: 44px; }
-
-/* notice line: stand-in, no connection. A solid ink square, then the fact. */
-.notice { position: relative; padding-left: 24px; font-weight: 600; line-height: var(--lh-run); }
-.notice::before { content: ""; position: absolute; left: 0; top: calc((1em * var(--lh-run) - 14px) / 2); width: 14px; height: 14px; background: var(--ink); }
-
-/* details with a definition list */
-details:not([open]) > :not(summary) { display: none; }
-.more summary { min-height: 48px; display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; list-style: none; }
-.more summary::-webkit-details-marker { display: none; }
-.more summary::before { content: ""; width: 0; height: 0; flex: none; border-left: 9px solid var(--ink); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
-.more[open] > summary::before { transform: rotate(90deg); }
-.more dl { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 4px; padding: 0 0 12px 19px; font-size: var(--fs-q); line-height: 1.4; }
-.more dt { color: var(--ink2); }
-.more dd { font-weight: 600; overflow-wrap: anywhere; }
-.more ul { padding: 0 0 12px 19px; font-size: var(--fs-q); line-height: 1.5; color: var(--ink2); }
-
-/* message block: a drafted text, shown to be read before it is sent. Text under a caption, no frame (nothing here is pressed or typed).
-   A draft the person can edit is a field and has a field's edge: .msg--field, or any .msg that holds a textarea. */
-.msg { display: block; }
-.msg--field, .msg:has(textarea) { border: 2px solid var(--ink); border-radius: var(--radius); padding: 12px 14px; }
-.msg-to { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; margin-bottom: 6px; }
-.msg-text { white-space: pre-wrap; line-height: var(--lh-run); overflow-wrap: anywhere; }
-
-/* ── added for the product (not in the reference sheet) ── */
-[hidden] { display: none !important; }
-html { scroll-padding-bottom: var(--foot-h, 0px); }                                       /* FootBand sets --foot-h, so a focused control is never left under the band */
-.skip { position: absolute; left: var(--side); top: -100px; z-index: 10; display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 16px; background: var(--ink); color: var(--paper); font-weight: 600; border-radius: var(--radius); }
+/* ---------- base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: 100%; scroll-padding-bottom: var(--foot); scroll-padding-top: 12px; }
+:where(a[href], button, input, select, textarea, [tabindex]) { scroll-margin-bottom: var(--foot); scroll-margin-top: 12px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 var(--s-label)/var(--lh-text) var(--f-text); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, figure, ul, ol, dl, dd { margin: 0; padding: 0; }
+h1, h2, h3 { font: inherit; }
+ul, ol { list-style: none; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
+button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+img, svg { display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--gut); top: -80px; z-index: 50; background: var(--ink); color: var(--paper); font: 600 var(--s-title)/1 var(--f-head); padding: 14px 16px; }
 .skip:focus { top: 8px; }
-.foot-stack { display: grid; gap: 10px; }                                                 /* two buttons one above the other */
-.btn[aria-disabled="true"] { border-style: dashed; }                                      /* present, cannot run, says why */
-.btn-text { display: inline-flex; align-items: center; min-height: var(--touch); min-width: var(--touch); padding: 0; background: none; border: 0; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
-.strip a[data-cannot] span { border-style: dashed; }                                      /* a "Cannot judge" number in the strip */
-.strip a[data-cannot][aria-current] span { background: var(--paper); color: var(--ink); border-color: var(--ink); outline: 3px solid var(--ink); outline-offset: 2px; }
-/* the one message pattern */
-.state-page { padding: 12px var(--side) 20px; }
-.state + .state { margin-top: 44px; }
-.state-what { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }
-.state p { margin: 2px 0 12px; line-height: var(--lh-label); }
+main[tabindex='-1']:focus, main[tabindex='-1']:focus-visible { outline: 0; box-shadow: none; }   /* the main landmark takes focus from code; it is not a control */
+[hidden] { display: none !important; }
+/* focus: an ink line with a paper gap, readable on paper, on the board and on a picture */
+:focus-visible { outline: var(--w2) solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper); }
+.key--ink:focus-visible, .on-ink :focus-visible { outline-color: var(--paper); box-shadow: 0 0 0 6px var(--ink); }
+/* anything flush with the screen edge, or a cell inside a strip: the ring is drawn inside, in the element's own text colour (ink on paper, paper on ink) */
+.tb .key:focus-visible, .tb-back:focus-visible, .s0-block .key:focus-visible, .s0-block > :focus-visible, .cells > :focus-visible, .cut > :focus-visible, .staff > :focus-visible { outline: var(--w2) solid currentColor; outline-offset: -8px; box-shadow: none; }
+.cells > :focus-visible, .cut > :focus-visible, .staff > :focus-visible { outline-offset: -6px; }
+.pic:focus-visible, .s0-block:focus, .s0-block:focus-visible { outline: 0; box-shadow: none; }
+.pic:focus-visible::after { content: ''; position: absolute; inset: 6px; border: var(--w2) solid var(--paper); outline: var(--w2) solid var(--ink); pointer-events: none; z-index: 5; }
+
+/* ---------- type roles ---------- */
+.t-answer { font: 700 var(--s-answer)/var(--lh-head) var(--f-head); letter-spacing: 0; }
+.t-title { font: 600 var(--s-title)/1.14 var(--f-head); }
+.t-label { font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.t-min { font: 500 var(--s-min)/1.3 var(--f-text); }
+.fig, .t-fig { font: 600 var(--s-fig)/1 var(--f-letter); font-variant-numeric: tabular-nums lining-nums; }
+.t-mark { font: 700 var(--s-mark)/.8 var(--f-letter); }
+html[lang='hi'] .t-title { line-height: 1.3; }
+html[lang='hi'] .rows .val { line-height: 1.45; }
+html[lang='hi'] .t-min { line-height: 1.45; }
+
+/* ---------- pictograms: one family, 32 by 32, ink (the shapes are in ui/kit/pictograms.ts) ---------- */
+.pg { width: 28px; height: 28px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; stroke-linejoin: miter; overflow: visible; }
+.pg .s { fill: currentColor; stroke: none; }          /* a filled mass */
+.pg .t { stroke-width: 2; }                          /* a thin construction line */
+.pg .p { fill: var(--paper); }                         /* paper inside an outline */
+.pg .r { stroke: var(--pen); }                         /* the red pen */
+.pg .rs { fill: var(--pen); stroke: none; }
+.pg .h { stroke-width: 3.5; }                        /* a heavy line: the tick */
+.pg .rh { stroke: var(--pen); stroke-width: 3.5; }   /* the red-pen cross */
+.pg .pc { stroke: var(--paper); stroke-width: 7; }   /* a paper casing under a strike */
+.pg--l { width: 40px; height: 40px; }
+
+/* ---------- the sheet and its title block ---------- */
+.sheet { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); position: relative; }
+.sheet > .field { min-width: 0; position: relative; }
+.sheet > .panel { min-width: 0; flex: 1 0 auto; }
+.tb { position: sticky; bottom: 0; z-index: 20; margin-top: auto; background: var(--paper); border-top: var(--w3) solid var(--ink); }
+.tb > .tb-info:last-child { padding-bottom: env(safe-area-inset-bottom, 0px); }   /* no action row: the inset is paper */
+.tb-info { display: grid; grid-template-columns: var(--row) minmax(0, 1fr) auto; min-height: var(--row); }
+.tb-info > * + * { border-left: var(--w2) solid var(--ink); }
+.tb-back { display: grid; place-items: center; min-height: var(--row); }
+.tb-title { padding: 6px 12px 5px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.tb-title .t1 { font: 600 var(--s-title)/1.1 var(--f-head); overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; white-space: nowrap; }
+.tb-title .t2 { font: 500 var(--s-min)/1.25 var(--f-text); overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; white-space: nowrap; }
+html[lang='hi'] .tb-title .t1 { line-height: 1.28; }
+.tb-mark { padding: 4px 12px; display: grid; place-items: center; align-content: center; gap: 3px; text-align: center; min-width: var(--row); }
+.tb-mark .m { font: 700 var(--s-title)/1 var(--f-letter); }
+.tb-mark .sc { font: 600 var(--s-min)/1 var(--f-letter); }
+.tb-act { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: var(--w2) solid var(--ink); }
+.tb-act.lead-wide { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-auto-columns: auto; }
+.tb-act > * + * { border-left: var(--w2) solid var(--ink); }
+.tb-act .key { border: 0; min-height: calc(var(--key) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); justify-content: center; min-width: 0; }   /* the inset belongs to the key, so an inked key reaches the sheet edge */
+
+/* the page a sheet stands on: paper on a phone, the board round a laptop sheet. The screen's own class sits on it. Motion starts when it takes the class go. */
+.page { min-height: 100vh; min-height: 100dvh; display: flow-root; background: var(--paper); }
+/* the sheet on a laptop: a border, centring marks, zone references, the title block at the foot of the right-hand strip */
+.zones, .cm { display: none; }
+/* The laptop composition is used wherever the screen is wide (960 px and up) or short and landscape (a phone held sideways, a browser at 200 %). */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 959.98px) {
+  :root { --strip: min(48vw, 360px); }   /* as wide as a phone sheet, so the phone composition fits it */
+  .frame.sheet { margin: 0; height: 100vh; height: 100dvh; border: 0; }
+}
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .frame.sheet { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--strip); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .frame > .field { grid-column: 1; grid-row: 1 / -1; overflow: hidden; }
+  .frame > .head { grid-column: 2; grid-row: 1; border-left: var(--w2) solid var(--ink); }
+  .frame > .panel { grid-column: 2; grid-row: 2; border-left: var(--w2) solid var(--ink); overflow: auto; }
+  .frame > .tb { grid-column: 2; grid-row: 3; position: static; border-left: var(--w2) solid var(--ink); }
+}
+@media (min-width: 960px) {
+  .page { background: var(--board); }
+  .frame.sheet { margin: 28px; height: calc(100vh - 56px); border: var(--w3) solid var(--ink); }
+  .zones { display: flex; position: absolute; font: 600 var(--s-min)/1 var(--f-letter); pointer-events: none; }
+  .zones span { flex: 1; display: grid; place-items: center; }
+  .zones.zx { left: 0; right: 0; top: -22px; height: 16px; }
+  .zones.zy { top: 0; bottom: 0; left: -22px; width: 16px; flex-direction: column; }
+  .zones.zx span + span { border-left: var(--w1) solid var(--ink); }
+  .zones.zy span + span { border-top: var(--w1) solid var(--ink); }
+  .cm { display: block; position: absolute; background: var(--ink); z-index: 3; }
+  .cm-t, .cm-b { left: 50%; width: var(--w2); height: 14px; }
+  .cm-t { top: -16px; }
+  .cm-b { bottom: -16px; }
+  .cm-l, .cm-r { top: 50%; height: var(--w2); width: 14px; }
+  .cm-l { left: -16px; }
+  .cm-r { right: -16px; }
+}
+@media print {
+  .tb { position: static; }
+  .skip { display: none; }
+}
+
+/* ---------- key: the one control that acts ---------- */
+.key { display: flex; align-items: center; gap: 12px; min-height: var(--row); padding: 0 16px; background: var(--paper); color: var(--ink); border: var(--w2) solid var(--ink); font: 600 var(--s-title)/1.05 var(--f-head); text-align: left; }   /* a press swaps ink and paper in one step: no fade through grey (ui/kit/press.ts holds the pressed state 140 ms) */
+html[lang='hi'] .key { line-height: 1.25; }
+.key--ink { background: var(--ink); color: var(--paper); }
+.key:active, .key.is-down { background: var(--ink); color: var(--paper); }
+.key--ink:active, .key--ink.is-down { background: var(--paper); color: var(--ink); }
+.key[disabled], .key[aria-disabled='true'] { background: var(--paper); color: var(--ink); background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--ink) 5px 6.5px); }
+.key[disabled] > span, .key[aria-disabled='true'] > span { background: var(--paper); padding: 2px 6px; }
+.key > .pc { align-self: stretch; display: grid; place-items: center; width: var(--row); margin-left: -16px; border-right: var(--w2) solid currentColor; flex: none; }
+.key .kw { display: inline-flex; align-items: center; gap: 12px; }   /* a hatched key with a pictogram: both stand on the paper of one span */
+.key--tool { min-height: var(--tap); padding: 0 12px; font-size: var(--s-title); gap: 8px; }
+.key--sq { width: var(--tap); min-height: var(--tap); padding: 0; justify-content: center; }
+
+/* ---------- cut switch: cells cut from one strip; the chosen cell is inked ---------- */
+.cut { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--tap), auto); border: var(--w2) solid var(--ink); background: var(--paper); }
+.cut > * { min-height: var(--tap); padding: 0 12px; display: grid; place-items: center; font: 600 var(--s-title)/1 var(--f-head); }
+.cut > * + * { border-left: var(--w2) solid var(--ink); }
+.cut > [aria-checked='true'], .cut > [aria-pressed='true'], .cut > [aria-current='true'] { background: var(--ink); color: var(--paper); }
+.cut--fig > * { font: 600 var(--s-fig)/1 var(--f-letter); padding: 0 8px; }
+
+/* ---------- field: always paper with a writing rule; never looks like a key ---------- */
+.fld { display: block; width: 100%; min-height: var(--tap); padding: 8px 2px 6px; background: var(--paper); border: 0; border-bottom: var(--w2) solid var(--ink); font: 600 var(--s-title)/1.2 var(--f-head); }
+.fld::placeholder { color: var(--ink); opacity: 1; font: 500 var(--s-label)/1.2 var(--f-text); }
+.fld:focus-visible { outline-offset: 2px; }
+/* a figure on a dimension string: lettered on the line; the box shows only while it is being written */
+.figf { width: 66px; height: var(--tap); padding: 6px; text-align: center; border: 0; background: var(--paper) content-box; outline: var(--w1) solid var(--ink); outline-offset: -6px; font: 600 var(--s-fig)/1 var(--f-letter); font-variant-numeric: tabular-nums; }
+.figf:focus, .figf:focus-visible { outline: var(--w3) solid var(--ink); outline-offset: -6px; box-shadow: none; }
+.figf[readonly] { outline: 0; }
+.figf.is-unsure { outline: var(--w3) solid var(--pen); }
+.figf.is-wrong { outline: var(--w3) solid var(--pen); text-decoration: line-through; text-decoration-color: var(--pen); text-decoration-thickness: 2.5px; }
+
+/* ---------- plate: the number that ties picture, list and strip together ---------- */
+.plate { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 5px; font: 700 var(--s-title)/1 var(--f-letter); font-variant-numeric: tabular-nums; background: var(--paper); color: var(--ink); border: var(--w2) solid var(--ink); flex: none; }
+.plate--nb { background: var(--pen); color: var(--paper); border-color: var(--pen); }        /* Not built: solid */
+.plate--cj { color: var(--pen); border: var(--w2) dashed var(--pen); }                        /* Cannot judge: broken edge */
+.plate--l { min-width: 48px; height: 48px; font-size: var(--s-sub); }
+/* tag: a mark lettered in a box (pad, unit, delivery, sheet) */
+.tag { display: inline-grid; place-items: center; height: 30px; padding: 0 8px; border: var(--w1) solid var(--ink); background: var(--paper); font: 600 var(--s-fig)/1 var(--f-letter); white-space: nowrap; }
+/* grid bubble */
+.bub { display: inline-grid; place-items: center; width: 30px; height: 30px; border: var(--w1) solid var(--ink); border-radius: 50%; background: var(--paper); font: 600 var(--s-min)/1 var(--f-letter); flex: none; }
+
+/* ---------- ruled rows: a schedule, a list, a table. Rules, never boxes ---------- */
+.rows > * { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 6px 0; border-top: var(--w1) solid var(--ink); }
+.rows > *:last-child { border-bottom: var(--w1) solid var(--ink); }
+.rows .lab { font: 500 var(--s-min)/1.25 var(--f-text); flex: none; }
+.rows .val { font: 600 var(--s-fig)/1.25 var(--f-letter); min-width: 0; }
+.rows .end { margin-left: auto; flex: none; }
+/* cells: a ruled strip of equal cells (a title block's row of names) */
+.cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: var(--w1) solid var(--ink); border-bottom: var(--w1) solid var(--ink); }
+.cells > * { min-height: var(--tap); padding: 6px 8px; display: grid; place-items: center; text-align: center; font: 600 var(--s-title)/1.1 var(--f-head); hyphens: none; overflow-wrap: normal; min-width: 0; }
+.cells > * + * { border-left: var(--w1) solid var(--ink); }
+html[lang='hi'] .cells > * { line-height: 1.3; min-height: 62px; }   /* the same 22 px and weight as English; a long Hindi name takes two lines */
+
+/* ---------- serial cells: one cell a character, so the structure does the comparing ---------- */
+.chars { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 29px; gap: 0; padding-left: 1.5px; }   /* one ruled strip: neighbours share a rule */
+.chars > * { height: 34px; margin-left: -1.5px; display: grid; place-items: center; border: var(--w1) solid var(--ink); font: 600 var(--s-fig)/1 var(--f-letter); font-feature-settings: 'zero'; background: var(--paper); }
+.chars > .is-diff { border: var(--w2) solid var(--pen); color: var(--pen); position: relative; z-index: 1; }   /* the differing cell's red box lies over its neighbours' rules */
+.chars > .is-hid { background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--ink) 4px 5.5px); color: transparent; }
+.cmp { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 29px; gap: 0; padding-left: .75px; height: 16px; }
+.cmp > * { justify-self: center; align-self: center; width: var(--w1); height: 12px; background: var(--ink); }
+.cmp > .is-diff { width: 14px; height: 14px; background: linear-gradient(45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%); }
+.cmp > .is-hid { background: none; border-left: var(--w1) dashed var(--ink); }
+
+/* ---------- level staff: the floor switch ---------- */
+.staff { display: grid; background: var(--paper); border: var(--w2) solid var(--ink); }
+.staff > * { position: relative; min-height: var(--tap); min-width: 64px; padding: 0 8px 0 20px; display: grid; align-content: center; justify-items: start; gap: 2px; text-align: left; }
+.staff > * + * { border-top: var(--w1) solid var(--ink); }
+.staff > *::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; border-right: var(--w1) solid var(--ink); background: repeating-linear-gradient(to bottom, var(--tk, var(--ink)) 0 1.5px, transparent 1.5px 40px) left / 12px 100% no-repeat, repeating-linear-gradient(to bottom, var(--tk, var(--ink)) 0 1.5px, transparent 1.5px 8px) left / 6px 100% no-repeat; }   /* graduations: a short tick every 8 px, a long one every 40 */
+.staff > [aria-checked='true'] { --tk: var(--paper); }
+.staff .fl { font: 700 var(--s-title)/1 var(--f-letter); }
+.staff .lv { font: 600 var(--s-min)/1 var(--f-letter); white-space: nowrap; }
+.staff > [aria-checked='true'] { background: var(--ink); color: var(--paper); }
+.staff .al { font: 600 var(--s-title)/1 var(--f-head); }   /* a cell that is a word ("All"), not a level */
+/* the staff standing at a picture's left edge (the model, the virtual site): no frame of its own, a rule on its right */
+.lvl { border: 0; border-right: var(--w2) solid var(--ink); grid-auto-rows: 1fr; }
+.lvl > * { min-width: 0; padding-left: 20px; }
+.lvl > *::before { width: 12px; }
+
+/* ---------- pictures ---------- */
+.pic { position: relative; overflow: hidden; background: var(--board); }
+.pic > img { width: 100%; height: 100%; object-fit: cover; }
+.pic > svg.over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pic .is-grey, img.is-grey { filter: grayscale(1) contrast(1.06) brightness(1.04); }
+/* ring: where the drawing puts it. Paper line in an ink casing reads on brick, sky and concrete */
+.ring .case { fill: none; stroke: var(--ink); stroke-width: calc(7px * var(--k, 1)); }
+.ring .lite { fill: none; stroke: var(--paper); stroke-width: calc(3px * var(--k, 1)); }
+/* the drawing over the building: magenta in ink. Over a photograph it is always the merged outline of a storey (build/hero-union.json), mitred, never one tube a member */
+.hull-case { fill: none; stroke: var(--ink); stroke-width: calc(5px * var(--k, 1)); stroke-linejoin: miter; stroke-miterlimit: 3; stroke-linecap: butt; }
+.hull { fill: none; stroke: var(--magenta); stroke-width: calc(2.5px * var(--k, 1)); stroke-linejoin: miter; stroke-miterlimit: 3; stroke-linecap: butt; }
+
+/* a mark drawn over a picture keeps its size on the screen: --k is picture pixels per screen pixel (ui/kit/useK.ts sets it on svg.over and svg.keep) */
+.fix { transform: scale(var(--k, 1)); }
+
+/* ---------- hatches ---------- */
+.h-brick { background-image: repeating-linear-gradient(135deg, transparent 0 4.5px, var(--ink) 4.5px 6px); }
+.h-set { background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--ink) 6px 7.5px); }
+.hatch-defs { position: absolute; width: 0; height: 0; }   /* the SVG patterns a drawing fills with (ui/kit/HatchDefs.tsx): brick, concrete, earth, red pen, set aside */
+
+/* ---------- stamp: a decision set down ---------- */
+.stamp { display: inline-block; padding: 5px 12px 4px; border: var(--w2) solid var(--pen); outline: var(--w1) solid var(--pen); outline-offset: 3px; color: var(--pen); font: 700 var(--s-title)/1.05 var(--f-head); transform: rotate(-6deg); background: var(--paper); }
+html[lang='hi'] .stamp { line-height: 1.3; }
+
+/* ---------- the spirit level (the answer mark of a unit), the confidence string, the scale bar, the eye of "seen built" ---------- */
+.vial { width: 96px; fill: none; stroke: var(--ink); stroke-width: 2.5; flex: none; }
+.vial .s { fill: var(--ink); stroke: none; }
+.vial .t { stroke-width: 1.5; }   /* the vial window and its two hairlines */
+.vial .p { fill: var(--paper); }
+.vial .r { stroke: var(--pen); stroke-width: 3; }
+.vial .rs { fill: var(--pen); stroke: none; }
+svg.conf { width: 114px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 2.5; }
+svg.conf .t { stroke-width: 1.5; }
+svg.conf .h { stroke-width: 6; stroke-linecap: butt; }
+.mk-scale { display: flex; align-items: center; gap: 10px; }
+.scalebar { flex: none; }
+.scalebar .o { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.scalebar .f { fill: var(--ink); }
+.seen { display: inline-flex; gap: 4px; align-items: center; }
+.seen .pg { width: 30px; height: 30px; }
+
+/* ---------- a fold: a ruled row that opens ---------- */
+.rows > .fold { display: block; padding: 0; }
+.fold-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 6px 0; text-align: left; }
+.fold-head .pg { margin-left: auto; width: 24px; height: 24px; }
+.fold-body { padding: 0 0 12px; }
+
+/* ---------- a field with its name ---------- */
+.fldl { display: block; min-width: 0; }
+.fldl > .lab { display: block; font: 500 var(--s-min)/1.3 var(--f-text); }
+
+/* ---------- a state of the service, a notice, a drafted message (the words are the product's; no screen of the design draws them) ---------- */
+.state-page { padding: 16px var(--gut) 24px; }
+.state + .state { margin-top: 40px; }
+.state-what { font: 600 var(--s-title)/1.14 var(--f-head); }
+h1.state-what { font: 700 var(--s-answer)/var(--lh-head) var(--f-head); }
+html[lang='hi'] h2.state-what { line-height: 1.3; }
+.state p { margin: 4px 0 12px; }
+.notice { position: relative; padding-left: 24px; font: 600 var(--s-label)/var(--lh-text) var(--f-text); }
+.notice::before { content: ''; position: absolute; left: 0; top: calc((1em * var(--lh-text) - 14px) / 2); width: 14px; height: 14px; background: var(--ink); }
+.msg { display: block; }
+.msg-to { font: 500 var(--s-min)/1.3 var(--f-text); margin-bottom: 6px; }
+.msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg--field, .msg:has(textarea) { padding: 8px 2px 6px; border-bottom: var(--w2) solid var(--ink); }
+.msg textarea { display: block; width: 100%; min-height: 96px; padding: 0; border: 0; background: var(--paper); resize: vertical; }
+
+/* ---------- S0: the language, chosen once (ui/kit/LanguageBlock.tsx). The block itself takes the focus and shows no ring (the rule is with the focus rules above). ---------- */
+.s0-veil { position: fixed; inset: 0; z-index: 40; }
+.s0-block { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border-top: var(--w3) solid var(--ink); padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform var(--t-mark) var(--ease); }
+.s0-block .key { min-height: 128px; border: 0; justify-content: center; font-size: var(--s-answer); gap: 10px; }
+.s0-block .key + .key { border-left: var(--w2) solid var(--ink); }
+.s0-block .key .pg { display: none; width: 30px; height: 30px; }
+.s0-block .key.is-on { background: var(--ink); color: var(--paper); }
+.s0-block .key.is-on .pg { display: block; }
+.s0-block .key:focus-visible { outline-offset: -8px; box-shadow: none; }
+.s0-block .key.is-on:focus-visible { outline-color: var(--paper); }
+.s0-block.is-gone { transform: translateY(100%); }
+.has-s0 .tb { visibility: hidden; }
+.has-s0.s0-set .tb { visibility: visible; }   /* from the press on, the title block stands under the block, so the block uncovers it and never blank paper */
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  /* on a laptop the block is drawn in the title block's own box (placed by LanguageBlock from its measured rectangle), so that it shares its rules */
+  .s0-block { left: auto; right: 32px; bottom: 32px; width: var(--strip); grid-template-rows: minmax(0, 1fr); padding-bottom: 0; border: 0; border-top: var(--w3) solid var(--ink); border-left: var(--w2) solid var(--ink); }
+  .s0-block .key { min-height: var(--tap); }
+}
+
+/* ---------- motion: a line is drawn, a mark arrives, the instrument settles ---------- */
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* nothing is ever drawn at part opacity: a mark is absent, then present (one step), or a line or wipe reveals it. No grey, no pink ghost. */
+@keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes land { from { visibility: hidden; transform: translateY(-12px); } to { visibility: visible; transform: none; } }
+@keyframes set { from { visibility: hidden; transform: rotate(-6deg) scale(1.12); } to { visibility: visible; transform: rotate(-6deg) scale(1); } }
+@keyframes wipe-r { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wipe-d { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wipe-u { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.go .a-draw { stroke-dasharray: 1; animation: draw var(--t, 600ms) var(--pen-speed) var(--d, 0ms) both; }
+.go .a-appear { animation: appear 1ms steps(1, start) var(--d, 0ms) both; }   /* a single step: absent, then present at its time */
+.go .a-land { animation: land var(--t, 240ms) var(--ease) var(--d, 0ms) both; transform-box: fill-box; }
+.go .a-wipe-r { animation: wipe-r var(--t, 600ms) var(--pen-speed) var(--d, 0ms) both; }
+.go .a-wipe-d { animation: wipe-d var(--t, 600ms) var(--pen-speed) var(--d, 0ms) both; }
+.go .a-wipe-u { animation: wipe-u var(--t, 600ms) var(--pen-speed) var(--d, 0ms) both; }
+.go .a-set { animation: set 220ms var(--ease) var(--d, 0ms) both; }
+/* nothing that is about to be drawn shows before its time (a person who asked for less motion gets everything from the first paint: nothing waits for `go`) */
+@media (prefers-reduced-motion: no-preference) {
+  .js .page:not(.go) :is(.a-draw, .a-appear, .a-land, .a-wipe-r, .a-wipe-d, .a-wipe-u, .a-set) { visibility: hidden; }
+}
+/* a person who asked for less motion gets the last frame at once */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; animation-iteration-count: 1 !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  /* the one exception: the wait's string is time, not ornament. It still inks at its real speed (the string's own rules, keyframes lf-time, are the draw workstream's) */
+  .go .lf { animation-duration: var(--t, 39333ms) !important; }
 }
-.hdr-proj a { position: relative; display: inline-block; text-decoration: none; }
-.hdr-proj a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%); }   /* a 48 px target without moving the header */
-.hdr .lang { position: relative; z-index: 1; }                                             /* the switch stays above the link's hit area */                                                    /* the project line is the link to the start page */
-button.row { width: 100%; background: none; border: 0; text-align: left; }               /* a list row that acts without leaving the page */
-
-
-/* ═══ Revision 1 (kit/REVISION-1.md with revision 1.1): the result and the finding ═══
-   One set of parts for every result and every finding. How to use them: NOTES.md, section "Revision 1". */
-
-/* ── result ── */
-
-/* the picture: the largest thing on the screen. PU.result gives it all the room that still leaves two whole rows above the foot, never under 250 px.
-   Nothing lies on it but rings and number plates. */
-.pic--tall.pic { max-height: none; }
-
-/* the ink caption band under the picture: the limits, one fact per line, nothing else (no scale bar anywhere) */
-.capband--tight { padding: 5px var(--side) 6px; }
-.capband--tight li span { display: inline-block; }
-
-/* the quiet line under the band: model, seconds and rupees on the left; "Show the drawing" on the right, a text control with a 48 px target */
-.quiet-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; min-height: 30px; padding: 0 var(--side); font-stretch: 90%; }   /* the family's own width axis, a tenth narrower: the two halves share one line at 360 px */
-.quiet-line .quiet { flex-wrap: nowrap; column-gap: 10px; padding: 0; white-space: nowrap; }
-.ctl {                                                                                       /* an underlined text control, in ink at weight 600, a 48 px target */
-  flex: none; min-height: 48px; min-width: 48px; margin: -9px -8px -9px 0; padding: 0 8px; background: none; border: 0;
-  font-size: var(--fs-q); font-weight: 600; line-height: 1.4; white-space: nowrap; color: var(--ink);
-  text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px;
-}
-figure + .list-head { padding-top: 4px; }
-.list-head > :first-child { text-wrap: balance; }                                         /* a header that takes two lines (Hindi) breaks evenly */                                                   /* the quiet line sits over the list header */
-:lang(hi) figure + .list-head { padding-top: 2px; }
-
-/* ── finding ── */
-
-/* the header is one row: the sheet on the left, the language on the right. No project name. */
-.hdr-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 var(--side); }
-.hdr-row .hdr-place { line-height: 1.3; }
-
-/* element, outcome, confidence and "Two looks agree" on the left; the key plan on the right. 8 px clear under the strip, so the grid bubbles do not touch it. */
-.elem { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: start; margin-top: 4px; padding-bottom: 2px; }
-.elem .q { line-height: 1.3; }
-.elem .outcome { margin-top: 2px; text-wrap: balance; }
-.elem .conf { line-height: 1.3; white-space: nowrap; }                /* "Confidence medium, 0.66" stays on one line and runs under the key plan when it must (the plan ends above it on the hard check's views) */
-.elem > :first-child { min-width: 0; }
-
-/* the evidence: two pictures side by side, edge to edge, one registration, the ring on both. Each is named by a small ink tab in its lower left corner. No switch. */
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.ev { position: relative; height: 150px; overflow: hidden; background: var(--paper); }
-.ev img { position: absolute; display: block; max-width: none; height: auto; }
-.ev svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.ev-tab { position: absolute; left: 0; bottom: 0; padding: 1px 8px 2px; background: var(--ink); color: var(--paper); font-size: var(--fs-q); line-height: 1.3; }
-.ev:first-child .ev-tab { padding-left: var(--side); }          /* the first tab's word stands on the edge every text line shares */
-.ev-cap { padding-top: 4px; color: var(--ink2); font-size: var(--fs-q); font-stretch: 90%; line-height: 1.3; text-wrap: balance; }   /* the one plain caption under the pair, not a band */
-.ev-cap span { display: inline-block; }                          /* a break falls between the two sentences */
-
-/* attributed lines of a finding, tightened: who is speaking, then the words */
-.said--tight { padding-top: 6px; line-height: 1.3; }
-.said--tight .said-who { line-height: 1.3; }
-.said--tight .said-inline { display: inline; }                   /* "From the rule table:" shares its line with the severity */
-.said-why, .said-std { display: block; }                         /* the reason at body size; the standards on their own line */
-.said-std { color: var(--ink2); font-size: var(--fs-q); }
-.more--end { padding-top: 12px; padding-bottom: 16px; }          /* "Sources and record" under a finding */
-
-/* the foot of a finding: the one ink area. The sentence for a person, the two decisions, one line. */
-.foot--finding { padding: 7px var(--side) 7px; }
-.foot--finding .foot-ask { margin: 0 0 6px; line-height: 1.3; }
-.foot--finding .foot-two .btn { text-wrap: balance; }
-.foot--finding .foot-after { margin: 3px 0 0; line-height: 1.3; }

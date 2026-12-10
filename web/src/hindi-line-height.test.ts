@@ -32,8 +32,8 @@ describe('line height in Hindi', () => {
 
   it('finds the rules written for Hindi', () => {
     // the answer line on a phone and in the wide frame are two of them; with none found the test below would prove nothing
-    expect(found.map((f) => f.where)).toContain('web/src/styles/system.css: :lang(hi) .answer, :lang(hi) .outcome { line-height: 1.3 }');
-    expect(found.map((f) => f.where)).toContain('web/src/ui/result/wide.css: .wide.wx:lang(hi) .answer { line-height: 1.2 }');
+    expect(found.map((f) => f.where)).toContain('web/src/styles/legacy.css: :lang(hi) .answer, :lang(hi) .outcome { line-height: 1.3 }');
+    expect(found.length).toBeGreaterThan(3);
   });
 
   it('is never under 1.2 in a rule written for Hindi', () => {

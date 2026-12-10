@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* The buyer's records page: what could not be linked, then four ruled tables. Loaded after system.css; same tokens, no colour of its own.
    The wide frame is two panes: the link report on the left (440 px), the tables on the right. */
 .rc-page { grid-template-columns: 440px 1fr; column-gap: 32px; }

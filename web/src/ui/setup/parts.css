@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 .pt-main { padding-bottom: 40px; }
 .pt-part { margin-top: 28px; }
 .pt-name { display: block; padding: 0 var(--side) 6px; font-family: var(--face); font-size: 17px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }

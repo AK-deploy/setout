@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { REPAIR_WORDS } from '../unit/repair/words';
 
 const finding = readFileSync(new URL('./finding.css', import.meta.url), 'utf8');
-const system = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+const system = readFileSync(new URL('../../styles/legacy.css', import.meta.url), 'utf8');
 const body = readFileSync(new URL('./FindingBody.tsx', import.meta.url), 'utf8');
 const phone = readFileSync(new URL('./FindingPhone.tsx', import.meta.url), 'utf8');
 

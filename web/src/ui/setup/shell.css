@@ -1,3 +1,4 @@
+/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* The start part of the shell sheet: the start page, phone and wide. */
 .sh-main { padding: 12px var(--side) 20px; }
 .sh-job { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); text-wrap: balance; }
