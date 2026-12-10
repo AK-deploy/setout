@@ -25,7 +25,7 @@ import { S, W } from './pins/finding';
 import { underFoot } from './probes';
 import { numberOf, seedPhotoCheck, storedRun, tally, type AnswerSet } from './seed';
 import { SEL } from './selectors';
-import { like, OUTCOME, said, W as SHARED } from './words';
+import { OUTCOME, said, W as SHARED } from './words';
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true });
 
@@ -534,34 +534,58 @@ async function press(page: Page, run: CheckRun, n: number, method: 'POST' | 'DEL
   expect(response.status(), `${method} the decision of finding ${n}`).toBe(200);
 }
 
-/** The clock as `clock()` writes it: "3:42 pm", Latin digits, in both languages. */
-const CLOCK = '\\d{1,2}:\\d{2} (?:am|pm)';
+/** The title block's Next key: its words and the plate of the finding it opens ("Next" and "22"). */
+const nextKey = (page: Page, lang: Lang, n: number): Locator =>
+  titleBlock(page).getByRole('link', { name: new RegExp(`^${escapeRe(said(W.next, lang))}\\s*${n}$`) });
 
-/** The whole decided line of a confirmation: the words of "Confirmed {time}" with a clock for the time. */
-const confirmedLine = (lang: Lang): RegExp => new RegExp(`^${like(W.confirmedAt, lang).source.replace('.+?', CLOCK)}$`);
-
-/** The time in `text` is this machine's time now, within two minutes (the clock wraps at midnight). */
-function expectNow(text: string): void {
-  const m = /(\d{1,2}):(\d{2}) (am|pm)/.exec(text);
-  if (!m) throw new Error(`No time of the form "3:42 pm" in "${text}".`);
-  const at = ((Number(m[1]) % 12) + (m[3] === 'pm' ? 12 : 0)) * 60 + Number(m[2]);
-  const now = new Date();
-  const apart = Math.abs(at - (now.getHours() * 60 + now.getMinutes()));
-  expect(Math.min(apart, 1440 - apart), `"${text}" is within two minutes of now`).toBeLessThanOrEqual(2);
+/** The two keys of an undecided finding are in the title block: False alarm on paper, then Confirm inked; no stamp, no Undo, no row to draft an issue. */
+async function expectTwoKeys(page: Page, lang: Lang): Promise<void> {
+  const block = titleBlock(page);
+  await expectKeyOrder(page);
+  await expect(block.locator(SEL.key)).toHaveCount(2);
+  await expect(act(block, SHARED.falseAlarm, lang)).toHaveCount(1);
+  await expect(act(block, SHARED.falseAlarm, lang), 'False alarm is on paper').not.toHaveClass(/(^|\s)key--ink(\s|$)/);
+  await expect(act(block, SHARED.confirm, lang)).toHaveCount(1);
+  await expect(act(block, SHARED.confirm, lang), 'Confirm is inked').toHaveClass(/(^|\s)key--ink(\s|$)/);
+  await expect(act(block, SHARED.undo, lang), 'nothing to undo').toHaveCount(0);
+  await expect(page.locator(S.decided)).toHaveCount(0);
+  await expect(page.locator(SEL.stamp), 'no stamp').toHaveCount(0);
+  await expect(page.locator(S.draftRow), 'no row to draft an issue').toHaveCount(0);
 }
 
-/** The outlined "False alarm" of the foot band (its name carries the small line under it, so it is found by its words inside). */
-const falseAlarmButton = (page: Page, lang: Lang): Locator => foot(page).locator(SEL.altButton).filter({ hasText: said(SHARED.falseAlarm, lang) });
+/**
+ * A decision stands on the answer's line: one stamp, a status element, in the same line as the answer, and the title block offers
+ * Undo (paper) and then Next (inked, with the plate of the finding it opens).
+ */
+async function expectDecided(page: Page, lang: Lang, verdict: 'confirmed' | 'dismissed', stamp: string, next: number): Promise<void> {
+  const decided = page.locator(S.decided);
+  await expect(decided).toHaveCount(1);
+  await expect(decided).toHaveAttribute('data-decided', verdict);
+  await expect(decided, 'focus is on the stamp').toBeFocused();
+  const line = page.locator(S.answerLine);
+  await expect(line.locator(S.answer), 'the answer is on the same line').toHaveCount(1);
+  await expect(line.locator(S.stampOnAnswer), 'the stamp is on the answer\'s line').toHaveCount(1);
+  await expect(page.locator(SEL.stamp), 'one stamp on the sheet').toHaveCount(1);
+  await expect(page.locator(S.stampOnAnswer)).toHaveText(stamp);
+  await expect(page.locator(S.stampOnAnswer)).toHaveAttribute('role', 'status');
+  await saysNoOne(page);
 
-/** The two buttons of an undecided finding are in the foot band, with the line under them. */
-async function expectTwoButtons(page: Page, lang: Lang): Promise<void> {
-  const band = foot(page);
-  await expectFootOrder(page);
-  await expect(falseAlarmButton(page, lang)).toHaveCount(1);
-  await expect(falseAlarmButton(page, lang).locator(S.buttonSub)).toHaveText(said(SHARED.falseAlarmSub, lang));
-  await expect(act(band, SHARED.confirm, lang)).toHaveCount(1);
-  await expect(band.locator(SEL.footAfter)).toHaveText(said(SHARED.eitherUndone, lang));
-  await expect(page.locator(SEL.decided)).toHaveCount(0);
+  const block = titleBlock(page);
+  await expectKeyOrder(page);
+  await expect(block.locator(SEL.key)).toHaveCount(2);
+  const undo = act(block, SHARED.undo, lang);
+  await expect(undo).toHaveCount(1);
+  await expect(undo, 'Undo is on paper').not.toHaveClass(/(^|\s)key--ink(\s|$)/);
+  const onward = nextKey(page, lang, next);
+  await expect(onward).toHaveCount(1);
+  await expect(onward, 'Next is inked').toHaveClass(/(^|\s)key--ink(\s|$)/);
+  await expect(onward).toHaveAttribute('href', new RegExp(`/checks/[0-9a-f]{20}\\?n=${next}$`));
+  await expect(onward.locator(SEL.plate), 'Next carries the plate of the next finding').toHaveText(String(next));
+  await expect(block.locator(SEL.tbAct), 'Undo, then Next with its plate').toHaveText(
+    new RegExp(`^\\s*${escapeRe(said(SHARED.undo, lang))}\\s*${escapeRe(said(W.next, lang))}\\s*${next}\\s*$`),
+  );
+  await expect(act(block, SHARED.confirm, lang), 'the decisions are gone').toHaveCount(0);
+  await expect(act(block, SHARED.falseAlarm, lang), 'the decisions are gone').toHaveCount(0);
 }
 
 /** The number a finding is followed by in review order, worked out from the fixture, not typed. */
@@ -569,79 +593,57 @@ const reviewNumbers = (run: CheckRun): number[] => REVIEW_ORDER.map((id) => numb
 
 /** A decision never says who made it, in either language. */
 async function saysNoOne(page: Page): Promise<void> {
-  await expect(page.locator(SEL.decided)).not.toContainText(/by you/i);
-  await expect(page.locator(SEL.decided)).not.toContainText('आपने');
+  await expect(page.locator(S.decided)).not.toContainText(/by you/i);
+  await expect(page.locator(S.decided)).not.toContainText('आपने');
 }
 
 test.describe('deciding', () => {
   for (const lang of LANGS) {
     test(`Confirm, then Undo: the two buttons are back, ${langName(lang)}`, async ({ page }) => {
-      const { run, session, f } = await openFinding(page, MEASURED, lang, { element: REVIEW_ORDER[0] });
+      const opened = await openFinding(page, MEASURED, lang, { element: REVIEW_ORDER[0] });
+      const { run, session, f } = opened;
       const order = reviewNumbers(run);
       const next = order[1]!;
       expect(f.n, 'the first of the ones that need a person').toBe(order[0]);
       expect(f.decision, 'nothing is decided yet').toBeUndefined();
-      await expectTwoButtons(page, lang);
+      await expectTwoKeys(page, lang);
+      const what = await page.locator(SEL.tbTitle).innerText();
+      await expectPair(page, opened, lang, what);
 
-      // Confirm: the server answers 200 and the decided line says what was decided and when, and never who
-      await press(page, run, f.n, 'POST', act(foot(page), SHARED.confirm, lang));
-      const decided = page.locator(SEL.decided);
-      await expect(decided).toHaveCount(1);
-      await expect(decided).toHaveAttribute('data-decided', 'confirmed');
-      await expect(decided).toBeFocused();
-      const line = page.locator(S.decidedText);
-      await expect(line).toHaveText(confirmedLine(lang));
-      expectNow(await line.innerText());
-      await saysNoOne(page);
-      await expect(act(decided, SHARED.undo, lang), 'Undo is a text button inside the decided line').toHaveCount(1);
-      await expect(decided.locator(SEL.textButton)).toHaveText(said(SHARED.undo, lang));
+      // Confirm: the server answers 200 and a stamp is set down on the answer's line; it says what was decided, and never who
+      await press(page, run, f.n, 'POST', act(titleBlock(page), SHARED.confirm, lang));
+      await expectDecided(page, lang, 'confirmed', W.confirmed[lang], next);
       expect((await storedRun(session, run.id)).findings.find((x) => x.n === f.n)?.decision?.verdict, 'the server stored the decision').toBe('confirmed');
-
-      // the foot band now leads on: "Next: {n}" outlined on the left, "Draft the issue" main on the right; the two decisions are gone
-      const band = foot(page);
-      await expectFootOrder(page);
-      const nextLink = act(band, W.next, lang, { n: next });
-      await expect(nextLink).toHaveCount(1);
-      await expect(nextLink).toHaveClass(/(^|\s)btn--alt(\s|$)/);
-      await expect(nextLink).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${next}$`));
-      const draft = act(band, W.draftIssue, lang);
+      // the rings and the pictures are as they were
+      await expectPair(page, opened, lang, what);
+      // the row that drafts the issue stands under Details and leads to the issue page
+      const draft = page.locator(S.draftRow);
       await expect(draft).toHaveCount(1);
-      await expect(draft).not.toHaveClass(/(^|\s)btn--alt(\s|$)/);
+      await expect(draft).toContainText(said(W.draftIssue, lang));
       await expect(draft).toHaveAttribute('href', new RegExp(`/checks/${run.id}\\?n=${f.n}&issue=1$`));
-      const box = await draft.boundingBox();
-      expect(box, 'the main button has a box').not.toBeNull();
-      expect(box!.height, 'the main button is 64 px high').toBeGreaterThanOrEqual(64);
-      await expect(act(band, SHARED.confirm, lang), 'the decisions are gone from the foot band').toHaveCount(0);
-      await expect(band.getByText(said(SHARED.falseAlarm, lang))).toHaveCount(0);
-      await expect(band.locator(SEL.footAsk)).toHaveCount(0);
-      // the foot band of a decided finding has no line under it; "Nothing is sent until you send it." belongs to the issue page
-      await expect(band.locator(SEL.footAfter)).toHaveCount(0);
-      await expect(page.locator('body')).not.toContainText(said(SHARED.nothingSent, lang));
+      await expect(page.locator(SEL.detailsRow)).toHaveCount(2);
+      await expect(page.locator(SEL.detailsRow).first(), 'Details comes first').toContainText(said(SHARED.details, lang));
       if (lang === 'hi') await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
 
       // after a reload it is still decided: the server holds it
       await page.reload();
-      await expect(page.locator(SEL.findingTop)).toBeVisible();
-      await expect(page.locator(SEL.decided)).toHaveAttribute('data-decided', 'confirmed');
-      await expect(page.locator(S.decidedText)).toHaveText(confirmedLine(lang));
-      await expect(act(foot(page), W.draftIssue, lang)).toHaveCount(1);
+      await expect(page.locator(SEL.findingPage)).toBeVisible();
+      await expectDecided(page, lang, 'confirmed', W.confirmed[lang], next);
 
-      // Undo: DELETE answers 200, the decided line is gone, the two buttons and the line under them are back
-      await press(page, run, f.n, 'DELETE', act(page.locator(SEL.decided), SHARED.undo, lang));
-      await expect(page.locator(SEL.decided)).toHaveCount(0);
+      // Undo: DELETE answers 200, the stamp is gone, the two keys are back
+      await press(page, run, f.n, 'DELETE', act(titleBlock(page), SHARED.undo, lang));
+      await expect(page.locator(S.decided)).toHaveCount(0);
       await expect(page.locator(SEL.main), 'focus goes back to the page').toBeFocused();
-      await expectTwoButtons(page, lang);
-      await expect(foot(page).locator(SEL.footAsk), 'the ask of the foot band is back').toHaveCount(1);
-      await expect(act(foot(page), W.draftIssue, lang)).toHaveCount(0);
+      await expectTwoKeys(page, lang);
+      await expectPair(page, opened, lang, what);
       const after = await storedRun(session, run.id);
       expect(after.findings.find((x) => x.n === f.n)?.decision, 'the stored record holds no decision for that number').toBeUndefined();
       expect(after.findings.filter((x) => x.decision !== undefined), 'and none for any other').toEqual([]);
 
       // after a reload it is still undecided
       await page.reload();
-      await expect(page.locator(SEL.findingTop)).toBeVisible();
-      await expect(page.locator(SEL.decided)).toHaveCount(0);
-      await expectTwoButtons(page, lang);
+      await expect(page.locator(SEL.findingPage)).toBeVisible();
+      await expectTwoKeys(page, lang);
     });
   }
 
@@ -650,28 +652,16 @@ test.describe('deciding', () => {
     const { run, session, f } = await openFinding(page, MEASURED, lang, { element: REVIEW_ORDER[0] });
     const next = reviewNumbers(run)[1]!;
 
-    await press(page, run, f.n, 'POST', falseAlarmButton(page, lang));
-    const decided = page.locator(SEL.decided);
-    await expect(decided).toHaveAttribute('data-decided', 'dismissed');
-    await expect(page.locator(S.decidedText)).toContainText(said(W.falseAlarmDecided, lang));
-    // a dismissal says what it did, and its time stands beside it
-    await expect(page.locator(S.decidedClock)).toHaveText(new RegExp(`^${CLOCK}$`));
-    expectNow(await page.locator(S.decidedClock).innerText());
-    await saysNoOne(page);
-    await expect(decided.locator(SEL.textButton)).toHaveText(said(SHARED.undo, lang));
+    await press(page, run, f.n, 'POST', act(titleBlock(page), SHARED.falseAlarm, lang));
+    await expectDecided(page, lang, 'dismissed', W.falseAlarmStamp[lang], next);
+    // a dismissed finding is not confirmed, so there is no issue to draft
+    await expect(page.locator(S.draftRow)).toHaveCount(0);
     expect((await storedRun(session, run.id)).findings.find((x) => x.n === f.n)?.decision?.verdict).toBe('dismissed');
 
-    // a dismissed finding has no issue to draft: the foot band holds the way on, and nothing else
-    const band = foot(page);
-    await expect(act(band, W.next, lang, { n: next })).toHaveCount(1);
-    await expect(act(band, W.draftIssue, lang)).toHaveCount(0);
-    await expect(act(band, SHARED.confirm, lang)).toHaveCount(0);
-    await expect(band.locator(SEL.altButton)).toHaveCount(0);
-
-    // Undo brings both buttons back
-    await press(page, run, f.n, 'DELETE', act(decided, SHARED.undo, lang));
-    await expect(page.locator(SEL.decided)).toHaveCount(0);
-    await expectTwoButtons(page, lang);
+    // Undo brings both keys back
+    await press(page, run, f.n, 'DELETE', act(titleBlock(page), SHARED.undo, lang));
+    await expect(page.locator(S.decided)).toHaveCount(0);
+    await expectTwoKeys(page, lang);
     expect((await storedRun(session, run.id)).findings.find((x) => x.n === f.n)?.decision).toBeUndefined();
   });
 
@@ -681,48 +671,50 @@ test.describe('deciding', () => {
     const order = reviewNumbers(run);
     const last = order[order.length - 1]!;
     expect(f.n).toBe(order[0]);
+    const strip = stripLinks(page);
 
     // Confirm, then Next opens the second of the ones that need a person
-    await press(page, run, f.n, 'POST', act(foot(page), SHARED.confirm, lang));
-    await act(foot(page), W.next, lang, { n: order[1]! }).click();
+    await press(page, run, f.n, 'POST', act(titleBlock(page), SHARED.confirm, lang));
+    // the strip is as it was: a decided finding keeps its place and its plate; the sheet marks a decision with its stamp
+    expect(await stripNumbers(page, lang)).toEqual(order);
+    await expect(strip.first()).toHaveClass(new RegExp(`(^|\\s)plate--${plateKindOf(run.findings.find((x) => x.n === f.n)!.status)}(\\s|$)`));
+    await nextKey(page, lang, order[1]!).click();
     await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${order[1]}$`));
-    await expect(page.locator(S.stripCurrent)).toHaveText(String(order[1]));
-    await expect(page.locator(SEL.findingTop)).toBeVisible();
-    await expect(page.locator(SEL.decided), 'the second is not decided').toHaveCount(0);
-    await expectTwoButtons(page, lang);
+    await expect(page.locator(SEL.stripCurrent)).toHaveText(String(order[1]));
+    await expect(page.locator(SEL.findingPage)).toBeVisible();
+    await expect(page.locator(S.decided), 'the second is not decided').toHaveCount(0);
+    await expectTwoKeys(page, lang);
 
     // the strip's link to the last number opens it
-    await page.getByRole('navigation', { name: said(W.stripAria, lang) }).getByRole('link', { name: String(last), exact: true }).click();
+    await page.getByRole('navigation', { name: said(W.stripAria, lang) }).getByRole('link', { name: new RegExp(`^${last}, `) }).click();
     await expect(page).toHaveURL(new RegExp(`/checks/${run.id}\\?n=${last}$`));
-    await expect(page.locator(S.stripCurrent)).toHaveText(String(last));
-    await expect(page.locator(SEL.findingTop)).toBeVisible();
+    await expect(page.locator(SEL.stripCurrent)).toHaveText(String(last));
+    await expect(page.locator(SEL.findingPage)).toBeVisible();
 
-    // Back returns to the result
-    await page.locator(SEL.back).click();
+    // Back returns to the result, where the row of the decided finding is marked: a tick, and its name ends with the stamp's word
+    await page.locator(SEL.tbBack).click();
     await expect(page).toHaveURL(new RegExp(`/checks/${run.id}$`));
     await expect(page.locator(SEL.resultPage)).toBeVisible();
+    const row = page.locator(S.rowDecided);
+    await expect(row, 'one row is decided').toHaveCount(1);
+    await expect(row).toHaveAttribute('data-n', String(f.n));
+    await expect(row).toHaveAttribute('data-decided', 'confirmed');
+    await expect(row.locator(S.rowTick), 'a decided row wears a tick').toHaveCount(1);
+    await expect(row).toHaveAccessibleName(new RegExp(`, ${escapeRe(W.confirmed.en)}$`));
   });
 
-  test('the decided line in Hindi', async ({ page }) => {
+  test('the stamp and the keys in Hindi', async ({ page }) => {
     const lang: Lang = 'hi';
     const { run, f } = await openFinding(page, MEASURED, lang, { element: REVIEW_ORDER[0] });
     const next = reviewNumbers(run)[1]!;
 
-    await press(page, run, f.n, 'POST', act(foot(page), SHARED.confirm, lang));
-    const decided = page.locator(SEL.decided);
-    await expect(decided).toHaveAttribute('data-decided', 'confirmed');
-    // the Hindi of "Confirmed {time}" as decidedWords writes it, with the time in Latin digits
-    await expect(page.locator(S.decidedText)).toHaveText(confirmedLine(lang));
-    expectNow(await page.locator(S.decidedText).innerText());
-    await saysNoOne(page);
-    await expect(decided.locator(SEL.textButton)).toHaveText(said(SHARED.undo, lang));
+    await press(page, run, f.n, 'POST', act(titleBlock(page), SHARED.confirm, lang));
+    // the stamp, Undo and Next as the product writes them, with the numbers in Latin digits
+    await expectDecided(page, lang, 'confirmed', 'पुष्टि हुई', next);
+    await expect(act(titleBlock(page), SHARED.undo, lang)).toHaveText('वापस लें');
+    await expect(nextKey(page, lang, next)).toContainText('अगला');
+    await expect(page.locator(S.draftRow)).toContainText(W.draftIssue.hi);
     await expect(page.locator('body')).not.toContainText(DEVANAGARI_DIGIT);
-
-    // the foot band offers the way on and the issue, in Hindi
-    const band = foot(page);
-    await expectFootOrder(page);
-    await expect(act(band, W.next, lang, { n: next })).toHaveCount(1);
-    await expect(act(band, W.draftIssue, lang)).toHaveCount(1);
   });
 
   test('a decision that the server refuses is shown, and nothing is marked decided', async ({ page }) => {
@@ -732,24 +724,24 @@ test.describe('deciding', () => {
     const route = decisionUrl(run, f.n);
     await page.route(route, (r) => r.fulfill({ status: 503, contentType: 'application/json', json: { error: 'unavailable', message: refusal } }));
 
-    // the server says no: the finding stays undecided, the two buttons stay, and the screen says it was not saved
+    // the server says no: the finding stays undecided, the two keys stay, and the screen says it was not saved
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.request().method() === 'POST' && route.test(r.url())),
-      act(foot(page), SHARED.confirm, lang).click(),
+      act(titleBlock(page), SHARED.confirm, lang).click(),
     ]);
     expect(response.status()).toBe(503);
     const alert = page.locator(SEL.notice).filter({ hasText: said(W.notSaved, lang) });
     await expect(alert).toHaveCount(1);
     await expect(alert).toHaveAttribute('role', 'alert');
     await expect(alert).toContainText(refusal);
-    await expect(page.locator(SEL.decided), 'never a decided line').toHaveCount(0);
-    await expectTwoButtons(page, lang);
+    await expect(page.locator(S.decided), 'never a stamp').toHaveCount(0);
+    await expectTwoKeys(page, lang);
     expect((await storedRun(session, run.id)).findings.find((x) => x.n === f.n)?.decision, 'nothing was stored').toBeUndefined();
 
     // pressing again is the retry: with the server back, it is decided and the notice is gone
     await page.unroute(route);
-    await press(page, run, f.n, 'POST', act(foot(page), SHARED.confirm, lang));
-    await expect(page.locator(SEL.decided)).toHaveAttribute('data-decided', 'confirmed');
+    await press(page, run, f.n, 'POST', act(titleBlock(page), SHARED.confirm, lang));
+    await expect(page.locator(S.decided)).toHaveAttribute('data-decided', 'confirmed');
     await expect(page.locator(SEL.notice).filter({ hasText: said(W.notSaved, lang) })).toHaveCount(0);
   });
 });

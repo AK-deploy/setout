@@ -76,6 +76,8 @@ export const S = {
 
   /** The answer: the outcome word, a heading of its own. */
   answer: 'h1.t-answer',
+  /** The answer's line: the answer and, once decided, the stamp beside it. */
+  answerLine: '.f-hd',
   /** The stamp of a decision, and the frame that takes focus when one appears. */
   stampOnAnswer: '.f-stamp .stamp',
   decided: '.f-stamp[data-decided]',
@@ -96,6 +98,9 @@ export const S = {
   standards: 'p.ref.fig',
   /** The row that opens the issue, under "Details". */
   draftRow: 'a.recrow[href*="issue=1"]',
+  /** On the result page, the row of a finding that has a decision, and the tick a confirmed row wears. */
+  rowDecided: '.frow[data-decided]',
+  rowTick: '.fdec',
   /** The bracket that ends the strip when it scrolls. */
   brk: 'svg.brk',
 } as const;
