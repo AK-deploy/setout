@@ -1,0 +1,64 @@
+/* S6, the unit start and the camera view: the head with the sheet's mark, the drawing on the board, the laptop strip (.s6); the picture, the marks' motion, the aim, the pads' tags, the open station's press target, the wait's string (.s6c). The marks' strokes are sketch.css's. */
+
+/* ---------- the unit start ---------- */
+.s6 .mk { display: flex; align-items: flex-end; gap: 14px; padding: 14px var(--gut) 10px; border-bottom: var(--w3) solid var(--ink); }
+.s6 .mk .t-mark { margin-left: -4px; }
+.s6 .mk-side { display: grid; gap: 10px; padding-bottom: 3px; min-width: 0; }
+.s6 .mk-room { font-size: 1.75rem; line-height: 1.05; }
+.s6 .mk-room:lang(hi) { font-size: 1.75rem; line-height: 1.25; }
+.s6 .field { background: var(--board); display: grid; align-content: center; flex: 1 0 auto; }
+.s6 .s6f { display: grid; justify-items: center; }
+.s6 .panel { display: none; }
+/* a camera that would not start, or no model connected: the one place a sentence stands on this page */
+.s6 .s6-note { padding: 12px var(--gut); background: var(--paper); border-top: var(--w2) solid var(--ink); }
+/* a short phone: the head gives a little so that the stations never fall under the title block */
+@media (max-height: 700px) { .s6 .mk { padding-top: 8px; padding-bottom: 6px; } }
+
+/* ---------- the camera view ---------- */
+.s6c .field { background: var(--ink); display: grid; }
+.s6c .cam { position: relative; height: calc(100dvh - 127px); min-height: 440px; overflow: hidden; }
+.s6c .cam > video, .s6c .cam > canvas, .s6c .cam > .cam-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* the drawing is hidden until both stations are seen, then laid over */
+.s6c .cam > canvas { pointer-events: none; visibility: hidden; }
+.s6c .cam.is-laid > canvas { visibility: visible; }
+.s6c .cam-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.s6c .tb { position: sticky; }
+
+/* the marks' motion: the corner ticks follow the code with no transition, and close on it once when it is found */
+.s6c .cam-over.is-closing .tkc { transition: transform var(--t-ui) var(--ease); }
+.s6c .cam-over.is-closing .cam-dot-in { animation: land var(--t-mark) var(--ease) 320ms both; transform-box: fill-box; }
+@keyframes s6-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.s6c .cam.is-laying > canvas { animation: s6-lay 480ms linear 560ms both; }
+/* held by the sensors: the dot is an open ring */
+.s6c .rd-o { fill: none; }
+.s6c .rd-case.rd-o { stroke: var(--ink); stroke-width: 8px; }
+.s6c .rd-paper.rd-o { stroke: var(--paper); stroke-width: 3.5px; }
+
+/* the aim: the check is aimed by the centre of the view; red pen inside an ink casing */
+.s6c .cam-aim { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; transform: translate(-50%, -50%); pointer-events: none; overflow: visible; fill: none; }
+.s6c .aim-case { stroke: var(--ink); stroke-width: 8px; }
+.s6c .aim-pen { stroke: var(--pen); stroke-width: 3px; }
+
+/* the pads' tags over the picture: paper inside ink */
+.s6c .cam-tag { position: absolute; min-width: var(--tap); min-height: var(--tap); padding: 0 10px; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); border: var(--w2) solid var(--ink); font: 700 var(--s-fig)/1 var(--f-letter); }
+/* the open station's press target, placed by the component in pixels */
+.s6c .cam-go { position: absolute; width: 56px; height: 56px; transform: translate(-50%, -50%); background: none; }
+/* a sentence over the picture, only for a failure */
+.s6c .cam-note { position: absolute; left: var(--gut); right: var(--gut); top: 12px; padding: 8px 10px 8px 34px; background: var(--paper); border: var(--w2) solid var(--ink); }
+.s6c .cam-fail { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); }
+/* the wait's string along the title block's top rule */
+.s6c .cam-wait { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(50%); pointer-events: none; }
+/* the scope control of a structure sheet at the picture's left edge */
+.s6c .cam-scope { position: absolute; left: 0; top: 0; bottom: 0; display: grid; }
+
+/* ---------- a laptop, and a phone held sideways ---------- */
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  /* the camera view takes the screen's height, so the stations stand in view on a phone held sideways */
+  .s6c .cam { height: 100%; min-height: 0; }
+  .s6 .field { align-content: stretch; grid-template-rows: minmax(0, 1fr); }
+  .s6 .s6f { height: 100%; align-items: center; grid-template-rows: minmax(0, 1fr); }
+  .s6 .sk { max-width: none; height: 100%; }
+  .s6 .mk { padding: 28px 24px 18px; border-bottom-width: var(--w2); }
+  /* the strip's panel centres the code */
+  .s6 .panel { display: grid; align-content: center; justify-items: center; padding: 24px; }
+}
