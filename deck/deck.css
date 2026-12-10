@@ -1,3 +1,7 @@
+@font-face { font-family: 'Hind'; font-weight: 500; src: url(../web/src/fonts/hind-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Hind'; font-weight: 600; src: url(../web/src/fonts/hind-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Khand'; font-weight: 600; src: url(../web/src/fonts/khand-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Khand'; font-weight: 700; src: url(../web/src/fonts/khand-latin-700-normal.woff2) format('woff2'); }
 /* 1920 × 1080 slides. Same look as the app: warm paper, ink-blue, one safety-orange accent. */
 :root {
   --paper: #f3efe6;
@@ -14,7 +18,7 @@ html,
 body {
   margin: 0;
   background: #222;
-  font-family: 'Anek Latin Variable', 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Hind', 'Helvetica Neue', Arial, sans-serif;
   color: var(--ink);
 }
 .slide {
@@ -30,10 +34,10 @@ body {
   flex-direction: column;
 }
 .mono {
-  font-family: 'Anek Latin Variable', Menlo, monospace;
+  font-family: 'Hind', Menlo, monospace;
 }
 .eyebrow {
-  font-family: 'Anek Latin Variable', Menlo, monospace;
+  font-family: 'Hind', Menlo, monospace;
   font-size: 22px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -172,7 +176,7 @@ p {
   border: 2px solid var(--accent);
   border-radius: 50%;
   color: var(--accent);
-  font-family: 'Anek Latin Variable', Menlo, monospace;
+  font-family: 'Hind', Menlo, monospace;
   font-size: 24px;
   margin-bottom: 10px;
 }
@@ -218,7 +222,7 @@ img.strip {
   font-size: 25px;
 }
 .tools code {
-  font-family: 'Anek Latin Variable', Menlo, monospace;
+  font-family: 'Hind', Menlo, monospace;
   font-weight: 600;
   color: var(--accent);
 }
@@ -228,7 +232,7 @@ pre {
   color: #e6ebf5;
   border-radius: 8px;
   padding: 26px 28px;
-  font: 19px/1.45 'Anek Latin Variable', Menlo, monospace;
+  font: 19px/1.45 'Hind', Menlo, monospace;
   white-space: pre-wrap;
   overflow: hidden;
   max-height: 760px;

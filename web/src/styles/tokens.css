@@ -1,4 +1,18 @@
 /* Setout tokens: five colours with one job each, the type sizes and the spacing. Ported from final/ui/system.css. */
+/* ---------- fonts ---------- */
+/* Khand: headings, answers, keys. Hind: labels and reason lines. Both by Indian Type Foundry, one design in two scripts. */
+@font-face { font-family: 'Khand'; font-weight: 600; font-display: swap; src: url(../fonts/khand-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+20B9, U+2212, U+00D7; }
+@font-face { font-family: 'Khand'; font-weight: 700; font-display: swap; src: url(../fonts/khand-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+20B9, U+2212, U+00D7; }
+@font-face { font-family: 'Khand'; font-weight: 600; font-display: swap; src: url(../fonts/khand-devanagari-600-normal.woff2) format('woff2'); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF; }
+@font-face { font-family: 'Khand'; font-weight: 700; font-display: swap; src: url(../fonts/khand-devanagari-700-normal.woff2) format('woff2'); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF; }
+@font-face { font-family: 'Hind'; font-weight: 500; font-display: swap; src: url(../fonts/hind-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+20B9, U+2212, U+00D7; }
+@font-face { font-family: 'Hind'; font-weight: 600; font-display: swap; src: url(../fonts/hind-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+20B9, U+2212, U+00D7; }
+@font-face { font-family: 'Hind'; font-weight: 500; font-display: swap; src: url(../fonts/hind-devanagari-500-normal.woff2) format('woff2'); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF; }
+@font-face { font-family: 'Hind'; font-weight: 600; font-display: swap; src: url(../fonts/hind-devanagari-600-normal.woff2) format('woff2'); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF; }
+/* National Park: the lettering. Drawn from router-cut sign lettering, the same family of forms as a drafting template.
+   Used for every figure, mark, level, serial and scale: what a drawing letters, as opposed to what a person reads as language. */
+@font-face { font-family: 'National Park'; font-weight: 600; font-display: swap; src: url(../fonts/national-park-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'National Park'; font-weight: 700; font-display: swap; src: url(../fonts/national-park-latin-700-normal.woff2) format('woff2'); }
 :root {
   /* colour: one job each */
   --paper: #ffffff;      /* ground of every reading surface; light part of a ring */
@@ -7,7 +21,7 @@
   --pen: #a50e1a;        /* a person must look here */
   --magenta: #e6007e;    /* the design line on a picture and its swatch, always inside ink */
 
-  --face: "Anek Latin Variable", "Anek Devanagari Variable", sans-serif;
+  --face: 'Hind', 'Khand', system-ui, sans-serif;
 
   /* type, phone Latin */
   --fs-answer: 30px;  --fs-name: 22px;  --fs-body: 19px;  --fs-q: 17px;  --fs-btn: 21px;

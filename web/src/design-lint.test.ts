@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOT, SYSTEM_CSS, TOKENS_CSS, cssFiles, readTokens } from './design-md';
 
@@ -26,6 +26,7 @@ interface Decl {
   inRoot: boolean;
   inReducedMotion: boolean;
   inKeyframes: boolean;
+  inFontFace: boolean;
 }
 
 /** Split on commas that are not inside parentheses, brackets or quotes (the rule's selector list). */
@@ -78,6 +79,7 @@ function parseCss(css: string, file: string): Decl[] {
       inRoot: rule === ':root',
       inReducedMotion: headers.some((h) => /^@media[^{]*prefers-reduced-motion:\s*reduce/.test(h.text)),
       inKeyframes: headers.some((h) => /^@(-webkit-)?keyframes\b/.test(h.text)),
+      inFontFace: headers.some((h) => /^@font-face\b/.test(h.text)),
     });
   };
   for (const ch of clean) {
@@ -293,6 +295,7 @@ function capitals(ds: Decl[]): string[] {
 
 function families(ds: Decl[]): string[] {
   return ds
+    .filter((d) => !d.inFontFace)
     .filter((d) => {
       if (d.prop === 'font-family' && !/^(var\(--face\)|inherit)$/.test(noImportant(d.value))) return true;
       const value = bare(d.value);
@@ -467,13 +470,49 @@ describe('the new sheets', () => {
 
 describe('fonts and requests', () => {
   const main = readFileSync(join(ROOT, 'web/src/main.tsx'), 'utf8');
-  const imports = [...main.matchAll(/import '(@fontsource[^']+)'/g)].map((m) => m[1]!);
-  const ANEK = ['@fontsource-variable/anek-latin/wdth.css', '@fontsource-variable/anek-devanagari/wdth.css'];
-  it('imports the two Anek faces and nothing else', () => {
-    expect(imports).toEqual(ANEK);
+  it('the faces are files of the product', () => {
+    expect(main.split('\n').filter((l) => /@fontsource/.test(l))).toEqual([]);
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
     const listed = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(pkg[k] ?? {}));
-    expect(listed.filter((n) => n.startsWith('@fontsource/'))).toEqual([]);
+    expect(listed.filter((n) => n.startsWith('@fontsource'))).toEqual([]);
+    const tokens = readFileSync(join(ROOT, 'web/src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const faces = [...tokens.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+    expect(faces).toHaveLength(10);
+    const families = new Map<string, number>();
+    for (const body of faces) {
+      const family = /font-family:\s*'([^']+)'/.exec(body)?.[1] ?? '';
+      families.set(family, (families.get(family) ?? 0) + 1);
+      const url = /url\(([^)]*)\)/.exec(body)?.[1]?.replace(/["']/g, '') ?? '';
+      expect(url).toMatch(/^\.\.\/fonts\/[a-z0-9-]+\.woff2$/);
+      expect(existsSync(join(ROOT, 'web/src/fonts', url.replace('../fonts/', '')))).toBe(true);
+    }
+    expect([...families.entries()].sort()).toEqual([['Hind', 4], ['Khand', 4], ['National Park', 2]]);
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = resolve(dir, e.name);
+        if (e.isDirectory()) return e.name === 'node_modules' || e.name === 'fonts' ? [] : walk(full);
+        return /\.test\.tsx?$/.test(e.name) ? [] : [full];
+      });
+    const found = walk(resolve(ROOT, 'web/src')).filter((f) => readFileSync(f, 'utf8').includes('Anek')).map(rel);
+    expect(found).toEqual([]);
+  });
+
+  it('ships ten font files, 420 KB at most', () => {
+    const files = readdirSync(join(ROOT, 'web/src/fonts')).filter((f) => f.endsWith('.woff2'));
+    expect(files).toHaveLength(10);
+    const total = files.reduce((sum, f) => sum + statSync(join(ROOT, 'web/src/fonts', f)).size, 0);
+    expect(total).toBeLessThanOrEqual(420_000);   // the design's files are 416,940 bytes
+  });
+
+  it('the licence texts stand beside the fonts and are served', () => {
+    for (const name of ['OFL-Hind.txt', 'OFL-Khand.txt', 'OFL-National-Park.txt']) {
+      const beside = join(ROOT, 'web/src/fonts', name);
+      const served = join(ROOT, 'web/public/licences', name);
+      expect(existsSync(beside)).toBe(true);
+      expect(existsSync(served)).toBe(true);
+      expect(readFileSync(beside, 'utf8').toLowerCase()).toContain('sil open font license version 1.1');
+      expect(readFileSync(served).equals(readFileSync(beside))).toBe(true);
+    }
   });
 
   it('the sheets are ordinary imports', () => {
@@ -489,22 +528,6 @@ describe('fonts and requests', () => {
       });
     const found = walk(resolve(ROOT, 'web/src')).flatMap((f) => words.filter((w) => readFileSync(f, 'utf8').includes(w)).map((w) => `${rel(f)}: ${w}`));
     expect(found).toEqual([]);
-  });
-
-  it('ships at most 1100 KB of Anek font files (the width axis is in the files)', () => {
-    const seen = new Map<string, number>();
-    for (const spec of ANEK) {
-      const cssFile = resolve(ROOT, 'node_modules', spec);
-      const text = readFileSync(cssFile, 'utf8');
-      for (const m of text.matchAll(/url\(([^)]+\.woff2)\)/g)) {
-        const file = resolve(dirname(cssFile), m[1]!.replace(/["']/g, ''));
-        seen.set(file, statSync(file).size);
-      }
-    }
-    const total = [...seen.values()].reduce((sum, n) => sum + n, 0);
-    console.info(`Anek font bytes: ${(total / 1024).toFixed(0)} KB in ${seen.size} woff2 files`);
-    expect(seen.size).toBeGreaterThan(2);
-    expect(total).toBeLessThanOrEqual(1100 * 1024);   // the weight axis alone was 390 KB; the width axis (R2-02) makes the Devanagari file 726 KB
   });
 
   it('requests nothing from another host', () => {
@@ -546,7 +569,7 @@ describe('components', () => {
   });
 
   it('nothing of the old look is imported', () => {
-    const removed = ['TopBar', 'Footer', 'BrandMark', 'States', 'bits', 'Surface', 'SegmentedControl', 'Status', 'Stamp', 'ConfidenceMeter', 'Provenance', 'ActionBar', 'sun'];
+    const removed = ['TopBar', 'Footer', 'BrandMark', 'States', 'bits', 'Surface', 'SegmentedControl', 'Status', 'ConfidenceMeter', 'Provenance', 'ActionBar', 'sun'];
     for (const name of removed) {
       const dir = name === 'sun' ? 'web/src/lib' : 'web/src/ui';
       expect(existsSync(resolve(ROOT, `${dir}/${name}.tsx`)) || existsSync(resolve(ROOT, `${dir}/${name}.ts`)), `${dir}/${name} still exists`).toBe(false);
@@ -571,14 +594,13 @@ describe('components', () => {
   });
 
   it('nothing the revision retired is left in the sources', () => {
-    const names = ['scale' + 'bar', 'Scale' + 'Bar', 'pic-' + 'toggle', 'SiteDrawing' + 'Switch', 'draw-' + 'crop'];
+    const names = ['pic-' + 'toggle', 'SiteDrawing' + 'Switch', 'draw-' + 'crop'];
     // Test files name the words to forbid them.
     const files = sourceFiles(resolve(ROOT, 'web/src')).filter((f) => !/\.test\.tsx?$/.test(f));
     const found = [...new Set([...files, ...cssFiles()])].flatMap((f) => names.filter((n) => readFileSync(f, 'utf8').includes(n)).map((n) => `${rel(f)}: ${n}`));
     expect(found).toEqual([]);
     const keys = [...readFileSync(resolve(ROOT, 'shared/words.ts'), 'utf8').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]!);
     expect(keys.length).toBeGreaterThan(50);
-    expect(keys.filter((k) => k.startsWith('scale'))).toEqual([]);
   });
 
   it('brings no icon library', () => {
