@@ -6,7 +6,6 @@ import { demoProject } from '../../../../shared/demo';
 import type { Decision, Finding, FindingStatus } from '../../../../shared/findings';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { resultOf } from './model';
-import { Wide } from './CheckResult';
 import { OpenEvidence, OpenFinding } from './OpenFinding';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
@@ -110,29 +109,6 @@ describe('the evidence', () => {
     const r = run([f]);
     expect(evidence({ ...r, source: 'camera' } as unknown as CheckRun)).not.toContain('ev-cap');
     expect(evidence({ ...r, marks: [] })).toBe('');
-  });
-});
-
-describe('the laptop frame', () => {
-  const wide = (r: CheckRun, open?: Finding): string =>
-    renderToStaticMarkup(
-      h(LanguageProvider, {
-        initial: 'en',
-        children: h(Wide, { run: r, project: demoProject(), view: resultOf(r), base: '/checks/x', onRun: () => undefined, ...(open ? { open } : {}) }),
-      }),
-    );
-
-  it('holds the evidence block when the open finding has a mark', () => {
-    const f = finding(19, 'missing');
-    const markup = wide(run([f]), f);
-    expect(markup).toContain('<section class="wx-evid">');
-    expect(block(markup, 'class="wx-evid"')).toContain('class="pair evs"');
-  });
-
-  it('holds none with no open finding, or when the open finding has no mark', () => {
-    const f = finding(19, 'missing');
-    expect(wide(run([f]))).not.toContain('wx-evid');
-    expect(wide({ ...run([f]), marks: [] }, f)).not.toContain('wx-evid');
   });
 });
 

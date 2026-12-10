@@ -1,27 +1,22 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import type { CheckRun } from '../../../../shared/api';
-import type { Finding } from '../../../../shared/findings';
-import type { Project } from '../../../../shared/types';
 import { useT } from '../../lib/i18n';
 import { useQuery } from '../../lib/router';
 import { useProject } from '../../lib/project';
-import { NotFoundState, Notice, StatePage, useFrame } from '../kit';
+import { NotFoundState, Notice, StatePage } from '../kit';
 import { IssuePage, SentPage, checkSending } from '../sending';
 import { CheckRecord } from '../setup/CheckRecord';
 import '../setup/print.css';
-import { FindingPhone } from './FindingPhone';
-import { OpenEvidence, OpenFinding } from './OpenFinding';
-import { RecordWide } from './RecordWide';
+import { FindingSheet } from './FindingSheet';
 import type { JustMade } from './just-made';
-import { recordPath, resultOf, sheetName, type ResultView } from './model';
-import { ResultPhone } from './ResultPhone';
-import { ResultWide } from './ResultWide';
-import { tally } from './Scorecard';
+import { resultOf, sheetName } from './model';
+import { RecordSheet } from './RecordSheet';
+import { ResultSheet } from './ResultSheet';
+import { tally } from './tally';
 
 /**
- * The page of one check: the result, or with `?n=` the finding of that number. The project is loaded here; when it
- * cannot be, a notice says so and the key plans and the sheet's name are left out. From 1024 px of width the result is one frame
- * of two panes.
+ * The page of one check: the result, or with `?n=` the finding of that number, or with `?view=record` the Details. One sheet
+ * at every width. The project is loaded here; when it cannot be, a notice says so and the key plans and the sheet's name are left out.
  */
 export function CheckResult(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: string; made?: JustMade }) {
   const { run, onRun, base, made } = props;
@@ -61,13 +56,12 @@ export function CheckResult(props: { run: CheckRun; onRun: (run: CheckRun) => vo
 function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: string; made?: JustMade; loaded: ReturnType<typeof useProject> }) {
   const { run, onRun, base, made, loaded } = props;
   const q = useQuery();
-  const frame = useFrame();
   const { lang } = useT();
   const project = loaded.state === 'ready' ? loaded.project : undefined;
   const view = resultOf(run);
   const notice =
     loaded.state === 'error' ? (
-      <Notice alert className="gut">
+      <Notice alert className="r-note">
         <span lang="en">{loaded.message}</span>
       </Notice>
     ) : undefined;
@@ -81,13 +75,13 @@ function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: st
     return s.view === 'issue' ? <IssuePage key={`${run.id}:${s.n}`} run={run} n={s.n} place={place} /> : <SentPage key={`${run.id}:${s.n}`} run={run} n={s.n} place={place} />;
   }
 
+  const record = q.get('view') === 'record';
   if (raw === null) {
-    if (frame === 'wide') {
-      // No finding named: the scorecard stands in its place when there is one, else the worst finding is open.
-      const first = made?.score || view.state === 'no_model' ? undefined : view.need[0];
-      return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={first} onRun={onRun} />;
-    }
-    return <ResultPhone run={run} project={project} base={base} made={made} notice={notice} reportReady />;
+    return record ? (
+      <RecordSheet run={run} view={view} base={base} {...(project ? { project } : {})} {...(made ? { made } : {})} {...(notice ? { notice } : {})} />
+    ) : (
+      <ResultSheet run={run} base={base} {...(project ? { project } : {})} {...(made ? { made } : {})} {...(notice ? { notice } : {})} />
+    );
   }
 
   const n = Number(raw);
@@ -99,31 +93,9 @@ function Screen(props: { run: CheckRun; onRun: (run: CheckRun) => void; base: st
       </StatePage>
     );
   }
-  if (frame === 'wide' && q.get('view') === 'record') {
-    return <RecordWide run={run} finding={finding} view={view} base={base} {...(project ? { project } : {})} {...(notice ? { notice } : {})} />;
-  }
-  if (frame === 'wide') return <Wide run={run} project={project} view={view} base={base} made={made} notice={notice} open={finding} onRun={onRun} />;
-  return <FindingPhone key={finding.n} run={run} finding={finding} project={project} view={view} base={base} onRun={onRun} notice={notice} issueReady />;
-}
-
-/** The laptop's frame with the open finding and its decisions under the list. */
-export function Wide(props: {
-  run: CheckRun;
-  project?: Project;
-  view: ResultView;
-  base: string;
-  made?: JustMade;
-  notice?: ReactNode;
-  open?: Finding;
-  onRun: (run: CheckRun) => void;
-}) {
-  const { run, project, view, base, made, notice, open, onRun } = props;
-  const projectProp = project ? { project } : {};
-  // An empty block would still give the picture the key and the height of a pane with evidence.
-  const evid = open && run.marks.some((m) => m.n === open.n) ? <OpenEvidence run={run} finding={open} /> : undefined;
-  return (
-    <ResultWide run={run} view={view} base={base} {...projectProp} {...(made ? { made } : {})} {...(notice ? { notice } : {})} {...(open ? { open } : {})} {...(evid ? { evid } : {})}>
-      {open ? <OpenFinding key={open.n} run={run} finding={open} view={view} base={base} onRun={onRun} issueReady recordTo={recordPath(base, open.n)} {...projectProp} /> : null}
-    </ResultWide>
+  return record ? (
+    <RecordSheet run={run} view={view} base={base} finding={finding} {...(project ? { project } : {})} {...(notice ? { notice } : {})} />
+  ) : (
+    <FindingSheet key={finding.n} run={run} finding={finding} view={view} base={base} onRun={onRun} {...(project ? { project } : {})} {...(notice ? { notice } : {})} />
   );
 }
