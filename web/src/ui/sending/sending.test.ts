@@ -8,7 +8,7 @@ import { WORDS } from '../../../../shared/words';
 import { ApiFailure, api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { SEVERITY_SENTENCE, STATUS_HI } from '../status-words';
-import { CrewLanguageField, DraftField, EditButton, SendFoot, WrittenBy } from './Draft';
+import { DraftField } from './Draft';
 import { IssuePage, composeIssue, type IssueReply } from './IssuePage';
 import { checkSending, reportAsked, sendingLinks } from './links';
 import { ReportPage, composeReport, type ReportReply } from './ReportPage';
@@ -137,83 +137,6 @@ describe('the message is one field, read first', () => {
     expect(markup).toContain('lang="ta"');
     expect(markup).toContain('aria-label="Message"');
     expect(markup).not.toContain('msg-text');
-  });
-});
-
-describe('edit and done', () => {
-  it('says Edit and Done and whether it is pressed', () => {
-    const idle = render(h(EditButton, { editing: false, onToggle: () => undefined }));
-    expect(idle).toContain('class="btn-text"');
-    expect(idle).toContain('aria-pressed="false"');
-    expect(idle).toContain('>Edit<');
-    const active = render(h(EditButton, { editing: true, onToggle: () => undefined }));
-    expect(active).toContain('aria-pressed="true"');
-    expect(active).toContain('>Done<');
-  });
-  it('says them in Hindi', () => {
-    expect(render(h(EditButton, { editing: false, onToggle: () => undefined }), 'hi')).toContain('>एडिट करें<');
-    expect(render(h(EditButton, { editing: true, onToggle: () => undefined }), 'hi')).toContain('>हो गया<');
-  });
-});
-
-describe('who wrote it', () => {
-  it('says the template wrote it', () => {
-    expect(render(h(WrittenBy, { by: 'template', model: '' }))).toContain('Fixed template, not written by a model.');
-    expect(render(h(WrittenBy, { by: 'template', model: '' }), 'hi')).toContain('तय टेम्पलेट, किसी मॉडल ने नहीं लिखा।');
-  });
-  it('names the model by its own id', () => {
-    const markup = render(h(WrittenBy, { by: 'model', model: 'claude-opus-5-5' }));
-    expect(markup).toContain('claude-opus-5-5');
-    expect(markup).not.toContain('Fixed template');
-  });
-  it('gives the provider sentence when the model gave no answer', () => {
-    const failure = { outcome: 'budget_reached' as const, message: 'The spending limit for the AI model is reached.' };
-    expect(render(h(WrittenBy, { by: 'template', model: '', failure }))).toContain('<p lang="en">The spending limit for the AI model is reached.</p>');
-  });
-});
-
-describe('twelve languages in one select', () => {
-  it('lists them with their own lang and marks the chosen one', () => {
-    const markup = render(h(CrewLanguageField, { value: 'hi', onChange: () => undefined }));
-    expect(markup).toContain('<select name="crew"');
-    const options = markup.match(/<option[^>]*>[^<]*<\/option>/g) ?? [];
-    expect(options).toHaveLength(12);
-    expect(options[0]).toContain('lang="en"');
-    expect(options[0]).toContain('>English<');
-    expect(options[1]).toContain('lang="hi"');
-    expect(options[1]).toContain('selected');
-    expect(options[1]).toContain('>हिन्दी Hindi<');
-    expect(options.filter((o) => o.includes('selected'))).toHaveLength(1);
-    expect(markup).toContain('<span>Crew language</span>');
-    expect(render(h(CrewLanguageField, { value: 'hi', onChange: () => undefined }), 'hi')).toContain('<span>क्रू की भाषा</span>');
-  });
-});
-
-describe('send and copy', () => {
-  it('has Copy on the left and Send on WhatsApp with the text in the link', () => {
-    const markup = render(h(SendFoot, { text: 'a b' }));
-    expect(markup).toContain('<footer class="foot sd-foot">');
-    const two = markup.slice(markup.indexOf('<div class="foot-two">'));
-    const copy = two.indexOf('<button type="button" class="btn btn--alt">');
-    const send = two.indexOf('<a ');
-    expect(copy).toBeGreaterThan(-1);
-    expect(send).toBeGreaterThan(copy);
-    expect(two).toContain('>Copy<');
-    expect(two).toContain('href="https://wa.me/?text=a%20b"');
-    expect(two).toContain('target="_blank"');
-    expect(two).toContain('rel="noopener"');
-    expect(two).toContain('class="btn"');
-    expect(two).toContain('>Send on WhatsApp<');
-    expect(markup).toContain('<p class="sd-live" aria-live="polite"></p>');
-    expect(markup).not.toContain('Sent');
-    expect(markup).not.toContain('Copied');
-  });
-  it('says when anything is sent, after the two buttons', () => {
-    const markup = render(h(SendFoot, { text: 'a b' }));
-    expect(markup).toContain('<p class="foot-after">Nothing is sent until you send it.</p>');
-    expect(markup.indexOf('foot-after')).toBeGreaterThan(markup.indexOf('>Send on WhatsApp<'));
-    expect(markup.indexOf('foot-after')).toBeGreaterThan(markup.indexOf('>Copy<'));
-    expect(render(h(SendFoot, { text: 'a b' }), 'hi')).toContain('<p class="foot-after">आपके भेजने तक कुछ नहीं जाता।</p>');
   });
 });
 
@@ -646,10 +569,11 @@ describe('before the report arrives', () => {
 
 describe('the sent state', () => {
   const sent = (lang: UiLanguage = 'en', extra: Partial<Parameters<typeof SentPage>[0]> = {}, n = 19, run: CheckRun = RUN) => render(h(SentPage, { run, n, place: 'P1 front, left corner', ...extra }), lang);
-  const lines = (markup: string) => /<div class="sd-state">([\s\S]*?)<\/div>/.exec(markup)?.[1] ?? '';
+  const rows = (markup: string) => /<ul class="rows sd-rows">([\s\S]*?)<\/ul>/.exec(markup)?.[1] ?? '';
+  const rowOf = (markup: string, label: string) => rows(markup).split('</li>').find((r) => r.includes(`>${label}<`)) ?? '';
 
   beforeAll(() => {
-    // The decided line says the clock only on the day of the decision.
+    // The decided row says the clock only on the day of the decision.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 8, 18, 0));
     recordOpened(RUN.id, 19, new Date(2026, 11, 8, 15, 47));
@@ -658,49 +582,50 @@ describe('the sent state', () => {
     vi.useRealTimers();
   });
 
-  it('says what the product knows', () => {
+  it('says what the product knows: the head, the pair and three ruled rows', () => {
     const markup = sent();
-    const strip = /<nav class="strip"[\s\S]*?<\/nav>/.exec(markup)?.[0] ?? '';
-    expect(strip.match(/<a /g)).toHaveLength(2);
-    expect(/<a [^>]*aria-current="true"[^>]*><span>19<\/span>/.test(strip)).toBe(true);
-    expect(markup).toContain('<h1 class="name">Column B3</h1>');
-    expect(markup).toContain('<p class="q">second floor</p>');
-    expect(markup).toContain('<p class="outcome">Not built</p>');
-    const conf = /<p class="conf">([^<]*)<\/p>/.exec(markup)?.[1] ?? '';
-    expect(conf).toBe('Confidence high: seen by eye.');
-    expect(conf).not.toMatch(/\d/);
-    const state = lines(markup);
-    expect(state).toContain('Confirmed 3:41 pm');
-    expect(state).toContain('WhatsApp opened with the message 3:47 pm.');
-    expect(state).toMatch(/<button type="button" class="btn-text">Mark as sent<\/button>/);
+    expect(markup).toContain('<div class="page sd">');
+    expect(markup).toContain('class="plate plate--nb plate--l"');
+    expect(markup).toContain('<span class="t-title">Column B3</span>');
+    expect(markup).toContain('<span class="t-min">second floor</span>');
+    expect(markup).toContain('class="pair"');
+    expect(markup).toContain('<ul class="rows sd-rows">');
+    const confirmed = rowOf(markup, 'Confirmed');
+    expect(confirmed).toContain('Today 3:41 pm');
+    expect(rowOf(markup, 'WhatsApp opened')).toContain('3:47 pm');
+    const mark = rowOf(markup, 'Mark as sent');
+    expect(mark).toContain('class="key key--tool"');
+    expect(mark).toContain('<span>Mark as sent</span>');
+    // A row is a label and a lettered time: no sentence.
+    for (const text of rows(markup).match(/>([^<>]+)</g) ?? []) expect(text.slice(1, -1).trim().endsWith('.')).toBe(false);
   });
 
   it('never says the message was sent', () => {
     const markup = sent();
-    expect(lines(markup).replace('Mark as sent', '')).not.toMatch(/\bsent\b/i);
-    expect(markup.replace('Mark as sent', '').replace('phone sd-sent', 'phone')).not.toMatch(/\bsent\b/i);
-    const hi = sent('hi');
-    expect(hi).toContain('पुष्टि हुई, 3:41 pm');
-    expect(hi).toContain('3:47 pm पर WhatsApp मैसेज के साथ खुला।');
-    expect(hi).toContain('भेजा हुआ मार्क करें');
+    expect(markup).not.toMatch(/was sent|Sent\.|Message sent/);
+    expect(markup.replace(/Mark as sent|Marked as sent/g, '')).not.toMatch(/\bsent\b/i);
   });
 
-  it('leaves out the confirmed line when the finding is not confirmed', () => {
+  it('leaves out the confirmed row when the finding is not confirmed', () => {
     const run = { ...RUN, findings: [{ ...F19, decision: undefined }, F68] } as unknown as CheckRun;
-    const state = lines(sent('en', {}, 19, run));
-    expect(state).not.toMatch(/Confirmed/);
-    expect(state).toContain('WhatsApp opened with the message 3:47 pm.');
+    const state = rows(sent('en', {}, 19, run));
+    expect(state).not.toContain('Confirmed');
+    expect(state).toContain('WhatsApp opened');
   });
 
-  it('where it leads: the next finding, then the day report', () => {
+  it('where it leads: the next finding, then the day report; the way back leads to the finding', () => {
     const first = sent().match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '';
-    expect(first.match(/<a /g)).toHaveLength(1);
-    expect(first).toMatch(/<a [^>]*class="btn"[^>]*href="\/checks\/k3f9a2c71d0e4b86a5c1\?n=68"[^>]*>Next: 68<\/a>|<a [^>]*href="\/checks\/k3f9a2c71d0e4b86a5c1\?n=68"[^>]*class="btn"[^>]*>Next: 68<\/a>/);
+    expect(first).toContain('href="/checks/k3f9a2c71d0e4b86a5c1?n=19"');
+    const next = /<a [^>]*class="key key--ink"[^>]*>[\s\S]*?<\/a>/.exec(first)?.[0] ?? '';
+    expect(next).toContain('href="/checks/k3f9a2c71d0e4b86a5c1?n=68"');
+    expect(next).toContain('<span>Next</span>');
+    expect(next).toMatch(/<span class="plate plate--nb">68<\/span>$|<span class="plate plate--nb">68<\/span><\/a>/);
     recordOpened(RUN.id, 68, new Date(2026, 11, 8, 15, 50));
     const last = sent('en', {}, 68).match(/<footer[\s\S]*<\/footer>/)?.[0] ?? '';
-    expect(last.match(/<a /g)).toHaveLength(1);
-    expect(last).toContain(`href="/checks?report=${RUN.projectId}"`);
-    expect(last).toContain('>Day report<');
+    const report = /<a [^>]*class="key key--ink"[^>]*>[\s\S]*?<\/a>/.exec(last)?.[0] ?? '';
+    expect(report).toContain(`href="/checks?report=${RUN.projectId}"`);
+    expect(report).toContain('pg pg-record');
+    expect(report).toContain('<span>Day report</span>');
   });
 
   it('states nothing without a record', () => {
@@ -709,22 +634,39 @@ describe('the sent state', () => {
     expect(render(h(SentLines, { run: other, n: 19 }))).toBe('');
   });
 
-  it('shows the caller\'s own head in place of the four lines', () => {
+  it("shows the caller's own head in place of the plate and the name", () => {
     const markup = sent('en', { head: h('p', { className: 'mine' }, 'The open finding') });
     expect(markup).toContain('<p class="mine">The open finding</p>');
-    expect(markup).not.toContain('class="outcome"');
-    expect(markup).not.toContain('class="name"');
+    expect(markup).not.toContain('sd-name');
+    expect(markup).not.toContain('plate--l');
   });
 
   it('gives the not-found state for a finding that is not there', () => {
-    expect(sent('en', {}, 7)).not.toContain('sd-state');
+    expect(sent('en', {}, 7)).not.toContain('sd-rows');
   });
 
-  it('says it was marked, by the person, and offers no button then', () => {
+  it('says it was marked, with the time, and offers no key then', () => {
     markSent(RUN.id, 19, new Date());
-    const state = lines(sent());
-    expect(state).toContain('Marked as sent by you.');
-    expect(state).not.toContain('<button');
-    expect(lines(sent('hi'))).toContain('आपने इसे भेजा हुआ मार्क किया।');
+    const markup = sent();
+    expect(rowOf(markup, 'Marked as sent')).toContain('6:00 pm');
+    expect(rows(markup)).not.toContain('key--tool');
+  });
+
+  it('in Hindi', () => {
+    expect(sent('hi', {}, 68)).toContain('WhatsApp खुला');
+    const first = sent('hi');
+    expect(first).toContain('पुष्टि हुई');
+    expect(first).toContain('<span>अगला</span>');
+    const run = { ...RUN, id: 'hi-run' } as CheckRun;
+    recordOpened(run.id, 19, new Date(2026, 11, 8, 15, 47));
+    expect(render(h(SentLines, { run, n: 19 }), 'hi')).toContain('<span>भेजा हुआ मार्क करें</span>');
+  });
+
+  it('nothing of the old page', () => {
+    const markup = sent();
+    expect(markup).not.toContain('class="strip"');
+    expect(markup).not.toMatch(/\b(high|medium|low)\b|Confidence|Ring:/);
+    expect(markup).not.toContain('class="btn');
+    expect(markup).not.toContain('class="hdr"');
   });
 });

@@ -1,17 +1,17 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { CheckRun } from '../../../../shared/api';
 import { reviewList } from '../../../../shared/findings';
-import { elementName, splitLabel, whereText } from '../../../../shared/words';
+import { elementName, plain, splitLabel, whereText } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
+import { useProject } from '../../lib/project';
 import { navigate } from '../../lib/router';
-import { EvidencePicture, ringCaption, scaleOfRun } from '../draw';
-import { Button, FootBand, Header, NotFoundState, PhonePage, StatePage, Strip, TextButton } from '../kit';
-import { decidedWords } from '../result';
-import { useStatusText } from '../status-words';
-import { BasisConfidence } from '../unit/repair';
+import { EvidencePair } from '../draw/EvidencePair';
+import { Key, NotFoundState, Notice, Plate, Row, Rows, Sheet, StatePage, TitleBlock } from '../kit';
+import { whenShort } from '../result/format';
 import { sendingLinks } from './links';
 import { markSent, sentRecord } from './sent';
 import { clock } from './when';
+import './sheet.css';
 
 /**
  * What this browser knows about the message of one finding: when it was confirmed, when WhatsApp was opened with the
@@ -19,27 +19,26 @@ import { clock } from './when';
  */
 export function SentLines(props: { run: CheckRun; n: number }) {
   const { run, n } = props;
-  const { t } = useT();
+  const { t, lang } = useT();
   const [record, setRecord] = useState(() => sentRecord(run.id, n));
   if (record === undefined) return null;
   const decision = run.findings.find((f) => f.n === n)?.decision;
-  const opened = clock(record.openedAt, 'en');
   return (
-    <div className="sd-state">
-      {decision?.verdict === 'confirmed' ? <p>{decidedWords(decision, t)}</p> : null}
-      <p>{t(`WhatsApp opened with the message ${opened}.`, `${opened} पर WhatsApp मैसेज के साथ खुला।`)}</p>
+    <Rows className="sd-rows">
+      {decision?.verdict === 'confirmed' ? <Row label={t('Confirmed', 'पुष्टि हुई')} value={whenShort(decision.at, lang)} /> : null}
+      <Row label={t('WhatsApp opened', 'WhatsApp खुला')} value={clock(record.openedAt, lang)} />
       {record.markedAt !== undefined ? (
-        <p>{t('Marked as sent by you.', 'आपने इसे भेजा हुआ मार्क किया।')}</p>
+        <Row label={t('Marked as sent', 'भेजा हुआ मार्क किया')} value={clock(record.markedAt, lang)} />
       ) : (
-        <TextButton onClick={() => setRecord(markSent(run.id, n, new Date()) ?? record)}>{t('Mark as sent', 'भेजा हुआ मार्क करें')}</TextButton>
+        <Row end={<Key size="tool" onClick={() => setRecord(markSent(run.id, n, new Date()) ?? record)}>{t('Mark as sent', 'भेजा हुआ मार्क करें')}</Key>} />
       )}
-    </div>
+    </Rows>
   );
 }
 
 /**
  * The finding after "Send on WhatsApp" was pressed. The page never says the message was sent: it says what the product
- * knows, and the person marks it. `head` replaces the finding's own four lines when the screen that owns the open
+ * knows, and the person marks it. `head` replaces the finding's own plate and name when the screen that owns the open
  * finding passes its own.
  */
 export function SentPage(props: { run: CheckRun; n: number; place?: string; head?: ReactNode; findingHref?: (n: number) => string; reportHref?: string }) {
@@ -47,7 +46,7 @@ export function SentPage(props: { run: CheckRun; n: number; place?: string; head
   const findingHref = props.findingHref ?? ((k: number) => sendingLinks.finding(run.id, k));
   const reportHref = props.reportHref ?? sendingLinks.report(run.projectId);
   const { t, lang } = useT();
-  const statusText = useStatusText();
+  const loaded = useProject(run.projectId);
   const finding = run.findings.find((f) => f.n === n);
   const known = finding !== undefined && sentRecord(run.id, n) !== undefined;
 
@@ -70,30 +69,49 @@ export function SentPage(props: { run: CheckRun; n: number; place?: string; head
   const next = i >= 0 ? need[i + 1] : undefined;
   const { what, where } = splitLabel(finding.label);
   const name = elementName(finding.kind, what, lang);
-  const caption = ringCaption(run.source, scaleOfRun(run), t);
-
-  const foot = (
-    <FootBand
-      main={next ? <Button to={findingHref(next.n)}>{t(`Next: ${next.n}`, `अगला: ${next.n}`)}</Button> : <Button to={reportHref}>{t('Day report', 'दिन की रिपोर्ट')}</Button>}
-    />
-  );
+  const title = t('Issue for the crew', 'क्रू के लिए इश्यू');
 
   return (
-    <PhonePage className="sd-sent" title={t('Issue for the crew', 'क्रू के लिए इश्यू')} header={<Header project={run.projectName} place={place} />} foot={foot}>
-      <Strip items={need.map((f) => ({ n: f.n, cannot: f.status === 'cannot_judge' }))} current={n} to={findingHref} />
-      <div className="gut">
-        {head ?? (
+    <Sheet
+      className="sd"
+      title={title}
+      h1={title}
+      head={
+        head ?? (
           <>
-            <h1 className="name">{name}</h1>
-            <p className="q">{whereText(where, lang)}</p>
-            <p className="outcome">{statusText(finding.status)}</p>
-            <BasisConfidence finding={finding} />
+            <Plate n={finding.n} kind={finding.status === 'cannot_judge' ? 'cj' : 'nb'} size="l" />
+            <p className="sd-name">
+              <span className="t-title">{name}</span>
+              <span className="t-min">{whereText(where, lang)}</span>
+            </p>
           </>
-        )}
-        <EvidencePicture run={run} n={n} which="site" what={name} />
-        {caption ? <p className="q">{caption}</p> : null}
-        <SentLines key={n} run={run} n={n} />
-      </div>
-    </PhonePage>
+        )
+      }
+      field={
+        <>
+          {loaded.state === 'ready' ? (
+            <EvidencePair run={run} n={n} what={name} project={loaded.project} />
+          ) : loaded.state === 'error' ? (
+            <Notice alert>
+              <span lang="en">{loaded.message}</span>
+            </Notice>
+          ) : null}
+          <SentLines key={n} run={run} n={n} />
+        </>
+      }
+      foot={
+        <TitleBlock back={findingHref(n)} title={title} sub={plain(run.projectName)} mark={run.anchorId}>
+          {next ? (
+            <Key kind="ink" to={findingHref(next.n)} after={<Plate n={next.n} kind={next.status === 'cannot_judge' ? 'cj' : 'nb'} />}>
+              {t('Next', 'अगला')}
+            </Key>
+          ) : (
+            <Key kind="ink" pictogram="record" to={reportHref}>
+              {t('Day report', 'दिन की रिपोर्ट')}
+            </Key>
+          )}
+        </TitleBlock>
+      }
+    />
   );
 }

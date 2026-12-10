@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -97,5 +97,13 @@ describe('no model is named', () => {
     const parts = source.slice(source.indexOf('export function EditKey'));
     expect(parts).not.toContain('Fixed template');
     expect(parts).not.toContain('model}');
+  });
+});
+
+describe('the old parts are gone', () => {
+  it('Draft.tsx names none of them and the old sheet does not exist', () => {
+    const source = readFileSync(new URL('./Draft.tsx', import.meta.url), 'utf8');
+    for (const old of ['SendFoot', 'WrittenBy', 'CrewLanguageField', 'EditButton', 'Fixed template', 'nothingSent']) expect(source).not.toContain(old);
+    expect(existsSync(new URL('./sending.css', import.meta.url))).toBe(false);
   });
 });
