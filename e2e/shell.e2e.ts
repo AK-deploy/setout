@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { MEASURED } from './fixtures/measured';
 import { OLD_STORAGE, STORAGE } from './env';
-import { chooseLang, expectShell, newSession, onScreen, switchLang, useSession } from './helpers';
+import { chooseLang, expectShell, newSession, onScreen, shownName, useSession } from './helpers';
 import { S, W as SHELL } from './pins/shell';
 import { landmarks } from './probes';
 import { GONE, SEL } from './selectors';
@@ -11,24 +11,14 @@ import { seedPhotoCheck } from './seed';
 import { type Lang, W, said } from './words';
 
 /**
- * What every screen shares: the name and the line after it, the language switch (two links), the skip link, no Sun mode, none of
- * the old chrome, values saved under the old storage keys, the server's headers, and no parts page in the production build.
- * Written by reading the finished code and not run.
+ * What every screen shares: it is a sheet in the stored language, the name (the wordmark on the start page, the job in a sheet's
+ * title block), the language asked once on a first landing and then only in Settings (there is no switch on a screen), the skip
+ * link, no Sun mode, none of the old chrome, values saved under the old storage keys, the server's headers, and no parts page in
+ * the production build. Written by reading the finished code and not run.
  */
 
 const PAGES = ['/', '/site', '/model/shanti-a', '/checks', '/new', '/sheets/shanti-a', '/a/shanti-a/P1', '/privacy', '/records/plant-sample', '/units/plant-sample/F3', '/scoreboard', '/nowhere'];
 const LANGS: readonly Lang[] = ['en', 'hi'];
-
-/** The pages that are one phone column at any width: a plain phone page, a state, or the camera screens. */
-const PHONE_ALWAYS = new Set(['/checks', '/a/shanti-a/P1', '/privacy', '/units/plant-sample/F3', '/nowhere']);
-/** The scoreboard is drawn in the wide frame at any width. */
-const WIDE_ALWAYS = new Set(['/scoreboard']);
-
-function frameOf(route: string, width: number): 'phone' | 'wide' {
-  if (WIDE_ALWAYS.has(route)) return 'wide';
-  if (PHONE_ALWAYS.has(route)) return 'phone';
-  return width >= 1024 ? 'wide' : 'phone';
-}
 
 /** Opens a page in a language and waits until it has left its loading state. */
 async function open(page: import('@playwright/test').Page, route: string, lang: Lang): Promise<void> {
@@ -46,9 +36,7 @@ for (const lang of LANGS) {
   for (const route of PAGES) {
     test(`every page carries the shell: ${route} (${lang})`, async ({ page }) => {
       await open(page, route, lang);
-      const width = page.viewportSize()?.width;
-      if (width === undefined) throw new Error('The page has no viewport size.');
-      await expectShell(page, lang, frameOf(route, width));
+      await expectShell(page, lang);
       // every route has one h1, with no exception: a page with none gives a screen reader no top heading
       expect(await landmarks(page), `landmarks of ${route}`).toEqual([]);
     });
@@ -56,18 +44,17 @@ for (const lang of LANGS) {
 }
 
 for (const lang of LANGS) {
-  test(`the name is Setout, followed by the job (${lang})`, async ({ page }) => {
+  test(`the name is Setout on the start page, and a sheet names its job in its title block (${lang})`, async ({ page }) => {
     await open(page, '/', lang);
-    // The start page puts the name and its line in the first line of the header; every other page has the project's name there, or the name alone.
-    const first = page.locator(SEL.projectLink).first();
-    await expect(first).toHaveText(nameAndLine(lang));
-    await expect(first).toHaveAttribute('href', '/');
-    await expect(page).toHaveTitle(nameAndLine(lang));
+    // A first visit: the wordmark is the page's name, drawn, and named for a screen reader.
+    const mark = page.locator(S.wordmark).first();
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAccessibleName(said(W.name, lang));
 
-    await open(page, '/nowhere', lang);
-    const alone = page.locator(SEL.projectLink).first();
-    await expect(alone).toHaveText(said(W.name, lang));
-    await expect(alone).toHaveAttribute('href', '/');
+    // A sheet: line 1 of its title block is the sheet, line 2 its job (the sample project, as its record writes the name), the mark cell the view.
+    await open(page, '/site', lang);
+    await expect(page.locator(SEL.tbSub).first()).toHaveText(shownName(said(SHELL.siteProject, lang)));
+    await expect(page.locator(SEL.tbMark).first()).toHaveText(said(SHELL.siteMark, lang));
   });
 }
 
@@ -95,67 +82,103 @@ test('the manifest names the product and not the old name', async ({ request }) 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
-  test('the language switch is two links and the choice is remembered', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator(SEL.main)).toBeVisible();
-    const nav = page.locator(SEL.lang);
-    await expect(nav).toHaveAccessibleName(said(W.language, 'en'));
-    await expect(nav.getByRole('link')).toHaveCount(2);
-    await expect(page.locator(SEL.langEn)).toHaveText(said(W.english, 'en'));
-    await expect(page.locator(SEL.langHi)).toHaveText(said(W.hindi, 'en'));
-    await expect(page.locator(SEL.langEn)).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator(SEL.langHi)).not.toHaveAttribute('aria-current', /.*/);
-    for (const old of ['EN', 'हिं']) {
-      await expect(page.getByRole('link', { name: old, exact: true }), `no link named ${old}`).toHaveCount(0);
-      await expect(page.getByRole('button', { name: old, exact: true }), `no button named ${old}`).toHaveCount(0);
+  test('a first landing asks for the language once, and the choice is remembered', async ({ page }) => {
+    // Nothing is stored in a fresh context, so the page the person came to is shown with the block over it.
+    await page.goto('/units/plant-sample/F3');
+    const block = page.locator(SEL.langBlock);
+    await expect(block).toBeVisible();
+    await expect(block).toHaveAttribute('role', 'dialog');
+    await expect(block).toHaveAccessibleName(said(SHELL.blockName, 'en'));
+    // exactly two words, each in its own script, and nothing else to press or read
+    await expect(block.getByRole('button')).toHaveCount(2);
+    await expect(block.getByRole('link')).toHaveCount(0);
+    await expect(block.getByRole('button', { name: said(W.english, 'en'), exact: true })).toHaveAttribute('lang', 'en');
+    await expect(block.getByRole('button', { name: said(W.hindi, 'en'), exact: true })).toHaveAttribute('lang', 'hi');
+    const spoken = (await block.innerText()).split(/\s+/).filter((word) => word !== '');
+    expect(spoken, 'the block holds the two words and no sentence').toEqual([said(W.english, 'en'), said(W.hindi, 'en')]);
+
+    // the sheet behind stands inert, and Tab never leaves the block
+    expect(await page.locator(SEL.main).evaluate((el) => el.closest('[inert]') !== null), 'the sheet behind is inert').toBe(true);
+    for (let press = 1; press <= 3; press++) {
+      await page.keyboard.press('Tab');
+      const outside = await page.evaluate((blockSelector) => {
+        const now = document.activeElement;
+        return now !== null && now !== document.body && now.closest(blockSelector) === null;
+      }, SEL.langBlock);
+      expect(outside, `Tab ${press} stays in the block`).toBe(false);
     }
 
-    await switchLang(page, 'hi');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(said(SHELL.job, 'hi'));
-    await expect(page.locator(SEL.langHi)).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator(SEL.langEn)).not.toHaveAttribute('aria-current', /.*/);
-    await expect(nav).toHaveAccessibleName(said(W.language, 'hi'));
+    // a press changes the page at once, the block goes, and the title block's key is said in the chosen language
+    await block.getByRole('button', { name: said(W.hindi, 'en'), exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(block).toHaveCount(0, { timeout: 2000 });
+    await expect(page.locator(SEL.titleBlock).locator(SEL.key).first()).toHaveText(said(W.startCamera, 'hi'));
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
 
+    // asked once: the next landing has no block and the language stays
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
-    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
-
-    await switchLang(page, 'en');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(said(SHELL.job, 'en'));
-    await expect(page.locator(SEL.langEn)).toHaveAttribute('aria-current', 'true');
-    await expect(nav).toHaveAccessibleName(said(W.language, 'en'));
-  });
-
-  test('?lang=hi in the address is honoured and remembered, and the switch keeps the rest of the address', async ({ page }) => {
-    await page.goto('/privacy?lang=hi');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
-    await expect(page.locator(SEL.lang)).toHaveAccessibleName(said(W.language, 'hi'));
-    await page.goto('/privacy');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
-    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
-
-    // A fresh address, in English: the Hindi link carries what the address already holds, and its own language.
-    await switchLang(page, 'en');
-    await page.goto('/checks?sel=abc');
     await expect(page.locator(SEL.main)).toBeVisible();
-    const href = page.locator(SEL.langHi);
-    await expect(href).toHaveAttribute('href', /sel=abc/);
-    await expect(href).toHaveAttribute('href', /lang=hi/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.locator(SEL.langBlock)).toHaveCount(0);
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
   });
 
-  test('each language link is a 48 px target and the Devanagari one is never under 18 px', async ({ page }) => {
+  test('?lang=hi in the address sets the language silently: no block, and it is remembered', async ({ page }) => {
+    await page.goto('/site?lang=hi');
+    await expect(page.locator(SEL.main)).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.locator(SEL.langBlock), 'no block when the address names the language').toHaveCount(0);
     await page.goto('/');
     await expect(page.locator(SEL.main)).toBeVisible();
-    for (const link of [SEL.langEn, SEL.langHi]) {
-      const box = await page.locator(link).boundingBox();
-      expect(box, `${link} has a box`).not.toBeNull();
-      expect(box!.height, `${link} is at least 48 px high`).toBeGreaterThanOrEqual(48);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.locator(SEL.langBlock)).toHaveCount(0);
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
+  });
+
+  test('the two words of the language block are equal: the same size and weight, each at least 48 px', async ({ page }) => {
+    await page.goto('/');
+    const block = page.locator(SEL.langBlock);
+    await expect(block).toBeVisible();
+    const words = block.getByRole('button');
+    await expect(words).toHaveCount(2);
+    const looks: { size: string; weight: string }[] = [];
+    for (let i = 0; i < 2; i++) {
+      const word = words.nth(i);
+      const box = await word.boundingBox();
+      expect(box, `word ${i + 1} has a box`).not.toBeNull();
+      expect(box!.height, `word ${i + 1} is at least 128 px high`).toBeGreaterThanOrEqual(128);
+      expect(box!.width, `word ${i + 1} is at least 48 px wide`).toBeGreaterThanOrEqual(48);
+      looks.push(await word.evaluate((el) => ({ size: getComputedStyle(el).fontSize, weight: getComputedStyle(el).fontWeight })));
+      // neither word is the focused one before a key is pressed
+      expect(await word.evaluate((el) => el.matches(':focus-visible')), `word ${i + 1} shows no focus ring`).toBe(false);
     }
-    const size = await page.locator(SEL.langHi).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(size, 'the Devanagari link on the English page').toBeGreaterThanOrEqual(18);
+    expect(looks[0]!.size, 'the size of the two words').toBe('38px');
+    expect(looks[1], 'the two words look alike').toEqual(looks[0]);
+    // the block itself holds the focus, so a first key press has somewhere to go from
+    await expect(block).toBeFocused();
+  });
+
+  test('the language lives in Settings as one row, and nowhere else', async ({ page }) => {
+    await chooseLang(page, 'en');
+    for (const route of ['/', '/site', '/checks', '/new']) {
+      await page.goto(route);
+      await expect(page.locator(SEL.main)).toBeVisible();
+      for (const role of ['button', 'link', 'radio'] as const) {
+        await expect(page.getByRole(role, { name: said(W.hindi, 'en'), exact: true }), `${route} has no ${role} named ${said(W.hindi, 'en')}`).toHaveCount(0);
+      }
+    }
+    await page.goto('/privacy');
+    const group = page.getByRole('radiogroup', { name: said(W.language, 'en') });
+    await expect(group).toHaveCount(1);
+    await expect(group.getByRole('radio')).toHaveCount(2);
+    await group.getByRole('radio', { name: said(W.hindi, 'en'), exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
   });
 
   test('the skip link is the first stop and leads to the content', async ({ page }) => {
+    // a language is stored, so the first landing's block does not stand over the page
+    await chooseLang(page, 'en');
     await page.goto('/');
     await expect(page.locator(SEL.main)).toBeVisible();
     await page.keyboard.press('Tab');
@@ -190,8 +213,9 @@ test.describe('on a phone', () => {
     );
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.locator(SEL.langBlock), 'an old stored language counts as chosen: no block').toHaveCount(0);
     await page.goto('/checks');
-    await expect(page.locator(SEL.checkRow)).toHaveCount(1);
+    await expect(page.locator(S.checkLink)).toHaveCount(1);
     expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.lang)).toBe(JSON.stringify('hi'));
     expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE.session)).toBe(session);
     expect(await page.evaluate((key) => localStorage.getItem(key), OLD_STORAGE.session), 'the old key is moved, not copied').toBeNull();
@@ -231,9 +255,9 @@ for (const route of PAGES) {
     for (const old of GONE.filter((g) => g.startsWith('.'))) {
       await expect(page.locator(old), `nothing matches the old ${old}`).toHaveCount(0);
     }
-    // The only footer on a page is the foot band, and a page has at most one.
-    await expect(page.locator(S.anyFooter)).toHaveCount(await page.locator(SEL.foot).count());
-    expect(await page.locator(SEL.foot).count()).toBeLessThanOrEqual(1);
+    // The only footer on a page is its title block, and a page has at most one (a page that holds only a state has none).
+    await expect(page.locator(S.anyFooter)).toHaveCount(await page.locator(SEL.titleBlock).count());
+    expect(await page.locator(SEL.titleBlock).count()).toBeLessThanOrEqual(1);
   });
 }
 
@@ -248,7 +272,7 @@ test('the server sends its security headers on pages and on the API', async ({ p
   expect(api.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(api.headers()['x-content-type-options']).toBe('nosniff');
 
-  // Nothing on any page may be blocked by that policy: the two Anek faces are served by the product itself, so nothing is fetched from another host.
+  // Nothing on any page may be blocked by that policy: the three faces of the design are served by the product itself, so nothing is fetched from another host.
   const blocked: string[] = [];
   page.on('console', (m) => /Content Security Policy/i.test(m.text()) && blocked.push(m.text()));
   for (const route of PAGES) {
@@ -258,7 +282,9 @@ test('the server sends its security headers on pages and on the API', async ({ p
   expect(blocked).toEqual([]);
 });
 
+// The parts page is the specimen sheet of the new kit (web/src/ui/Design.tsx): every key, cell, row, tag and pictogram once. It is for development only.
 test('the parts page does not exist in the production build', async ({ page }) => {
+  await chooseLang(page, 'en');
   await useSession(page);
   await page.goto('/design');
   await expect(page.locator(SEL.stateWhat)).toHaveText(said(SHELL.notFound, 'en'));
@@ -269,5 +295,4 @@ test('the parts page does not exist in the production build', async ({ page }) =
     .map((f) => readFileSync(path.join(dir, f), 'utf8'))
     .join('\n');
   expect(text).not.toContain(SHELL.designTitle.en);
-  expect(text).not.toContain(SHELL.designPart.en);
 });
