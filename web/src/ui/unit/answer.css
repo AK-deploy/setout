@@ -1,0 +1,99 @@
+/* The sheet of the unit answers (S7): the head with the answer and its mark, the pad drawing on the board, the photograph of "Cannot place", the comparison of plate and order line, the ruled rows. Every rule stands inside .s7, the root of the page. */
+.s7 .u-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px var(--gut) 10px; border-bottom: var(--w3) solid var(--ink); min-height: 96px; }
+.s7 .u-head .t-answer { font-size: 1.75rem; text-wrap: balance; }
+.s7 .t-answer .l { display: block; }
+/* a decision set down at the right end of the answer's line */
+.s7 .u-head .stamp { grid-column: 1 / -1; justify-self: end; }
+/* every answer's mark stands in one 96 by 48 box, on the tube's centre line */
+.s7 .u-mark { width: 96px; height: 48px; display: grid; place-items: center; }
+.s7 .u-mark .vial { width: 96px; height: 48px; stroke-width: var(--w2); overflow: visible; }
+/* the crossed level and the struck plate have a paper line under their red strike */
+.s7 .u-mark .vk { stroke: var(--paper); stroke-width: 8px; }
+/* the level behaves as one: the bubble runs to its place (360 ms, no overshoot); a red arrow appears when it stops; a cross lands */
+@keyframes s7-vb-run { from { transform: translateX(var(--bx)); } to { transform: none; } }
+.s7.go .u-mark .vb { animation: s7-vb-run 360ms var(--ease) 200ms both; }
+.s7.go .u-mark .varr { animation: appear 1ms steps(1, start) 560ms both; }
+@media (prefers-reduced-motion: no-preference) { .js .s7:not(.go) .u-mark .varr, .js .s7:not(.go) .u-photo :is(.gsh, .gq) { visibility: hidden; } }
+.s7.go .u-mark .vx { animation: land 240ms var(--ease) 320ms both; transform-box: fill-box; }
+/* the answer's faulty half in red pen, underlined; an answer that cannot tell takes the broken underline */
+.s7 .u-head .pu { color: var(--pen); text-decoration: underline solid var(--pen); text-decoration-thickness: var(--w2); text-underline-offset: .16em; text-decoration-skip-ink: none; }
+.s7 .u-head .pu--cj { text-decoration-style: dashed; }
+.s7 .field { display: flex; flex-direction: column; flex: 1 0 auto; }
+.s7 .panel { flex: 0 0 auto; }
+.s7 .u-draw { background: var(--board); border-bottom: var(--w2) solid var(--ink); flex: 1 1 auto; position: relative; min-height: clamp(176px, 22vh, 260px); }
+.s7 .u-draw .fsheet { position: absolute; inset: 12px var(--gut); width: calc(100% - 2 * var(--gut)); height: calc(100% - 24px); }
+/* cannot place: the photograph whole, the missing sheet in broken line with an ink keyline, the tab hung below the picture */
+.s7 .u-photo-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
+.s7 .u-photo { flex: 1 1 auto; min-height: clamp(220px, 30vh, 320px); border-bottom: var(--w2) solid var(--ink); }
+.s7 .u-photo svg { width: 100%; height: 100%; }
+.s7 .u-photo .fc { fill: none; stroke: var(--ink); stroke-width: calc(8px * var(--k)); }
+.s7 .u-photo .fl { fill: none; stroke: var(--paper); stroke-width: calc(3.5px * var(--k)); }
+.s7 .u-photo .gc { fill: none; stroke: var(--ink); stroke-width: calc(7px * var(--k)); stroke-linejoin: round; stroke-dasharray: calc(13.5px * var(--k)) calc(2.5px * var(--k)); stroke-dashoffset: calc(2.25px * var(--k)); }
+.s7 .u-photo .gs { fill: none; stroke: var(--paper); stroke-width: calc(2.5px * var(--k)); stroke-dasharray: calc(9px * var(--k)) calc(7px * var(--k)); }
+.s7 .u-photo .gq .gc { stroke-width: calc(6.5px * var(--k)); stroke-dasharray: none; stroke-dashoffset: 0; }
+.s7 .u-photo .gq .gs { stroke-dasharray: calc(6px * var(--k)) calc(5px * var(--k)); }
+.s7 .u-photo .gq .gsf { stroke-width: calc(2px * var(--k)); stroke-dasharray: none; }
+/* a photograph that stands where the pad drawing cannot be drawn, and the plate's crop on the Details sheet */
+.s7 .u-photo .pic, .s7 .u-pic { background: var(--paper); }
+.s7 .un-box { fill: none; }
+.s7 .un-box-ink { stroke: var(--ink); stroke-width: var(--w3); }
+.s7 .un-box-paper { stroke: var(--paper); stroke-width: var(--w1); }
+/* one viewfinder of four corner marks: it stands on the unit at 300, each corner then moves out to the sheet's box (a translate, 600 to 1300, so nothing is scaled and the line weight holds);
+   the missing sheet's outline is uncovered 1300 to 1800 and its code square appears at 1800 */
+@keyframes s7-vf-move { from { transform: translate(var(--fx), var(--fy)); } to { transform: none; } }
+.s7.go .u-photo .vfc { animation: s7-vf-move 700ms var(--ease) 600ms both; }
+.s7.go .u-photo .gsh { animation: wipe-r 500ms linear 1300ms both; }
+.s7.go .u-photo .gq { animation: appear 1ms steps(1, start) 1800ms both; }
+/* the comparison: a label above each line of cells; the tick or cross in a column of its own, at the margin */
+.s7 .pv { padding: 12px var(--gut) 8px; display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; row-gap: 2px; }
+.s7 .pv-l { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 28px; margin-top: 4px; }
+.s7 .pv-l:first-child { margin-top: 0; }
+.s7 .pv-l .fig { font-size: 1rem; white-space: nowrap; }
+.s7 .pv-i .pg { width: 28px; height: 28px; }
+.s7 .pv-c1 { grid-column: 1; }
+.s7 .pv-e { grid-column: 2; justify-self: end; display: grid; }
+.s7 .pv-t { height: 16px; }
+.s7 .chars > * { height: 32px; font-size: 1.0625rem; }
+.s7 .cmp { height: 14px; }
+.s7 .ok .pg, .s7 .no .pg { width: 26px; height: 26px; }
+.s7 .u-rows { margin: 0 var(--gut) 12px; }
+.s7 .u-rows > div { min-height: 42px; padding: 2px 0; }
+.s7 .u-rows > div { gap: 0; }
+.s7 .u-rows .lab { width: 58px; display: flex; align-items: center; gap: 4px; }   /* the pictogram, then the tag column at 74 px from the sheet's edge (the third serial cell's left edge) */
+.s7 .u-rows .tgc { flex: none; width: 72px; display: inline-flex; }            /* the tag hugs its text at the left; every value starts at 154 px */
+.s7 .rarr { width: 24px; height: 16px; flex: none; fill: none; }
+.s7 .rarr .r { stroke: var(--pen); stroke-width: var(--w2); } .s7 .rarr .rs { fill: var(--pen); }
+.s7 .u-rows .ic .pg { width: 28px; height: 28px; }
+.s7 .u-rows dd { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font: 600 1.375rem/1.1 var(--f-head); min-width: 0; }
+.s7:lang(hi) .u-rows dd { line-height: 1.3; }
+.s7 .u-rows dd .fig { font-size: 1.0625rem; }
+.s7 .u-rows dd { flex: 1 1 auto; }
+.s7 .u-rows .end { margin-left: auto; }
+/* a row that is a link */
+.s7 .u-rows .u-link { color: inherit; min-height: var(--tap); display: inline-flex; align-items: center; }
+/* the proposal: a tag and red words with a red-pen underline, no frame */
+.s7 .pen { color: var(--pen); border-bottom: var(--w2) solid var(--pen); padding-bottom: 1px; }
+/* a reason the picture does not carry */
+.s7 .u-why { padding: 10px var(--gut) 0; font: 500 var(--s-label)/var(--lh-text) var(--f-text); }
+.s7 .u-why + .u-why { padding-top: 4px; }
+/* the row that opens the Details sheet */
+.s7 .u-details { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin: 0 var(--gut) 12px; font: 500 var(--s-label)/1.2 var(--f-text); color: var(--ink); }
+/* the wait's string along the title block's top rule while the plate is being read */
+.s7 .u-wait { position: sticky; bottom: var(--foot); pointer-events: none; }
+/* the text of a message and its two keys; a failure in the panel */
+.s7 .u-send { margin: 0 var(--gut) 12px; display: grid; gap: 10px; }
+.s7 .u-send .u-keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
+.s7 .u-fail { margin: 0 var(--gut) 12px; }
+/* the Details sheet */
+.s7 .u-rec { margin: 0 var(--gut) 12px; }
+.s7 .u-json .msg-text { white-space: pre; overflow-x: auto; }
+@media (max-width: 359px) {
+  .s7 .chars, .s7 .cmp { grid-auto-columns: 26px; }
+}
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s7 .frame > .field { overflow: hidden; }
+  .s7 .u-draw { border-bottom: 0; min-height: 0; }
+  .s7 .u-draw .fsheet { inset: 32px; width: calc(100% - 64px); height: calc(100% - 64px); }
+  .s7 .u-photo-wrap .u-photo { min-height: 0; }
+  .s7 .panel { display: flex; flex-direction: column; padding-bottom: 8px; }
+}
