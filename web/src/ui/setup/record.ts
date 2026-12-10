@@ -1,5 +1,6 @@
 import type { CheckRun } from '../../../../shared/api';
 import type { Finding } from '../../../../shared/findings';
+import { LIMITS, WORDS, pairOf } from '../../../../shared/words';
 import type { Two } from './two';
 
 /** The first eight characters of a check's id: how a check is named on paper. */
@@ -40,4 +41,13 @@ export function decisionWords(f: Finding, timeZone?: string): Two {
   if (!d) return ['Not decided', 'फ़ैसला बाकी'];
   const time = clock(d.at, timeZone);
   return d.verdict === 'confirmed' ? [`Confirmed, ${time}`, `पुष्टि की, ${time}`] : [`False alarm, ${time}`, `ग़लत चेतावनी, ${time}`];
+}
+
+/** How the outlines were placed, as the record says it: an uploaded photo with its error, a live check with the distance to its code; nothing for a check that carries no figure (the virtual site). The same two sentences the caption band said. */
+export function placementLine(run: Pick<CheckRun, 'source' | 'view'>): Two | undefined {
+  const view = run.view;
+  if (!view) return undefined;
+  if (run.source === 'upload' && typeof view.outlineErrorCm === 'number') return LIMITS.outline(Math.round(view.outlineErrorCm), Math.round(view.atM));
+  if (run.source === 'live' && typeof view.codeDistanceM === 'number') return pairOf(WORDS.limitCode, { m: view.codeDistanceM.toFixed(1) });
+  return undefined;
 }

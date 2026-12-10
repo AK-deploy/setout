@@ -3,13 +3,14 @@ import { countFindings, reviewList, type Finding } from '../../../../shared/find
 import type { Project } from '../../../../shared/types';
 import { WORDS, elementName, needLine, plain, splitLabel, whereText } from '../../../../shared/words';
 import { useT } from '../../lib/i18n';
-import { PictureCaption, RunPicture, limitLines, scaleOfRun } from '../draw';
-import { Plate, QuietLine, rupees, seconds } from '../kit';
+import { RunPicture } from '../draw';
+import { Plate, rupees, seconds } from '../kit';
 import { picAlt } from '../result/text';
 import { useStatusText } from '../status-words';
 import { secondLookCell } from '../unit/repair';
 import './print.css';
-import { MADE, decisionWords, hashMid, shortId, whenWords } from './record';
+import './record-print.css';
+import { MADE, decisionWords, hashMid, placementLine, shortId, whenWords } from './record';
 import { atWords } from './sheet';
 
 /** What the virtual site planted in the view and what the check made of it. Only the caller that has just made the check holds it; a stored check does not. */
@@ -34,6 +35,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
   const counts = countFindings(run.findings);
   const list = noModel ? [] : reviewList(run.findings);
   const need = list.map((f) => f.n);
+  const placement = placementLine(run);
   const label = (f: Finding) => `${f.n}, ${plain(f.label)}, ${statusText(f.status)}`;
 
   const anchor = project?.anchors.find((a) => a.id === run.anchorId);
@@ -60,34 +62,39 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
         <dd>{two(MADE[run.source])}</dd>
         <dt>{t('Check', 'जाँच')}</dt>
         <dd>{shortId(run.id)}</dd>
+        {placement ? (
+          <>
+            <dt>{t('Placement', 'जगह का अनुमान')}</dt>
+            <dd>{two(placement)}</dd>
+          </>
+        ) : null}
       </dl>
 
       {noModel ? (
         <>
-          <p className="answer">{w(WORDS.noModelHead)}</p>
-          <p className="rest">{w(WORDS.noModelRest)}</p>
+          <p className="ck-answer">{w(WORDS.noModelHead)}</p>
+          <p className="ck-rest">{w(WORDS.noModelRest)}</p>
         </>
       ) : (
         <>
-          <p className="answer">{needLine(counts.needPerson, counts.total, lang)}</p>
-          <p className="rest">{w(WORDS.restRepaired, { n: counts.noDifference })}</p>
-          {counts.notAssessed > 0 ? <p className="rest">{w(WORDS.notAssessed, { n: counts.notAssessed })}</p> : null}
+          <p className="ck-answer">{needLine(counts.needPerson, counts.total, lang)}</p>
+          <p className="ck-rest">{w(WORDS.restRepaired, { n: counts.noDifference })}</p>
+          {counts.notAssessed > 0 ? <p className="ck-rest">{w(WORDS.notAssessed, { n: counts.notAssessed })}</p> : null}
         </>
       )}
 
       <figure>
         <RunPicture run={run} need={need} labelFor={label} alt={picAlt(view, need.length, t)} maxH={330} width={PICTURE_WIDTH} design="off" />
-        <PictureCaption lines={limitLines({ source: run.source, scale: scaleOfRun(run), ...(run.view?.codeDistanceM !== undefined ? { codeDistanceM: run.view.codeDistanceM } : {}) }, t)} />
       </figure>
 
       {need.length > 0 ? (
-        <table className="tbl ck-tbl">
+        <table className="ck-tbl">
           <colgroup>
-            <col className="c-n" />
+            <col className="ck-c-n" />
             <col />
-            <col className="c-out" />
-            <col className="c-conf" />
-            <col className="c-dec" />
+            <col className="ck-c-out" />
+            <col className="ck-c-look" />
+            <col className="ck-c-dec" />
           </colgroup>
           <thead>
             <tr>
@@ -106,7 +113,7 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
               return (
                 <tr key={f.n}>
                   <td>
-                    <Plate n={f.n} cannot={f.status === 'cannot_judge'} />
+                    <Plate n={f.n} kind={f.status === 'cannot_judge' ? 'cj' : 'nb'} />
                   </td>
                   <th scope="row">
                     {elementName(f.kind, parts.what, lang)}
@@ -131,7 +138,18 @@ export function CheckRecord(props: { run: CheckRun; project?: Project; scorecard
             )}
           </p>
         ) : null}
-        {noModel ? null : <QuietLine items={[run.model, seconds(run.durationMs), t(`${run.usage.calls} model calls`, `${run.usage.calls} मॉडल कॉल`), rupees(run.costInr)]} />}
+        {noModel ? null : (
+          <dl className="ck-run">
+            <dt>{t('Model', 'मॉडल')}</dt>
+            <dd>{run.model}</dd>
+            <dt>{t('Time', 'समय')}</dt>
+            <dd>{seconds(run.durationMs)}</dd>
+            <dt>{t('Model calls', 'मॉडल कॉल')}</dt>
+            <dd>{run.usage.calls}</dd>
+            <dt>{t('Cost', 'ख़र्च')}</dt>
+            <dd>{rupees(run.costInr)}</dd>
+          </dl>
+        )}
         <dl className="ck-hash">
           <dt>{t('Picture, SHA-256', 'तस्वीर, SHA-256')}</dt>
           <dd>{hashMid(run.hashes.photo)}</dd>

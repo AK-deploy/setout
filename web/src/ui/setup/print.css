@@ -91,35 +91,3 @@
 .pl-plate { width: 45mm; height: 26mm; display: grid; grid-template-rows: 8mm 8mm 4mm; align-content: center; justify-items: center; outline: 0.25mm solid var(--ink); font-size: 7.2mm; font-weight: 700; line-height: 8mm; font-variant-numeric: tabular-nums slashed-zero; }
 .pl-plate span:nth-child(3) { font-size: 3mm; font-weight: 400; line-height: 4mm; }
 .a4 .pl-for { margin-top: 1mm; font-size: 16px; color: var(--ink2); }
-
-/* The record of one check: A4 at 794 px, and it runs on to a second page when it is long. The sizes are sizes on paper. */
-@page record { size: A4; margin: 10mm 0 9mm; }
-.a4.ck { page: record; height: auto; min-height: 0; overflow: visible; padding: 0 48px; --fs-answer: 26px; --fs-name: 20px; --fs-body: 16px; --fs-q: 16px; font-size: 16px; line-height: 1.35; }
-.a4.ck, .a4.ck:lang(hi), .a4.ck:lang(hi) * { --fs-answer: 26px; --fs-body: 16px; --fs-q: 16px; }
-.ck-top { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: start; }
-.a4 .ck-proj { font-size: 20px; font-weight: 600; line-height: 1.25; }
-.ck-place { color: var(--ink2); }
-.a4 .ck-title { font-size: 20px; font-weight: 600; text-align: right; line-height: 1.25; }
-.ck-facts { margin-top: 8px; display: grid; grid-template-columns: auto auto auto 1fr; column-gap: 12px; }
-.ck-facts dt { color: var(--ink2); }
-.ck-facts dd { font-weight: 600; margin-right: 24px; }
-.a4.ck .answer { margin-top: 10px; font-size: 26px; line-height: 1.2; }
-.a4.ck .rest { font-size: 16px; }
-.ck figure { margin-top: 10px; }
-.ck .pic { max-height: none; }
-.a4.ck .capband { padding: 5px 12px 6px; }
-.a4.ck .tbl { margin-top: 10px; font-size: 16px; }
-.a4.ck .tbl th, .a4.ck .tbl td { height: auto; padding: 4px 8px 3px; line-height: 1.25; vertical-align: top; }
-.a4.ck .tbl thead th { color: var(--ink2); height: auto; }
-.ck .tbl th span { display: block; color: var(--ink2); font-weight: 400; }
-.ck .tbl col.c-n { width: 54px; }
-.ck .tbl col.c-out { width: 106px; }
-.ck .tbl col.c-conf { width: 110px; }
-.ck .tbl col.c-dec { width: 172px; }
-.a4.ck .tbl .plate { height: 26px; min-width: 34px; font-size: 17px; }
-.ck .tbl tr, .ck-tail { break-inside: avoid; }
-.ck-score { margin-top: 8px; }
-.ck .quiet { margin-top: 6px; }
-.ck-hash { margin-top: 6px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; }
-.ck-hash dt { color: var(--ink2); }
-.ck-hash dd { overflow-wrap: anywhere; line-height: 1.3; }

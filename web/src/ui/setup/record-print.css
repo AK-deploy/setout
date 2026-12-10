@@ -1,0 +1,27 @@
+/* The record of one check on paper (CheckRecord.tsx): A4 at 794 px; it runs on to a second page when it is long. The sizes are sizes on paper. */
+@page record { size: A4; margin: 10mm 0 9mm; }
+.a4.ck { page: record; height: auto; min-height: 0; overflow: visible; padding: 0 48px; font: 500 16px/1.35 var(--f-text); }
+.ck-top { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: start; }
+.a4 .ck-proj { font: 600 20px/1.25 var(--f-head); }
+.a4 .ck-title { font: 600 20px/1.25 var(--f-head); text-align: right; }
+.ck-facts { margin-top: 8px; display: grid; grid-template-columns: auto auto auto 1fr; column-gap: 12px; }
+.ck-facts dd { font-weight: 600; margin-right: 24px; }
+.a4 .ck-answer { margin-top: 10px; font: 700 26px/1.2 var(--f-head); }
+.a4 .ck-rest { font: 500 16px/1.35 var(--f-text); }
+.ck figure { margin: 10px 0 0; }
+.ck .pic { max-height: none; }
+.a4 .ck-tbl { margin-top: 10px; width: 100%; border-collapse: collapse; font: 500 16px/1.25 var(--f-text); }
+.a4 .ck-tbl th, .a4 .ck-tbl td { padding: 4px 8px 3px; text-align: left; vertical-align: top; border-bottom: var(--w1) solid var(--ink); }
+.a4 .ck-tbl thead th { border-bottom: var(--w2) solid var(--ink); }
+.ck-tbl tbody th { font-weight: 600; }
+.ck-tbl th span { display: block; font-weight: 500; }
+.ck-tbl .ck-c-n { width: 54px; }
+.ck-tbl .ck-c-out { width: 106px; }
+.ck-tbl .ck-c-look { width: 110px; }
+.ck-tbl .ck-c-dec { width: 172px; }
+.a4 .ck-tbl .plate { height: 26px; min-width: 34px; font: 700 17px/1 var(--f-letter); }
+.ck-tbl tr, .ck-tail { break-inside: avoid; }
+.ck-score { margin-top: 8px; }
+.ck-run, .ck-hash { margin-top: 6px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; }
+.ck-run dd, .ck-hash dd { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.a4 .ck-run dd, .a4 .ck-hash dd, .a4 .ck-facts dd { font-family: var(--f-letter); }

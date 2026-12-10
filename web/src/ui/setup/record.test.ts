@@ -9,7 +9,8 @@ import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:photo' }) }));
 
 const { CheckRecord } = await import('./CheckRecord');
-const { decisionWords, hashMid, shortId, whenWords } = await import('./record');
+const { decisionWords, hashMid, placementLine, shortId, whenWords } = await import('./record');
+const { readFileSync } = await import('node:fs');
 
 const project = demoProject();
 
@@ -117,6 +118,9 @@ describe('the record', () => {
     const rows = body.match(/<tr>/g) ?? [];
     expect(rows).toHaveLength(3);
     expect(body.match(/class="plate/g)).toHaveLength(3);
+    expect(markup).toContain('class="ck-tbl"');
+    expect(markup).toContain('class="ck-answer"');
+    expect(markup).toContain('class="ck-rest"');
     expect(body.indexOf('B1')).toBeLessThan(body.indexOf('B2'));
     expect(body.indexOf('B2')).toBeLessThan(body.indexOf('B3'));
     for (const head of ['No.', 'Element and where', 'Outcome', 'Second look', 'A person decided']) expect(markup).toContain(`<th>${head}</th>`);
@@ -159,13 +163,46 @@ describe('the record', () => {
   it('carries the model, the time, the cost and two shortened hashes, and ends there: no closing sentence', () => {
     expect(markup).toContain('claude-test');
     expect(markup).toContain('41 s');
-    expect(markup).toContain('9 model calls');
     expect(markup).toContain('₹8.40');
     expect(markup).toContain(hashMid(HASH_A));
     expect(markup).toContain(hashMid(HASH_B));
     expect(markup).not.toContain(HASH_A);
     expect(markup).not.toMatch(/not an approval|A person confirms each finding/);
     expect(markup).not.toContain('ck-person');
+  });
+
+  it("the run's figures are a ruled list", () => {
+    expect(markup).toContain('<dl class="ck-run">');
+    expect(markup).toContain('<dt>Model</dt><dd>claude-test</dd>');
+    expect(markup).toContain('<dt>Time</dt><dd>41 s</dd>');
+    expect(markup).toContain('<dt>Model calls</dt><dd>9</dd>');
+    expect(markup).toContain('<dt>Cost</dt><dd>₹8.40</dd>');
+    expect(markup).not.toContain('class="quiet"');
+    const hi = render(run(), 'hi');
+    for (const label of ['मॉडल', 'समय', 'मॉडल कॉल', 'ख़र्च']) expect(hi).toContain(`<dt>${label}</dt>`);
+    expect(render(run({ mode: 'standin', findings: [], marks: [] }))).not.toContain('ck-run');
+  });
+
+  it('plates name their kind', () => {
+    expect(markup).toContain('class="plate plate--cj"');
+    expect(markup.match(/class="plate plate--nb"/g)).toHaveLength(2);
+    expect(markup).not.toContain('class="plate"');
+    expect(markup).not.toContain('plate--cannot');
+  });
+
+  it('has no caption band, and its source names none of the retired parts', () => {
+    expect(markup).not.toContain('class="capband"');
+    const source = readFileSync(new URL('./CheckRecord.tsx', import.meta.url), 'utf8');
+    for (const name of ['PictureCaption', 'limitLines', 'scaleOfRun', 'QuietLine']) expect(source).not.toContain(name);
+  });
+
+  it('its sheet is its own', () => {
+    const print = readFileSync(new URL('./print.css', import.meta.url), 'utf8');
+    const own = readFileSync(new URL('./record-print.css', import.meta.url), 'utf8');
+    expect(print).not.toContain('.ck');
+    expect(own).toContain('@page record');
+    expect(own).toContain('.a4.ck');
+    for (const old of ['var(--ink2)', 'var(--fs-', 'var(--face)']) expect(own).not.toContain(old);
   });
 
   it('holds no scale bar and no button on the picture', () => {
@@ -175,11 +212,25 @@ describe('the record', () => {
   });
 
   it('has no placing line for a virtual check, as the screen has none', () => {
-    const view = { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1], photoErrorCm: 17 };
+    const view = { focalPx: 1800, atM: 6, eye: [4, -3], towards: [0, 1], photoErrorCm: 17, outlineErrorCm: 17, codeDistanceM: 1.6 };
     const withView = render(run({ view } as unknown as Partial<CheckRun>));
-    expect(withView).not.toContain('Outlines exact');
+    expect(withView).not.toContain('Placement');
+    expect(withView).not.toContain('Outlines within');
     expect(withView).not.toContain('class="capband"');
     expect(withView).not.toContain('scalebar');
+    expect(placementLine(run({ view } as unknown as Partial<CheckRun>))).toBeUndefined();
+  });
+
+  it('the placement is one row of the facts', () => {
+    const view = { focalPx: 1800, atM: 19, eye: [4, -3], towards: [0, 1], photoErrorCm: 17, outlineErrorCm: 17 };
+    const upload = run({ source: 'upload', view } as unknown as Partial<CheckRun>);
+    expect(render(upload)).toContain('<dt>Placement</dt><dd>Outlines within about 17 cm at 19 m.</dd>');
+    expect(render(upload, 'hi')).toContain('<dt>जगह का अनुमान</dt>');
+    const live = run({ source: 'live', view: { ...view, codeDistanceM: 1.6 } } as unknown as Partial<CheckRun>);
+    expect(placementLine(live)).toEqual(['Code 1.6 m away.', 'कोड 1.6 m दूर।']);
+    expect(render(live)).toContain('<dt>Placement</dt><dd>Code 1.6 m away.</dd>');
+    expect(placementLine(run({ view: undefined }))).toBeUndefined();
+    expect(render(run({ source: 'upload', view: undefined }))).not.toContain('Placement');
   });
 
   it('shows no scorecard that was not passed, no sample line and no brand line', () => {
@@ -207,7 +258,7 @@ describe('a check with no model', () => {
     expect(none).toContain('Nothing looked at this picture.');
     expect(none).not.toContain('<table');
     expect(none).not.toContain('need a person');
-    expect(none).not.toContain('model calls');
+    expect(none).not.toContain('Model calls');
   });
 });
 
