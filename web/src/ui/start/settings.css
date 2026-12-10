@@ -1,0 +1,23 @@
+/* Settings: a title block. Three rows of 64 stacked directly above the foot (in thumb reach), label cell and control cell touching; the board above, with the name (Privacy.tsx). Ported from the design's mocks/more.css. */
+.settings .field { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; padding: 14px var(--gut); background: var(--board); }
+.settings .wm { font-size: 56px; }
+.settings .panel { flex: 0 0 auto; background: var(--paper); border-top: var(--w3) solid var(--ink); position: relative; z-index: 1; }
+.settings .tb { border-top-width: var(--w2); margin-top: 0; }
+.set > * { display: grid; grid-template-columns: minmax(0, 1fr) 152px; align-items: stretch; min-height: 64px; padding: 0; gap: 0; border-top: var(--w2) solid var(--ink); }
+.set > *:first-child { border-top: 0; }
+.set > *:last-child { border-bottom: 0; }
+.set > * > .t-title, .set-go > .t-title { align-self: center; padding: 6px 12px 6px var(--gut); }
+.set .set-cell { display: grid; place-items: center; min-width: 64px; border-left: var(--w2) solid var(--ink); padding: 0; }
+.set .cut { border: 0; height: 100%; width: 100%; grid-auto-columns: 1fr; }
+.set .cut > * { min-width: 76px; min-height: 64px; font-size: var(--s-title); }
+.set-go { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 152px; min-height: 64px; }
+.set-go:focus-visible { outline-offset: -6px; box-shadow: none; }
+.set .set-cell--key { padding: 0 12px; }
+.set .set-erase { border-color: var(--pen); color: var(--pen); }
+.set .set-done .pg { width: 28px; height: 28px; }
+.settings .notice, .settings .state { margin-top: 16px; }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  /* the block is the strip, seated on the title block; the board fills the rest of the sheet */
+  .settings .frame > .panel { grid-row: 2; align-self: end; overflow: visible; }
+  .settings .field { padding: 20px 24px; }
+}
