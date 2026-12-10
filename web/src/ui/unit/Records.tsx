@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { plain } from '../../../../shared/words';
+import { useEffect, useState } from 'react';
+import { dayMonth } from '../../../../shared/records';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { useProject } from '../../lib/project';
+import { rememberJob, useProject } from '../../lib/project';
 import { paths } from '../../lib/router';
-import { Answer, Button, FailureState, Header, LoadingState, More, NotFoundState, PhonePage, StateMessage, StatePage, TextButton, WidePage, useFrame } from '../kit';
-import { REC, headline, recordTables, reportLists, type Cell, type RecordTable, type ReportList } from './recordData';
+import { FailureState, Key, LoadingState, NotFoundState, Pictogram, Sheet, StateMessage, StatePage, Tag, TitleBlock } from '../kit';
+import { RuledSchedule } from '../start/RuledSchedule';
+import { jobWords } from '../start/jobs';
+import { REC, orderSchedule, type ScheduleRow } from './recordData';
 import type { ProjectRecordsResponse } from './unitApi';
 import { unitApi } from './unitApi';
 import './records.css';
@@ -29,95 +31,77 @@ function useRecords(projectId: string, again: number): Loaded {
   return loaded;
 }
 
-function CellText({ cell }: { cell: Cell }) {
+function Yes() {
   const { w } = useT();
-  if (typeof cell === 'string') return <>{cell}</>;
   return (
-    <>
-      <span className="mark mark--none" aria-hidden="true" />
-      {w(cell.none)}
-    </>
+    <span className="ok" role="img" aria-label={w(REC.yes)}>
+      <Pictogram name="tick" />
+    </span>
   );
 }
 
-/** One ruled table. `limit` is how many rows show; all of them when it is left out. */
-function Table({ table, limit }: { table: RecordTable; limit?: number }) {
+/** A record that is not there: the red-pen cross, in an empty tag, or bare where the column holds no tag. */
+function Missing({ bare }: { bare?: boolean }) {
   const { w } = useT();
-  const rows = limit === undefined ? table.rows : table.rows.slice(0, limit);
+  if (bare) {
+    return (
+      <span className="no" role="img" aria-label={w(REC.none)}>
+        <Pictogram name="cross" />
+      </span>
+    );
+  }
   return (
-    <table className="tbl" aria-label={w(REC[table.key])}>
-      <thead>
-        <tr>
-          {table.heads.map((head, i) => (
-            <th key={i} scope="col">
-              {w(head)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            {row.cells.map((cell, i) =>
-              i === 0 ? (
-                <th key={i} scope="row">
-                  <CellText cell={cell} />
-                </th>
-              ) : (
-                <td key={i} className={typeof cell === 'string' ? undefined : 'rc-none'}>
-                  <CellText cell={cell} />
-                </td>
-              ),
+    <Tag className="tag-sm tag-none" name={w(REC.none)}>
+      <Pictogram name="cross" />
+    </Tag>
+  );
+}
+
+function ScheduleRowView({ row }: { row: ScheduleRow }) {
+  const { lang, w } = useT();
+  return (
+    <tr>
+      <th scope="row">
+        <span className="fig">{row.order}</span>
+        <span className="fig sub">{lang === 'hi' ? `लाइन ${row.line}` : `line ${row.line}`}</span>
+      </th>
+      <td>{row.unit !== undefined ? <Tag>{row.unit}</Tag> : <Missing />}</td>
+      <td>
+        {row.delivery ? (
+          <>
+            <span className="fig">{row.delivery.id}</span>
+            <span className="fig sub">{dayMonth(row.delivery.day, lang)}</span>
+          </>
+        ) : (
+          <Missing />
+        )}
+      </td>
+      <td>
+        {row.submittal ? (
+          <>
+            {row.submittal.revision !== undefined ? <Tag className="tag-sm">{row.submittal.revision}</Tag> : <Yes />}
+            {row.submittal.approved ? null : (
+              <span className="rec-status" lang="en">
+                {row.submittal.status}
+              </span>
             )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-/** What the report could not link, one section per list that is not empty, under the report's own words. */
-function Unlinked({ lists }: { lists: ReportList[] }) {
-  const { w } = useT();
-  return (
-    <>
-      {lists.map((list) => (
-        <section key={list.key} className="rc-unl gut">
-          <h2>
-            <span className="mark mark--none" aria-hidden="true" />
-            {list.heading ? w(list.heading) : <span lang="en">{list.key}</span>} <b>{list.ids.length}</b>
-          </h2>
-          <p>{list.ids.join(', ')}</p>
-        </section>
-      ))}
-    </>
-  );
-}
-
-function WideTable({ table }: { table: RecordTable }) {
-  const { w } = useT();
-  const [open, setOpen] = useState(false);
-  const more = table.count > 2 && !open;
-  return (
-    <section className="rc-t">
-      <div className="rc-t-head">
-        <h2>{w(REC[table.key])}</h2>
-        <b>{table.count}</b>
-        {more ? <TextButton onClick={() => setOpen(true)}>{w(REC.all, { n: table.count })}</TextButton> : null}
-      </div>
-      <Table table={table} limit={open ? undefined : 2} />
-    </section>
+          </>
+        ) : (
+          <Missing />
+        )}
+      </td>
+      <td>{row.activity ? <Yes /> : <Missing bare />}</td>
+    </tr>
   );
 }
 
 export function RecordsPage({ projectId, response }: { projectId: string; response: ProjectRecordsResponse }) {
-  const { lang, w } = useT();
-  const frame = useFrame();
+  const { t, lang, w } = useT();
   const loaded = useProject(projectId);
   const project = loaded.state === 'ready' ? loaded.project : undefined;
-  const tables = useMemo(() => (project ? recordTables(response, project, lang) : []), [response, project, lang]);
-  const lists = useMemo(() => reportLists(response.report, lang), [response.report, lang]);
-  const said = useMemo(() => headline(response.report), [response.report]);
+  useEffect(() => {
+    if (project) rememberJob({ id: project.id, name: project.name });
+  }, [project?.id, project?.name]);
 
   if (loaded.state === 'loading') return <StatePage><LoadingState /></StatePage>;
   if (!project) {
@@ -125,47 +109,50 @@ export function RecordsPage({ projectId, response }: { projectId: string; respon
     return <StatePage>{missing ? <NotFoundState /> : <FailureState failure={loaded.state === 'error' ? loaded.failure : undefined} />}</StatePage>;
   }
 
-  const answer = <Answer rest={w(said.rest)}>{w(said.answer)}</Answer>;
-  // The sample job's path in the repository is not shown. A job that is not the sample keeps its source line.
-  const file = response.sample ? null : <p className="q gut">{w(REC.file, { file: response.source })}</p>;
-
-  if (frame === 'phone') {
-    return (
-      <PhonePage title={plain(project.name)} header={<Header project={project.name} />}>
-        {answer}
-        {file}
-        <Unlinked lists={lists} />
-        {tables.map((table) => (
-          <More key={table.key} className="gut rc-more" summary={`${w(REC[table.key])}, ${table.count}`}>
-            <Table table={table} />
-          </More>
-        ))}
-      </PhonePage>
-    );
-  }
+  const rows = orderSchedule(response);
+  const names = jobWords(project, lang);
+  const title = t('Records', 'रिकॉर्ड');
+  const n = rows.length;
   return (
-    <WidePage
-      className="rc-page"
-      title={plain(project.name)}
-      pic={
-        <div className="rc-report">
-          <Header project={project.name} />
-          {answer}
-          {file}
-          <Unlinked lists={lists} />
-        </div>
+    <Sheet
+      className="mx records"
+      title={title}
+      h1={title}
+      field={
+        <RuledSchedule
+          className="rec"
+          label={title}
+          cols={5}
+          colgroup={
+            <>
+              <col className="rec-c1" />
+              <col className="rec-c2" />
+              <col className="rec-c3" />
+              <col className="rec-c4" />
+              <col className="rec-c5" />
+            </>
+          }
+          head={
+            <>
+              <th scope="col">{w(REC.order)}</th>
+              <th scope="col">{w(REC.unit)}</th>
+              <th scope="col">{w(REC.delivery)}</th>
+              <th scope="col">{w(REC.submittalHead)}</th>
+              <th scope="col">{w(REC.p6)}</th>
+            </>
+          }
+        >
+          {rows.map((row) => (
+            <ScheduleRowView key={row.id} row={row} />
+          ))}
+        </RuledSchedule>
       }
-    >
-      <div className="rc-tables">
-        {tables.map((table) => (
-          <WideTable key={table.key} table={table} />
-        ))}
-      </div>
-    </WidePage>
+      foot={<TitleBlock back={paths.home} title={title} sub={names.name} mark={n} markName={n === 1 ? w(REC.orderLine1) : w(REC.orderLines, { n })} />}
+    />
   );
 }
 
-/** `/records/:project`: the buyer's records as four tables, what could not be linked first. */
+/** `/records/:project`: the buyer's order lines as one schedule. */
 export function Records({ projectId }: { projectId: string }) {
   const { w } = useT();
   const [again, setAgain] = useState(0);
@@ -184,9 +171,7 @@ export function Records({ projectId }: { projectId: string }) {
             lang="en"
             what={failure.message}
             action={
-              <Button kind="paper" to={paths.records('plant-sample')}>
-                {w(REC.loadSample)}
-              </Button>
+              <Key to={paths.records('plant-sample')}>{w(REC.loadSample)}</Key>
             }
           />
         </StatePage>

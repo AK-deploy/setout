@@ -1,31 +1,16 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-/* The buyer's records page: what could not be linked, then four ruled tables. Loaded after system.css; same tokens, no colour of its own.
-   The wide frame is two panes: the link report on the left (440 px), the tables on the right. */
-.rc-page { grid-template-columns: 440px 1fr; column-gap: 32px; }
-.rc-page .wide-pic { width: 440px; overflow: auto; padding: 0 0 20px 24px; }
-.rc-page .answer { margin-top: 2px; line-height: 1.25; }
-.rc-page .rest { margin-top: 4px; line-height: 1.4; }
-.rc-page .gut { padding-left: 0; padding-right: 0; }
-.rc-page .wide-side { padding-right: 24px; }
-
-/* the report: the headline, where the numbers come from, then each list of ids that has no link */
-.rc-report { display: flex; flex-direction: column; gap: 14px; }
-.rc-report .hdr { padding-left: 0; }
-.rc-report .q { line-height: 1.4; }
-.rc-unl h2 { font-size: var(--fs-name); font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
-.rc-unl h2 .mark { margin-right: 8px; }
-.rc-unl b, .rc-t-head b { font-weight: 600; }
-.rc-unl p { line-height: 1.4; overflow-wrap: anywhere; }
-
-/* four plain tables; a table is ruled and nothing else has an edge */
-.rc-tables { display: flex; flex-direction: column; gap: 20px; }
-.rc-t-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
-.rc-t-head h2 { font-size: var(--fs-name); font-weight: 600; line-height: 1.3; }
-.wide .rc-t-head .btn-text { min-height: 28px; min-width: 0; margin-left: auto; font-size: var(--fs-q); }
-.rc-t .tbl th, .rc-t .tbl td { height: 34px; line-height: 1.25; }
-.rc-t .tbl thead th { height: 30px; }
-.tbl .rc-none { font-weight: 600; }
-.tbl .rc-none .mark { margin-right: 8px; }
-
-/* the phone: each table opens under its name */
-.rc-more .tbl { margin-bottom: 12px; }
+/* Records: the buyer's order lines as one schedule; the heads sit on the cells' own column grid (Records.tsx). Ported from the design's mocks/more.css. */
+.rec { table-layout: fixed; }
+.rec .rec-c1 { width: 22%; }
+.rec .rec-c2 { width: 23%; }
+.rec .rec-c3 { width: 21%; }
+.rec .rec-c4 { width: 21%; }
+.rec .rec-c5 { width: 13%; }
+.rec td .fig, .rec th .fig { white-space: nowrap; }
+.rec tbody th { font-weight: 600; }
+.rec thead th { font-size: var(--s-min); padding-right: 12px; }
+.rec thead th:nth-child(n + 4), .rec td:nth-child(n + 4) { text-align: center; padding-left: 0; padding-right: 0; }
+.rec td:nth-child(n + 4) > * { margin: 0 auto; }
+.rec thead th:nth-child(3) { padding-right: 6px; }
+.rec td:nth-child(2) { padding-right: 6px; }
+.rec .tag { padding: 0 6px; }
+.rec .rec-status { display: block; font: 500 var(--s-min)/1.25 var(--f-text); }
