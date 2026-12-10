@@ -13,6 +13,8 @@ Left: a check of the virtual site. Eight of the 75 elements in view go to a pers
 
 Running at https://setout-tk6vnrxuuq-el.a.run.app.
 
+Watch it first: [the demo video](video/setout-demo.mp4), 2 minutes 54 seconds.
+
 ## Run it
 
 Needs Node 20.19 or later.

@@ -1,0 +1,355 @@
+1
+00:00:01,040 --> 00:00:02,240
+On a building site,
+
+2
+00:00:02,700 --> 00:00:04,440
+the drawing says where everything goes.
+
+3
+00:00:05,140 --> 00:00:07,760
+But what gets built is not always what was drawn.
+
+4
+00:00:08,560 --> 00:00:09,560
+A column is missing,
+
+5
+00:00:10,000 --> 00:00:11,300
+a wall is in the wrong place.
+
+6
+00:00:11,760 --> 00:00:13,120
+Today, someone walks around
+
+7
+00:00:13,120 --> 00:00:15,140
+with a drawing and checks by eye.
+
+8
+00:00:15,560 --> 00:00:17,100
+And when a big machine arrives,
+
+9
+00:00:17,400 --> 00:00:18,560
+like a chiller or generator,
+
+10
+00:00:19,300 --> 00:00:21,120
+someone has to check it's the right one,
+
+11
+00:00:21,500 --> 00:00:22,400
+in the right place.
+
+12
+00:00:23,120 --> 00:00:24,420
+That is also done by eye.
+
+13
+00:00:25,110 --> 00:00:26,170
+This is Setout.
+
+14
+00:00:26,890 --> 00:00:28,370
+It checks the work against the drawing,
+
+15
+00:00:28,370 --> 00:00:29,070
+from a phone.
+
+16
+00:00:29,830 --> 00:00:30,690
+You point the phone,
+
+17
+00:00:30,690 --> 00:00:32,470
+and it tells you if it's right,
+
+18
+00:00:32,990 --> 00:00:35,250
+if it's not, or if it can't tell.
+
+19
+00:00:36,000 --> 00:00:38,180
+You start with the drawing you already have.
+
+20
+00:00:38,820 --> 00:00:40,480
+A photo of the column plan is enough.
+
+21
+00:00:41,260 --> 00:00:42,160
+The AI reads it,
+
+22
+00:00:42,160 --> 00:00:43,320
+and you check the numbers.
+
+23
+00:00:44,300 --> 00:00:45,660
+There's no 3D model to make
+
+24
+00:00:45,660 --> 00:00:46,840
+and no app to install.
+
+25
+00:00:48,000 --> 00:00:50,840
+Then Setout gives you a QR sheet for each spot.
+
+26
+00:00:51,600 --> 00:00:52,720
+You print it and stick it
+
+27
+00:00:52,720 --> 00:00:53,380
+on the column.
+
+28
+00:00:54,100 --> 00:00:56,720
+That sheet tells the phone exactly where it's standing.
+
+29
+00:00:57,470 --> 00:00:58,890
+Now you are on site.
+
+30
+00:00:59,670 --> 00:01:00,450
+You scan the sheet,
+
+31
+00:01:00,450 --> 00:01:02,530
+and the drawing appears over the camera,
+
+32
+00:01:03,050 --> 00:01:04,490
+on top of the real building.
+
+33
+00:01:05,390 --> 00:01:06,610
+This is our virtual site,
+
+34
+00:01:07,350 --> 00:01:09,510
+with some mistakes planted in it on purpose.
+
+35
+00:01:10,710 --> 00:01:11,210
+Tap check.
+
+36
+00:01:11,950 --> 00:01:13,510
+Setout looks at every column,
+
+37
+00:01:13,730 --> 00:01:14,990
+beam and slab in view,
+
+38
+00:01:15,310 --> 00:01:16,170
+one by one.
+
+39
+00:01:16,610 --> 00:01:17,790
+8 of the 75
+
+40
+00:01:17,790 --> 00:01:19,690
+need a person to look at them.
+
+41
+00:01:20,370 --> 00:01:21,410
+Let's open one.
+
+42
+00:01:22,610 --> 00:01:23,870
+Column B3, second floor,
+
+43
+00:01:24,690 --> 00:01:25,490
+which is not built.
+
+44
+00:01:25,990 --> 00:01:27,030
+You see the photo
+
+45
+00:01:27,030 --> 00:01:28,930
+and the drawing side by side,
+
+46
+00:01:29,570 --> 00:01:30,530
+with a ring in the same place.
+
+47
+00:01:31,550 --> 00:01:33,250
+It tells you how serious it is,
+
+48
+00:01:33,250 --> 00:01:34,490
+and what to do:
+
+49
+00:01:35,090 --> 00:01:36,550
+stop loading that bay
+
+50
+00:01:36,570 --> 00:01:38,150
+until the engineer has seen it.
+
+51
+00:01:38,750 --> 00:01:39,590
+You press confirm,
+
+52
+00:01:39,590 --> 00:01:43,490
+or false alarm if it got it wrong.
+
+53
+00:01:44,490 --> 00:01:45,330
+Then it writes the message
+
+54
+00:01:45,330 --> 00:01:46,870
+for the crew in their own language,
+
+55
+00:01:47,330 --> 00:01:48,490
+ready to send on WhatsApp.
+
+56
+00:01:49,380 --> 00:01:51,200
+The same idea works for equipment.
+
+57
+00:01:51,740 --> 00:01:52,620
+This is a small model
+
+58
+00:01:52,620 --> 00:01:53,540
+of a plant room,
+
+59
+00:01:53,540 --> 00:01:54,760
+on a table.
+
+60
+00:01:55,120 --> 00:01:56,680
+The floor sheet tells the phone
+
+61
+00:01:56,680 --> 00:01:58,180
+which pad it's looking at.
+
+62
+00:01:58,600 --> 00:02:00,400
+You take a photo of the machine's plate.
+
+63
+00:02:01,300 --> 00:02:02,880
+Setout reads it and compares it
+
+64
+00:02:02,880 --> 00:02:04,560
+with the order, letter by letter.
+
+65
+00:02:05,080 --> 00:02:07,440
+Here it says: right unit, right place.
+
+66
+00:02:08,020 --> 00:02:08,880
+Now we put its twin
+
+67
+00:02:08,880 --> 00:02:09,820
+on the same pad.
+
+68
+00:02:10,840 --> 00:02:12,640
+Same model, and only the last two digits
+
+69
+00:02:12,640 --> 00:02:13,980
+of the serial number are different.
+
+70
+00:02:14,480 --> 00:02:16,220
+Setout says: right model,
+
+71
+00:02:16,220 --> 00:02:17,560
+but planned somewhere else.
+
+72
+00:02:18,380 --> 00:02:19,680
+It tells you where it should go.
+
+73
+00:02:20,140 --> 00:02:21,720
+If the plate isn't on any order,
+
+74
+00:02:22,140 --> 00:02:23,060
+it says that.
+
+75
+00:02:23,480 --> 00:02:24,560
+If it can't read the plate,
+
+76
+00:02:24,560 --> 00:02:26,860
+or can't tell where the machine is,
+
+77
+00:02:26,900 --> 00:02:27,560
+it says so.
+
+78
+00:02:28,310 --> 00:02:31,210
+Everything the phone does is also open to other software.
+
+79
+00:02:32,150 --> 00:02:34,850
+Kaya's agent, Amber, knows what was ordered and
+
+80
+00:02:34,850 --> 00:02:36,430
+delivered, but it can't see the site.
+
+81
+00:02:36,850 --> 00:02:38,170
+Setout lets it ask,
+
+82
+00:02:38,170 --> 00:02:39,030
+and get an answer.
+
+83
+00:02:39,780 --> 00:02:41,160
+That's Setout.
+
+84
+00:02:41,980 --> 00:02:43,860
+It checks what was built against what was
+
+85
+00:02:43,860 --> 00:02:45,660
+drawn, and when it's not sure,
+
+86
+00:02:45,760 --> 00:02:46,360
+it says so.
+
+87
+00:02:47,120 --> 00:02:48,500
+It works in English and Hindi.
+
+88
+00:02:49,300 --> 00:02:50,320
+You can try it right now
+
+89
+00:02:50,320 --> 00:02:51,320
+on the virtual site.

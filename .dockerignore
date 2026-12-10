@@ -1,6 +1,8 @@
 # A name with no slash is matched in the top folder only, so each is listed for every depth too.
 node_modules
 **/node_modules
+video
+**/video
 dist
 data
 .git
