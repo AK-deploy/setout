@@ -1,0 +1,103 @@
+/* S5, the model page: the head, the model with its staff and view rail, the schedule entry, the title that turns from project to part, the question row. The kit's parts are system.css's, the drawn parts are the draw sheets'; this sheet composes them under the page's class s5. */
+.s5 { --lc: 126px; }
+.s5 .frame { position: relative; }
+.s5 .pj { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px var(--gut) 7px; border-bottom: var(--w1) solid var(--ink); }
+.s5 .m5 { position: relative; height: 304px; display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); grid-template-rows: calc(var(--tap) + var(--w1)) minmax(0, 1fr); border-bottom: var(--w1) solid var(--ink); }
+.s5 .m5 > .lvl { grid-column: 1; grid-row: 1 / 3; }
+.s5 .m5 > .mv-view { grid-column: 2; grid-row: 2; min-width: 0; width: 100%; height: 100%; }
+
+/* the schedule entry: one grid. Pictograms and labels in the first column, every value on the second (x=142 on a phone, the plate's left edge). */
+.s5 .ent-box { padding: 16px var(--gut) 8px; }
+.s5 .ent-box :is(.a-wipe-r, .a-wipe-u) { --t: 100ms; }
+.s5 .ent-top { display: grid; grid-template-columns: var(--lc) minmax(0, 1fr); align-items: start; }
+.s5 .ent-side { min-width: 0; }
+.s5 .ent-last { display: flex; align-items: center; gap: 8px; min-height: 46px; padding-bottom: 4px; }
+.s5 .ent-last .seen .pg { width: 26px; height: 26px; }
+.s5 .ent-sym > div { min-height: 38px; padding: 2px 0; gap: 12px; }
+.s5 .ent-sym dt { flex: none; }
+.s5 .ent-sym .sw { width: 34px; height: 26px; }
+.s5 .ent-sym .val { font-size: 1.375rem; }
+.s5 .ent-rows { margin-top: 6px; }
+.s5 .ent-rows > div { min-height: 34px; padding: 5px 0 3px; align-items: baseline; gap: 12px; }
+.s5:lang(hi) .ent-rows .lab { line-height: 1.3; }
+.s5 .ent-rows .lab { width: calc(var(--lc) - 12px); flex: none; }
+.s5 .ent-rows .val { font-size: 1rem; line-height: 1.3; }
+.s5 .nw { white-space: nowrap; }
+@keyframes s5-sw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.s5.go .sw-in { animation: s5-sw 120ms linear both; }
+
+/* the title block: the project from frame 0, then the element */
+.s5 .tb-title .t1, .s5 .tb-title .t2 { display: grid; }
+.s5 .tb-title .tt { grid-area: 1 / 1; min-width: 0; background: var(--paper); overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; white-space: nowrap; }
+.s5:not(.is-cue) .tt-pre { display: none; }
+.s5 .tb-mark { display: grid; place-items: center; }
+.s5 .tb-mark > * { grid-area: 1 / 1; }
+.s5 .tt-mk .pg { width: 34px; height: 34px; }
+@keyframes s5-pre-end { from { visibility: visible; } to { visibility: hidden; } }
+@keyframes s5-tt-wipe { from { clip-path: inset(-8px 100% -8px 0); } to { clip-path: inset(-8px -2px -8px 0); } }
+.s5.is-cue .tt-el { clip-path: inset(-8px 100% -8px 0); }
+.s5.is-cue.cue-go .tt-el { animation: s5-tt-wipe 160ms linear 1150ms both; }
+.s5.is-cue.cue-go .tt-pre { animation: s5-pre-end 1ms steps(1, start) 1310ms both; }
+
+/* the question: a red-pen caret on the writing rule, the cloud in the key; the key is hatched until there is something to send */
+.s5 .tb-act { grid-template-columns: minmax(0, 1fr) var(--key); grid-auto-flow: row; }
+@keyframes s5-ask-in { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.s5.is-cue .tb-act { clip-path: inset(100% 0 0 0); }
+.s5.is-cue.cue-go .tb-act { animation: s5-ask-in 160ms linear 1900ms both; }
+.s5 .ask { display: flex; align-items: flex-end; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) var(--gut); min-height: calc(var(--key) + env(safe-area-inset-bottom, 0px)); cursor: text; }
+.s5 .ask-in { position: relative; display: flex; align-items: flex-end; width: 100%; border-bottom: var(--w1) solid var(--ink); }
+/* an ink caret tick at the left end of the writing rule while the field is empty and not in use: this is a place to write */
+.s5 .ask.is-empty:not(:focus-within) .ask-in::before { content: ''; position: absolute; left: 0; bottom: 5px; width: var(--w2); height: 20px; background: var(--ink); }
+.s5 .ask .fld { border: 0; min-height: var(--tap); padding: 8px 2px 6px 0; font: 500 var(--s-label)/1.2 var(--f-text); flex: 1; min-width: 0; }
+.s5 .ask .fld:focus-visible { outline: 0; box-shadow: none; }
+.s5 .ask:focus-within { outline: var(--w2) solid var(--ink); outline-offset: -6px; }
+.s5 .ask:focus-within .ask-in { border-bottom-width: var(--w3); }
+.s5 .send { width: auto; min-height: calc(var(--key) + env(safe-area-inset-bottom, 0px)) !important; justify-content: center; }
+.s5 .send[aria-disabled='true'] { background: var(--paper); background-image: none; position: relative; }
+.s5 .send[aria-disabled='true']::after { content: ''; position: absolute; inset: 7px 7px calc(7px + env(safe-area-inset-bottom, 0px)) 7px; border: var(--w2) solid var(--ink); pointer-events: none; }
+.s5 .send .qk { display: grid; place-items: center; background: var(--paper); padding: 4px; }
+.s5 .send .qk .pg { width: 34px; height: 34px; stroke-width: 2; }
+.s5 .send:not([aria-disabled='true']) { background: var(--ink); color: var(--paper); }
+.s5 .send:not([aria-disabled='true']) .qk { background: transparent; }
+.s5 .send:not([aria-disabled='true']):active, .s5 .send:not([aria-disabled='true']).is-down { background: var(--paper); color: var(--ink); }
+
+/* the schedule's empty ruling stands until the leader lands, then the entry is drawn from that corner */
+.s5 .panel { position: relative; }
+.s5 .ent-ruling { position: absolute; left: var(--gut); right: var(--gut); top: 16px; }
+.s5 .ent-ruling > div { min-height: 44px; padding: 0; }
+@keyframes s5-ruled-end { from { visibility: visible; } to { visibility: hidden; } }
+.s5.is-cue.cue-go .ent-ruling { animation: s5-ruled-end 1ms steps(1, start) 1700ms both; }
+.s5:not(.is-cue) .ent-ruling { display: none; }
+
+/* a wide portrait screen (a tablet, a folded phone): the model takes the room the width gives it */
+@media (min-width: 520px) and (orientation: portrait) { .s5 .m5 { height: clamp(304px, 48dvh, 560px); } }
+
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s5 { --lc: 178px; }
+  .s5 .m5 { height: 100%; grid-template-columns: 5.75rem minmax(0, 1fr); border-bottom: 0; }
+  .s5 .ent-box { padding: 24px; }
+  .s5 .pj { padding: 16px 24px 12px; flex-direction: column; align-items: flex-start; gap: 0; }
+}
+
+/* the view tools: a ruled rail along the top of the model, the staff's partner. Every move of the model has a single press. */
+.s5 .tools { grid-column: 2; grid-row: 1; border-bottom: var(--w1) solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); }
+.s5 .tk { display: grid; place-items: center; height: var(--tap); color: var(--ink); background: var(--paper); }
+.s5 .tk + .tk { border-left: var(--w1) solid var(--ink); }
+.s5 .tk .pg { width: 28px; height: 28px; }
+.s5 .tk:active, .s5 .tk.is-down { background: var(--ink); color: var(--paper); }
+.s5 .tk:focus-visible { outline-offset: -6px; box-shadow: none; }
+/* the parts as a list: out of sight until focused, then one bar over the top of the model that names the part */
+.s5 .plist { position: absolute; left: 0; top: 0; z-index: 8; }
+.s5 .plist button { position: absolute; width: 1px; height: var(--tap); overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+.s5 .plist button:focus { position: fixed; left: 0; right: 0; top: 0; width: auto; height: 56px; clip-path: none; overflow: visible; display: flex; align-items: center; padding: 0 var(--gut); background: var(--paper); border-bottom: var(--w3) solid var(--ink); font: 600 var(--s-title)/1.1 var(--f-head); z-index: 30; outline: none; box-shadow: none; }
+
+/* what the page adds to the mock: a model of one floor has no staff; the plate of the last check is a link; the two swatches; the symbol rows; the answer and a failure under the entry; the wait's string on the title block's top rule */
+.s5 .m5--one { grid-template-columns: minmax(0, 1fr); }
+.s5 .m5--one > .mv-view, .s5 .m5--one > .tools { grid-column: 1; }
+.s5 .ent-plate { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); }
+.s5 .sw-box { stroke: var(--ink); stroke-width: var(--w2); }
+.s5 .sw-bar { stroke: var(--ink); stroke-width: 6px; fill: none; }
+.s5 .sw-rib { stroke: var(--paper); stroke-width: var(--w1); fill: none; }
+.s5 .ent-sym .lab { width: auto; flex: none; }
+.s5 .s5-ans { padding: 0 var(--gut) 12px; display: grid; gap: 8px; }
+.s5 .ask-wait { position: absolute; left: 0; right: 0; top: 0; transform: translateY(-50%); pointer-events: none; }
