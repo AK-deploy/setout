@@ -9,6 +9,8 @@ import { Confidence, FailureState, LoadingState, Plate, Row, Rows, Sheet, TitleB
 import { SentLines, sentRecord } from '../sending';
 import { SEVERITY_SENTENCE, secondLookWords, useStatusText } from '../status-words';
 import { basisConfidence, decidedBy } from '../unit/repair';
+import { AgentFold } from './AgentFold';
+import { CheckDetails } from './CheckDetails';
 import { clock } from './format';
 import type { JustMade } from './just-made';
 import { findingMode, findingNames, findingPath, type ResultView } from './model';
@@ -36,7 +38,7 @@ export function RecordSheet(props: {
   made?: JustMade;
   notice?: ReactNode;
 }) {
-  const { run, base, project, finding: f, notice } = props;
+  const { run, base, project, finding: f, made, notice } = props;
   const { t, w, lang } = useT();
   const statusText = useStatusText();
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
@@ -90,6 +92,8 @@ export function RecordSheet(props: {
                 <Row key={i} label={label} value={value} />
               ))}
             </Rows>
+            <CheckDetails hrefFor={(k) => findingPath(base, k)} {...(run.source === 'virtual' && run.mode === 'live' && made ? { made } : {})} />
+            <AgentFold />
             {notice}
           </>
         }
