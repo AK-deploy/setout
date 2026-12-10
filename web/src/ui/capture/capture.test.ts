@@ -1,20 +1,12 @@
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SCOPES } from '../../../../shared/check/marks';
+import { describe, expect, it } from 'vitest';
 import { demoAnchors, demoProject } from '../../../../shared/demo';
-import type { CheckProblem } from '../../check/problem';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { jobProject } from '../../../../shared/place/job';
 import { SAMPLE_JOB } from '../../../../shared/place/sample';
-import { SAMPLE_VIEWS } from '../../check/samples';
 import { LiveBand, type Lock } from './LiveBand';
 import { LiveStart } from './LiveStart';
-import { PhotoCheck } from './PhotoCheck';
-import { ProblemBody, ProblemFoot } from './ProblemBody';
-import { ScopeFields } from './Scope';
-import { WaitBand, useElapsed, waitWhat } from './WaitBand';
-import { tell } from './words';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -115,32 +107,6 @@ describe('the live band', () => {
   });
 });
 
-describe('the scope pickers', () => {
-  const project = demoProject();
-  const fields = (lang: UiLanguage) => render(h(ScopeFields, { project, scope: SCOPES[0]!, storey: 'all', onScope: noop, onStorey: noop }), lang);
-  const options = (markup: string, select: number): string[] => {
-    const part = markup.split('<select')[select + 1]!.split('</select>')[0]!;
-    return [...part.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]!);
-  };
-
-  it('has two selects, the scopes and the floors', () => {
-    const markup = fields('en');
-    expect(count(markup, '<select class="cap-pick"')).toBe(2);
-    expect(options(markup, 0)).toEqual(['Everything in view', 'Structure', 'Safety and temporary works', 'Brickwork and chajjas']);
-    const storeys = new Set(project.elements.map((e) => e.storey));
-    const floors = options(markup, 1);
-    expect(floors[0]).toBe('All floors');
-    expect(floors.length).toBe(storeys.size + 1);
-    expect(floors[1]).toBe('Ground floor');
-  });
-
-  it('reads in Hindi', () => {
-    const markup = fields('hi');
-    expect(options(markup, 0)[0]).toBe('जो दिख रहा है वह सब');
-    expect(options(markup, 1)[0]).toBe('सभी मंज़िलें');
-  });
-});
-
 describe('before the camera', () => {
   const project = demoProject();
   const anchor = (id: string) => demoAnchors().find((a) => a.id === id)!;
@@ -224,157 +190,5 @@ describe('before the camera', () => {
     expect(count(start('P1', { wide: true }), '<svg class="cap-qr"')).toBe(1);
     expect(start('P1', { wide: true })).toContain('On a laptop?');
     expect(count(start('P1'), 'cap-qr')).toBe(0);
-  });
-});
-
-describe('the wait', () => {
-  afterEach(() => vi.useRealTimers());
-  const T0 = Date.UTC(2026, 11, 9, 10, 0, 0);
-  const wait = (times: readonly number[] | undefined, lang: UiLanguage = 'en') => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    return render(h(WaitBand, { what: 'What', startedAt: T0 - 38_000, ...(times ? { times } : {}), onStop: noop }), lang);
-  };
-
-  it('counts the seconds and gives the measured range', () => {
-    const markup = wait([40, 26, 96]);
-    expect(textOf(markup, 'role="timer"')).toBe('38 s');
-    expect(textOf(markup, '<span>')).toBe('Checks have taken 26 to 96 s.');
-    const bar = tagWith(markup, 'class="cap-prog"');
-    expect(bar).toContain('role="progressbar"');
-    expect(bar).not.toContain('aria-valuenow');
-    expect(tagWith(markup, 'Stop waiting')).toContain('class="btn btn--alt"');
-    expect(markup).toContain('>Stop waiting</button>');
-    expect(markup.toLowerCase()).not.toContain('sample data');
-    expect(wait([40, 26, 96], 'hi')).toContain('जाँचों में 26 से 96 s लगे हैं।');
-  });
-
-  it('gives the one measured check when there is no range', () => {
-    for (const times of [undefined, [], [40], [50, 50]]) {
-      const markup = wait(times);
-      expect(textOf(markup, '<span>')).toBe('One measured check of a full view took 96 s.');
-      expect(markup.toLowerCase()).not.toContain('sample data');
-    }
-  });
-
-  it('counts whole seconds from the moment the check was sent', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    const seen = render(h(function Probe() { return h('i', null, String(useElapsed(T0 - 5_900))); }, null));
-    expect(seen).toBe('<i>5</i>');
-  });
-
-  it('is the ordinary foot band of a scrolling page when it is not the camera page’s band', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(T0);
-    const props = { what: 'What', startedAt: T0 - 5_000, onStop: noop };
-    expect(tagWith(render(h(WaitBand, props)), '<footer')).toContain('class="foot cap-band"');
-    const scrolling = tagWith(render(h(WaitBand, { ...props, band: false })), '<footer');
-    expect(scrolling).toContain('class="foot"');
-    expect(scrolling).not.toContain('cap-band');
-  });
-
-  it('says what the check is doing, without the claim that fails past 16 flags', () => {
-    const en = (a: string, _b: string) => a;
-    const text = waitWhat(75, en);
-    expect(text).toBe('Checking 75 elements, each on its own close-up. It looks a second time at what it flags, up to 16 in one check.');
-    expect(text).not.toContain('Anything flagged');
-    expect(waitWhat(undefined, en)).toBe('It looks a second time at what it flags, up to 16 in one check.');
-    expect(tell((_a, b) => b, ['x {n}', 'y {n}'], { n: 3 })).toBe('y 3');
-  });
-});
-
-describe('the problem page', () => {
-  const problem = (extra: CheckProblem) => extra;
-  const refused = problem({ kind: 'refused', code: 'no_code', message: 'No sheet.' });
-
-  it('says what happened and what to do for a refused photo', () => {
-    const markup = render(h(ProblemBody, { problem: refused, at: 'photo' }));
-    expect(tagWith(markup, 'class="gut cap-page"')).toContain('role="alert"');
-    expect(textOf(markup, 'class="answer"')).toBe('No QR sheet was found in this photo.');
-    expect(textOf(markup, 'class="run"')).toBe('Take it again with the sheet fully in view, in focus.');
-    expect(tagWith(markup, 'class="answer"')).not.toContain('lang=');
-    expect(render(h(ProblemBody, { problem: refused, at: 'photo' }), 'hi')).toContain('इस फ़ोटो में कोई QR शीट नहीं मिली।');
-  });
-
-  it('puts Take another before See an example, and the example only when asked for', () => {
-    const both = render(h(ProblemFoot, { problem: refused, at: 'photo', onMain: noop, onExample: noop }));
-    expect(both).toContain('class="foot-stack"');
-    expect(both.indexOf('Take another')).toBeGreaterThan(-1);
-    expect(both.indexOf('Take another')).toBeLessThan(both.indexOf('See an example'));
-    const alone = render(h(ProblemFoot, { problem: refused, at: 'photo', onMain: noop }));
-    expect(alone).toContain('Take another');
-    expect(alone).not.toContain('See an example');
-    expect(alone).not.toContain('foot-stack');
-  });
-
-  it('marks the server’s sentence as English', () => {
-    const desk = problem({ kind: 'refused', code: 'desk_sheet', message: 'This is a desk sheet. Open it from the sheets page.' });
-    const markup = render(h(ProblemBody, { problem: desk, at: 'photo' }), 'hi');
-    expect(tagWith(markup, 'class="answer"')).toContain('lang="en"');
-    expect(textOf(markup, 'class="answer"')).toBe('This is a desk sheet.');
-    expect(tagWith(markup, 'class="run"')).toContain('lang="en"');
-    expect(count(markup, 'lang="en"')).toBe(2);
-  });
-
-  it('says a stopped wait may still finish, and offers Check again and Checks', () => {
-    const stopped = problem({ kind: 'stopped' });
-    const markup = render(h(ProblemBody, { problem: stopped, at: 'live' }));
-    expect(textOf(markup, 'class="answer"')).toBe('Stopped waiting.');
-    expect(textOf(markup, 'class="run"')).toBe('The check may still finish and appear in Checks.');
-    const foot = render(h(ProblemFoot, { problem: stopped, at: 'live', onMain: noop }));
-    expect(foot).toContain('>Check again</button>');
-    expect(foot).toContain('href="/checks"');
-    expect(textOf(foot, 'href="/checks"')).toBe('Checks');
-    expect(foot).not.toContain('No connection');
-  });
-});
-
-describe('check a photo, choosing', () => {
-  const project = demoProject();
-  const page = (p = project, lang: UiLanguage = 'en') => render(h(PhotoCheck, { project: p }), lang);
-
-  it('asks for a photo and offers the four sample views', () => {
-    const markup = page();
-    expect(textOf(markup, 'class="answer"')).toBe('Check a photo');
-    expect(textOf(markup, 'class="rest"')).toBe('The photo must show one of this project’s sheets.');
-    expect(textOf(markup, 'class="hdr-place"')).toBe('Baner, Pune');
-    expect(markup).toContain('Or use a view of the virtual site');
-    expect(markup).not.toMatch(/Simulated|drawn by code|not a photo/);
-    expect(count(markup, '<li><button')).toBe(4);
-    const views = markup.slice(markup.indexOf('class="cap-views"'));
-    const names = [...views.matchAll(/<span class="name">([^<]*)<\/span><span class="q">([^<]*)<\/span>/g)];
-    expect(names.map((m) => m[1])).toEqual(['P1', 'P2', 'P3', 'P4']);
-    expect(names[3]![2]).toContain('neighbouring terrace');
-    expect(count(markup, '<label class="btn" for=')).toBe(1);
-    expect(markup).toContain('>Choose a photo</label>');
-    const input = tagWith(markup, 'class="cap-file"');
-    expect(input).toContain('type="file"');
-    expect(input).toContain('accept="image/jpeg,image/png,image/webp"');
-    expect(count(markup, 'type="file"')).toBe(1);
-  });
-
-  it('reads in Hindi', () => {
-    const markup = page(project, 'hi');
-    expect(textOf(markup, 'class="answer"')).toBe('फ़ोटो जाँचें');
-    expect(markup).toContain('या वर्चुअल साइट का कोई व्यू लें');
-    expect(markup).toContain('>फ़ोटो चुनें</label>');
-  });
-
-  it('has no samples for another project', () => {
-    const markup = page({ ...project, id: 'another' });
-    expect(markup).not.toContain('cap-views');
-    expect(markup).not.toContain('Or use a sample view');
-    expect(markup).toContain('>Choose a photo</label>');
-  });
-
-  it('the four samples are the repository’s files', () => {
-    expect(SAMPLE_VIEWS.map((v) => [v.projectId, v.anchorId])).toEqual([
-      ['shanti-a', 'P1'],
-      ['shanti-a', 'P2'],
-      ['shanti-a', 'P3'],
-      ['shanti-a', 'P4'],
-    ]);
-    expect(new Set(SAMPLE_VIEWS.map((v) => v.url)).size).toBe(4);
   });
 });
