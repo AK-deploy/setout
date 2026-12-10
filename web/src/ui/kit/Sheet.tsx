@@ -69,7 +69,7 @@ const ZONES_Y = ['A', 'B', 'C', 'D', 'E', 'F'];
  * `useGo()`; nothing else may start it, and nothing but Sheet adds `go`, so no animation runs under the language
  * block. A rule that hides a part before `go` is written `.js .page:not(.go) .x { visibility: hidden; }` inside
  * `@media (prefers-reduced-motion: no-preference)`. Inside a Sheet a `.pic` is the new picture (its `img` fills the
- * box by object-fit); the old PictureFrame works only inside PhonePage and WidePage.
+ * box by object-fit).
  */
 export function Sheet(props: { title?: string; h1?: string; head?: ReactNode; field: ReactNode; panel?: ReactNode; foot?: ReactNode; className?: string; ready?: boolean }) {
   const { title, h1, head, field, panel, foot, className, ready } = props;
