@@ -82,8 +82,8 @@ describe('designOverlay', () => {
     const [casing, core] = overlay.object.children.slice(1) as THREE.Mesh[];
     const casingMaterial = casing!.material as unknown as { linewidth: number; resolution: THREE.Vector2 };
     const coreMaterial = core!.material as unknown as { linewidth: number };
-    expect(casingMaterial.linewidth).toBe(6);
-    expect(coreMaterial.linewidth).toBe(2.5);
+    expect(casingMaterial.linewidth).toBe(10);
+    expect(coreMaterial.linewidth).toBe(5);
     expect(casingMaterial.resolution.toArray()).toEqual([1280, 720]);
     overlay.dispose();
   });
@@ -170,10 +170,52 @@ describe('paperModel', () => {
 
   it('has one ink line, 1.5 CSS pixels wide', () => {
     const model = paperModel(columns, colours);
-    expect(model.object.children).toHaveLength(2);
+    expect(model.object.children).toHaveLength(4);
     model.setResolution(800, 600, 2);
     const line = model.object.children[1] as THREE.Mesh;
     expect((line.material as unknown as { linewidth: number }).linewidth).toBe(3);
+    model.dispose();
+  });
+
+  it("draws the picked element's edges again at 4 px over a 10 px paper line", () => {
+    const model = paperModel(columns, colours);
+    model.setResolution(800, 600, 2);
+    model.setSelected('COL-1');
+    expect(model.update(corner())).toBe(18);
+    expect(model.pickedCount()).toBe(9);
+    const [, , keyline, edge] = model.object.children as THREE.Mesh[];
+    const keylineMaterial = keyline!.material as unknown as { linewidth: number; color: THREE.Color };
+    expect((edge!.material as unknown as { linewidth: number }).linewidth).toBe(8);
+    expect(keylineMaterial.linewidth).toBe(20);
+    expect(keylineMaterial.color.getHex()).toBe(0xffffff);
+    expect(keyline!.geometry).toBe(edge!.geometry);
+
+    model.setPickedEdge(false);
+    model.update(corner());
+    expect(model.pickedCount()).toBe(0);
+    expect(colourOf(model.pickRoot.children[0]!)).toBe(0x111111);
+    model.setPickedEdge(true);
+    model.update(corner());
+    expect(model.pickedCount()).toBe(9);
+
+    model.setShown((el) => el.id !== 'COL-1');
+    model.update(corner());
+    expect(model.pickedCount()).toBe(0);
+    model.setShown(() => true);
+    model.update(corner());
+    expect(model.pickedCount()).toBe(9);
+
+    model.setSelected(undefined);
+    model.update(corner());
+    expect(model.pickedCount()).toBe(0);
+    model.dispose();
+  });
+
+  it('returns the same count of its own edges with and without a picked element', () => {
+    const model = paperModel(columns, colours);
+    const without = model.update(corner());
+    model.setSelected('COL-2');
+    expect(model.update(corner())).toBe(without);
     model.dispose();
   });
 

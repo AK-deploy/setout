@@ -136,9 +136,11 @@ export interface DesignOverlay {
   dispose(): void;
 }
 
-const CASING_WIDTH = 3;
-const CORE_WIDTH = 1.25;
+const CASING_WIDTH = 5;
+const CORE_WIDTH = 2.5;
 const PAPER_WIDTH = 1.5;
+const PICKED_WIDTH = 4;
+const KEYLINE_WIDTH = 10;
 const DASH = 0.3;
 const GAP = 0.2;
 
@@ -315,13 +317,18 @@ export interface PaperModel {
   setShown(show: (el: OverlayElement) => boolean): void;
   /** Fill this element ink and give the one picked before its paper back. `undefined` picks none. */
   setSelected(elementId: string | undefined): void;
+  /** How many edges the 4 px edge of the picked element holds after the last update: 0 when nothing is picked, the picked element is not shown, or the edge is held back. */
+  pickedCount(): number;
+  /** Draw (the default) or hold back the 4 px edge and its paper keyline of the picked element; its fill does not change. */
+  setPickedEdge(show: boolean): void;
   dispose(): void;
 }
 
 /**
  * The same machinery as a plain paper drawing, for the model viewer: paper-white solids that hide
  * what is behind them, 'box' edges for the solid kinds and 'outline' edges for the rest, one ink
- * line, and the picked element filled ink. No ground, no grid, no colour by status.
+ * line, and the picked element filled ink with its edges drawn again at 4 px inside a 3 px paper
+ * keyline. No ground, no grid, no colour by status.
  */
 export function paperModel(elements: readonly OverlayElement[], colours: OverlayColours): PaperModel {
   const built = build(elements, colours, {
@@ -335,19 +342,72 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
   for (const group of built.occluders.children) groupOf.set(group.name, group);
   let selected: { id: string; meshes: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] } | undefined;
 
+  // The picked element's edges, drawn a second time: a paper keyline under a 4 px ink edge.
+  const pickedBuffer = new THREE.InstancedInterleavedBuffer(new Float32Array(9 * 6), 6, 1);
+  const pickedPositions = pickedBuffer.array as Float32Array;
+  const pickedGeometry = new LineSegmentsGeometry();
+  pickedGeometry.setAttribute('instanceStart', new THREE.InterleavedBufferAttribute(pickedBuffer, 3, 0));
+  pickedGeometry.setAttribute('instanceEnd', new THREE.InterleavedBufferAttribute(pickedBuffer, 3, 3));
+  pickedGeometry.instanceCount = 0;
+  const pickedMaterial = (colour: THREE.ColorRepresentation, width: number) =>
+    new LineMaterial({ color: colour, linewidth: width, depthTest: true, depthWrite: false, alphaToCoverage: true });
+  const keylineMaterial = pickedMaterial(colours.paper, KEYLINE_WIDTH);
+  const edgeMaterial = pickedMaterial(colours.ink, PICKED_WIDTH);
+  const keyline = new LineSegments2(pickedGeometry, keylineMaterial);
+  keyline.renderOrder = 3;
+  keyline.frustumCulled = false;
+  const edge = new LineSegments2(pickedGeometry, edgeMaterial);
+  edge.renderOrder = 4;
+  edge.frustumCulled = false;
+  built.object.add(keyline, edge);
+
+  let pickedEl: OverlayElement | undefined;
+  let edgeOn = true;
+  let isShown: (el: OverlayElement) => boolean = () => true;
+  const eyeAt = new THREE.Vector3();
+  const eye: Vec3 = [0, 0, 0];
+
   return {
     object: built.object,
     pickRoot: built.occluders,
-    update: built.update,
-    setResolution: built.setResolution,
-    setShown: built.setShown,
+    update(camera) {
+      const count = built.update(camera);
+      let picked = 0;
+      if (pickedEl && edgeOn && isShown(pickedEl)) {
+        camera.getWorldPosition(eyeAt);
+        eye[0] = eyeAt.x;
+        eye[1] = eyeAt.y;
+        eye[2] = eyeAt.z;
+        picked = boxEdges(pickedEl.center, pickedEl.size, eye, SOLID_KINDS.has(pickedEl.kind) ? 'box' : 'outline', pickedPositions, 0);
+      }
+      pickedGeometry.instanceCount = picked;
+      pickedBuffer.needsUpdate = true;
+      return count;
+    },
+    pickedCount: () => pickedGeometry.instanceCount,
+    setPickedEdge(show) {
+      edgeOn = show;
+    },
+    setResolution(width, height, pxPerCssPx) {
+      built.setResolution(width, height, pxPerCssPx);
+      keylineMaterial.resolution.set(width, height);
+      keylineMaterial.linewidth = KEYLINE_WIDTH * pxPerCssPx;
+      edgeMaterial.resolution.set(width, height);
+      edgeMaterial.linewidth = PICKED_WIDTH * pxPerCssPx;
+    },
+    setShown(show) {
+      isShown = show;
+      built.setShown(show);
+    },
     setSelected(elementId) {
       if (selected) {
         for (const { mesh, material } of selected.meshes) mesh.material = material;
         selected = undefined;
       }
+      pickedEl = undefined;
       const group = elementId === undefined ? undefined : groupOf.get(elementId);
       if (elementId === undefined || !group) return;
+      pickedEl = elements.find((el) => el.id === elementId);
       const meshes: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
       group.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) {
@@ -362,6 +422,9 @@ export function paperModel(elements: readonly OverlayElement[], colours: Overlay
       built.geometry.dispose();
       for (const m of built.materials) m.dispose();
       ink.dispose();
+      pickedGeometry.dispose();
+      keylineMaterial.dispose();
+      edgeMaterial.dispose();
     },
   };
 }
