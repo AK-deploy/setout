@@ -34,6 +34,8 @@
 .cover { display: grid; place-items: center; position: relative; padding: 20px var(--gut); background: var(--board); }
 .cover .fsheet { width: 100%; height: auto; max-height: 100%; }
 .cover .kp { width: min(100%, 344px); height: auto; max-height: max(230px, calc(100dvh - 510px)); padding: 12px; background: var(--paper); border: var(--w1) solid var(--ink); }
+@media (min-width: 600px) { .cover .kp { width: min(100%, 560px); } }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) { .cover .kp { max-height: 100%; } }
 .cover:focus-visible { outline-offset: -6px; box-shadow: none; }
 .s1r .wm-wrap { flex: 0 0 auto; padding-top: 14px; padding-bottom: 12px; }
 .s1r .wm { font-size: 56px; }

@@ -53,8 +53,10 @@
 .s6c .cam-fail { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); }
 /* the wait's string along the title block's top rule */
 .s6c .cam-wait { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(50%); pointer-events: none; }
-/* the scope control of a structure sheet at the picture's left edge */
-.s6c .cam-scope { position: absolute; left: 0; top: 0; bottom: 0; display: grid; }
+/* the scope control of a structure sheet as a paper tab in the picture's upper left corner */
+.s6c .cam-scope { position: absolute; left: 0; top: 0; padding: 0 var(--gut) 8px; background: var(--paper); border-right: var(--w2) solid var(--ink); border-bottom: var(--w2) solid var(--ink); }
+.s6c .cam-scope .scope-fields { gap: 0; }
+.s6c .cam-scope .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- a laptop, and a phone held sideways ---------- */
 @media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
