@@ -40,15 +40,14 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 66 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(66);
+  it('has the 60 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(60);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 
   it('says the revised sentences', () => {
     expect(say(WORDS.saidTable, 'en')).toBe('From the rule table:');
     expect(say(WORDS.saidTable, 'hi')).toBe('नियम तालिका से:');
-    expect(WORDS.worstFirst.en).toBe('Worst first, by severity');
     expect(WORDS.simSite).toEqual({ en: 'Virtual site', hi: 'वर्चुअल साइट' });
     expect(WORDS.ringCaptionSim).toEqual({ en: 'Ring: where the drawing puts it.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है।' });
     expect(WORDS.restRepaired).toEqual({ en: '{n} seen built. Position and size not checked.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए।' });

@@ -22,10 +22,7 @@ export const WORDS = {
   need: { en: '{n} of {total} need a person', hi: '{total} में से {n} को इंसान देखे' },
   needOne: { en: '1 of {total} needs a person', hi: '{total} में से 1 को इंसान देखे' },
   restRepaired: { en: '{n} seen built. Position and size not checked.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए।' },
-  restRepairedShort: { en: '{n} seen built', hi: '{n} बने दिखे' },
   notAssessed: { en: '{n} not assessed', hi: '{n} जाँचे नहीं गए' },
-  startWorst: { en: 'Start with {n}, the worst', hi: '{n} से शुरू करें, सबसे गंभीर' },
-  worstFirst: { en: 'Worst first, by severity', hi: 'सबसे गंभीर पहले' }, // new
   confidence: { en: 'Confidence', hi: 'भरोसा' },
   secondLook: { en: 'Second look', hi: 'दूसरी जाँच' },
   agree: { en: 'agree', hi: 'सहमत' },
@@ -39,7 +36,6 @@ export const WORDS = {
   decidedBy: { en: 'Decided by:', hi: 'तय करने का आधार:' },
   confirm: { en: 'Confirm', hi: 'पुष्टि करें' },
   falseAlarm: { en: 'False alarm', hi: 'ग़लत चेतावनी' },
-  falseAlarmSub: { en: 'off the day report', hi: 'रिपोर्ट से बाहर' },
   eitherUndone: { en: 'Either can be undone.', hi: 'दोनों बदले जा सकते हैं।' },
   nothingSent: { en: 'Nothing is sent until you send it.', hi: 'आपके भेजने तक कुछ नहीं जाता।' },
   undo: { en: 'Undo', hi: 'वापस लें' },
@@ -60,9 +56,7 @@ export const WORDS = {
   evAltSite: { en: 'The site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
   evAltSimSite: { en: 'The virtual site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की वर्चुअल साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
   evAltDrawing: { en: 'The drawing from the same spot, {what} ringed.', hi: 'उसी जगह से ड्रॉइंग, {what} पर घेरा।' },
-  notAssessedStop: { en: '{n} not assessed.', hi: '{n} जाँचे नहीं गए।' },
   notAssessedCalls: { en: 'The model did not answer {f} of {c} calls.', hi: 'मॉडल ने {c} में से {f} बार जवाब नहीं दिया।' },
-  notAssessedWhich: { en: 'The {n}, by element', hi: 'ये {n}, नाम के अनुसार' },
   limitCode: { en: 'Code {m} m away.', hi: 'कोड {m} m दूर।' }, // new
   noModelHead: { en: 'No AI model is connected.', hi: 'कोई AI मॉडल नहीं जुड़ा है।' },
   noModelRest: { en: 'Nothing looked at this picture.', hi: 'इस तस्वीर को किसी ने नहीं देखा।' },
