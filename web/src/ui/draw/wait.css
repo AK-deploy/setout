@@ -1,0 +1,8 @@
+.prog { width: 100%; }
+.prog .ln { position: relative; height: 24px; border-left: var(--w2) solid var(--ink); border-right: var(--w2) solid var(--ink); }
+.prog .ln::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; border-top: var(--w1) solid var(--ink); }
+.prog .lf { position: absolute; left: 0; right: 0; top: 8px; height: 5px; background: var(--ink); clip-path: inset(0 100% 0 0); }
+.go .prog .lf { animation: lf-time var(--t) linear var(--d, 300ms) both; }
+@keyframes lf-time { 0% { clip-path: inset(0 100% 0 0); } 76.27% { clip-path: inset(0 10% 0 0); } 100% { clip-path: inset(0 3% 0 0); } }
+.go .prog .lf.is-closing { animation: none; transition: clip-path 240ms linear; }
+@media (prefers-reduced-motion: reduce) { .prog .lf { animation-duration: var(--t) !important; } }
