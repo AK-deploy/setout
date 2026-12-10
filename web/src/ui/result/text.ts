@@ -3,12 +3,10 @@
  * hold is one function here, so the phone and the wide screens say it the same way. Each takes `t` last (the `t` of useT) and
  * says its sentence in one t(en, hi) call; a sentence with a figure is a template literal on both sides.
  */
-import type { CheckRun } from '../../../../shared/api';
 import type { Defect } from '../../../../shared/demo';
 import { HANDOFF_REASON, handoffReasonKey, type Box, type Decision, type Finding } from '../../../../shared/findings';
-import { needLine, WORDS, type Lang, type Pair, type Vars } from '../../../../shared/words';
+import type { Lang } from '../../../../shared/words';
 import { HANDOFF_REASON_HI } from '../status-words';
-import { repairedRest } from '../unit/repair';
 import { clock, whenShort } from './format';
 import { showsReason } from './model';
 
@@ -24,9 +22,6 @@ type Count = number | string;
 
 // The picture
 
-/** The summary over the passes listed by kind: how many were seen built. */
-export const byKindWords = (n: Count, w: (pair: Pair, vars?: Vars) => string) => w(WORDS.restRepairedShort, { n });
-
 export function picAlt(view: string, n: number, t: Say): string {
   if (n === 0) return t(`The block seen from ${view}. Nothing is ringed.`, `${view} से ब्लॉक। किसी पर घेरा नहीं है।`);
   return t(`The block seen from ${view}. The ${n} that need a person are ringed and numbered.`, `${view} से ब्लॉक। जिन ${n} को इंसान देखे, उन पर घेरा और नंबर है।`);
@@ -34,7 +29,6 @@ export function picAlt(view: string, n: number, t: Say): string {
 
 export const noModelAlt = (view: string, t: Say) => t(`The block seen from ${view}, with the drawing on it.`, `${view} से ब्लॉक, उस पर ड्रॉइंग बनी है।`);
 
-export const howToConnect = (t: Say) => t('How to connect a model', 'मॉडल कैसे जोड़ें');
 export const savePicture = (t: Say) => t('Save picture', 'तस्वीर सेव करें');
 export const checkAnother = (t: Say) => t('Check another view', 'दूसरा दृश्य जाँचें');
 
@@ -60,40 +54,7 @@ export function scoreLine(s: ScoreTally, t: Say): string {
 
 export const missedWords = (n: Count, t: Say) => t(`${n} missed`, `${n} छूटीं`);
 export const caughtWords = (n: Count, t: Say) => t(`${n} caught`, `${n} पकड़ी गईं`);
-export const scoreHead = (t: Say) => t('Scorecard for this view', 'इस दृश्य का स्कोरकार्ड');
-
-/** The five row labels of the scorecard table. */
-export function scoreRows(t: Say) {
-  return {
-    planted: t('Defects planted in view', 'दृश्य में डाली गई कमियाँ'),
-    caught: t('Caught', 'पकड़ी गईं'),
-    missed: t('Missed', 'छूट गईं'),
-    notJudged: t('Not judged', 'तय नहीं हुईं'),
-    falseAlarms: t('False alarms', 'ग़लत चेतावनियाँ'),
-  };
-}
-
 // Sources and the record
-
-export const sourcesAndRecord = (t: Say) => t('Sources and record', 'स्रोत और रिकॉर्ड');
-
-/** The labels of the sources list of one finding. `picture` is the photo's label for a check of the virtual site. */
-export function sourceRowLabels(t: Say) {
-  return {
-    standard: t('Standard', 'मानक'),
-    element: t('Element record', 'एलिमेंट रिकॉर्ड'),
-    region: t('Photo region', 'फ़ोटो का हिस्सा'),
-    photoSha: t('Photo SHA-256', 'फ़ोटो SHA-256'),
-    picture: t('Picture, SHA-256', 'तस्वीर, SHA-256'),
-    model: t('Model', 'मॉडल'),
-    time: t('Time', 'समय'),
-    cost: t('Cost of the check', 'जाँच की लागत'),
-  };
-}
-
-export function regionWords(px: { x0: number; y0: number; x1: number; y1: number }, t: Say): string {
-  return t(`${px.x0}, ${px.y0} to ${px.x1}, ${px.y1} px`, `${px.x0}, ${px.y0} से ${px.x1}, ${px.y1} px`);
-}
 
 /** The region as fractions of the picture, three decimals: "x 0.554 to 0.571, y 0.309 to 0.361". */
 export function regionFractions(box: Readonly<Box>, t: Say): string {
@@ -141,20 +102,10 @@ export function tokensWords(i: Count, o: Count, t: Say): string {
   return t(`${grouped(i)} in, ${grouped(o)} out`, `${grouped(i)} अंदर, ${grouped(o)} बाहर`);
 }
 
-/** How a check was made, as the line under its picture. */
-export function sourceWords(source: CheckRun['source'], t: Say): string {
-  if (source === 'upload') return t('Uploaded photo', 'अपलोड की गई फ़ोटो');
-  if (source === 'virtual') return t('Virtual site', 'वर्चुअल साइट');
-  return t('Live camera', 'लाइव कैमरा');
-}
-
 // The finding
 
-export const checkAgainFromHere = (t: Say) => t('Check again from here', 'यहाँ से फिर जाँचें');
 export const confirmOnSite = (t: Say) => t('Confirm on site', 'साइट पर पुष्टि करें');
 export const draftTheIssue = (t: Say) => t('Draft the issue', 'इश्यू ड्राफ़्ट करें');
-export const nextWords = (n: Count, t: Say) => t(`Next: ${n}`, `अगला: ${n}`);
-export const reportProblem = (t: Say) => t('Report a problem here', 'यहाँ समस्या बताएँ');
 export const decisionNotSaved = (t: Say) => t('The decision could not be saved.', 'निर्णय सहेजा नहीं जा सका।');
 
 function sameDay(iso: string, now: Date): boolean {
@@ -178,8 +129,6 @@ export function decidedWords(decision: Pick<Decision, 'verdict' | 'at'>, t: Say,
 
 export const dayReport = (t: Say) => t('Day report', 'दिन की रिपोर्ट');
 export const onlyThisBrowser = (t: Say) => t('Checks are visible only in the browser that made them.', 'जाँच सिर्फ़ उसी ब्राउज़र में दिखती है जिसने उसे बनाया।');
-export const allChecks = (t: Say) => t('All checks', 'सभी जाँचें');
-
 // What a virtual-site check did not cover
 
 export function notCovered(n: number, t: Say): string {
@@ -202,14 +151,6 @@ export function leftOutNote(n: number, t: Say): string {
     `दृश्य के ${n} छोटे या दूर के हिस्से इस जाँच में नहीं आ सके। उन्हें शामिल करने के लिए पास जाएँ या दायरा छोटा करें।`,
   );
 }
-
-// The fixed vocabulary, through one place
-
-/** The line of the passes that need no one: how many were seen built, and that position and size were not checked. */
-export const restWords = (run: Pick<CheckRun, 'findings'>, w: (pair: Pair, vars?: Vars) => string) => w(repairedRest(run));
-
-/** "3 of 12 need a person". The repaired build changes this one function. */
-export const needWords = (n: number, total: number, lang: Lang) => needLine(n, total, lang);
 
 // Sentences of the data, in Hindi where the wording files have it
 

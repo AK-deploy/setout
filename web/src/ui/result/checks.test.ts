@@ -2,14 +2,12 @@
 import { createElement as h } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckRun, Mark } from '../../../../shared/api';
 import type { Finding, FindingStatus } from '../../../../shared/findings';
 import { ApiFailure, api } from '../../lib/api';
-import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
+import { LanguageProvider } from '../../lib/i18n';
 import { CheckPage } from '../Checks';
-import { AgentAccess } from './AgentAccess';
 import { listFacts } from './projects';
 
 vi.stubGlobal('location', { origin: 'http://localhost' });
@@ -91,10 +89,6 @@ const set = (): CheckRun[] => [
   noModel('c-mid', { createdAt: '2026-12-07T10:40:00Z' }),
 ];
 
-function render(node: ReturnType<typeof h>, lang: UiLanguage = 'en'): string {
-  return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
-}
-
 describe('facts', () => {
   it('puts the most recent check first', () => {
     expect(listFacts(set()).ordered.map((r) => r.id)).toEqual(['c-new', 'c-mid', 'c-old']);
@@ -112,18 +106,6 @@ describe('facts', () => {
       { id: 'other', name: 'Other Block' },
       { id: 'shanti-a', name: 'Shanti Residency Block A' },
     ]);
-  });
-});
-
-describe('agent access', () => {
-  it('is a closed details with its one line, and the session id is not in the page', () => {
-    const markup = render(h(AgentAccess));
-    expect(markup).toMatch(/<details class="more cl-agent gut"><summary>Let an agent read these checks<\/summary>/);
-    expect(markup).not.toContain(' open');
-    expect(markup).toContain('Anyone who has the id can read these checks, so share it only with an agent you run.');
-    expect(markup).toContain('http://localhost/mcp');
-    expect(markup).toContain('Show this browser’s session id');
-    expect(markup).not.toContain('Session id');
   });
 });
 

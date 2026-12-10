@@ -1,4 +1,0 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-/* the agent access, behind one line */
-.cl-agent p { font-size: var(--fs-q); line-height: 1.5; padding: 0 0 8px 19px; }
-.cl-agent dl { align-items: center; }
