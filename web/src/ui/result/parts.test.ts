@@ -62,7 +62,7 @@ describe('a row', () => {
   it('says what, where, the outcome and the second look, and draws the key plan', () => {
     const markup = render(h(FindingRow, { finding: onProject(b3({ secondLook: 'agreed' })), project: demoProject(), to: hrefFor(19) }));
     expect(markup).toMatch(/^<li><a href="\/checks\/x\?n=19" class="row" data-n="19">/);
-    expect(markup).toMatch(/<svg class="keyplan keyplan--small" width="\d+" height="\d+" viewBox="0 0 56 \d+"/);
+    expect(markup).toMatch(/<svg class="kp kp-mini keyplan keyplan--small" width="\d+" height="\d+" viewBox="0 0 56 \d+"/);
     expect(markup).toContain('<span class="plate">19</span>');
     expect(markup).toContain('Column B3');
     expect(markup).toContain('second floor');
@@ -70,7 +70,7 @@ describe('a row', () => {
     expect(markup).toContain('<span class="row-conf">agree</span>');
     expect(markup.match(/<span class="row-conf">[^<]*<\/span>/)?.[0]).not.toMatch(/\d/);
     expect(markup).not.toContain('0.96');
-    expect(markup).toContain('class="keyplan');
+    expect(markup).toContain('class="kp kp-mini keyplan');
   });
 
   it('says it in Hindi', () => {
@@ -139,7 +139,7 @@ describe('the open row', () => {
     expect(body).toContain('<span class="row-line">Confidence high: seen by eye.</span>');
     expect(body).toContain('<span class="row-line">Two looks agree</span>');
     expect(body).not.toContain('0.96');
-    expect(markup).toMatch(/<span class="row-plan"><svg class="keyplan[^"]*" width="128"/);
+    expect(markup).toMatch(/<span class="row-plan"><svg class="kp keyplan[^"]*" width="128"/);
   });
 
   it('a pass says Seen built', () => {

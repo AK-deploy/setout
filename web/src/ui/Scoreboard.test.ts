@@ -266,7 +266,7 @@ describe('the repair page', () => {
     const head = /<th scope="row">(.*?)<\/th>/.exec(first)![1]!;
     expect(text(head)).toContain('A column 400 mm off its grid');
     expect(text(head)).toContain('Column C2, ground floor');
-    expect(head).toContain('class="keyplan');
+    expect(head).toContain('class="kp kp-mini keyplan');
     const [second, third] = [...first.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]!);
     expect(second).toContain('<q>Matches the drawing</q>');
     expect(text(second!)).toContain('confidence 0.95');

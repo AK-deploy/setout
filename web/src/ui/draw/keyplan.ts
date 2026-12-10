@@ -47,7 +47,10 @@ export interface KeyPlanGeometry {
   small: boolean;
   lines: KeyPlanLine[];
   bubbles: KeyPlanBubble[];
-  mark: { x: number; y: number; w: number; h: number };
+  /** A column mark at every grid crossing (4 by 5 px, centred on the crossing). */
+  cols: { x: number; y: number; w: number; h: number }[];
+  /** The element; absent when none is given (a job's thumbnail is the bare grid). `bay` is a footprint of a metre or more each way. */
+  mark?: { x: number; y: number; w: number; h: number; bay: boolean };
   arrow?: KeyPlanArrow;
 }
 
@@ -57,8 +60,8 @@ export const ARROW_WIDTH = 10;
 /** The frame the viewpoint is held to: this far outside the grid rectangle, and this much more on a side that carries bubbles. */
 export const VIEW_FRAME = 14;
 export const VIEW_BUBBLE_SIDE = 22;
-/** The label's measure: the key plan's 15 px type, a figure about this wide, with this much above and below the baseline. */
-const LABEL_CHAR = 9;
+/** The label's measure: the key plan's 16 px lettering face, a figure about this wide, with this much above and below the baseline. */
+const LABEL_CHAR = 10;
 const LABEL_ASCENT = 12;
 const LABEL_DESCENT = 4;
 const LABEL_GAP = 4;
@@ -71,7 +74,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * `size` is the width of the drawing: under 80 it is the row size (no bubbles, no arrow, thin lines), otherwise the full size.
  * The viewpoint is drawn only at full size and only when given; with `towards` of [0, 0] there is no arrow.
  */
-export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], mark: PlanMark, size = 150, viewpoint?: PlanViewpoint): KeyPlanGeometry {
+export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], mark: PlanMark | undefined, size = 150, viewpoint?: PlanViewpoint): KeyPlanGeometry {
   if (gridX.length === 0 || gridZ.length === 0) throw new RangeError('keyPlan: a grid needs at least one line in each direction');
   const xMax = Math.max(...gridX.map((g) => g.at));
   const zMax = Math.max(...gridZ.map((g) => g.at));
@@ -100,17 +103,22 @@ export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], 
         ...gridZ.map((g) => ({ cx: BUBBLE_R + 1, cy: Y(g.at), r: BUBBLE_R, name: g.name })),
       ];
 
+  const cols = gridX.flatMap((gx) => gridZ.map((gz) => ({ x: X(gx.at) - 2, y: Y(gz.at) - 2.5, w: 4, h: 5 })));
+
   const min = small ? 10 : 12;
-  const mw = Math.max(min, mark.w * k);
-  const mh = Math.max(mark.w < 1 && mark.d < 1 ? min : small ? 10 : 6, mark.d * k);
-  const markRect = { x: X(mark.x + mark.w / 2) - mw / 2, y: Y(mark.z + mark.d / 2) - mh / 2, w: mw, h: mh };
+  let markRect: { x: number; y: number; w: number; h: number; bay: boolean } | undefined;
+  if (mark) {
+    const mw = Math.max(min, mark.w * k);
+    const mh = Math.max(mark.w < 1 && mark.d < 1 ? min : small ? 10 : 6, mark.d * k);
+    markRect = { x: X(mark.x + mark.w / 2) - mw / 2, y: Y(mark.z + mark.d / 2) - mh / 2, w: mw, h: mh, bay: mark.w >= 1 && mark.d >= 1 };
+  }
 
   const baseW = Math.ceil(size);
   const baseH = T + zMax * k + pad;
 
   const dirLen = viewpoint ? Math.hypot(viewpoint.towards[0], viewpoint.towards[1]) : 0;
   if (small || !viewpoint || !(dirLen > 0)) {
-    return { width: baseW, height: Math.ceil(baseH), small, lines, bubbles, mark: markRect };
+    return { width: baseW, height: Math.ceil(baseH), small, lines, bubbles, cols, ...(markRect ? { mark: markRect } : {}) };
   }
 
   // the viewpoint: the camera's plan position held to a frame outside the grid
@@ -168,7 +176,8 @@ export function keyPlan(gridX: readonly GridLine[], gridZ: readonly GridLine[], 
     small,
     lines: lines.map((l) => ({ x1: l.x1 + offX, y1: l.y1 + offY, x2: l.x2 + offX, y2: l.y2 + offY })),
     bubbles: bubbles.map((b) => ({ ...b, cx: b.cx + offX, cy: b.cy + offY })),
-    mark: { ...markRect, x: markRect.x + offX, y: markRect.y + offY },
+    cols: cols.map((c) => ({ ...c, x: c.x + offX, y: c.y + offY })),
+    ...(markRect ? { mark: { ...markRect, x: markRect.x + offX, y: markRect.y + offY } } : {}),
     arrow: {
       points: points.map((p) => move(p[0], p[1])) as KeyPlanArrow['points'],
       label: { ...label, x: label.x + offX, y: label.y + offY },

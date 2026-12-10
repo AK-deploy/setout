@@ -114,18 +114,18 @@ describe('flagged', () => {
     expect(markup).toContain('<p class="conf">Confidence high: seen by eye.</p>');
     expect(markup).toContain('<p class="conf">Two looks agree</p>');
     expect(markup).not.toContain('0.96');
-    expect(markup).toContain('class="keyplan');
+    expect(markup).toContain('class="kp keyplan');
     expect(markup).toContain('kp-mark"');
     expect(markup).not.toContain('f-line');
   });
 
   it('holds the name, the place, the outcome, the confidence and the looks, in that order, in one block with the plan at 128', () => {
     const elem = markup.slice(markup.indexOf('<div class="elem f-top gut"'), markup.indexOf('<figure'));
-    const order = ['<h1 class="name">', '<p class="q">', '<p class="outcome">', 'Confidence high: seen by eye.', 'Two looks agree', 'class="keyplan'].map((s) => elem.indexOf(s));
+    const order = ['<h1 class="name">', '<p class="q">', '<p class="outcome">', 'Confidence high: seen by eye.', 'Two looks agree', 'class="kp keyplan'].map((s) => elem.indexOf(s));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(elem).not.toContain('Decided by');
-    expect(elem).toMatch(/<svg class="keyplan[^"]*" width="128"/);
+    expect(elem).toMatch(/<svg class="kp keyplan[^"]*" width="128"/);
   });
 
   it('draws the site and the drawing side by side, with their tabs, and no switch', () => {

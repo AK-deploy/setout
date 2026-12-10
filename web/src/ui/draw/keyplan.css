@@ -1,0 +1,12 @@
+.kp { overflow: visible; }
+.kp .chain { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 9 3 2 3; }
+.kp.kp-mini .chain { stroke-width: var(--w1); }
+.kp .bub { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); width: auto; height: auto; }
+.kp .bubt { font: 600 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.kp .kp-col { fill: var(--ink); }
+.kp .kp-mark { fill: var(--pen); stroke: var(--pen); stroke-width: var(--w1); }
+.kp .kp-mark-plain { fill: var(--ink); }
+.kp .kp-vt { font: 600 1rem/1 var(--f-letter); fill: var(--ink); }
+.kp .kp-plate rect { fill: var(--pen); stroke: var(--pen); stroke-width: var(--w1); }
+.kp .kp-plate text { font: 700 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.kp .kp-plate path { fill: none; stroke: var(--pen); stroke-width: var(--w1); }

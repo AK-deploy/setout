@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { LanguageProvider } from '../../lib/i18n';
 import { KeyPlan } from './KeyPlanView';
 import { keyPlan, type GridLine, type PlanMark } from './keyplan';
+import { shotPage } from './testing/shot';
 
 const gridX: GridLine[] = [
   { name: '1', at: 0 },
@@ -18,6 +19,7 @@ const gridZ: GridLine[] = [
   { name: 'C', at: 8.5 },
 ];
 const column: PlanMark = { x: 7.685, z: 3.775, w: 0.23, d: 0.45 };
+const bay: PlanMark = { x: 3.6, z: 4, w: 4.2, d: 4.5 };
 const k150 = 106 / 11.4;
 
 describe('keyPlan at full size', () => {
@@ -32,12 +34,12 @@ describe('keyPlan at full size', () => {
   });
 
   it('draws a column as a 12 x 12 square centred on line 3 and line B', () => {
-    expect(g.mark.w).toBe(12);
-    expect(g.mark.h).toBe(12);
-    expect(g.mark.x + 6).toBeCloseTo(31 + 7.8 * k150, 6);
-    expect(g.mark.y + 6).toBeCloseTo(31 + 4 * k150, 6);
-    expect(g.lines[2]?.x1).toBeCloseTo(g.mark.x + 6, 6);
-    expect(g.lines[5]?.y1).toBeCloseTo(g.mark.y + 6, 6);
+    expect(g.mark!.w).toBe(12);
+    expect(g.mark!.h).toBe(12);
+    expect(g.mark!.x + 6).toBeCloseTo(31 + 7.8 * k150, 6);
+    expect(g.mark!.y + 6).toBeCloseTo(31 + 4 * k150, 6);
+    expect(g.lines[2]?.x1).toBeCloseTo(g.mark!.x + 6, 6);
+    expect(g.lines[5]?.y1).toBeCloseTo(g.mark!.y + 6, 6);
   });
 
   it('runs the lines from the bubbles to 6 px past the far side', () => {
@@ -51,8 +53,23 @@ describe('keyPlan at full size', () => {
 
   it('draws a slab bay of 4.2 x 4.5 m at its true size', () => {
     const bay = keyPlan(gridX, gridZ, { x: 3.6, z: 4, w: 4.2, d: 4.5 }, 150);
-    expect(bay.mark.w).toBeCloseTo(4.2 * k150, 6);
-    expect(bay.mark.h).toBeCloseTo(4.5 * k150, 6);
+    expect(bay.mark!.w).toBeCloseTo(4.2 * k150, 6);
+    expect(bay.mark!.h).toBeCloseTo(4.5 * k150, 6);
+  });
+
+  it('has a column mark of 4 by 5 at every grid crossing, 12 for the demo grid', () => {
+    expect(g.cols).toHaveLength(12);
+    const c = g.cols[0]!;
+    expect(c.w).toBe(4);
+    expect(c.h).toBe(5);
+    expect(c.x + 2).toBeCloseTo(31, 6);
+    expect(c.y + 2.5).toBeCloseTo(31, 6);
+  });
+
+  it('calls a footprint of a metre each way a bay, and a column or a beam not', () => {
+    expect(g.mark!.bay).toBe(false);
+    expect(keyPlan(gridX, gridZ, bay, 150).mark!.bay).toBe(true);
+    expect(keyPlan(gridX, gridZ, { x: 3.6, z: 8.5 - 0.115, w: 4.2, d: 0.23 }, 150).mark!.bay).toBe(false);
   });
 
   it('gives no arrow and the reference height without a viewpoint', () => {
@@ -75,7 +92,7 @@ describe('keyPlan at row size', () => {
     expect(g.small).toBe(true);
     expect(g.bubbles).toHaveLength(0);
     expect(g.arrow).toBeUndefined();
-    expect(g.mark.w).toBeGreaterThanOrEqual(10);
+    expect(g.mark!.w).toBeGreaterThanOrEqual(10);
     expect(g.width).toBe(44);
     expect(g.height).toBe(36);
   });
@@ -88,28 +105,38 @@ describe('keyPlan at row size', () => {
     expect(g.lines[4]?.x2).toBeCloseTo(5 + 11.4 * k, 6);
   });
 
+  it('has a column mark at every crossing at row size too, and no mark without an element', () => {
+    expect(g.cols).toHaveLength(12);
+    const at56 = keyPlan(gridX, gridZ, column, 56);
+    expect(at56.cols).toHaveLength(12);
+    const bare = keyPlan(gridX, gridZ, undefined, 64);
+    expect(bare.mark).toBeUndefined();
+    expect(bare.lines).toHaveLength(7);
+    expect(bare.cols).toHaveLength(12);
+  });
+
   describe('at size 56, as the row draws it', () => {
     const at = (mark: PlanMark) => keyPlan(gridX, gridZ, mark, 56);
 
     it('draws the mark of a 0.3 m column 10 by 10', () => {
-      const m = at({ x: 4.35, z: 2.35, w: 0.3, d: 0.3 }).mark;
+      const m = at({ x: 4.35, z: 2.35, w: 0.3, d: 0.3 }).mark!;
       expect(m.w).toBe(10);
       expect(m.h).toBe(10);
     });
 
     it('draws a column on the last grid line (line C, line 4) wholly inside the drawing', () => {
       const g = at({ x: 11.4 - 0.15, z: 8.5 - 0.15, w: 0.3, d: 0.3 });
-      expect(g.mark.x).toBeGreaterThanOrEqual(0);
-      expect(g.mark.y).toBeGreaterThanOrEqual(0);
-      expect(g.mark.x + g.mark.w).toBeLessThanOrEqual(g.width);
-      expect(g.mark.y + g.mark.h).toBeLessThanOrEqual(g.height);
+      expect(g.mark!.x).toBeGreaterThanOrEqual(0);
+      expect(g.mark!.y).toBeGreaterThanOrEqual(0);
+      expect(g.mark!.x + g.mark!.w).toBeLessThanOrEqual(g.width);
+      expect(g.mark!.y + g.mark!.h).toBeLessThanOrEqual(g.height);
     });
 
     it("draws a beam's thin side 10", () => {
-      const along = at({ x: 3.6, z: 8.5 - 0.115, w: 4.2, d: 0.23 }).mark;
+      const along = at({ x: 3.6, z: 8.5 - 0.115, w: 4.2, d: 0.23 }).mark!;
       expect(along.h).toBe(10);
       expect(along.w).toBeGreaterThan(10);
-      const across = at({ x: 7.8 - 0.115, z: 4, w: 0.23, d: 4.5 }).mark;
+      const across = at({ x: 7.8 - 0.115, z: 4, w: 0.23, d: 4.5 }).mark!;
       expect(across.w).toBe(10);
       expect(across.h).toBeGreaterThan(10);
     });
@@ -186,8 +213,8 @@ describe('KeyPlan markup', () => {
     const html = render('en');
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Key plan: B3"');
-    expect(html).toContain('class="keyplan"');
-    expect(html).toContain('stroke-dasharray="9 3 2 3"');
+    expect(html).toContain('class="kp keyplan"');
+    expect(html).not.toContain('stroke-dasharray');
     expect(html.match(/<circle/g)).toHaveLength(7);
     expect(html).toContain('class="kp-mark-edge"');
     expect(html).toContain('class="kp-mark"');
@@ -197,9 +224,9 @@ describe('KeyPlan markup', () => {
     expect(render('hi')).toContain('aria-label="की-प्लान: B3"');
   });
 
-  it('has no bubbles and solid thin lines at row size', () => {
+  it('has no bubbles at row size, with the mini class', () => {
     const html = render('en', { size: 44 });
-    expect(html).toContain('keyplan keyplan--small');
+    expect(html).toContain('class="kp kp-mini keyplan keyplan--small"');
     expect(html).not.toContain('<circle');
     expect(html).not.toContain('stroke-dasharray');
   });
@@ -223,5 +250,69 @@ describe('KeyPlan markup', () => {
     const penRules = css.split('\n').filter((l) => /^\.kp-/.test(l) && l.includes('var(--pen)'));
     expect(penRules).toHaveLength(1);
     expect(penRules[0]).toMatch(/^\.kp-mark \{/);
+  });
+
+  it('draws the lines as chain lines and a column mark at every crossing', () => {
+    const html = render('en');
+    expect(html.match(/class="chain kp-grid"/g)).toHaveLength(7);
+    expect(html.match(/class="kp-col"/g)).toHaveLength(12);
+    expect(html).toContain('class="bub kp-bubble"');
+    expect(html).toContain('class="bubt"');
+  });
+
+  it('hatches a slab bay in red pen, and with plain draws no pattern', () => {
+    const html = render('en', { mark: bay, grid: 'B3-C4' });
+    expect(html.match(/<pattern/g)).toHaveLength(1);
+    expect(html).toMatch(/class="kp-mark kp-bay"[^>]*style="fill:url\(#/);
+    const plain = render('en', { mark: bay, grid: 'B3-C4', plain: true });
+    expect(plain).not.toContain('<pattern');
+    expect(plain).toContain('class="kp-mark-plain"');
+    expect(render('en')).not.toContain('<pattern');
+  });
+
+  it('is hidden from a screen reader when decorative', () => {
+    const html = render('en', { decorative: true, size: 66 });
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('role=');
+    expect(html).not.toContain('aria-label=');
+  });
+
+  it('takes the whole accessible name as given', () => {
+    expect(render('en', { label: 'Key plan: Column B3, seen from P1' })).toContain('aria-label="Key plan: Column B3, seen from P1"');
+  });
+
+  it('puts a plate beside the mark at full size only', () => {
+    const full = render('en', { size: 300, plate: 19 });
+    expect(full.match(/class="kp-plate"/g)).toHaveLength(1);
+    expect(full).toContain('>19<');
+    expect(render('en', { size: 56, plate: 19 })).not.toContain('kp-plate');
+    expect(render('en', { size: 300 })).not.toContain('kp-plate');
+  });
+
+  it('draws no mark at all without an element', () => {
+    const html = render('en', { mark: undefined, grid: undefined, size: 64, decorative: true });
+    expect(html).not.toContain('kp-mark');
+    expect(html.match(/class="kp-col"/g)).toHaveLength(12);
+  });
+
+  it('has a stylesheet in the lettering face at 1rem, with no colour written', () => {
+    const css = readFileSync(new URL('./keyplan.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.kp \.bubt \{ font: 600 1rem\/1 var\(--f-letter\)/);
+    expect(css).toMatch(/\.kp \.kp-vt \{ font: 600 1rem\/1 var\(--f-letter\)/);
+    expect(css).toContain('var(--f-letter)');
+    expect(css).not.toContain('#');
+  });
+
+  it('writes the plans for looking when DRAW_SHOT_DIR is set', () => {
+    const view = { at: [-4.5, 21.5] as [number, number], towards: [0.2, -0.98] as [number, number], label: 'P1' };
+    const markup =
+      render('en', { size: 148, viewpoint: view, label: 'Key plan: Column B3, seen from P1' }) +
+      '<div style="display:flex;gap:12px;margin:12px 0">' +
+      render('en', { size: 66, decorative: true }) +
+      render('en', { size: 66, decorative: true, mark: { x: 3.6, z: 8.5 - 0.115, w: 4.2, d: 0.23 }, grid: 'C2-C3' }) +
+      render('en', { size: 66, decorative: true, mark: bay, grid: 'B2-C3' }) +
+      '</div>' +
+      render('en', { size: 300, plate: 19, mark: bay, grid: 'B2-C3' });
+    shotPage('keyplan', markup, ['web/src/ui/draw/draw.css', 'web/src/ui/draw/hatch.css', 'web/src/ui/draw/keyplan.css']);
   });
 });
