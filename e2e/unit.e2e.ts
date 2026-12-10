@@ -1,13 +1,17 @@
 /**
  * The buyer's records, the unit pages as far as a server with no model allows, and place by position. Written by reading the
- * finished code (`web/src/ui/unit/` Records, recordData, UnitsLive, UnitCheck, UnitAnswer, UnitNoMatch, UnitPlace, parts, Decide;
- * `shared/records.ts`, `shared/unit/words.ts`, `shared/place/words.ts`, `server/photo/route.ts`, `server/unit/`) and not run.
+ * finished code (`web/src/ui/unit/` Records, recordData, UnitsLive, UnitSheet, AnswerHead, AnswerNamed, AnswerNoMatch, AnswerPlace,
+ * PlateCompare, PlannedRows, rows; `shared/records.ts`, `shared/unit/words.ts`, `shared/place/words.ts`, `server/photo/route.ts`,
+ * `server/unit/`) and not run.
  *
- * The records page is a wide page (1280 x 720); the unit pages are phone pages (360 x 800). The counts on the records page are
- * the server's own (`GET /api/projects/plant-sample/records`: the records and the link report made by code), never typed. A unit
+ * The records page is a wide page (1280 x 720); the unit pages are phone pages (360 x 800). The rows of the records page are the
+ * server's own (`GET /api/projects/plant-sample/records`: the records and the link report made by code), never typed. A unit
  * check is a stored record: `seedUnitCheck()` (e2e/seed.ts) makes one through `POST /api/unit-checks` from a checked-in still of the
  * table and completes the four plate answers by hand with a hand-written plate reading under the model name `e2e-fixture`; no
  * plate reading is ever served to the page, and no model is asked.
+ *
+ * The tests of the unit view before the camera and of the five answers are the next task's (they still name what the first half
+ * of this file's rewrite removed); the records, the project with no records and the address that is no unit page are written here.
  *
  * Not reached, and why (BT-20 takes these for NOT_REACHED):
  *   - unit-live-phone (the planned units over the camera, with the tag plates): it needs a camera locked on the floor sheet; the
@@ -21,14 +25,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { BuyerRecords, LinkReport } from '../shared/records';
-import type { Project } from '../shared/types';
 import type { UnitCheck } from '../shared/unit/types';
 import { DEMO, FIXTURE_MODEL, FRAME, PLANT } from './env';
-import { act, chooseLang, expectFootOrder, expectShell, foot, newSession, useSession, type Lang } from './helpers';
+import { act, chooseLang, expectShell, newSession, useSession, type Lang } from './helpers';
 import { S, W } from './pins/unit';
 import { seedUnitCheck, stillAim, type UnitSeed } from './seed';
 import { SEL } from './selectors';
-import { like, said, W as SHARED, type Pin } from './words';
+import { like, said, W as SHARED } from './words';
 
 const LANGS: readonly Lang[] = ['en', 'hi'];
 const PHONE = { width: 360, height: 800 };
@@ -63,103 +66,121 @@ test.describe('the buyer’s records, on a laptop', () => {
   test.use({ viewport: FRAME });
 
   for (const lang of LANGS) {
-    test(`the sample job's records: four tables and a link report computed by code (${lang})`, async ({ page }) => {
+    test(`the sample job's records: one schedule of order lines, with a tag where a record is linked and a cross where it is missing (${lang})`, async ({ page }) => {
       const reply = (await (await page.request.get(`/api/projects/${PLANT.project}/records`)).json()) as RecordsReply;
       const { report, records } = reply;
-      const project = (await (await page.request.get(`/api/projects/${PLANT.project}`)).json()) as Project;
-      const units = project.equipment?.units ?? [];
-      expect(units.length, 'the sample job holds an equipment list').toBeGreaterThan(0);
+      const lines = records.purchase_orders.flatMap((po) => po.lines.map((row) => ({ id: `${po.number} line ${row.line}`, po: po.number, row })));
+      expect(lines.length, 'the sample job holds order lines').toBeGreaterThan(0);
+      expect(report.orderLines, 'the report counts every line of every order').toBe(lines.length);
 
       await chooseLang(page, lang);
       await page.goto(`/records/${PLANT.project}`);
-      await expect(page.locator(SEL.answer)).toBeVisible();
-      await expectShell(page, lang, 'wide');
+      await expect(page.locator(S.schedule)).toBeVisible();
+      await expectShell(page, lang);
+      await expect(page, 'the tab is named after the sheet').toHaveTitle(new RegExp(`^${escapeRe(said(W.orders, lang))}, `));
 
-      // The project line, and the tag that says this is sample data.
-      await expect(page.locator(SEL.projectLink)).toHaveText(said(W.projectName, lang));
-      await expect(page.locator(S.sample)).toHaveText(said(SHARED.sample, lang));
+      // The sheet is named once: a hidden heading, the table's own name, and the first line of the title block, with the job under it.
+      await expect(page.getByRole('heading', { level: 1, name: said(W.orders, lang), exact: true })).toHaveCount(1);
+      await expect(page.getByRole('table', { name: said(W.orders, lang), exact: true })).toHaveCount(1);
+      await expect(page.locator(SEL.tbTitle)).toHaveText(said(W.orders, lang));
+      await expect(page.locator(SEL.tbSub)).toHaveText(said(W.projectName, lang));
 
-      // The two sentences at the head come from the link report, with its own counts.
-      await expect(page.locator(SEL.answer)).toHaveText(said(W.link, lang, { o: report.orderLines, l: report.linkedToDelivery, n: report.noDelivery.length }));
-      await expect(page.locator(SEL.rest)).toHaveText(said(W.pads, lang, { n: report.unitsWithoutPad.length }));
+      // One schedule, five heads, in the order of the design.
+      await expect(page.locator(S.schedule), 'one schedule, not four tables').toHaveCount(1);
+      await expect(page.locator(S.columnHead)).toHaveText([
+        said(W.order, lang),
+        said(W.unit, lang),
+        said(W.delivery, lang),
+        said(W.submittalLabel, lang),
+        said(W.p6, lang),
+      ]);
 
-      // What the report could not link: one section per list that is not empty, in the report's order.
-      const LISTS: { key: keyof LinkReport; head?: Pin; orderLines?: boolean }[] = [
-        { key: 'noDelivery', head: W.noDelivery, orderLines: true },
-        { key: 'unitsWithoutPad', head: W.noPad },
-        { key: 'unitsWithoutSubmittal', head: W.noSubmittal },
-        { key: 'unitsWithoutActivity', head: W.noActivity },
-        { key: 'deliveriesWithoutOrderLine' },
-        { key: 'orderLinesWithoutUnit', orderLines: true },
-        { key: 'deliveriesWithoutPad' },
-        { key: 'submittalsNotApproved' },
-        { key: 'unitsWithoutOrderLine' },
-      ];
-      const shown = LISTS.filter((l) => (report[l.key] as string[]).length > 0);
-      await expect(page.locator(S.unlinked), 'one section for each list of the report that is not empty').toHaveCount(shown.length);
-      for (const [i, list] of shown.entries()) {
-        const ids = report[list.key] as string[];
-        await expect(page.locator(S.unlinkedHead).nth(i)).toContainText(list.head ? said(list.head, lang) : list.key);
-        await expect(page.locator(S.unlinkedCount).nth(i)).toHaveText(String(ids.length));
-        await expect(page.locator(S.unlinkedIds).nth(i)).toHaveText(ids.map((id) => (list.orderLines ? lineIn(id, lang) : id)).join(', '));
-      }
+      // One row an order line of the records, in the records' own order.
+      const rows = page.locator(S.scheduleRow);
+      await expect(rows, 'one row an order line').toHaveCount(lines.length);
+      const none = said(W.none, lang);
+      const yes = said(W.yes, lang);
+      for (const [i, l] of lines.entries()) {
+        const row = rows.nth(i);
+        const tag = l.row.equipment_tag;
+        const cells = row.locator(S.cell);
 
-      // Four tables, each with its own count, the rows with no link first; two rows show until "Show all {n}" opens the rest.
-      const lines = records.purchase_orders.flatMap((po) => po.lines.map((row) => ({ id: `${po.number} line ${row.line}`, po: po.number, row })));
-      const unlinkedLines = lines.filter((l) => report.noDelivery.includes(l.id));
-      const orderColumn = [...unlinkedLines, ...lines.filter((l) => !report.noDelivery.includes(l.id))].map((l) => lineIn(l.id, lang));
-      const unitColumn = [...units.filter((u) => report.unitsWithoutPad.includes(u.tag)), ...units.filter((u) => !report.unitsWithoutPad.includes(u.tag))].map((u) => u.tag);
-      const activityColumn = records.p6_activities.map((a, i) => (records.p6_activities.some((x) => x.id !== undefined) ? (a.id ?? '') : a.name || String(i)));
-      const TABLES = [
-        { name: W.orders, count: report.orderLines, column: orderColumn },
-        { name: W.deliveries, count: records.deliveries.length, column: records.deliveries.map((d) => d.id) },
-        { name: W.activities, count: records.p6_activities.length, column: activityColumn },
-        { name: W.units, count: report.units, column: unitColumn },
-      ] as const;
-      expect(report.orderLines, 'the report counts every line of every order').toBe(lines.length);
-      expect(report.deliveries).toBe(records.deliveries.length);
-      expect(report.activities).toBe(records.p6_activities.length);
-      expect(report.units).toBe(units.length);
+        // The order and its line, lettered: 'PO 1045' above 'line 3' ('लाइन 3').
+        await expect(row.locator(S.rowHead).locator(S.fig).nth(0), `${l.id}: the order`).toHaveText(l.po);
+        await expect(row.locator(S.rowHead).locator(S.fig).nth(1), `${l.id}: the line`).toHaveText(said(W.line, lang, { n: l.row.line }));
+        await expect(cells, `${l.id}: unit, delivery, submittal, schedule`).toHaveCount(4);
 
-      await expect(page.locator(S.table), 'four tables').toHaveCount(4);
-      await expect(page.locator(S.recordTitle)).toHaveText(TABLES.map((t) => said(t.name, lang)));
-      for (const t of TABLES) {
-        const table = page.getByRole('table', { name: said(t.name, lang), exact: true });
-        const section = page.locator(S.recordSection).filter({ has: table });
-        await expect(section.locator(S.recordCount), `the count of ${t.name.en}`).toHaveText(String(t.count));
-        await expect(table.locator(S.bodyRow), `${t.name.en} shows two rows first`).toHaveCount(Math.min(2, t.count));
-        if (t.count > 2) {
-          await act(section, W.showAll, lang, { n: t.count }).click();
-          await expect(act(section, W.showAll, lang, { n: t.count })).toHaveCount(0);
+        // The unit: its tag, or the empty tag with the cross where the line names none.
+        const unit = cells.nth(0);
+        if (tag === undefined) {
+          expect(report.orderLinesWithoutUnit, `the report lists ${l.id} as an order line with no unit`).toContain(l.id);
+          await expect(unit.locator(S.tagNone), `${l.id}: no unit, a cross`).toHaveCount(1);
+          await expect(unit.locator(S.tagNone)).toHaveAttribute('aria-label', none);
+        } else {
+          await expect(unit.locator(SEL.tag), `${l.id}: the unit's tag`).toHaveText(tag);
+          await expect(unit.locator(S.tagNone)).toHaveCount(0);
         }
-        await expect(table.locator(S.bodyRow), `${t.name.en} shows every row`).toHaveCount(t.count);
-        // The first column, row by row: the rows with no link first, then the records' own order.
-        await expect(table.locator(S.rowHead)).toHaveText(t.column.slice());
+
+        // The delivery: its id above its day, or the cross where the report says the line has none.
+        const delivery = cells.nth(1);
+        if (report.noDelivery.includes(l.id)) {
+          await expect(delivery.locator(S.tagNone), `${l.id}: no delivery, a cross`).toHaveCount(1);
+          await expect(delivery.locator(S.tagNone)).toHaveAttribute('aria-label', none);
+          await expect(delivery.locator(S.fig)).toHaveCount(0);
+        } else {
+          const booked = records.deliveries.find((d) => d.purchase_order === l.po && d.line === l.row.line);
+          if (!booked) throw new Error(`The link report says ${l.id} has a delivery and the records hold none.`);
+          await expect(delivery.locator(S.fig).nth(0), `${l.id}: the delivery's id`).toHaveText(booked.id);
+          await expect(delivery.locator(S.fig).nth(1), `${l.id}: the delivery's day`).toHaveText(new RegExp(`^${Number(booked.date.slice(8, 10))} \\S`));
+          await expect(delivery.locator(S.tagNone)).toHaveCount(0);
+        }
+
+        // The submittal: its revision in a tag (a tick where it has none), and the buyer's own word where it is not approved; the
+        // cross where the report says the unit has none.
+        const submittalCell = cells.nth(2);
+        if (tag === undefined || report.unitsWithoutSubmittal.includes(tag)) {
+          await expect(submittalCell.locator(S.tagNone), `${l.id}: no submittal, a cross`).toHaveCount(1);
+          await expect(submittalCell.locator(S.tagNone)).toHaveAttribute('aria-label', none);
+          await expect(submittalCell.locator(S.tickOk)).toHaveCount(0);
+        } else {
+          const submittal = records.submittals.find((x) => x.equipment_tag === tag);
+          if (!submittal) throw new Error(`The link report says ${tag} has a submittal and the records hold none.`);
+          await expect(submittalCell.locator(S.tagNone)).toHaveCount(0);
+          if (submittal.revision !== undefined) {
+            await expect(submittalCell.locator(SEL.tag), `${l.id}: the submittal's revision`).toHaveText(submittal.revision);
+          } else {
+            await expect(submittalCell.locator(S.tickOk), `${l.id}: a submittal with no revision is a tick`).toHaveAttribute('aria-label', yes);
+          }
+          if (report.submittalsNotApproved.includes(tag)) {
+            await expect(submittalCell.locator(S.status), `${l.id}: the buyer's own status word`).toHaveText(submittal.approval_status);
+            await expect(submittalCell.locator(S.status)).toHaveAttribute('lang', 'en');
+          } else {
+            await expect(submittalCell.locator(S.status)).toHaveCount(0);
+          }
+        }
+
+        // The schedule activity: a tick where one names the unit, the bare cross where none does.
+        const activity = cells.nth(3);
+        if (tag === undefined || report.unitsWithoutActivity.includes(tag)) {
+          await expect(activity.locator(S.crossNo), `${l.id}: no schedule activity, the bare cross`).toHaveAttribute('aria-label', none);
+          await expect(activity.locator(S.tickOk)).toHaveCount(0);
+        } else {
+          await expect(activity.locator(S.tickOk), `${l.id}: a schedule activity, a tick`).toHaveAttribute('aria-label', yes);
+          await expect(activity.locator(S.crossNo)).toHaveCount(0);
+        }
       }
 
-      // A row with no link says so in the table.
-      const orders = page.getByRole('table', { name: said(W.orders, lang), exact: true });
-      for (const [i] of unlinkedLines.entries()) {
-        await expect(orders.locator(S.bodyRow).nth(i).locator(S.cell).last()).toContainText(said(W.noDelivery, lang));
-      }
-      const unitsTable = page.getByRole('table', { name: said(W.units, lang), exact: true });
-      for (const [i] of report.unitsWithoutPad.entries()) {
-        await expect(unitsTable.locator(S.bodyRow).nth(i).locator(S.cell).last()).toContainText(said(W.noPad, lang));
-      }
+      // The mark cell of the title block is the count of rows, and a screen reader hears it as order lines.
+      const n = lines.length;
+      await expect(page.locator(SEL.tbMark)).toHaveText(String(n));
+      await expect(page.locator(SEL.tbMark).getByRole('img', { name: n === 1 ? said(W.orderLine1, lang) : said(W.orderLines, lang, { n }), exact: true })).toHaveCount(1);
 
-      // The buyer's own labels stand as the buyer writes them, in Latin, in both languages.
-      await expect(page.getByRole('columnheader', { name: said(W.dropoffLocation, lang), exact: true })).toBeVisible();
-      await expect(page.getByRole('columnheader', { name: said(W.submittalLabel, lang), exact: true })).toBeVisible();
-      await expect(page.getByRole('columnheader', { name: said(W.p6Activity, lang), exact: true })).toBeVisible();
-      // An order is written 'PO 1045 line 3' (in Hindi 'PO 1045 लाइन 3'), the number and the word of the buyer's own.
-      const last = lines.at(-1);
-      if (!last) throw new Error('The sample job holds no order line.');
-      await expect(orders.getByRole('rowheader', { name: lineIn(last.id, lang), exact: true })).toBeVisible();
-      // The required-on-job day of a submittal stands in its cell as 'ROJ 14 Dec'.
-      const roj = records.submittals.find((s) => s.required_on_job !== undefined);
-      if (!roj?.required_on_job) throw new Error('The sample job holds no submittal with a required-on-job day.');
-      const day = Number(roj.required_on_job.slice(8, 10));
-      await expect(orders.locator(S.bodyRow).filter({ has: page.getByRole('cell', { name: roj.equipment_tag, exact: true }) })).toContainText(new RegExp(`${W.roj.en} ${day} `));
+      // No sentence, no notice, no key: the schedule is the whole sheet, and the only way on is back.
+      await expect(page.locator(SEL.main).locator(S.paragraph), 'no sentence on the field').toHaveCount(0);
+      await expect(page.locator(SEL.notice)).toHaveCount(0);
+      await expect(page.locator(SEL.state)).toHaveCount(0);
+      await expect(page.locator(SEL.key)).toHaveCount(0);
+      await expect(page.locator(SEL.tbBack)).toHaveAttribute('href', '/');
 
       // No button that takes a person's own file: the design leaves it out.
       await expect(page.getByRole('button', { name: /use these records/i })).toHaveCount(0);
@@ -183,7 +204,7 @@ test.describe('the pages that say what is missing', () => {
       await page.goto(`/records/${DEMO.project}`);
       const state = page.locator(SEL.state);
       await expect(state).toBeVisible();
-      await expectShell(page, lang, 'phone');
+      await expectShell(page, lang);
       // The server's own sentence, which has no Hindi, is shown as it is and marked English.
       await expect(page.locator(SEL.stateWhat)).toHaveText(W.noRecords.en);
       await expect(page.locator(SEL.stateWhat)).toHaveAttribute('lang', 'en');
@@ -200,7 +221,7 @@ test.describe('the pages that say what is missing', () => {
       // '!' is not a character of an address the product has: the route is the lost page.
       await page.goto('/unit/bad!id');
       await expect(page.locator(SEL.stateWhat)).toHaveText(said(W.notFound, lang));
-      await expectShell(page, lang, 'phone');
+      await expectShell(page, lang);
       await expect(act(page.locator(SEL.state), W.goToStart, lang)).toBeVisible();
 
       // An address of the right shape that is not in this browser's session: the server says no check, the page says Page not found.
@@ -208,7 +229,7 @@ test.describe('the pages that say what is missing', () => {
       await expect(page.locator(SEL.stateWhat)).toHaveText(said(W.notFound, lang));
       await expect(page.locator(SEL.state)).toContainText(said(W.notFoundDo, lang));
       await expect(act(page.locator(SEL.state), W.goToStart, lang)).toBeVisible();
-      await expectShell(page, lang, 'phone');
+      await expectShell(page, lang);
     });
 
     test(`the unit view before the camera (${lang})`, async ({ page }) => {
