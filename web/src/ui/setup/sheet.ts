@@ -65,13 +65,3 @@ export function deskLayout(project: Project, anchor: Anchor): { footprint: { wid
 export function isLocalHost(host: string): boolean {
   return /^(localhost|127\.|\[::1\])/.test(host);
 }
-
-/** "5 sheets" and its Hindi; "1 sheet" for one. */
-export function countSheets(n: number): Two {
-  return n === 1 ? ['1 sheet', '1 शीट'] : [`${n} sheets`, `${n} शीट`];
-}
-
-/** The sheet the address asks for, else the first. */
-export function pageOf(anchors: readonly Anchor[], wanted: string | null): Anchor | undefined {
-  return anchors.find((a) => a.id === wanted) ?? anchors[0];
-}

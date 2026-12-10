@@ -1,0 +1,19 @@
+/* QR sheets: each sheet as it prints, lying on the desk, with its caption directly under it (12 px), the first pair 24 px from the top (Sheets.tsx). Ported from the design's mocks/more.css. */
+.sheets .field { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; padding: 0; background: var(--board); }
+.sh-list { display: grid; gap: 32px; padding: 24px var(--gut) 24px; }
+.sh-one { display: grid; gap: 12px; }
+.sh-go { display: block; max-width: 560px; }
+.sh-go:focus-visible { outline-offset: 3px; }
+.sh-one .fsheet { width: 100%; height: auto; max-width: 560px; }
+.sh-tb { display: flex; align-items: center; gap: 14px; }
+.sh-mark { font: 700 56px/.9 var(--f-letter); }
+.sh-name { display: grid; gap: 8px; }
+/* an upright or desk sheet, and the plates page: the printed A4 page, scaled to the column, with the sheet's own paper and edge */
+.sh-a4 { width: calc(210mm * var(--sh-scale, .4)); height: calc(297mm * var(--sh-scale, .4)); overflow: hidden; background: var(--paper); outline: var(--w1) solid var(--ink); }
+.sh-a4-page { width: 210mm; transform: scale(var(--sh-scale, .4)); transform-origin: 0 0; }
+.sheets .notice { margin: 16px var(--gut) 0; }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .sheets .frame > .field { grid-column: 1 / -1; grid-row: 1 / -1; overflow: auto; }
+  .sheets .frame > .tb { position: sticky; bottom: 0; align-self: end; z-index: 2; }
+  .sh-list { padding: 24px 32px; }
+}

@@ -13,8 +13,7 @@ const project = jobProject(SAMPLE_JOB);
 const f3 = project.anchors.find((a) => a.id === 'F3') as Anchor;
 const only = { ...project, anchors: [f3] };
 
-// The address does not exist in a node test, and the project is the one under test, not one fetched.
-vi.mock('../../lib/router', async (original) => ({ ...(await original<typeof import('../../lib/router')>()), useQuery: () => new URLSearchParams('') }));
+// The project is the one under test, not one fetched.
 let shown: Project = only;
 vi.mock('../../lib/project', async (original) => ({ ...(await original<typeof import('../../lib/project')>()), useProject: () => ({ state: 'ready', project: shown }) }));
 
@@ -89,9 +88,8 @@ describe('the sheets page sends a floor sheet to the floor page', () => {
     expect(markup).not.toContain('<section class="a4 qs');
     expect(markup).not.toMatch(/<section[^>]*class="[^"]*\bqs\b/);
     expect(markup).toContain('class="a4 a4--land fs"');
-    expect(markup).toContain('pr-prev pr-prev--land');
+    expect(markup).toContain('class="fsheet keep');
     expect(markup).toContain('Level 3 plant room');
-    expect(markup).toContain('Flat on a table. Table model at 1:50.');
   });
 });
 
@@ -129,9 +127,9 @@ describe('the stand-in plates', () => {
     expect(demo).not.toContain('Plates');
     expect(demo).not.toContain('data-sheet="plates"');
     const sample = page(only);
-    expect(sample.match(/<span class="pr-at" lang="en">Plates<\/span>/g)).toHaveLength(1);
+    expect(sample.match(/<span class="t-title">Plates<\/span>/g)).toHaveLength(1);
     expect(sample).toContain('data-sheet="plates"');
-    expect(sample).toContain('1 sheet');
+    expect(sample).toContain('aria-label="1 sheet"');
     shown = only;
   });
 });
