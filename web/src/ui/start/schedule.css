@@ -1,0 +1,24 @@
+/* A list as a schedule ruled by rows to the foot of the sheet (RuledSchedule.tsx): Checks and Records. Ported from the design's mocks/more.css.
+   The desk (board tone) lies under; the paper table starts at the top of the sheet and is ruled to its foot: rows not yet used stay ruled, clipped by the title block. */
+.mx .field { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; padding: 0; background: var(--board); }
+.mx .paper { flex: 1 1 0; min-height: 0; overflow: hidden; background: var(--paper); padding: 0 var(--gut); }
+.mx table { width: 100%; border-collapse: collapse; }
+.mx th, .mx td { text-align: left; vertical-align: middle; padding: 6px 6px 6px 0; border-bottom: var(--w1) solid var(--ink); font-weight: 500; }
+.mx tbody tr:last-child > * { border-bottom: 0; }
+.mx thead th { font: 500 var(--s-min)/1.3 var(--f-text); border-bottom: var(--w2) solid var(--ink); padding-top: 10px; padding-bottom: 8px; }
+.mx tbody tr { height: 60px; }
+.mx .gz td { height: 60px; padding: 0; }
+.mx td .fig, .mx th .fig { display: block; font-size: var(--s-fig); line-height: 1.25; }
+.mx .sub { font-size: var(--s-min); }
+.mx .ok .pg, .mx .no .pg { width: 24px; height: 24px; }
+.mx .ok, .mx .no { display: inline-grid; }
+.mx .tag-sm { height: 30px; min-width: 30px; padding: 0 6px; }
+.mx .tag-none { width: 34px; padding: 0; }
+.mx .tag-none .pg { width: 16px; height: 16px; stroke-width: 3.5; }
+.mx .state, .mx .notice { margin: 12px var(--gut); }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  /* the desk covers the whole sheet above the title block; the paper table lies on it and the title block lies over its foot corner */
+  .mx .frame > .field { grid-column: 1 / -1; grid-row: 1 / -1; overflow: hidden; }
+  .mx .paper { padding: 0 24px; }
+  .mx .frame > .tb { position: relative; z-index: 2; background: var(--paper); border-top: var(--w3) solid var(--ink); }
+}
