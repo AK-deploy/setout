@@ -8,7 +8,8 @@
  * those of the seal file (and absent when there is none), and the model named under the table is one the files hold. Nothing here
  * is typed that a file can give.
  *
- * The finished page's title is "Same sealed cases, three builds." and its hash is shown whole; both are pinned as the code has them.
+ * The page is a drawing sheet (`expectShell`): its one heading is the visible `h1.sb-lead`, "Same sealed cases, three builds.", with the
+ * line under it that says what the pictures are; the small date under a build's name is `.sb-q`; the hash is shown whole. All are pinned as the code has them.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -77,13 +78,13 @@ for (const lang of LANGS) {
 
     await chooseLang(page, lang);
     await page.goto('/scoreboard');
-    await expect(page.locator(SEL.answer)).toBeVisible();
-    await expectShell(page, lang, 'wide');
+    await expect(page.locator(S.boardLead)).toBeVisible();
+    await expectShell(page, lang);
 
     // The title, and under it what the pictures are.
-    await expect(page.locator(SEL.answer)).toHaveText(said(W.boardTitle, lang));
+    await expect(page.locator(S.boardLead)).toHaveText(said(W.boardTitle, lang));
     await expect(page, 'the tab is named after the page').toHaveTitle(new RegExp(`^${escapeRe(said(W.boardTitle, lang).replace(/[.।]$/, ''))}, `));
-    await expect(page.locator(SEL.rest)).toHaveText(like(W.boardRest, lang));
+    await expect(page.locator(S.boardRest)).toHaveText(like(W.boardRest, lang));
 
     // The table: one column for the measure, one for each build, one row for each measure.
     await expect(page.locator(S.boardTable)).toBeVisible();

@@ -142,6 +142,8 @@ export const W = {
 
   // The scoreboard
   boardTitle: { en: 'Same sealed cases, three builds.', hi: 'वही सील किए केस, तीन बिल्ड।', in: 'eval/core/words.ts' },
+  /** The line under the title: what the pictures are. `{scale}` is the table model's scale (the floor sheet's, 50). */
+  boardRest: { en: 'The pictures are of a 1:{scale} table model and of the virtual site. No real site.', hi: 'तस्वीरें 1:{scale} के टेबल मॉडल और वर्चुअल साइट की हैं। असली साइट की कोई नहीं।', in: 'eval/core/words.ts' },
   measure: { en: 'Measure', hi: 'माप', in: 'eval/core/words.ts' },
   notMeasured: { en: 'not measured yet', hi: 'अभी मापा नहीं गया', in: 'eval/core/words.ts' },
   couldNotBeAsked: { en: 'Could not be asked', hi: 'पूछा नहीं जा सका', in: 'eval/core/words.ts' },
@@ -232,6 +234,9 @@ export const S = {
   why: '.u-why',
 
   // the scoreboard
+  /** The board's one heading and the line under it (web/src/ui/Scoreboard.tsx); the sheet's title block carries no heading of its own. */
+  boardLead: 'h1.sb-lead',
+  boardRest: 'p.sb-rest',
   boardTable: 'table.sb-table',
   boardBuild: 'thead th[data-build]',
   boardRow: 'tbody tr[data-row]',

@@ -11,6 +11,7 @@
  *   (d) no stray selectors: no test file writes a CSS selector of its own inside `locator(`;
  *   (e) fixtures: each fixture's table equals the product's own `assess()`, and each element it names is in the sample project;
  *   (f) with --screens: each reference screen has a proof entry or a reason, and no list names a page that is not a reference page.
+ *       The redesign has no `screens.json` (its working screens are the mocks, and e2e/screens.ts names them by `refs`), so (f) is not run this round.
  * Only this script imports values from the product (`shared/`); the tests import types only.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -115,7 +116,6 @@ let probeClasses: readonly string[] = [];
 const probesFile = path.join(E2E, 'probes.ts');
 if (existsSync(probesFile)) {
   const probes = await load(probesFile);
-  // probes.ts gets its list of classes in BT-04; until then the list is empty
   if (Array.isArray(probes.PROBE_CLASSES)) probeClasses = probes.PROBE_CLASSES as readonly string[];
 }
 for (const name of probeClasses) if (!hasWord(name.replace(/^\./, ''))) problem(`e2e/probes.ts: PROBE_CLASSES "${name}" is not in web/src`);
