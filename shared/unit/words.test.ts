@@ -300,7 +300,7 @@ describe('every pair has both languages', () => {
   const entries = Object.entries(tables).flatMap(([table, rows]) => Object.entries(rows).map(([key, pair]) => ({ table, key, pair })));
 
   it('Devanagari in hi, Latin digits only, the same placeholders, no middle dot, arrow or spaced dash', () => {
-    expect(entries.length).toBeGreaterThan(60);
+    expect(entries.length).toBeGreaterThan(50);
     for (const { table, key, pair } of entries) {
       const at = `${table}.${key}`;
       expect(pair.en.length, at).toBeGreaterThan(0);

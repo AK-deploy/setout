@@ -36,7 +36,6 @@ export const WORDS = {
   decidedBy: { en: 'Decided by:', hi: 'तय करने का आधार:' },
   confirm: { en: 'Confirm', hi: 'पुष्टि करें' },
   falseAlarm: { en: 'False alarm', hi: 'ग़लत चेतावनी' },
-  eitherUndone: { en: 'Either can be undone.', hi: 'दोनों बदले जा सकते हैं।' },
   nothingSent: { en: 'Nothing is sent until you send it.', hi: 'आपके भेजने तक कुछ नहीं जाता।' },
   undo: { en: 'Undo', hi: 'वापस लें' },
   saidModel: { en: '{model} saw:', hi: '{model} ने देखा:' },

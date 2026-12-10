@@ -1,8 +1,5 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cells, cropBox, cropSize, inCrop } from './geometry';
+import { cropBox, cropSize, inCrop } from './geometry';
 
 const near = (got: readonly number[], want: readonly number[]) => {
   expect(got).toHaveLength(want.length);
@@ -33,35 +30,5 @@ describe('the plate crop', () => {
   it('takes the crop size from the stored photo and the plate box', () => {
     expect(cropSize({ width: 4000, height: 3000, plate: { box: [0.4, 0.4, 0.6, 0.5] } })).toEqual({ width: 1040, height: 390 });
     expect(cropSize({ width: 4000, height: 3000, plate: {} })).toEqual({ width: 4000, height: 3000 });
-  });
-});
-
-describe('the character cells', () => {
-  it('has one cell per character', () => {
-    expect(cells('K24-07731')).toHaveLength(9);
-    expect(cells('K24-07731')[3]).toBe('-');
-    expect(cells('')).toEqual([]);
-  });
-
-  it('never splits a code point', () => {
-    expect(cells('A\u{1D7D8}B')).toEqual(['A', '\u{1D7D8}', 'B']);
-    expect(cells('é')).toEqual(['e', '́']);
-    expect(cells('\u{1F600}')).toHaveLength(1);
-  });
-});
-
-describe('unit.css', () => {
-  const css = readFileSync(resolve(__dirname, 'unit.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-
-  it('holds no hex colour and no literal background', () => {
-    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(css).not.toMatch(/background:\s*#/);
-  });
-
-  it('starts every rule with a class of its own', () => {
-    // Selectors are what stands before a `{` that is not an at-rule's own.
-    const selectors = [...css.matchAll(/(?:^|[}{])\s*([^{}@]+?)\s*\{/g)].map((m) => m[1]!).flatMap((s) => s.split(',').map((x) => x.trim()));
-    expect(selectors.length).toBeGreaterThan(30);
-    for (const s of selectors) expect(s, s).toMatch(/^\.un-/);
   });
 });

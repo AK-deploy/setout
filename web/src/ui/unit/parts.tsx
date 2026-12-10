@@ -1,33 +1,8 @@
-import { Fragment, type ReactNode } from 'react';
-import { plain } from '../../../../shared/words';
-import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import type { Box } from '../../../../shared/findings';
 import type { UnitCheck } from '../../../../shared/unit/types';
-import { useT } from '../../lib/i18n';
 import { AimMark, DesignLines, PictureFrame, Rings, useRunImage, type Box4, type PicWindow, type Pt, type RingItem } from '../draw';
-import { Header, PhonePage, cx } from '../kit';
-import { cropBox, cropSize, cells, inCrop } from './geometry';
-import './unit.css';
-
-/**
- * One cell per character, so two rows of characters line up by position and a difference is a cell.
- * `diffAt` is 1-based. `tail` adds one dashed empty cell before or after the cells: the hidden part,
- * whatever its length, because the product does not know how many characters are covered.
- */
-export function Chars({ text, boxed, diffAt, tail }: { text: string; boxed?: boolean; diffAt?: number; tail?: 'before' | 'after' }) {
-  const hidden = <span className="un-no" />;
-  return (
-    <span className={cx('un-chars', boxed && 'un-chars--box')} role="text" aria-label={text}>
-      {tail === 'before' ? hidden : null}
-      {cells(text).map((c, i) => (
-        <span key={i} className={diffAt === i + 1 ? 'un-diff' : undefined}>
-          {c}
-        </span>
-      ))}
-      {tail === 'after' ? hidden : null}
-    </span>
-  );
-}
+import { cropBox, cropSize, inCrop } from './geometry';
+import './answer.css';
 
 /** The pixel box of a hull, for a ring: left, top, right, bottom in the picture as drawn. */
 function boxOfHull(hull: readonly Pt[], imgW: number, imgH: number): [number, number, number, number] {
@@ -55,7 +30,7 @@ export function PlateCrop({ check, alt }: { check: UnitCheck; alt: string }) {
         src={image.state === 'ready' ? image.url : undefined}
         picture={picture}
         alt={alt}
-        className="un-pic"
+        className="u-pic"
         {...(image.state === 'failed' ? { failed: image.message } : {})}
       >
         {(win) => (
@@ -126,50 +101,5 @@ export function ScenePicture({ check, ring, maxH, alt }: { check: UnitCheck; rin
         {draw}
       </PictureFrame>
     </figure>
-  );
-}
-
-/** The phone page of every unit screen: the project, the room of the place (or the feature's name), and `data-outcome` for the tests. */
-export function UnitShell({ check, title, foot, children }: { check: UnitCheck; title?: string; foot?: ReactNode; children: ReactNode }) {
-  const { lang, w } = useT();
-  const room = lang === 'hi' ? (check.place.roomHi ?? check.place.room) : check.place.room;
-  return (
-    <PhonePage
-      {...(title !== undefined ? { title } : {})}
-      header={<Header project={plain(check.projectName)} place={room ?? w(UNIT_WORDS.unitCheck)} />}
-      {...(foot !== undefined ? { foot } : {})}
-    >
-      <div className="un-page" data-outcome={check.outcome ?? check.plate.status}>
-        {children}
-      </div>
-    </PhonePage>
-  );
-}
-
-/** What is planned at the pad: the unit, its order line, its delivery, its submittal, as the records state them. */
-export function PlannedList({ check }: { check: UnitCheck }) {
-  const { w } = useT();
-  const rows = unitSentences(check).plannedList;
-  return (
-    <dl className="un-dl">
-      {rows.map((row) => (
-        <Fragment key={row.key}>
-          <dt>{w(row.label)}</dt>
-          <dd>{w(row.value)}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
-/** How the answer was made, one fact per line. */
-export function BasisLines({ check }: { check: UnitCheck }) {
-  const { w } = useT();
-  return (
-    <ul className="un-q un-b">
-      {unitSentences(check).basis.map((line, i) => (
-        <li key={i}>{w(line)}</li>
-      ))}
-    </ul>
   );
 }

@@ -29,8 +29,3 @@ export function cropSize(check: Pick<UnitCheck, 'width' | 'height'> & { plate: P
   const c = cropBox(box);
   return { width: Math.round((c[2] - c[0]) * check.width), height: Math.round((c[3] - c[1]) * check.height) };
 }
-
-/** One cell per character, so two rows of cells line up by position. A code point is never split. */
-export function cells(text: string): string[] {
-  return [...text];
-}
