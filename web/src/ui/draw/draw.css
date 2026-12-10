@@ -1,6 +1,5 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
 /* Drawn parts: pictures with lines over them. Tokens only, no hex. The .pic ground is foundation's (var(--paper)). */
-.pic--failed { display: grid; place-items: center; background: var(--paper); color: var(--ink); padding: var(--side); }
+.pic--failed { display: grid; place-items: center; background: var(--paper); color: var(--ink); padding: var(--gut); }
 
 /* rings, plates and the aim cross: the SVG shapes carry these classes, the colours come from the tokens */
 .pu-ink { stroke: var(--ink); }
@@ -19,7 +18,7 @@
 .pu-merge-core { fill: none; stroke: var(--magenta); stroke-width: 7.5px; stroke-linejoin: miter; stroke-miterlimit: 3; }
 
 /* the photograph printed grey under the drawing */
-.pu-grey { filter: grayscale(1) contrast(1.06) brightness(1.04); }
+.pu-grey.is-grey { filter: grayscale(1) contrast(1.06) brightness(1.04); }
 
 /* a picture in a window: the image and the drawing are placed by left and top */
 .pic.draw-frame { position: relative; overflow: hidden; }
@@ -39,11 +38,12 @@
 .draw-thumb { position: relative; display: block; flex: none; overflow: hidden; background: var(--ink); }
 .draw-thumb img, .draw-thumb svg { position: absolute; left: 0; top: 0; display: block; }
 
-/* the evidence picture: the phone's takes the height the page gives it (--pic-h); both pictures stand at one place, the hidden one is not drawn */
-.pic.draw-evidence { height: var(--pic-h, 264px); }
-.pic.draw-evidence > img[hidden] { display: none; }
-
 /* the dimension chain: ink lines and bubbles, the open gap in red pen */
 .ch-line { stroke: var(--ink); stroke-width: 1.5px; }
 .ch-bubble { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5px; }
 .ch-gap { stroke: var(--pen); stroke-width: 3px; stroke-dasharray: 7 5; }
+
+/* the dimension chain's lettering: a figure masks the line behind it */
+.chain { display: block; max-width: 100%; height: auto; }
+.chain text { font: 600 var(--s-min)/1 var(--f-letter); fill: var(--ink); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.chain .gap { fill: var(--pen); font-weight: 700; }

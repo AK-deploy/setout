@@ -12,7 +12,6 @@ import { DesignLines } from './DesignLines';
 import type { OutlineMark } from './design';
 import { hullPoints } from './picture';
 import { shotPage } from './testing/shot';
-import { PictureCaption } from './PictureCaption';
 import { RingThumb } from './RingThumb';
 import { RunPicture, type RunPictureProps } from './RunPicture';
 
@@ -193,8 +192,9 @@ describe('draw.css', () => {
     expect(rule('.pu-core')).toMatch(/stroke-linejoin: miter/);
     expect(rule('.pu-merge-case')).toMatch(/stroke-width: 10px/);
     expect(rule('.pu-merge-core')).toMatch(/stroke-width: 7\.5px/);
-    expect(count(css, '.pu-grey {')).toBe(1);
-    expect(css).not.toMatch(/stroke-line(join|cap): round/);
+    expect(count(css, '.pu-grey.is-grey {')).toBe(1);
+    // the dimension chain's lettering (.chain text) is the one place a round join is kept: it masks the line behind a figure
+    expect(css.replace(/^\.chain text \{[^}]*\}/m, '')).not.toMatch(/stroke-line(join|cap): round/);
   });
 
   it('the frame places its image by left and top', () => {
@@ -228,28 +228,6 @@ describe('the drawing as a still page', () => {
     const inner = renderToStaticMarkup(h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: { display: 'block', background: 'var(--board)' } }, h(DesignLines, { marks, imgW: W, imgH: H, storeys })));
     shotPage('drawing', inner, ['web/src/ui/draw/draw.css']);
     expect(count(inner, 'class="pu-merge-case"')).toBe(3);
-  });
-});
-
-describe('PictureCaption', () => {
-  const say = (p: { lines: readonly string[]; tight?: boolean }): string => renderToStaticMarkup(h(PictureCaption, p));
-
-  it('gives nothing without lines', () => {
-    expect(say({ lines: [], tight: true })).toBe('');
-  });
-
-  it('keeps the plain markup without tight', () => {
-    expect(say({ lines: ['One. Two.'] })).toBe('<ul class="capband"><li>One. Two.</li></ul>');
-  });
-
-  it('tight puts each sentence in a span, the space outside', () => {
-    expect(say({ lines: ['One. Two.', 'Three.'], tight: true })).toBe(
-      '<ul class="capband capband--tight"><li><span>One.</span> <span>Two.</span></li><li><span>Three.</span></li></ul>',
-    );
-  });
-
-  it('carries no class for a virtual picture: the virtual site has no band', () => {
-    expect(say({ lines: ['One.'], tight: true })).not.toContain('capband--sim');
   });
 });
 

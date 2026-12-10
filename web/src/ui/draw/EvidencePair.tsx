@@ -21,8 +21,8 @@ export interface EvidencePairProps {
   what: string;
   /** The height of each picture in pixels; 150 when absent. */
   height?: number;
-  /** The project of the check: with it the drawing half is drawn in ink lines from the photograph's camera. Without it (callers not yet changed) the stored design picture is shown. */
-  project?: Pick<Project, 'elements' | 'levels'>;
+  /** The project of the check: the drawing half is drawn in ink lines from the photograph's camera. */
+  project: Pick<Project, 'elements' | 'levels'>;
   /** The ring closes once on both pictures (M10). */
   animate?: boolean;
 }
@@ -34,13 +34,12 @@ export interface EvidencePairProps {
 export function EvidencePair({ run, n, what, height = 150, project, animate }: EvidencePairProps) {
   const { w } = useT();
   const photo = useRunImage(run.images.photo);
-  const design = useRunImage(project ? undefined : run.images.design);
   const cell = useRef<HTMLDivElement>(null);
   const tabRef = useRef<HTMLSpanElement>(null);
   const [cellW, setCellW] = useState<number>();
   const [tab, setTab] = useState<{ w: number; h: number }>();
   const mark = run.marks.find((m) => m.n === n);
-  const failed = photo.state === 'failed' ? photo : !project && design.state === 'failed' ? design : undefined;
+  const failed = photo.state === 'failed' ? photo : undefined;
   const shown = mark !== undefined && failed === undefined;
   const siteTab = w(run.source === 'virtual' ? WORDS.simSite : WORDS.site);
 
@@ -66,25 +65,25 @@ export function EvidencePair({ run, n, what, height = 150, project, animate }: E
   const errorPx =
     run.source !== 'virtual' && scale?.errorCm !== undefined ? (scale.errorCm / 100) * perMetre(scale, run.width, run.width) : 0;
   const win = cellW && tab ? pairWindow({ width: run.width, height: run.height }, mark.hull, cellW, height, errorPx, tab) : undefined;
-  const busy = photo.state !== 'ready' || (!project && design.state !== 'ready');
+  const busy = photo.state !== 'ready';
   const place = win
     ? { left: -win.left, top: -win.top }
     : { visibility: 'hidden' as const };
   const sized = win ? { width: win.imgW, height: win.imgH } : {};
   const cells = [
-    { key: 'site', image: photo, tabWord: siteTab, alt: w(run.source === 'virtual' ? WORDS.evAltSimSite : WORDS.evAltSite, { what }) },
-    { key: 'drawing', image: design, tabWord: w(WORDS.drawing), alt: w(WORDS.evAltDrawing, { what }) },
+    { key: 'site', tabWord: siteTab, alt: w(run.source === 'virtual' ? WORDS.evAltSimSite : WORDS.evAltSite, { what }) },
+    { key: 'drawing', tabWord: w(WORDS.drawing), alt: w(WORDS.evAltDrawing, { what }) },
   ] as const;
 
   return (
     <div className="pair evs" role="group" aria-label={w(WORDS.evGroup)}>
-      {cells.map(({ key, image, tabWord, alt }, i) => (
+      {cells.map(({ key, tabWord, alt }, i) => (
         <div key={key} ref={i === 0 ? cell : undefined} className="ev" style={{ height }} {...(busy ? { 'aria-busy': true } : {})}>
-          {project && key === 'drawing' ? (
+          {key === 'drawing' ? (
             win && photo.state === 'ready' ? <EvidenceDrawing run={run} n={n} project={project} win={win} alt={alt} {...(animate ? { animate: true } : {})} /> : null
           ) : (
             <>
-              {image.state === 'ready' && <img src={image.url} alt={alt} {...sized} style={{ ...sized, ...place }} />}
+              {photo.state === 'ready' && <img src={photo.url} alt={alt} {...sized} style={{ ...sized, ...place }} />}
               {win && !busy && (
                 <svg viewBox={`${win.left} ${win.top} ${win.w} ${win.height}`} width={win.w} height={win.height} aria-hidden="true">
                   <EvidenceRing run={run} n={n} win={win} {...(animate ? { animate: true } : {})} />

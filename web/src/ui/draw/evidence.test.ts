@@ -1,67 +1,29 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { CheckRun, Mark } from '../../../../shared/api';
 import { demoProject } from '../../../../shared/demo';
 import type { BuildingElement } from '../../../../shared/types';
 import { LanguageProvider } from '../../lib/i18n';
 import { type ViewCamera, cameraAt, projectPoint } from './camera';
-import { EVIDENCE_REACH, evidenceWindow, pairWindow } from './evidence';
+import { pairWindow } from './evidence';
 import { EvidenceDrawing } from './EvidenceDrawing';
 import { EvidencePair } from './EvidencePair';
 import { EvidenceRing } from './EvidenceRing';
 import type { PicWindow } from './picture';
 import { shotPage } from './testing/shot';
 
-vi.mock('./useRunImage', () => ({ useRunImage: (path: string | undefined) => ({ state: 'ready', url: `blob:${path}` }) }));
+const asked: (string | undefined)[] = [];
+vi.mock('./useRunImage', () => ({
+  useRunImage: (path: string | undefined) => {
+    asked.push(path);
+    return { state: 'ready', url: `blob:${path}` };
+  },
+}));
 
 const picture = { width: 1600, height: 1200 };
 const box19 = [0.554375, 0.309167, 0.570625, 0.360833] as const;
-
-describe('evidenceWindow', () => {
-  it('reaches as far as the model close look', () => {
-    expect(EVIDENCE_REACH).toEqual({ scale: 2.4, min: 0.22 });
-  });
-
-  it('a small box: the reach is 352 x 264 picture pixels, so the scale is 1 and the box is centred', () => {
-    const win = evidenceWindow(picture, box19, 360, 264);
-    expect(win.imgW).toBeCloseTo(1600, 6);
-    expect(win.imgH).toBeCloseTo(1200, 6);
-    expect(win.left).toBe(720);
-    expect(win.top).toBe(270);
-    expect(win.w).toBe(360);
-    expect(win.height).toBe(264);
-  });
-
-  it('a tall box: the scale is the lower bound frameW / picture.width', () => {
-    const win = evidenceWindow(picture, [0.5, 0.2, 0.55, 0.7], 360, 264);
-    expect(win.imgW).toBeCloseTo(360, 6);
-    expect(win.imgH).toBeCloseTo(270, 6);
-    expect(win.left).toBe(0);
-  });
-
-  it('a box in a corner never gives a negative left or top', () => {
-    const win = evidenceWindow(picture, [0, 0, 0.02, 0.02], 360, 264);
-    expect(win.left).toBe(0);
-    expect(win.top).toBe(0);
-    const far = evidenceWindow(picture, [0.98, 0.98, 1, 1], 360, 264);
-    expect(far.left).toBe(Math.round(far.imgW - 360));
-    expect(far.top).toBe(Math.round(far.imgH - 264));
-  });
-
-  it('a box as large as the picture: the whole picture fits the frame', () => {
-    const win = evidenceWindow(picture, [0, 0, 1, 1], 360, 264);
-    expect(win.imgW).toBeCloseTo(360, 6);
-    expect(win.imgH).toBeCloseTo(270, 6);
-    expect(win.left).toBe(0);
-    expect(win.top).toBe(3);
-  });
-
-  it('the same inputs give the same window, one registration for both pictures', () => {
-    expect(evidenceWindow(picture, box19, 360, 264)).toEqual(evidenceWindow(picture, box19, 360, 264));
-  });
-});
 
 const page = (node: ReturnType<typeof h>, lang: 'en' | 'hi' = 'en'): string =>
   renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -147,20 +109,19 @@ describe('EvidencePair', () => {
     ({ id: 'r1', anchorId: 'P1', source, width: 1600, height: 1200, images: { photo: '/p', design: '/d' }, marks: [mark], findings: [] }) as unknown as CheckRun;
 
   it('a virtual run: Virtual site and Drawing, named group, no switch and no button', () => {
-    const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3' }));
+    const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3', project: demoProject() }));
     expect(markup).toContain('aria-label="Evidence: the site and the drawing, side by side"');
     expect(markup).toContain('<span class="ev-tab">Virtual site</span>');
     expect(markup).toContain('<span class="ev-tab">Drawing</span>');
     expect(markup).toContain('alt="The virtual site around Column B3');
-    expect(markup).toContain('alt="The drawing from the same spot, Column B3 ringed."');
     expect(markup).not.toContain('switch');
     expect(markup).not.toContain('<button');
     expect(markup).toContain('class="pair evs"');
     expect(markup.split('class="ev"').length - 1).toBe(2);
-    expect(markup.split('<img').length - 1).toBe(2);
+    expect(markup.split('<img').length - 1).toBe(1);
   });
 
-  it('with a project the drawing half holds no stored picture: one image, the photograph', () => {
+  it('the drawing half holds no stored picture: one image, the photograph', () => {
     const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3', project: demoProject() }));
     expect(markup.split('<img').length - 1).toBe(1);
     expect(markup).toContain('blob:/p');
@@ -168,20 +129,27 @@ describe('EvidencePair', () => {
     expect(markup).toContain('<span class="ev-tab">Drawing</span>');
   });
 
+  it('never asks for the stored design picture: only the photograph path is asked', () => {
+    asked.length = 0;
+    page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3', project: demoProject() }));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((path) => path === '/p')).toBe(true);
+  });
+
   it('an upload: the first tab reads Site', () => {
-    const markup = page(h(EvidencePair, { run: make('upload'), n: 19, what: 'Column B3' }));
+    const markup = page(h(EvidencePair, { run: make('upload'), n: 19, what: 'Column B3', project: demoProject() }));
     expect(markup).toContain('<span class="ev-tab">Site</span>');
     expect(markup).toContain('alt="The site around Column B3, ringed where the drawing puts it."');
   });
 
   it('in Hindi the tabs read वर्चुअल साइट and ड्रॉइंग', () => {
-    const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3' }), 'hi');
+    const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3', project: demoProject() }), 'hi');
     expect(markup).toContain('<span class="ev-tab">वर्चुअल साइट</span>');
     expect(markup).toContain('<span class="ev-tab">ड्रॉइंग</span>');
   });
 
   it('a finding with no mark renders nothing', () => {
-    expect(page(h(EvidencePair, { run: make('upload'), n: 7, what: 'x' }))).toBe('');
+    expect(page(h(EvidencePair, { run: make('upload'), n: 7, what: 'x', project: demoProject() }))).toBe('');
   });
 });
 
@@ -333,5 +301,25 @@ describe('evidence.css', () => {
   it('places an image by left and top, in two columns', () => {
     expect(css).toMatch(/\.evs \.ev > img \{[^}]*position: absolute/);
     expect(css).toMatch(/\.evs \{[^}]*grid-template-columns: 1fr 1fr/);
+  });
+});
+
+describe('nothing retired is left', () => {
+  const dir = new URL('./', import.meta.url);
+  it('the retired files are gone and RingThumb stays', () => {
+    for (const name of ['limits.ts', 'PictureCaption.tsx', 'EvidencePicture.tsx']) expect(existsSync(new URL(name, dir))).toBe(false);
+    expect(existsSync(new URL('RingThumb.tsx', dir))).toBe(true);
+  });
+
+  it('the barrel names none of the retired parts and still exports RingThumb', () => {
+    const index = readFileSync(new URL('index.ts', dir), 'utf8');
+    for (const name of ['limitLines', 'ringCaption', 'PictureCaption', 'LineSwatch', 'EvidencePicture', 'evidenceWindow']) expect(index).not.toContain(name);
+    expect(index).toContain('RingThumb');
+  });
+
+  it('draw.css carries the chain lettering in the new tokens and none of the old ones', () => {
+    const css = readFileSync(new URL('draw.css', dir), 'utf8');
+    expect(css).toMatch(/\.chain text \{[^}]*var\(--f-letter\)/);
+    for (const old of ['var(--side)', 'var(--face)', 'var(--ink2)']) expect(css).not.toContain(old);
   });
 });
