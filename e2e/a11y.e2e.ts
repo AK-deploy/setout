@@ -1,25 +1,27 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { FRAME } from './env';
-import { act, chooseLang, foot, type Lang, useSession } from './helpers';
-import { S as FLOW } from './pins/flow';
+import { act, chooseLang, titleBlock, type Lang, useSession } from './helpers';
 import { W as FIND } from './pins/finding';
+import { S as FOCUS } from './pins/focus';
 import { W as PJ } from './pins/project';
 import { S as SCREEN } from './pins/screens';
 import { W as ST } from './pins/start';
 import { landmarks } from './probes';
-import { SCREENS, type Screen } from './screens';
+import { SCREENS } from './screens';
 import { SEL } from './selectors';
 import { said, W } from './words';
 
 /**
  * Automated accessibility checks on every screen and state of `e2e/screens.ts`, in English and Hindi: axe with the WCAG 2.2 A and AA
- * rules, then the landmarks of the page (one `main#main`, one `h1`, every `nav` named, at most one foot band, every picture with a
- * text alternative), and the language switch with its name. No rule is turned off. Written by reading the finished code and not run.
+ * rules, then the landmarks of the page (one `main#main`, one `h1`, every `nav` named, at most one title block, every picture with a
+ * text alternative). No rule is turned off. Written by reading the finished code and not run.
  *
- * The file runs in the `laptop` and in the `phone` project. A wide screen is not opened in the `phone` project (a phone device is
- * not a laptop); a phone screen is opened at 360 x 800 in both. The entries that need a camera are the `live` project's, and
- * that project runs `live.e2e.ts` only: the status word of the camera view (`role="status"`) is asserted there.
+ * The list is one list: the sheet is one markup at every width, so each entry is opened at 360 x 800 and, unless `wideToo` is
+ * false, at 1280 x 720. The wide size is not opened in the `phone` project (a phone device is not a laptop). The entries that need
+ * a camera are the `live` project's, and that project runs `live.e2e.ts` only: the status word of the camera view
+ * (`role="status"`) is asserted there. The language is chosen once and changed in Settings, so no screen holds a language switch;
+ * `language` is the first landing's block, which is checked with the block up.
  */
 
 const LANGS: readonly Lang[] = ['en', 'hi'];
@@ -30,9 +32,9 @@ const SIZE = { phone: { width: 360, height: 800 }, wide: { width: FRAME.width, h
  * What a violation is, in one line: the rule, how many places, and the first one. No rule is turned off.
  *
  * `target-size` (WCAG 2.5.8) is looked at twice. axe measures a target by the part of it that no other control covers, with the
- * page where it stands, and the foot band is sticky: a list row or a summary that shows only its top edge above the band at
- * the top of the page is reported as a small target, though the row is 64 px and the summary 48 px (held by `smallTargets` in
- * probes.ts) and the page scrolls it clear of the band (the page ends above the band; held by `underFoot`). So each place the
+ * page where it stands, and the title block is sticky: a list row or a fold head that shows only its top edge above the block at
+ * the top of the page is reported as a small target, though the row is 56 px and the head 48 px (held by `smallTargets` in
+ * probes.ts) and the page scrolls it clear of the block (the page ends above the block; held by `underFoot`). So each place the
  * rule names is brought to the middle of the screen and the rule is run on it again: it is a violation only if it fails there too.
  */
 async function violations(page: Page): Promise<string[]> {
@@ -56,30 +58,41 @@ async function violations(page: Page): Promise<string[]> {
   return out;
 }
 
-for (const frame of ['phone', 'wide'] as const) {
-  test.describe(`${frame} screens`, () => {
-    test.use({ viewport: SIZE[frame], hasTouch: frame === 'phone' });
-    // some screens seed a check, make a request and wait for the page that follows
-    test.describe.configure({ timeout: 120_000 });
 
-    const entries: readonly Screen[] = SCREENS.filter((s) => s.frame === frame && s.needs === undefined);
-    for (const screen of entries) {
-      for (const lang of LANGS) {
-        test(`${screen.name} has no accessibility violations and one set of landmarks (${lang})`, async ({ page }, testInfo) => {
-          test.skip(frame === 'wide' && testInfo.project.name === 'phone', 'a wide screen is not opened on the phone device');
-          await screen.open(page, lang);
-          await expect(page.locator('html'), 'html carries the language').toHaveAttribute('lang', lang);
+test.describe('every screen and state', () => {
+  // some screens seed a check, make a request and wait for the page that follows
+  test.describe.configure({ timeout: 120_000 });
 
-          expect(await violations(page), 'accessibility violations axe can find').toEqual([]);
-          expect(await landmarks(page), 'the landmarks and names of the page').toEqual([]);
-          // the language switch is the one navigation every screen has, and it is named in the page's language
-          await expect(page.locator(SEL.lang), 'one language switch').toHaveCount(1);
-          await expect(page.locator(SEL.lang)).toHaveAccessibleName(said(W.language, lang));
-        });
+  for (const size of ['phone', 'wide'] as const) {
+    test.describe(`at ${SIZE[size].width} by ${SIZE[size].height}`, () => {
+      test.use({ viewport: SIZE[size], hasTouch: size === 'phone' });
+
+      for (const screen of SCREENS.filter((s) => s.needs === undefined && (size === 'phone' || s.wideToo !== false))) {
+        for (const lang of LANGS) {
+          test(`${screen.name} has no accessibility violations and one set of landmarks (${lang})`, async ({ page }, testInfo) => {
+            test.skip(size === 'wide' && testInfo.project.name === 'phone', 'a wide screen is not opened on the phone device');
+            test.skip(screen.name === 'language' && lang === 'hi', 'the first landing has no stored language: the block is one page, whatever the language of the test');
+            await screen.open(page, lang);
+
+            if (screen.name === 'language') {
+              // the block is modal: a dialog with a name, the page behind it inert
+              await expect(page.locator(SEL.langBlock)).toHaveAttribute('role', 'dialog');
+              await expect(page.locator(SEL.langBlock)).toHaveAttribute('aria-modal', 'true');
+              await expect(page.locator(SEL.langBlock), 'the dialog has a name').toHaveAccessibleName(/\S/);
+              await expect(page.locator(FOCUS.behindBlock), 'the page behind the block is inert').toHaveCount(1);
+            } else {
+              await expect(page.locator('html'), 'html carries the language').toHaveAttribute('lang', lang);
+              await expect(page.locator(SEL.langBlock), 'no language block once a language is stored').toHaveCount(0);
+            }
+
+            expect(await violations(page), 'accessibility violations axe can find').toEqual([]);
+            expect(await landmarks(page), 'the landmarks and names of the page').toEqual([]);
+          });
+        }
       }
-    }
-  });
-}
+    });
+  }
+});
 
 test.describe('the pages that answer to a person', () => {
   test.use({ viewport: SIZE.phone, hasTouch: true });
@@ -89,7 +102,7 @@ test.describe('the pages that answer to a person', () => {
     test(`the issue page is a page: one heading, and Back returns to the finding (${lang})`, async ({ page }) => {
       const issue = SCREENS.find((s) => s.name === 'issue');
       if (!issue) throw new Error('e2e/screens.ts has no entry named "issue".');
-      // The page is reached from the finding by "Draft the issue", so the way back is the finding in the page's history.
+      // The page is reached from the finding by "Draft the issue", so the way back is the finding.
       await issue.open(page, lang);
       const at = new URL(page.url());
       const n = at.searchParams.get('n');
@@ -99,47 +112,53 @@ test.describe('the pages that answer to a person', () => {
       await expect(page.getByRole('heading', { level: 1 }), 'one heading').toHaveCount(1);
       expect(await violations(page), 'accessibility violations axe can find').toEqual([]);
 
-      // The finished issue page has no control called Back (the kit's header leads to the start), so Back is the browser's: the page
-      // before it is the finding of the same number.
-      await page.goBack();
+      // Back is the first cell of the title block: a link to the finding of the same number.
+      const back = act(titleBlock(page), W.back, lang);
+      await expect(back, 'one way back, in the title block').toHaveCount(1);
+      await back.click();
       await expect(page).toHaveURL(new RegExp(`/checks/[0-9a-f]{20}\\?n=${n}$`));
-      await expect(page.locator(SCREEN.findingName), 'the finding has its heading').toBeVisible();
+      await expect(page.locator(SEL.findingPage), 'the finding is on the screen').toBeVisible();
       await expect(page.getByRole('heading', { level: 1 }), 'one heading').toHaveCount(1);
-      await expect(act(foot(page), FIND.draftIssue, lang), 'the way to the issue is offered again').toBeVisible();
+      await expect(act(titleBlock(page), FIND.draftIssue, lang), 'the way to the issue is offered again').toBeVisible();
     });
   }
 
   for (const lang of LANGS) {
-    test(`a blocked control can be reached and says why (${lang})`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name === 'phone', 'the new project is drawn for a laptop; a phone device does not open it');
-      // Without a camera the page that blocks a control is the new project: the way on is blocked until the bay widths are typed.
-      // (The camera view blocks "Check" with "Lock first" when another sheet's code is seen; live.e2e.ts asserts that in the `live` project.)
-      await page.setViewportSize(SIZE.wide);
+    test(`a blocked control can be reached and says why (${lang})`, async ({ page }) => {
+      // The new project's key "Place QR sheets" is hatched until the drawing is complete; the drawing is blank here.
       await chooseLang(page, lang);
       await useSession(page);
       await page.goto('/new');
       await expect(page.locator(SEL.main)).toBeVisible();
 
-      const blocked = page.getByRole('button', { name: new RegExp(`^${said(PJ.next, lang).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+      const blocked = act(titleBlock(page), PJ.placeSheets, lang);
       await expect(blocked, 'one blocked control').toHaveCount(1);
-      await expect(blocked).toHaveAttribute('aria-disabled', 'true');
-      await expect(blocked, 'it says why, as text inside itself').toContainText(said(PJ.baysXLong, lang));
+      await expect(blocked, 'it is the hatched key').toHaveAttribute('aria-disabled', 'true');
+      await expect(titleBlock(page).locator(SEL.hatchedKey), 'the hatched key of the title block is the only one').toHaveCount(1);
+      // It is not removed and not `disabled`: Tab reaches it, and it names what is missing.
+      await expect(blocked).not.toHaveAttribute('disabled', /.*/);
+      await expect(blocked, 'it is described by an element').toHaveAttribute('aria-describedby', /\S/);
+      const gap = await blocked.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+      expect(gap, 'the element that describes it names what is missing').not.toBe('');
+      await expect(blocked).toHaveAccessibleDescription(gap);
 
-      // It is not removed and not `disabled`: Tab reaches it.
-      for (let i = 0; i < 80; i += 1) {
+      for (let i = 0; i < 120; i += 1) {
         if (await blocked.evaluate((el) => el === document.activeElement)) break;
         await page.keyboard.press('Tab');
       }
       await expect(blocked, 'Tab reaches the blocked control').toBeFocused();
 
-      // Pressing it does nothing: the page stays where it is.
+      // Pressing it does not leave the page: the focus goes to the first figure that is missing.
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/new$/);
+      await expect(blocked, 'the focus has left the key').not.toBeFocused();
+      const onFigure = await page.evaluate((figure) => document.activeElement?.matches(figure) ?? false, SEL.figure);
+      expect(onFigure, 'the focus is on a figure of the drawing').toBe(true);
     });
   }
 
   for (const lang of LANGS) {
-    test(`states are announced (${lang})`, async ({ page }) => {
+    test(`states are announced (${lang})`, async ({ page, context }) => {
       await chooseLang(page, lang);
       await useSession(page);
 
@@ -168,12 +187,26 @@ test.describe('the pages that answer to a person', () => {
       await expect(page.locator(SCREEN.busy)).toHaveCount(0, { timeout: 15_000 });
       await page.unroute('**/api/checks');
 
-      // what a check in progress says is a status; the camera view's own status word is asserted in live.e2e.ts
+      // a check in progress is a status that says it is checking (to a screen reader only; the camera view's own status word is asserted in live.e2e.ts)
       const wait = SCREENS.find((s) => s.name === 'wait');
       if (!wait) throw new Error('e2e/screens.ts has no entry named "wait".');
       await wait.open(page, lang);
-      await expect(page.locator(FLOW.waitLine)).toHaveAttribute('role', 'status');
-      await expect(page.locator(SCREEN.waitStatus)).toHaveCount(1);
+      await expect(page.locator(SCREEN.waitStatus), 'the wait is a status').toHaveCount(1);
+      await expect(page.locator(SCREEN.waitStatus)).toContainText(said(W.checking, lang));
+
+      // a decision is a stamp, and the stamp is a status
+      const finding = SCREENS.find((s) => s.name === 'finding');
+      if (!finding) throw new Error('e2e/screens.ts has no entry named "finding".');
+      const decided = await context.newPage();
+      try {
+        await finding.open(decided, lang);
+        await expect(decided.locator(SEL.stamp), 'nothing is decided yet').toHaveCount(0);
+        await act(titleBlock(decided), W.confirm, lang).click();
+        await expect(decided.locator(SEL.stamp), 'the stamp after Confirm is a status').toHaveAttribute('role', 'status');
+        await expect(decided.locator(SEL.stamp)).toHaveText(said(FIND.confirmed, lang));
+      } finally {
+        await decided.close();
+      }
     });
   }
 });
