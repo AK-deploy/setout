@@ -7,6 +7,7 @@ import { type GridBubble, boundsOf, fitView, gridBubbles, nearestWithin } from '
 import { type PaperModel, paperModel, tokenColours } from '../scene/lines';
 import { SightLayer, SightLeader, type SightHandle } from './draw/SightLayer';
 import { type Rect4, sightLayout } from './draw/sight';
+import { cx } from './kit/cx';
 
 interface Props {
   project: Project;
@@ -29,7 +30,29 @@ interface Props {
   leaderHost?: RefObject<HTMLElement | null>;
   /** The reticle's ring rests on the picked element until the first pick (the default). Give false when a part has already been picked in this session. */
   rest?: boolean;
+  /** Play the cue of M2 for the element that is `selected` when the view is first drawn. */
+  cue?: boolean;
+  /** The cue's motion starts now: the page times its own part of the cue (the title's wipe, the entry, the question row) from this call. */
+  onCueStart?: () => void;
+  /** The cue has ended (played through, or cut short by a touch). */
+  onCueEnd?: () => void;
 }
+
+// The cue's times in ms from its start, for the page's own parts.
+/** The members have plotted. */
+export const CUE_PLOT_MS = 450;
+/** The element inks; the tag and the title wipe in. */
+export const CUE_INK_MS = 1150;
+/** Its 4 px edge and keyline. */
+export const CUE_EDGE_MS = 1270;
+/** The leader starts. */
+export const CUE_LEADER_MS = 1300;
+/** The leader lands: the entry is drawn from that corner and the schedule's empty ruling goes. */
+export const CUE_ENTRY_MS = 1700;
+/** The question row. */
+export const CUE_ASK_MS = 1900;
+/** The cue is over. */
+export const CUE_END_MS = 2100;
 
 export interface ModelViewHandle {
   /** Turn the model a twelfth of a turn: -1 to the left, 1 to the right. */
@@ -47,7 +70,7 @@ const HIT_PX = 48;
 const FRAME_KINDS: ReadonlySet<string> = new Set(['beam', 'plinth_beam', 'slab', 'chajja']);
 
 /** The design model drawn plain, as ink lines on paper, fitted to its grid bubbles. Turn it by a drag or by the handle, zoom by a pinch or by the handle, touch a part to pick it. */
-export function ModelView({ project, shown, selected, onPick, unsupported, label, ref, onStep, sight, leaderTo, leaderHost, rest }: Props) {
+export function ModelView({ project, shown, selected, onPick, unsupported, label, ref, onStep, sight, leaderTo, leaderHost, rest, cue, onCueStart, onCueEnd }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const canvasHost = useRef<HTMLDivElement>(null);
   const layer = useRef<SightHandle>(null);
@@ -83,6 +106,22 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
   const [route, setRoute] = useState<[number, number][]>();
   const [clip, setClip] = useState<Rect4>();
   const lastSelected = useRef(selected);
+  // The cue of M2: asked for, and not for a person who asked for less motion. It plays once for this mounted view.
+  const reduced = useMemo(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const [cueOn, setCueOn] = useState(Boolean(cue) && !reduced);
+  const [cueGo, setCueGo] = useState(false);
+  const [cueFrom, setCueFrom] = useState<{ x: number; y: number }>();
+  const cueStage = useRef<'wait' | 'play' | 'done'>(Boolean(cue) && !reduced ? 'wait' : 'done');
+  const cueCalls = useRef({ onCueStart, onCueEnd });
+  cueCalls.current = { onCueStart, onCueEnd };
+  const reducedEnded = useRef(false);
+
+  // With reduced motion there is no cue: the page is told at once and shows the picked state from the first paint.
+  useEffect(() => {
+    if (!cue || !reduced || reducedEnded.current) return;
+    reducedEnded.current = true;
+    cueCalls.current.onCueEnd?.();
+  }, [cue, reduced]);
 
   useEffect(() => {
     const el = host.current;
@@ -93,6 +132,11 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
       canvasEl.textContent = unsupportedText.current;
+      if (cueStage.current === 'wait') {
+        cueStage.current = 'done';
+        setCueOn(false);
+        cueCalls.current.onCueEnd?.();
+      }
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -140,6 +184,35 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       settle = setTimeout(() => relayout.current?.(), 300);
     };
     controls.addEventListener('change', onChange);
+    const spot = new THREE.Vector3();
+    const toPixels = (p: Vec3): { x: number; y: number } => {
+      spot.set(p[0], p[1], p[2]).project(camera);
+      return { x: ((spot.x + 1) / 2) * el.clientWidth, y: ((1 - spot.y) / 2) * el.clientHeight };
+    };
+    // The cue's layout, once, after the first fit: where the reticle sets out from (the middle of the model) and the
+    // heights of the three wipes of the plot (the model's foot, then the tops of two storeys), in px from the host's top.
+    let cueLaid = false;
+    const layCue = () => {
+      if (cueLaid || cueStage.current === 'done' || selectedId.current === undefined) return;
+      cueLaid = true;
+      camera.updateMatrixWorld();
+      const at = corners.map(toPixels);
+      const xs = at.map((c) => c.x);
+      const ys = at.map((c) => c.y);
+      setCueFrom({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 });
+      const levels = project.levels;
+      if (levels.length < 2) return;
+      const storeys = levels.length - 1;
+      const yAt = (f: number): number => {
+        const k = f * storeys;
+        const i = Math.min(Math.floor(k), storeys - 1);
+        const height = levels[i]! + (levels[i + 1]! - levels[i]!) * (k - i);
+        return toPixels([(bounds.min[0] + bounds.max[0]) / 2, height, (bounds.min[2] + bounds.max[2]) / 2]).y;
+      };
+      el.style.setProperty('--p0', `${Math.max(...ys)}px`);
+      el.style.setProperty('--p1', `${yAt(1 / 3)}px`);
+      el.style.setProperty('--p2', `${yAt(2 / 3)}px`);
+    };
     const refit = () => {
       const width = el.clientWidth;
       const height = el.clientHeight;
@@ -162,6 +235,7 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
       controls.update();
       dirty = true;
       relayout.current?.();
+      layCue();
     };
     controls.addEventListener('end', () => {
       zoom = clamp(fitDistance / camera.position.distanceTo(controls.target), 1, MAX_ZOOM);
@@ -190,11 +264,6 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
         renderer.render(scene, camera);
         layer.current?.place(frameNow());
       }
-    };
-    const spot = new THREE.Vector3();
-    const toPixels = (p: Vec3): { x: number; y: number } => {
-      spot.set(p[0], p[1], p[2]).project(camera);
-      return { x: ((spot.x + 1) / 2) * el.clientWidth, y: ((1 - spot.y) / 2) * el.clientHeight };
     };
     const frameNow = () => {
       camera.updateMatrixWorld();
@@ -237,10 +306,73 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     };
     loop();
 
+    // The cue: held on its first frame (the grid alone) until the fonts are in and the page's motion has started
+    // (never behind the language block), then one thing at a time. It ends at its end, by a touch, or with the effect.
+    let alive = true;
+    let cueTimers: ReturnType<typeof setTimeout>[] = [];
+    let cueWatch: MutationObserver | undefined;
+    const clearCue = () => {
+      for (const timer of cueTimers) clearTimeout(timer);
+      cueTimers = [];
+      cueWatch?.disconnect();
+      cueWatch = undefined;
+    };
+    const endCue = () => {
+      if (cueStage.current === 'done') return;
+      cueStage.current = 'done';
+      clearCue();
+      model.setPickedEdge(true);
+      model.setSelected(selectedId.current);
+      render();
+      setCueOn(false);
+      setCueFrom(undefined);
+      setCueGo(false);
+      cueCalls.current.onCueEnd?.();
+    };
+    const beginCue = () => {
+      if (!alive || cueStage.current !== 'wait') return;
+      clearCue();
+      if (selectedId.current === undefined) {
+        endCue();
+        return;
+      }
+      cueStage.current = 'play';
+      setCueGo(true);
+      cueCalls.current.onCueStart?.();
+      cueTimers.push(
+        setTimeout(() => {
+          model.setPickedEdge(false);
+          model.setSelected(selectedId.current);
+          render();
+        }, CUE_INK_MS),
+        setTimeout(() => {
+          model.setPickedEdge(true);
+          render();
+        }, CUE_EDGE_MS),
+        setTimeout(endCue, CUE_END_MS),
+      );
+    };
+    if (cueStage.current === 'wait') {
+      const root = document.documentElement;
+      const moving = () => root.classList.contains('go') || !root.classList.contains('js');
+      void document.fonts.ready.then(() => {
+        if (!alive || cueStage.current !== 'wait') return;
+        if (moving()) {
+          beginCue();
+          return;
+        }
+        cueWatch = new MutationObserver(() => {
+          if (moving()) beginCue();
+        });
+        cueWatch.observe(root, { attributes: true, attributeFilter: ['class'] });
+      });
+    }
+
     // A tap picks; a drag turns. Tell them apart by how far the pointer moved.
     let down: { x: number; y: number } | undefined;
     const ray = new THREE.Raycaster();
     const onDown = (e: PointerEvent) => {
+      endCue();
       down = { x: e.clientX, y: e.clientY };
     };
     const onUp = (e: PointerEvent) => {
@@ -364,6 +496,9 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     renderer.domElement.addEventListener('pointerup', onUp);
 
     return () => {
+      alive = false;
+      clearCue();
+      if (cueStage.current === 'play') endCue();
       clearTimeout(settle);
       relayout.current = undefined;
       cancelAnimationFrame(frame);
@@ -384,10 +519,10 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
     const { model, render } = state.current;
     if (!model) return;
     model.setShown(shown ?? (() => true));
-    model.setSelected(selected);
+    model.setSelected(cueOn ? undefined : selected);
     selectedId.current = selected;
     render?.();
-  }, [shown, selected, project]);
+  }, [shown, selected, project, cueOn]);
 
   // Every pick after the view's first render is a press: the ring closes once on the reticle.
   useEffect(() => {
@@ -404,17 +539,21 @@ export function ModelView({ project, shown, selected, onPick, unsupported, label
 
   return (
     <>
-      <div ref={host} className="mv-view" role="application" aria-label={label} tabIndex={0} onKeyDown={onKey} style={{ position: 'relative' }}>
+      <div ref={host} className={cx('mv-view', cueOn && 'is-cue', cueGo && 'sg-go')} role="application" aria-label={label} tabIndex={0} onKeyDown={onKey} style={{ position: 'relative' }}>
         <div ref={canvasHost} className="mv-canvas" />
         <SightLayer
           ref={layer}
           names={names}
           rest={rest !== false && pressN === 0}
           press={pressN}
+          cueFrom={cueOn ? cueFrom : undefined}
+          go={cueGo}
           {...(sight && tagAt ? { tag: { ...sight, ...tagAt } } : {})}
         />
       </div>
-      {leaderHost?.current ? createPortal(<SightLeader route={route} clip={clip} />, leaderHost.current) : null}
+      {leaderHost?.current && !(cueOn && !cueGo)
+        ? createPortal(<SightLeader route={route} clip={clip} drawMs={cueOn ? 400 : 300} delayMs={cueOn ? CUE_LEADER_MS : 0} />, leaderHost.current)
+        : null}
     </>
   );
 }

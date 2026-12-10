@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CUE_ASK_MS, CUE_EDGE_MS, CUE_END_MS, CUE_ENTRY_MS, CUE_INK_MS, CUE_LEADER_MS, CUE_PLOT_MS } from '../ModelView';
 
 const source = readFileSync(new URL('../ModelView.tsx', import.meta.url), 'utf8');
 
@@ -31,5 +32,27 @@ describe('the model view', () => {
     expect(loop).toContain('place(');
     expect(loop).not.toContain('setRoute(');
     expect(loop).not.toContain('setTagAt(');
+  });
+
+  it('the cue', () => {
+    expect([CUE_PLOT_MS, CUE_INK_MS, CUE_EDGE_MS, CUE_LEADER_MS, CUE_ENTRY_MS, CUE_ASK_MS, CUE_END_MS]).toEqual([450, 1150, 1270, 1300, 1700, 1900, 2100]);
+    for (const part of [
+      'prefers-reduced-motion',
+      'document.fonts',
+      'MutationObserver',
+      "classList.contains('go')",
+      'setPickedEdge(',
+      'onCueStart',
+      'onCueEnd',
+      '--p0',
+      '--p1',
+      '--p2',
+    ])
+      expect(source).toContain(part);
+    expect(source).toMatch(/<SightLayer[^>]*cueFrom=[^>]*go=/s);
+    expect(source).toMatch(/<SightLeader[^>]*drawMs=[^>]*delayMs=/);
+    expect(source).not.toContain('setInterval');
+    expect(source).not.toContain('1050');
+    expect(source).not.toContain('1750');
   });
 });
