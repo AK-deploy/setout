@@ -1,14 +1,4 @@
 /* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-/* the list of checks on a phone: flat rows */
-.cl-sum { font-weight: 600; line-height: 1.35; padding-top: 6px; }
-.cl-row { display: grid; grid-template-columns: 108px 1fr; column-gap: 12px; align-items: start; padding: 12px var(--side); text-decoration: none; min-height: 76px; }
-.cl-row:active { background: var(--ink); color: var(--paper); }
-.cl-row:active .q { color: var(--paper); }
-.cl-what { display: block; font-size: var(--fs-name); font-weight: 600; line-height: 1.2; }
-.cl-row .q, .cl-n { display: block; line-height: 1.3; }
-.cl-n { font-weight: 600; }
-.cl-page:lang(hi) .cl-what, .cl-page:lang(hi) .cl-row .q, .cl-page:lang(hi) .cl-n { line-height: 1.35; }
-
 /* the agent access, behind one line */
 .cl-agent p { font-size: var(--fs-q); line-height: 1.5; padding: 0 0 8px 19px; }
 .cl-agent dl { align-items: center; }

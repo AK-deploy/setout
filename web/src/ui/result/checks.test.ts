@@ -9,9 +9,7 @@ import type { Finding, FindingStatus } from '../../../../shared/findings';
 import { ApiFailure, api } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { CheckPage } from '../Checks';
-import { sendingLinks } from '../sending/links';
 import { AgentAccess } from './AgentAccess';
-import { ChecksPhone } from './ChecksPhone';
 import { listFacts } from './projects';
 
 vi.stubGlobal('location', { origin: 'http://localhost' });
@@ -96,8 +94,6 @@ const set = (): CheckRun[] => [
 function render(node: ReturnType<typeof h>, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
 }
-const page = (runs: CheckRun[], opts: { lang?: UiLanguage; reportReady?: boolean } = {}) =>
-  render(h(ChecksPhone, { runs, ...(opts.reportReady ? { reportReady: true } : {}) }), opts.lang);
 
 describe('facts', () => {
   it('puts the most recent check first', () => {
@@ -119,70 +115,6 @@ describe('facts', () => {
   });
 });
 
-describe('rows', () => {
-  const markup = page(set());
-
-  it('says how many checks and how many findings are left', () => {
-    expect(markup).toContain('<h1 class="cl-sum">3 checks on this phone. 3 findings still to decide.</h1>');
-  });
-
-  it('has one link row per check, to its page', () => {
-    expect(markup.split('class="cl-row"').length - 1).toBe(3);
-    for (const id of ['c-new', 'c-mid', 'c-old']) expect(markup).toContain(`href="/checks/${id}" class="cl-row"`);
-  });
-
-  it('names the sheet, when, how, and what is left', () => {
-    expect(markup).toContain('P1 front, left corner');
-    expect(markup).toContain('photo');
-    expect(markup).toContain('5 need a person, 2 decided');
-    expect(markup).toContain('live');
-    expect(markup).toContain('virtual site');
-  });
-
-  it('says a check with no model checked nothing, and gives it no count and no rings', () => {
-    const rows = markup.split('<li>').slice(1);
-    const row = rows.find((r) => r.includes('/checks/c-mid'))!;
-    expect(row).toContain('No model: nothing was checked.');
-    expect(row).not.toContain('need a person');
-    expect(row).not.toContain('<polygon');
-  });
-
-  it('shows no tally, glyph, chevron or row number', () => {
-    expect(markup).not.toContain('chevron');
-    expect(markup).not.toContain('class="glyph"');
-    expect(markup).not.toContain('ledger');
-  });
-
-  it('puts the one project in the header and not in the rows', () => {
-    const header = markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'));
-    expect(header).toContain('Shanti Residency Block A');
-    expect(markup.slice(markup.indexOf('</header>'))).not.toContain('Shanti Residency Block A');
-  });
-
-  it('names the project in each row when there are two', () => {
-    const two = page([measured('a'), measured('b', { projectId: 'other', projectName: 'Other Block', createdAt: '2026-12-09T08:00:00Z' })]);
-    const body = two.slice(two.indexOf('</header>'));
-    expect(body).toContain('Other Block');
-    expect(body).toContain('Shanti Residency Block A');
-    const header = two.slice(two.indexOf('<header'), two.indexOf('</header>'));
-    expect(header).not.toContain('Other Block');
-  });
-});
-
-describe('no report page yet', () => {
-  it('has no foot band without reportReady', () => {
-    expect(page(set())).not.toContain('<footer class="foot');
-  });
-
-  it('offers the day report when it is ready', () => {
-    const markup = page(set(), { reportReady: true });
-    const band = markup.slice(markup.indexOf('<footer'), markup.indexOf('</footer>'));
-    expect(band).toContain('Day report');
-    expect(band).toContain(`href="${sendingLinks.report('shanti-a')}"`);
-    expect(band).toContain('class="btn"');
-  });
-});
-
 describe('agent access', () => {
   it('is a closed details with its one line, and the session id is not in the page', () => {
     const markup = render(h(AgentAccess));
@@ -192,15 +124,6 @@ describe('agent access', () => {
     expect(markup).toContain('http://localhost/mcp');
     expect(markup).toContain('Show this browser’s session id');
     expect(markup).not.toContain('Session id');
-  });
-});
-
-describe('in Hindi', () => {
-  const markup = page(set(), { lang: 'hi' });
-  it('says the sums in Hindi', () => {
-    expect(markup).toContain('इस फ़ोन पर 3 जाँच। 3 पर फ़ैसला बाकी।');
-    expect(markup).toContain('5 को इंसान देखे, 2 पर फ़ैसला हुआ');
-    expect(markup).toContain('मॉडल नहीं: कुछ जाँचा नहीं गया।');
   });
 });
 

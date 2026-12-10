@@ -5,7 +5,7 @@ import { fill } from '../../../../shared/words';
 import { assess } from '../../../../shared/severity';
 import { ELEMENT_KINDS } from '../../../../shared/types';
 import { FINDING_STATUSES } from '../../../../shared/findings';
-import { CODE_TABLE_HI, STORY_HI, checksTop, codeTableText, decidedWords, reasonText, scoreLine, storyText, type Say } from './text';
+import { CODE_TABLE_HI, STORY_HI, codeTableText, decidedWords, reasonText, scoreLine, storyText, type Say } from './text';
 import * as words from './text';
 
 const en: Say = (a) => a;
@@ -47,11 +47,6 @@ describe('decided', () => {
 });
 
 describe('one check', () => {
-  it('takes the singular by grammar in English only', () => {
-    expect(checksTop(1, 1, en)).toBe('1 check on this phone. 1 finding still to decide.');
-    expect(checksTop(3, 3, en)).toBe('3 checks on this phone. 3 findings still to decide.');
-    expect(checksTop(1, 3, hi)).toBe('इस फ़ोन पर 1 जाँच। 3 पर फ़ैसला बाकी।');
-  });
   it('takes the singular in the three not-covered notes', () => {
     expect(words.notCovered(1, en)).toContain('1 more planted defect is in view');
     expect(words.notCovered(1, en)).toContain('the scope and floor it is in.');
@@ -73,13 +68,9 @@ describe('the sentences with figures', () => {
     expect(words.regionFractions([0.554375, 0.309167, 0.570625, 0.360833], en)).toBe('x 0.554 to 0.571, y 0.309 to 0.361');
     expect(words.placementWords({ mm: 120, d: '2.4', cm: 8, m: 5 }, en)).toBe('One 120 mm code seen from 2.4 m. Outlines about 8 cm off at 5 m.');
     expect(words.tokensWords(12345, 678, en)).toBe('12,345 in, 678 out');
-    expect(words.ofWords(2, 9, hi)).toBe('9 में से 2');
-    expect(words.rowCount(3, 1, en)).toBe('3 need a person, 1 decided');
     expect(words.nextWords(2, en)).toBe('Next: 2');
-    expect(words.thumbAlt('P1', hi)).toBe('P1 से तस्वीर');
     expect(words.sourceWords('upload', en)).toBe('Uploaded photo');
     expect(words.sourceWords('virtual', hi)).toBe('वर्चुअल साइट');
-    expect(words.madeWords('live', en)).toBe('live');
     expect(words.byKindWords(70, (pair, vars) => fill(pair.en, vars ?? {}))).toBe('70 seen built');
   });
   it('passes the fixed vocabulary through', () => {

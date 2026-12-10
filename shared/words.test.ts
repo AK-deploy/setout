@@ -40,8 +40,8 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 68 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(68);
+  it('has the 66 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(66);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 

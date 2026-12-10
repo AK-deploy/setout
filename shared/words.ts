@@ -73,8 +73,6 @@ export const WORDS = {
   chainOver: { en: '{n} over', hi: '{n} ज़्यादा' }, // new
   chainAria: { en: 'Dimension chain: {bays}', hi: 'नाप की कड़ी: {bays}' }, // new
   chainOverall: { en: 'overall {n}', hi: 'कुल {n}' }, // new
-  noChecks: { en: 'No checks yet', hi: 'अभी कोई जाँच नहीं' },
-  noChecksDo: { en: 'Make the first one on the virtual site.', hi: 'पहली जाँच वर्चुअल साइट पर करें।' },
   tryVirtualSite: { en: 'Try the virtual site', hi: 'वर्चुअल साइट आज़माएँ' },
   offlineWhat: { en: 'No connection. Nothing was sent.', hi: 'कनेक्शन नहीं है। कुछ नहीं भेजा गया।' },
   offlineDo: { en: 'Move to where there is signal.', hi: 'जहाँ सिग्नल हो वहाँ जाएँ।' },

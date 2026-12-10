@@ -148,13 +148,6 @@ export function sourceWords(source: CheckRun['source'], t: Say): string {
   return t('Live camera', 'लाइव कैमरा');
 }
 
-/** How a check was made, as one word of a list row. */
-export function madeWords(source: CheckRun['source'], t: Say): string {
-  if (source === 'upload') return t('photo', 'फ़ोटो');
-  if (source === 'virtual') return t('virtual site', 'वर्चुअल साइट');
-  return t('live', 'लाइव');
-}
-
 // The finding
 
 export const checkAgainFromHere = (t: Say) => t('Check again from here', 'यहाँ से फिर जाँचें');
@@ -181,37 +174,8 @@ export function decidedWords(decision: Pick<Decision, 'verdict' | 'at'>, t: Say,
   return t(`Confirmed ${en}`, `पुष्टि हुई, ${hi}`);
 }
 
-// The lists of checks
+// The pages of one check
 
-export const checksTitle = (t: Say) => t('Checks', 'जाँचें');
-
-/** The eight column heads of the wide list of checks. */
-export function checksColumns(t: Say): [string, string, string, string, string, string, string, string] {
-  return [
-    t('Sheet', 'शीट'),
-    t('Time', 'समय'),
-    t('How made', 'कैसे हुई'),
-    t('Model', 'मॉडल'),
-    t('Need a person', 'इंसान देखे'),
-    t('Decided', 'तय हुए'),
-    t('Time taken', 'लगा समय'),
-    t('Cost', 'ख़र्च'),
-  ];
-}
-
-export const ofWords = (n: Count, total: Count, t: Say) => t(`${n} of ${total}`, `${total} में से ${n}`);
-export const openThisCheck = (t: Say) => t('Open this check', 'यह जाँच खोलें');
-
-export function checksTop(n: number, m: number, t: Say): string {
-  return t(
-    `${n} check${n === 1 ? '' : 's'} on this phone. ${m} finding${m === 1 ? '' : 's'} still to decide.`,
-    `इस फ़ोन पर ${n} जाँच। ${m} पर फ़ैसला बाकी।`,
-  );
-}
-
-export const rowCount = (need: Count, done: Count, t: Say) => t(`${need} need a person, ${done} decided`, `${need} को इंसान देखे, ${done} पर फ़ैसला हुआ`);
-export const noModelRow = (t: Say) => t('No model: nothing was checked.', 'मॉडल नहीं: कुछ जाँचा नहीं गया।');
-export const thumbAlt = (sheet: string, t: Say) => t(`Picture from ${sheet}`, `${sheet} से तस्वीर`);
 export const dayReport = (t: Say) => t('Day report', 'दिन की रिपोर्ट');
 export const onlyThisBrowser = (t: Say) => t('Checks are visible only in the browser that made them.', 'जाँच सिर्फ़ उसी ब्राउज़र में दिखती है जिसने उसे बनाया।');
 export const allChecks = (t: Say) => t('All checks', 'सभी जाँचें');
