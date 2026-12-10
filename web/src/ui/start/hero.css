@@ -1,0 +1,19 @@
+/* The start picture (Hero.tsx): view P1 of the virtual site printed grey, the drawing laid over it, finding 19 ringed. Ported from the design's mocks/s1.css. */
+/* the picture: whole at every width. The phone crop is the focal box (plate 19, both pegs, the whole sheet with its ticks); wider, more of the site shows to the right. */
+.s1 { --hh: max(76vw, calc(107.8vw - 1.2 * (100vw - 360px))); }
+.hero-box { display: block; height: clamp(var(--hh), calc(100vh - 414px), min(calc(var(--hh) + 60px), 640px)); height: clamp(var(--hh), calc(100dvh - 414px), min(calc(var(--hh) + 60px), 640px)); border-bottom: var(--w3) solid var(--ink); }
+@media (min-width: 480px) { .hero-box { height: clamp(var(--hh), calc(100dvh - 414px), min(108vw, 640px)); } }
+.hero { width: 100%; height: 100%; overflow: hidden; }
+.hero .fc { fill: none; stroke: var(--ink); stroke-width: calc(8px * var(--k, 1)); stroke-linecap: butt; }
+.hero .fl { fill: none; stroke: var(--paper); stroke-width: calc(3.5px * var(--k, 1)); stroke-linecap: butt; }
+.hero .pc { stroke: var(--paper); stroke-width: calc(5px * var(--k, 1)); }
+.hero .pl { stroke: var(--ink); stroke-width: calc(1.5px * var(--k, 1)); }
+.hero .pb { fill: var(--paper); stroke: var(--ink); stroke-width: 2px; }
+.hero .pt { font: 600 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.hero .hp rect { fill: var(--pen); stroke: var(--paper); stroke-width: 2.5px; }
+.hero .hp text { font: 700 1.375rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.hero .hp .hl { stroke: var(--paper); stroke-width: 3px; }
+.hero .hull-case, .hero .hull { stroke-linejoin: miter; stroke-miterlimit: 3; stroke-linecap: butt; }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s1 .hero-box { height: 100%; max-height: none; border-bottom: 0; }
+}
