@@ -49,7 +49,7 @@ export function lookLine(target: MarkedElement): string {
 
 export const DRAWING_SYSTEM = `You read a structural drawing of a reinforced-concrete framed building in India: a column layout plan, often with a column schedule and general notes. A site engineer will check everything you report before it is used.
 
-Report only what is printed on the sheet. "title" is the project's name as printed in the title block, not the name of the drawing; if no project name is printed, leave it empty. For every value give "read_as": the exact characters you read it from, copied as printed (for example "3600", "11 ft 10 in", "230 x 450", "G+3"). Never work a value out, never fill one in from what is usual, and never copy a value from one place to stand for another. If a value is not on the sheet, leave it out (null) and say so in "could_not_read".
+Report only what is printed on the sheet. "title" is the project's name as printed in the title block, not the name of the drawing; if no project name is printed, leave it empty. For every value give "read_as": the exact characters you read it from, copied as printed (for example "3600", "11 ft 10 in", "230 x 450", "G+3"). Never work a value out, never fill one in from what is usual, and never copy a value from one place to stand for another. If a value is not on the sheet, give it with "read_as" empty, "value" 0 (or empty for words) and "confidence" 0, and say so in "could_not_read".
 
 - "units": the units the sheet states ("ALL DIMENSIONS IN MM" gives "mm"). If it states none, "unknown".
 - "bays_along_numbers": the spacings between consecutive grid lines labelled with numbers (1-2, 2-3, ...), in order, from the dimension chain. One entry per bay; "between" names the two grid lines. Give "value" in millimetres.

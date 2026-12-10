@@ -56,22 +56,22 @@ const TEXT_BEFORE = {
         units: { type: Type.STRING, enum: ['mm', 'm', 'cm', 'ft-in', 'unknown'] },
         bays_along_numbers: { type: Type.ARRAY, items: bay },
         bays_along_letters: { type: Type.ARRAY, items: bay },
-        overall_along_numbers: { ...length, nullable: true },
-        overall_along_letters: { ...length, nullable: true },
-        storeys: { ...length, nullable: true },
-        storey_height: { ...length, nullable: true },
-        plinth: { ...length, nullable: true },
-        column_width: { ...length, nullable: true },
-        column_depth: { ...length, nullable: true },
-        beam_width: { ...length, nullable: true },
-        beam_depth: { ...length, nullable: true },
-        slab_thickness: { ...length, nullable: true },
-        concrete_grade: { ...words, nullable: true },
-        steel_grade: { ...words, nullable: true },
-        column_bars: { ...words, nullable: true },
+        overall_along_numbers: length,
+        overall_along_letters: length,
+        storeys: length,
+        storey_height: length,
+        plinth: length,
+        column_width: length,
+        column_depth: length,
+        beam_width: length,
+        beam_depth: length,
+        slab_thickness: length,
+        concrete_grade: words,
+        steel_grade: words,
+        column_bars: words,
         could_not_read: { type: Type.ARRAY, items: { type: Type.STRING } },
       },
-      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'could_not_read'],
+      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'overall_along_numbers', 'overall_along_letters', 'storeys', 'storey_height', 'plinth', 'column_width', 'column_depth', 'beam_width', 'beam_depth', 'slab_thickness', 'concrete_grade', 'steel_grade', 'column_bars', 'could_not_read'],
     };
   })(),
   answer: {
@@ -88,22 +88,22 @@ const TEXT_BEFORE = {
         units: { type: Type.STRING, enum: ['mm', 'm', 'cm', 'ft-in', 'unknown'] },
         bays_along_numbers: { type: Type.ARRAY, items: bay },
         bays_along_letters: { type: Type.ARRAY, items: bay },
-        overall_along_numbers: { ...length, nullable: true },
-        overall_along_letters: { ...length, nullable: true },
-        storeys: { ...length, nullable: true },
-        storey_height: { ...length, nullable: true },
-        plinth: { ...length, nullable: true },
-        column_width: { ...length, nullable: true },
-        column_depth: { ...length, nullable: true },
-        beam_width: { ...length, nullable: true },
-        beam_depth: { ...length, nullable: true },
-        slab_thickness: { ...length, nullable: true },
-        concrete_grade: { ...words, nullable: true },
-        steel_grade: { ...words, nullable: true },
-        column_bars: { ...words, nullable: true },
+        overall_along_numbers: length,
+        overall_along_letters: length,
+        storeys: length,
+        storey_height: length,
+        plinth: length,
+        column_width: length,
+        column_depth: length,
+        beam_width: length,
+        beam_depth: length,
+        slab_thickness: length,
+        concrete_grade: words,
+        steel_grade: words,
+        column_bars: words,
         could_not_read: { type: Type.ARRAY, items: { type: Type.STRING } },
       },
-      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'could_not_read'],
+      required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'overall_along_numbers', 'overall_along_letters', 'storeys', 'storey_height', 'plinth', 'column_width', 'column_depth', 'beam_width', 'beam_depth', 'slab_thickness', 'concrete_grade', 'steel_grade', 'column_bars', 'could_not_read'],
     };
   })(),
   answer: { type: Type.STRING },
@@ -162,10 +162,20 @@ describe('toAnthropic', () => {
   });
 
   it('writes a nullable value as a choice with null', () => {
-    const plinth = (toAnthropic(TEXT_SCHEMAS.drawing).properties as Json).plinth as { anyOf: Json[] };
-    expect(plinth.anyOf).toHaveLength(2);
-    expect(plinth.anyOf[0]).toMatchObject({ type: 'object', additionalProperties: false, required: ['value', 'read_as', 'confidence'] });
-    expect(plinth.anyOf[1]).toEqual({ type: 'null' });
+    const schema: Schema = { type: 'object', properties: { plinth: { type: 'number', nullable: true } }, required: ['plinth'] };
+    const plinth = (toAnthropic(schema).properties as Json).plinth as { anyOf: Json[] };
+    expect(plinth.anyOf).toEqual([{ type: 'number' }, { type: 'null' }]);
+  });
+
+  // The API compiles a structured-output schema into a grammar and refuses one that is too large:
+  // at most 24 optional fields and 16 fields with a union across one request, and less when they
+  // meet in one object. Every schema the product sends keeps both at zero.
+  it.each(FIVE)('asks for %s with no optional field and no union', (_name, schema) => {
+    const nodes = walk(toAnthropic(schema));
+    for (const node of nodes) {
+      expect(node).not.toHaveProperty('anyOf');
+      if (node.type === 'object') expect([...(node.required as string[])].sort()).toEqual(Object.keys(node.properties as Json).sort());
+    }
   });
 
   it('keeps the finding required list and statuses', () => {

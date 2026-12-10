@@ -42,8 +42,12 @@ const BAY: Schema = {
   required: ['between', 'value', 'read_as', 'confidence'],
 };
 
-const nullable = (schema: Schema): Schema => ({ ...schema, nullable: true });
-
+/**
+ * Every field is required and none is a choice with null: a structured-output schema is compiled into a
+ * grammar, each optional field roughly doubles it and each union adds more, and the API refuses a schema
+ * that grows too large (the drawing schema with 13 optional, nullable values was refused). A value that is
+ * not on the sheet comes back with an empty "read_as", which code reads as not read.
+ */
 const DRAWING_SCHEMA: Schema = {
   type: 'object',
   properties: {
@@ -51,22 +55,41 @@ const DRAWING_SCHEMA: Schema = {
     units: { type: 'string', enum: ['mm', 'm', 'cm', 'ft-in', 'unknown'] },
     bays_along_numbers: { type: 'array', items: BAY },
     bays_along_letters: { type: 'array', items: BAY },
-    overall_along_numbers: nullable(LENGTH),
-    overall_along_letters: nullable(LENGTH),
-    storeys: nullable(LENGTH),
-    storey_height: nullable(LENGTH),
-    plinth: nullable(LENGTH),
-    column_width: nullable(LENGTH),
-    column_depth: nullable(LENGTH),
-    beam_width: nullable(LENGTH),
-    beam_depth: nullable(LENGTH),
-    slab_thickness: nullable(LENGTH),
-    concrete_grade: nullable(WORDS),
-    steel_grade: nullable(WORDS),
-    column_bars: nullable(WORDS),
+    overall_along_numbers: LENGTH,
+    overall_along_letters: LENGTH,
+    storeys: LENGTH,
+    storey_height: LENGTH,
+    plinth: LENGTH,
+    column_width: LENGTH,
+    column_depth: LENGTH,
+    beam_width: LENGTH,
+    beam_depth: LENGTH,
+    slab_thickness: LENGTH,
+    concrete_grade: WORDS,
+    steel_grade: WORDS,
+    column_bars: WORDS,
     could_not_read: { type: 'array', items: { type: 'string' } },
   },
-  required: ['title', 'units', 'bays_along_numbers', 'bays_along_letters', 'could_not_read'],
+  required: [
+    'title',
+    'units',
+    'bays_along_numbers',
+    'bays_along_letters',
+    'overall_along_numbers',
+    'overall_along_letters',
+    'storeys',
+    'storey_height',
+    'plinth',
+    'column_width',
+    'column_depth',
+    'beam_width',
+    'beam_depth',
+    'slab_thickness',
+    'concrete_grade',
+    'steel_grade',
+    'column_bars',
+    'could_not_read',
+  ],
 };
 
 export const TEXT_SCHEMAS = {
