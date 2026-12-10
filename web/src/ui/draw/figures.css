@@ -1,0 +1,31 @@
+.dwg { display: block; width: 100%; height: auto; overflow: visible; }
+.dwg .dl { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .dk { fill: none; stroke: var(--ink); stroke-width: var(--w2); }
+.dwg .ext { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .chain { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 12 3 2 3; }
+.dwg .bb { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .bt { font: 600 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.dwg .col { fill: var(--paper); stroke: var(--ink); stroke-width: 2px; }
+.dwg .col.big { stroke-width: var(--w2); }
+.dwg .col.is-on { fill: var(--ink); }
+.dwg .ct { font: 700 1.0625rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.dwg .gl { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 5 4; }
+.dwg .gt { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 3 2; }
+.dwg .gb { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 4 3; }
+.dwg .mb { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .gp { fill: none; stroke: var(--ink); stroke-width: var(--w2); }
+.dwg .earth { stroke: none; }
+.dwg .ol { fill: none; stroke: var(--ink); stroke-width: var(--w2); }
+.dwg .ol2 { fill: none; stroke: var(--ink); stroke-width: var(--w2); }
+.dwg .stip { stroke: none; }
+.dwg .slab { stroke: var(--ink); stroke-width: 5px; fill: none; }
+.dwg .colm { stroke: var(--ink); stroke-width: var(--w1); fill: none; }
+.dwg .lm { fill: var(--ink); stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .lt { font: 600 1rem/1 var(--f-letter); fill: var(--ink); }
+.dwg .ld { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .ldd { fill: var(--ink); }
+.dwg .tie { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+.dwg .rb { fill: var(--ink); }
+.dwg .brk { fill: none; stroke: var(--ink); stroke-width: var(--w1); }
+@media (max-width: 359px) { .dwg .bt, .dwg .lt, .dwg .ct { font-size: 18.5px; } }
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) { .dwg :is(path, rect, circle) { vector-effect: non-scaling-stroke; } }
