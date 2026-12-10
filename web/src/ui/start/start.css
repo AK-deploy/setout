@@ -1,0 +1,83 @@
+/* The start page (Home.tsx): first visit (.s1) and returning (.s1r). Ported from the design's mocks/s1.css, block "S1: the start". */
+.s1, .s1r { --pad: var(--gut); }
+/* the name under the picture */
+.wm-wrap { flex: 1 0 auto; display: flex; align-items: center; padding: 6px var(--pad) 6px; }
+.s1 .panel, .s1r .panel { display: flex; flex-direction: column; }
+/* a job as a title block: its picture and name over two thirds, the cell that acts in the third */
+.jobb { margin: 0 var(--pad); border-top: var(--w2) solid var(--ink); }
+.jobb-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); min-height: 88px; }
+.jobb-id { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 8px 10px 0; font: inherit; }
+.jobb-id:focus-visible { outline-offset: -6px; box-shadow: none; }
+.jobb-pic { display: grid; place-items: center; }
+.jobb-pic svg { width: 64px; height: auto; }
+.jobb-name { display: grid; gap: 2px; min-width: 0; }
+.jobb-name .t-title { text-wrap: balance; }
+.jobb-go { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 88px; padding: 8px 6px; border: 0; text-align: center; font-size: var(--s-title); line-height: 1.1; }
+.jobb-go .pg { width: 28px; height: 28px; }
+.jobb-go span { text-wrap: balance; }
+.jobb-go:lang(hi) { line-height: 1.25; }
+.jobb-mark { font: 700 1.75rem/1 var(--f-letter); }
+.jobb:not(.is-lead) .jobb-go { border-left: var(--w2) solid var(--ink); }
+.jobb-cam .pg { width: 32px; height: 32px; }
+.jobb-busy { min-height: 88px; }
+/* the places: ruled rows of three, each cell set as a title block cell: pictogram at the top, word on the lower line, both 12 px from the cell's left rule. One weight. */
+.s1tbl { margin: 0 var(--pad); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; border-top: var(--w2) solid var(--ink); border-bottom: 0; }
+.s1tbl > * { min-height: 64px; padding: 8px 4px 5px 12px; display: grid; justify-items: start; align-content: space-between; gap: 4px; font: 500 var(--s-label)/1.25 var(--f-text); text-align: left; }
+.s1tbl > *:first-child { border-left: 0; padding-left: 0; }
+.s1tbl .pg { width: 24px; height: 24px; }
+.s1tbl span { text-wrap: balance; }
+.s1tbl > *:lang(hi) { line-height: 1.4; }
+.s1 .tb-act, .s1r .tb-act { border-top: 0; }
+.s1-kp { display: none; }
+/* returning: the latest job is one object, its sheet on the board, its title block, its places, seated on the foot */
+.cover { display: grid; place-items: center; position: relative; padding: 20px var(--gut); background: var(--board); }
+.cover .fsheet { width: 100%; height: auto; max-height: 100%; }
+.cover .kp { width: min(100%, 320px); height: auto; background: var(--paper); outline: var(--w1) solid var(--ink); outline-offset: 12px; }
+.cover:focus-visible { outline-offset: -6px; box-shadow: none; }
+.s1r .wm-wrap { flex: 0 0 auto; padding-top: 14px; padding-bottom: 12px; }
+.s1r .wm { font-size: 56px; }
+.s1r .cover { border-bottom: var(--w2) solid var(--ink); }
+.s1r .state { padding: 0 var(--pad); }
+@media (max-width: 959px) and ((orientation: portrait) or (min-height: 541px)) {
+  /* the sheet takes the spare height, so the title block and the places all stand in the first screen */
+  .s1r .cover .fsheet { max-height: max(230px, calc(100vh - 510px)); max-height: max(230px, calc(100dvh - 510px)); }
+  /* the sheet's pieces take their order from the page, not from the frame */
+  .s1r .frame > .field, .s1r .frame > .panel { display: contents; }
+  .s1r .cover { order: 1; flex: 1 0 auto; }
+  .s1r .ret-top { order: 2; }
+  .s1r .jobb.is-lead { order: 3; }
+  .s1r .s1tbl--job { order: 4; }
+  .s1r .jobb--old { order: 5; }
+  .s1r .s1tbl--app { order: 6; }
+  .s1r .tb { order: 7; }
+}
+/* a short phone (a real browser, 660 px): the name and the job row give a little, so the job's three places stand whole above the title block */
+@media (max-height: 700px) and (max-width: 479px) and (orientation: portrait) {
+  .s1 .wm { font-size: 56px; }
+  .s1 .wm-wrap { padding-top: 2px; padding-bottom: 2px; }
+  .s1 .jobb-top, .s1 .jobb-go { min-height: 76px; }
+  .s1 .jobb-go { padding: 4px 6px; gap: 2px; }
+  .s1 .jobb-go .pg { width: 24px; height: 24px; }
+  .s1 .jobb-id { padding-top: 6px; padding-bottom: 6px; }
+  .s1 .s1tbl > * { min-height: 56px; }
+}
+@media (min-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  .s1, .s1r { --pad: 24px; }
+  .s1 .wm { font-size: 80px; }
+  .s1 .wm-wrap { padding-top: 16px; padding-bottom: 2px; }
+  .s1 .s1tbl > * { min-height: 56px; }
+  .s1 .frame > .field, .s1r .frame > .field { overflow: auto; }
+  .s1 .s1tbl--app { border-bottom: var(--w2) solid var(--ink); }
+  .s1-kp { display: block; padding: 6px var(--pad) 16px; }
+  .s1-kp .kp { width: 300px; height: auto; }
+  /* returning on a laptop: the sheet on the desk fills the drawing's side; the strip holds the name and the jobs */
+  .s1r .frame > .field { padding: 0; }
+  .s1r .cover { height: 100%; padding: 32px; border-top: 0; border-bottom: 0; }
+  .s1r .cover .fsheet { max-height: 100%; max-width: 100%; }
+  .s1r .panel { justify-content: flex-start; }
+  .s1r .wm-wrap { flex: 1 0 auto; padding-top: 24px; padding-bottom: 20px; }
+  .s1r .wm { font-size: 84px; }
+  .s1r .jobb-top { min-height: 120px; }
+  .s1r .jobb.is-lead { border-top: var(--w2) solid var(--ink); }
+  .s1r .s1tbl > * { min-height: 80px; }
+}
