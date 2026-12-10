@@ -62,16 +62,3 @@
   color-scheme: light;
 }
 html[lang='hi'] { --lh-text: 1.56; --lh-head: 1.26; }
-
-/* ---------- old names, kept so that a screen not yet redrawn still stands. The task "legacy.css and the old token names go" deletes everything below this line. ---------- */
-:root {
-  --ink2: var(--ink);
-  --face: var(--f-text);
-  --fs-answer: 30px;  --fs-name: 22px;  --fs-body: 19px;  --fs-q: 17px;  --fs-btn: 21px;
-  --lh-head-old: 1.2;  --lh-label: 1.4;  --lh-run: 1.5;
-  --side: 16px;  --s1: 4px;  --s2: 8px;  --s3: 12px;  --s4: 16px;  --s5: 24px;
-  --touch: 48px;  --btn-h: 64px;  --radius: 0px;
-  --pic-h: 300px;
-}
-:lang(hi):not(.wide *) { --fs-answer: 32px; --fs-body: 20px; --fs-q: 18px; --lh-head-old: 1.4; --lh-run: 1.6; }
-.wide, .wide:lang(hi) { font-size: var(--fs-body); --fs-answer: 28px; --fs-name: 20px; --fs-body: 17px; --fs-q: 16px; --fs-btn: 17px; --side: 24px; --btn-h: 48px; }

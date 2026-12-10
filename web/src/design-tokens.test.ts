@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '../../shared/brand';
-import { TOKENS_CSS, contrast, readDesign, readTokens, rootTokens } from './design-md';
+import { TOKENS_CSS, contrast, readDesign, readTokens } from './design-md';
 
 /**
  * docs/DESIGN.md holds the design in its YAML front matter. This test keeps that document and web/src/styles/tokens.css from
@@ -21,20 +21,8 @@ const TOKEN_OF: Record<string, string> = {
   board: 'board',
 };
 const FIVE = Object.keys(TOKEN_OF);
-const OLD_NAMES_AT = '---------- old names';
-
-/** tokens.css without its comments, split at the line that starts the old names. */
-function tokensSplit(): [string, string] {
-  const text = readFileSync(TOKENS_CSS, 'utf8');
-  const at = text.indexOf(OLD_NAMES_AT);
-  if (at < 0) throw new Error('no old-names line in tokens.css');
-  const lineEnd = text.indexOf('\n', at);
-  return [text.slice(0, text.lastIndexOf('\n', at)), text.slice(lineEnd)];
-}
-/** The declarations of the first `:root` block, above the old names. */
-const newNames = (): Record<string, string> => rootTokens(tokensSplit()[0]);
-/** The declarations of the second `:root` block, the aliases. */
-const oldNames = (): Record<string, string> => rootTokens(tokensSplit()[1]);
+/** The declarations of the one `:root` block, by name without the dashes. */
+const newNames = (): Record<string, string> => root;
 
 /** The declarations of the first block whose selector is exactly `selector`, comments removed, by name without the dashes. */
 function block(selector: string): Record<string, string> {
@@ -91,7 +79,7 @@ describe('tokens.css', () => {
     }
     const others = Object.entries(root).filter(([token, value]) => HEX.test(value) && !Object.values(TOKEN_OF).includes(token));
     expect(others, 'a hex colour that the document does not name').toEqual([]);
-    expect(root.ink2, '--ink2 is an alias of ink, not a sixth colour').toBe('var(--ink)');
+    expect(root.ink2, 'the second ink is gone').toBeUndefined();
   });
 
   it('has three line weights', () => {
@@ -178,17 +166,11 @@ describe('tokens.css', () => {
     for (const token of ['t-press', 't-mark', 't-ui']) expect(parseFloat(n[token]!), `--${token}`).toBeLessThanOrEqual(400);
   });
 
-  // Deleted again by the task that removes the old token names (F-26).
-  it('keeps the old names as aliases until the screens have moved', () => {
-    const o = oldNames();
-    expect(o.ink2).toBe('var(--ink)');
-    expect(o.face).toBe('var(--f-text)');
-    expect(o.radius).toBe('0px');
-    for (const name of ['fs-answer', 'fs-name', 'fs-body', 'fs-q', 'fs-btn', 'lh-head-old', 'lh-label', 'lh-run', 'side', 's1', 's2', 's3', 's4', 's5', 'touch', 'btn-h', 'radius', 'pic-h']) {
-      expect(o[name], `--${name} is missing from the old names`).toBeDefined();
-    }
-    for (const [name, value] of Object.entries(o)) expect(HEX.test(value), `--${name}`).toBe(false);
-    expect(o['lh-head']).toBeUndefined();
+  it('declares no old name', () => {
+    const css = readFileSync(TOKENS_CSS, 'utf8');
+    expect(css.match(/:root\s*\{/g)).toHaveLength(1);
+    for (const word of ['--ink2', '--face', '--fs-', '--lh-label', '--lh-run', '--lh-head-old', '--side', '--touch', '--btn-h', '--radius', '--pic-h']) expect(css, word).not.toContain(word);
+    expect(css).not.toMatch(/\.wide(?![\w-])/);
   });
 });
 

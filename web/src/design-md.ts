@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Reads docs/DESIGN.md and the sheets (tokens.css, system.css, legacy.css and the screen areas' own) for the design tests. Not imported by the app, so it is not bundled.
+ * Reads docs/DESIGN.md and the sheets (tokens.css, system.css and the screen areas' own) for the design tests. Not imported by the app, so it is not bundled.
  *
  * The front matter of DESIGN.md is a small, regular subset of YAML (nested maps, block lists, inline `{}` and `[]`,
  * quoted strings). It is parsed here by hand because the repository takes no YAML dependency.
@@ -13,9 +13,6 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const DESIGN_MD = resolve(ROOT, 'docs/DESIGN.md');
 export const TOKENS_CSS = resolve(ROOT, 'web/src/styles/tokens.css');
 export const SYSTEM_CSS = resolve(ROOT, 'web/src/styles/system.css');
-export const LEGACY_CSS = resolve(ROOT, 'web/src/styles/legacy.css');
-/** The start of the first line of a sheet that is still drawn in the old look. */
-export const OLD_MARK = '/* old-look:';
 
 export type YamlValue = string | number | YamlValue[] | { [key: string]: YamlValue };
 type YamlMap = { [key: string]: YamlValue };
@@ -194,7 +191,7 @@ export function readTokens(): Record<string, string> {
 
 /**
  * Every `.css` file under web/src (absolute paths), found by walking the folders.
- * tokens.css comes first, system.css second, legacy.css third, the rest in path order.
+ * tokens.css comes first, system.css second, the rest in path order.
  */
 export function cssFiles(): string[] {
   const found: string[] = [];
@@ -206,8 +203,8 @@ export function cssFiles(): string[] {
     }
   };
   walk(resolve(ROOT, 'web/src'));
-  const rest = found.filter((f) => f !== TOKENS_CSS && f !== SYSTEM_CSS && f !== LEGACY_CSS).sort();
-  return [TOKENS_CSS, SYSTEM_CSS, LEGACY_CSS, ...rest].filter((f) => found.includes(f));
+  const rest = found.filter((f) => f !== TOKENS_CSS && f !== SYSTEM_CSS).sort();
+  return [TOKENS_CSS, SYSTEM_CSS, ...rest].filter((f) => found.includes(f));
 }
 
 /** WCAG 2.x relative luminance of a `#rrggbb` colour. */
