@@ -50,6 +50,7 @@ describe('the sample room', () => {
 
   it('prints the three captions of the sheet', () => {
     for (const c of floorSheetPrint(project, f3).captions) expect(markup).toContain(c.en);
+    expect(markup).toMatch(/<text class="fs-mark"[^>]*>F3<\/text>/);
     expect(markup).toContain('Level 3 plant room');
     expect(markup).toContain('Table model at 1:50');
     expect(markup).toContain('Plant building, sample job');

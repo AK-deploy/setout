@@ -10,13 +10,16 @@ import './print.css';
  * worked out here. It holds the room outline, the grid lines, each pad with its id, the code where the place code
  * expects it and the captions, and nothing else.
  */
-export function FloorSheet({ project, anchor, link, current }: { project: Project; anchor: Anchor; link: string; current?: boolean }) {
+export function FloorSheet({ project, anchor, link }: { project: Project; anchor: Anchor; link: string }) {
   const { t } = useT();
   const p = floorSheetPrint(project, anchor);
   return (
-    <section className="a4 a4--land fs" data-sheet={anchor.id} data-current={current ? '' : undefined} aria-label={plain(anchor.label)}>
+    <section className="a4 a4--land fs" data-sheet={anchor.id} aria-label={plain(anchor.label)}>
       <svg className="fs-drawing" width="297mm" height="210mm" viewBox="0 0 297 210">
-        <text className="fs-text" x={p.outline.x} y={p.outline.y - 3} fontSize="3.2">
+        <text className="fs-mark" x={p.outline.x} y={p.outline.y - 3} fontSize="8">
+          {anchor.id}
+        </text>
+        <text className="fs-text" x={p.outline.x + 6 + anchor.id.length * 5.4} y={p.outline.y - 3} fontSize="3.2">
           {p.captions.map((c, i) => (
             <tspan key={c.en} dx={i === 0 ? undefined : 8}>
               {c.en} <tspan lang="hi">{c.hi}</tspan>

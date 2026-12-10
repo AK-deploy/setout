@@ -1,23 +1,22 @@
-/* old-look: checked by the old rules until this screen is redrawn; delete this line then */
-/* Print group of the setup area: the page rules, and the printed QR sheet. Paper and ink only; both languages on the sheet. */
+/* Print group of the setup area: the page rules, the printed QR sheet, the floor sheet and the stand-in plates. Paper and ink only; both languages on a sheet. Sizes are sizes on paper. */
 @page { size: A4; margin: 0; }
 @page floor { size: A4 landscape; margin: 0; }
 
-/* One A4 page: 210 x 297 mm, colours kept on paper. */
-.a4 { width: 210mm; height: 297mm; background: var(--paper); color: var(--ink); overflow: hidden; position: relative; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+/* One A4 page: 210 x 297 mm, colours kept on paper. Text in Hind, names in Khand, every mark and figure in the lettering face. */
+.a4 { width: 210mm; height: 297mm; background: var(--paper); color: var(--ink); overflow: hidden; position: relative; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; font-family: var(--f-text); font-weight: 500; }
 .a4 [lang="en"], .a4 [lang="hi"] { display: block; }
 
-/* The QR sheet. */
+/* The QR sheet. Its top row is its title block: the sheet's mark, the job, where it goes. */
 .a4.qs { padding: 5mm 16mm 5mm; font-size: 16px; line-height: 1.3; display: flex; flex-direction: column; }
 .a4.qs [lang="hi"] { font-size: 17px; line-height: 1.4; }
-.qs-top { display: grid; grid-template-columns: auto 1fr; column-gap: 10mm; align-items: center; height: 20mm; flex: none; }
-.qs-id { font-size: 96px; font-weight: 700; line-height: 1; }
-.qs-proj [lang] { font-size: 22px; font-weight: 600; line-height: 1.25; }
-.qs-proj .qs-where [lang] { font-size: 17px; font-weight: 400; }
+.qs-top { display: grid; grid-template-columns: auto 1fr; column-gap: 10mm; align-items: center; height: 20mm; flex: none; border-bottom: var(--w2) solid var(--ink); }
+.a4 .qs-id { font: 700 96px/1 var(--f-letter); }
+.a4 .qs-proj [lang] { font: 600 22px/1.25 var(--f-head); }
+.a4 .qs-proj .qs-where [lang] { font: 500 17px/1.25 var(--f-text); }
 .qs-proj .qs-where { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 6mm; }
 .qs-up { display: grid; grid-template-columns: auto auto auto; justify-content: center; align-items: center; column-gap: 6mm; height: 14mm; text-align: center; flex: none; }
-.qs-up [lang="en"] { font-size: 21px; font-weight: 700; line-height: 1.15; }
-.qs-up [lang="hi"] { font-size: 20px; font-weight: 600; line-height: 1.25; }
+.a4 .qs-up [lang="en"] { font: 700 21px/1.15 var(--f-head); }
+.a4 .qs-up [lang="hi"] { font: 600 20px/1.25 var(--f-head); }
 .qs-up svg { display: block; }
 .qs-arrow path, .qs-bar-on { fill: var(--ink); }
 
@@ -32,62 +31,45 @@
 .qs--desk .qs-zone { padding-top: 10mm; }
 .qs-plan-line { stroke: var(--ink); fill: none; }
 .qs-plan-outline { stroke: var(--ink); fill: none; stroke-dasharray: 2 1.2; }
-.qs-plan-text { fill: var(--ink); stroke: none; font-family: var(--face); }
+.qs-plan-text { fill: var(--ink); stroke: none; font-family: var(--f-letter); font-weight: 600; }
 
 .qs-facts { margin-top: 0; display: grid; grid-template-columns: 30mm 1fr; row-gap: 1.4mm; flex: none; }
 .qs-facts dt [lang] { font-weight: 700; }
 .qs-foot { margin-top: auto; padding-top: 1mm; flex: none; }
+/* the bar that proves the print's size: 100 mm long, lettered with its length */
 .qs-bar { display: block; width: 100mm; height: 4mm; }
 .qs-bar-edge { fill: var(--paper); stroke: var(--ink); stroke-width: 0.3px; }
-.qs-barline { margin-top: 1.2mm; }
+.a4 .qs-barfig { margin-top: 1.2mm; font: 600 16px/1 var(--f-letter); }
 .qs-last { margin-top: 1.6mm; display: flex; justify-content: space-between; align-items: baseline; }
 .qs-last [lang] { display: inline; }
+.a4 .qs-last { font: 600 16px/1.3 var(--f-letter); }
 .qs-date { display: flex; column-gap: 4mm; }
 
-/* The sheets page: the screen with its rows and preview, and the A4 pages that are all that prints. */
+/* On a screen the printed pages are not shown; on paper they are all that prints. */
 .pr-print { display: none; }
 @media print {
   .pr-screen { display: none; }
   .pr-print { display: block; }
-  .pr-print[data-print="one"] .a4:not([data-current]) { display: none; }
 }
-.wide.pr-wide { grid-template-columns: 680fr 600fr; }
-.pr-wide .wide-side { order: 1; }
-.pr-wide .wide-pic { order: 2; padding: 20px 0 0; align-items: center; }
-.pr-rows { margin-top: 14px; }
-.pr-row { display: grid; grid-template-columns: 56px 1fr; align-items: center; column-gap: 8px; min-height: 68px; padding: 8px var(--side); text-decoration: none; }
-.pr-row b { font-size: var(--fs-answer); font-weight: 700; line-height: 1; }
-.pr-row span { display: block; }
-.pr-at { font-size: var(--fs-name); font-weight: 600; line-height: 1.2; }
-.pr-fix { font-size: var(--fs-q); color: var(--ink2); line-height: 1.3; }
-.pr-row[aria-current="true"] { background: var(--ink); color: var(--paper); }
-.pr-row[aria-current="true"] .pr-fix { color: var(--paper); }
-.pr-local { margin: 14px var(--side) 0; font-size: var(--fs-q); }
-.pr-more { padding: 0 var(--side); }
-.pr-note { margin-top: 14px; padding: 0 var(--side); }
-.pr-wide .wide-act .btn { flex: 1; }
-.pr-wide .wide-act .btn2 { white-space: nowrap; flex: none; }
-.pr-prev { width: calc(210mm * var(--pr-scale, 0.55)); height: calc(297mm * var(--pr-scale, 0.55)); outline: 1.5px solid var(--ink); overflow: hidden; }
-.pr-prev-page { width: 210mm; transform: scale(var(--pr-scale, 0.55)); transform-origin: 0 0; }
-.pr-phone .pr-fit { padding: 0 16px; }
-.pr-wide .pr-fit { align-self: stretch; display: flex; justify-content: center; min-width: 0; }
 
-/* The floor sheet: A4 landscape, drawn in millimetres by FloorSheet.tsx. */
+/* The floor sheet: A4 landscape, drawn in millimetres by FloorSheet.tsx. Its caption row is its title block: the mark, the room, the scale bar. */
 .a4.a4--land { width: 297mm; height: 210mm; page: floor; }
 .fs-drawing { display: block; }
 .fs-outline { fill: none; stroke: var(--ink); stroke-width: 0.5px; }
 .fs-grid { stroke: var(--ink); stroke-width: 0.25px; stroke-dasharray: 6 1.5 1 1.5; }
 .fs-pad { fill: none; stroke: var(--ink); stroke-width: 0.35px; }
-.fs-text { fill: var(--ink); font-family: var(--face); font-weight: 600; }
+.fs-text { fill: var(--ink); font-family: var(--f-head); font-weight: 600; }
+.fs-mark { fill: var(--ink); font-family: var(--f-letter); font-weight: 700; }
+.fs-fig { fill: var(--ink); font-family: var(--f-letter); font-weight: 600; }
+.fs-bar-edge { fill: var(--paper); stroke: var(--ink); stroke-width: 0.3px; }
+.fs-bar-on { fill: var(--ink); }
 .fs-code { position: absolute; }
 .fs-code svg { display: block; width: 100%; height: 100%; }
-.pr-prev--land { width: calc(297mm * var(--pr-scale, 0.55)); height: calc(210mm * var(--pr-scale, 0.55)); }
-.pr-prev--land .pr-prev-page { width: 297mm; }
 
 /* The stand-in plates of the table boxes: A4, 45 by 26 mm each, three to a row. */
 .pl { padding: 12mm 14mm 0; }
-.a4 .pl-note { font-size: 16px; }
+.a4 .pl-note { font: 600 16px/1.3 var(--f-head); }
 .pl-grid { display: grid; grid-template-columns: repeat(3, 45mm); gap: 7mm 12mm; margin-top: 6mm; }
-.pl-plate { width: 45mm; height: 26mm; display: grid; grid-template-rows: 8mm 8mm 4mm; align-content: center; justify-items: center; outline: 0.25mm solid var(--ink); font-size: 7.2mm; font-weight: 700; line-height: 8mm; font-variant-numeric: tabular-nums slashed-zero; }
-.pl-plate span:nth-child(3) { font-size: 3mm; font-weight: 400; line-height: 4mm; }
-.a4 .pl-for { margin-top: 1mm; font-size: 16px; color: var(--ink2); }
+.a4 .pl-plate { width: 45mm; height: 26mm; display: grid; grid-template-rows: 8mm 8mm 4mm; align-content: center; justify-items: center; outline: 0.25mm solid var(--ink); font-family: var(--f-letter); font-size: 7.2mm; font-weight: 700; line-height: 8mm; font-variant-numeric: tabular-nums; }
+.a4 .pl-plate span:nth-child(3) { font-size: 3mm; font-weight: 500; line-height: 4mm; }
+.a4 .pl-for { margin-top: 1mm; font: 500 16px/1.3 var(--f-text); }

@@ -5,7 +5,7 @@ import { useT } from '../../lib/i18n';
 import { QrCode } from '../QrCode';
 import { cx } from '../kit';
 import './print.css';
-import { SHEET_WORDS, atWords, deskLayout, fixWords, printedWords } from './sheet';
+import { BAR_MM, SHEET_WORDS, atWords, deskLayout, fixWords, printedWords } from './sheet';
 import type { Two } from './two';
 
 /** One line in English and, when there is one, the Hindi under it. A printed sheet carries both whatever the page is set to. */
@@ -123,10 +123,10 @@ function Zone({ anchor, link }: { anchor: Anchor; link: string }) {
 }
 
 /** The printed QR sheet: one A4 page, black on white, English with Hindi under it. The upright sheet and the desk sheet (D1). */
-export function A4Sheet({ project, anchor, link, printed, current }: { project: Project; anchor: Anchor; link: string; printed: Date; current?: boolean }) {
+export function A4Sheet({ project, anchor, link, printed }: { project: Project; anchor: Anchor; link: string; printed: Date }) {
   const desk = anchor.kind === 'desk';
   return (
-    <section className={cx('a4', 'qs', desk && 'qs--desk')} data-sheet={anchor.id} data-current={current ? '' : undefined} aria-label={plain(anchor.label)}>
+    <section className={cx('a4', 'qs', desk && 'qs--desk')} data-sheet={anchor.id} aria-label={plain(anchor.label)}>
       <div className="qs-top">
         <p className="qs-id">{anchor.id}</p>
         <div className="qs-proj">
@@ -175,12 +175,6 @@ export function A4Sheet({ project, anchor, link, printed, current }: { project: 
             </dd>
           </>
         )}
-        <dt>
-          <Both words={SHEET_WORDS.use} />
-        </dt>
-        <dd>
-          <Both words={desk ? SHEET_WORDS.useDesk : SHEET_WORDS.useText} />
-        </dd>
       </dl>
       <div className="qs-foot">
         <svg className="qs-bar" viewBox="0 0 100 4" aria-hidden="true">
@@ -189,9 +183,7 @@ export function A4Sheet({ project, anchor, link, printed, current }: { project: 
             <rect key={x} className="qs-bar-on" x={x} width="10" height="4" />
           ))}
         </svg>
-        <p className="qs-barline">
-          <Both words={SHEET_WORDS.bar} />
-        </p>
+        <p className="qs-barfig">{BAR_MM} mm</p>
         <p className="qs-last">
           <span>{link}</span>
           <span className="qs-date">

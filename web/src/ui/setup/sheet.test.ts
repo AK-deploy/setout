@@ -8,7 +8,7 @@ import type { Anchor, Project } from '../../../../shared/types';
 import { LanguageProvider } from '../../lib/i18n';
 import { QrCode } from '../QrCode';
 import { A4Sheet } from './A4Sheet';
-import { atWords, deskLayout, fixWords, printedWords } from './sheet';
+import { BAR_MM, SHEET_WORDS, atWords, deskLayout, fixWords, printedWords } from './sheet';
 
 const project: Project = demoProject();
 const anchor = (id: string): Anchor => {
@@ -78,12 +78,15 @@ describe('the sheet', () => {
     expect(code.slice(0, code.indexOf('</div>'))).toMatch(/<svg[^>]*><rect [^>]*><\/rect><path [^>]*d="M/);
     const ticks = html.slice(html.indexOf('qs-ticks'), html.indexOf('qs-code'));
     expect(ticks.match(/<line /g)).toHaveLength(8);
-    for (const word of ['Fix it here', 'यहाँ लगाएँ', 'How', 'कैसे', 'Use', 'उपयोग', 'Scan from about 1 m, wait for “Locked”, then step back.', 'लगभग 1 m से स्कैन करें', 'साइट गेट पर स्टैंड पर, ज़मीन से 1.3 m ऊपर']) expect(html).toContain(word);
+    for (const word of ['Fix it here', 'यहाँ लगाएँ', 'How', 'कैसे', 'साइट गेट पर स्टैंड पर, ज़मीन से 1.3 m ऊपर']) expect(html).toContain(word);
     expect(html).toContain('QR code, 160 mm');
     expect(html.match(/qs-bar-on/g)).toHaveLength(5);
     expect(html).toContain('Printed 8 Dec 2026');
     expect(html).toContain('8 दिसंबर 2026 को प्रिंट हुई');
-    expect(html).toContain('Print at 100%. This bar must measure 100 mm.');
+    expect(html).toContain('<p class="qs-barfig">100 mm</p>');
+    expect(html).not.toContain('Print at 100');
+    expect(html).not.toContain('>Use<');
+    expect(html).not.toContain('Locked');
   });
 
   it('prints the desk sheet with the footprint above a 60 mm code and no upright words', () => {
@@ -94,9 +97,29 @@ describe('the sheet', () => {
     expect(html.indexOf('class="qs-plan"')).toBeGreaterThan(-1);
     expect(html.indexOf('class="qs-plan"')).toBeLessThan(html.indexOf('class="qs-zone"'));
     expect(html).toContain('<div class="qs-code" style="width:60mm;height:60mm">');
-    expect(html).toContain('Lay the sheet flat on a table and scan the code. Walk the phone round it.');
+    expect(html).not.toContain('Walk the phone round it');
     expect(html).toContain('टेबल पर सपाट। ब्लॉक पेज पर 1:100 में खड़ा है।');
     expect(html).not.toContain('>How<');
+  });
+});
+
+describe('the words of the printed sheet', () => {
+  it('are the three for the person who tapes it up, and a bar lettered with its length', () => {
+    expect(Object.keys(SHEET_WORDS)).toEqual(['up', 'fix', 'how', 'howText']);
+    expect(BAR_MM).toBe(100);
+    for (const pair of Object.values(SHEET_WORDS)) for (const w of pair) expect(w).not.toMatch(/print at 100/i);
+  });
+});
+
+describe('the print sheet is the new language', () => {
+  const css = readFileSync(new URL('./print.css', import.meta.url), 'utf8');
+
+  it('is unmarked, in the three faces, and holds only what prints', () => {
+    expect(css.startsWith('/* old-look')).toBe(false);
+    for (const gone of ['var(--face)', 'var(--ink2)', 'var(--side)', 'var(--fs-', '.pr-row', '.wide']) expect(css).not.toContain(gone);
+    expect(css).toContain('.pr-print { display: none; }');
+    expect(css).toContain('font-family: var(--f-letter)');
+    expect(css).toContain('.a4 .qs-barfig');
   });
 });
 

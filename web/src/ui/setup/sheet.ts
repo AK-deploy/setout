@@ -8,11 +8,10 @@ export const SHEET_WORDS = {
   fix: ['Fix it here', 'यहाँ लगाएँ'],
   how: ['How', 'कैसे'],
   howText: ['Flat, plumb, taped on all four edges. The code’s centre is the reference point.', 'सपाट, सीधी, चारों किनारों पर टेप से। कोड का केंद्र ही रेफ़रेंस पॉइंट है।'],
-  use: ['Use', 'उपयोग'],
-  useText: ['Scan from about 1 m, wait for “Locked”, then step back.', 'लगभग 1 m से स्कैन करें, “लॉक्ड” आने तक रुकें, फिर पीछे हटें।'],
-  useDesk: ['Lay the sheet flat on a table and scan the code. Walk the phone round it.', 'शीट टेबल पर सपाट रखें और कोड स्कैन करें। फ़ोन को उसके चारों ओर घुमाएँ।'],
-  bar: ['Print at 100%. This bar must measure 100 mm.', '100% पर प्रिंट करें। यह पट्टी 100 mm होनी चाहिए।'],
 } as const satisfies Record<string, Two>;
+
+/** The length of the bar that proves the print's size, lettered on the sheet: a figure, the same in both languages. */
+export const BAR_MM = 100;
 
 /** The Hindi of the five fixing sentences of the built-in project, keyed by the English sentence as shared/demo.ts writes it. */
 export const FIX_HI: Record<string, string> = {
