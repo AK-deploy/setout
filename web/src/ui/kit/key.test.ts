@@ -3,7 +3,6 @@ import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { Button } from './Button';
 import { Key } from './Key';
 import { PRESS_HOLD_MS, holdPress, pressedKey } from './press';
 
@@ -76,10 +75,6 @@ describe('Key', () => {
     expect(sq).not.toContain('<span');
     expect(render(h(Key, { type: 'submit' }, 'Save'))).toContain('type="submit"');
     expect(render(h(Key, { lang: 'hi' }, 'रोकें'))).toContain('lang="hi"');
-  });
-
-  it('the old Button is untouched', () => {
-    expect(render(h(Button, { kind: 'paper', children: 'Stop' }))).toContain('class="btn2"');
   });
 
   it('a hatched key says why and tells the page', () => {

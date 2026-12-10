@@ -2,7 +2,6 @@ import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { Field } from './Field';
 import { FigureField } from './FigureField';
 import { TextField, placeholderOk } from './TextField';
 
@@ -72,11 +71,5 @@ describe('figure field', () => {
     expect(placed).toContain('left:12%');
     expect(placed).toContain('top:40%');
     expect(figure({ className: 'sm' })).toContain('class="figf sm"');
-  });
-});
-
-describe('the old field', () => {
-  it('the old Field is untouched', () => {
-    expect(render(h(Field, { label: 'Name', children: h('input') }))).toContain('<label class="field">');
   });
 });

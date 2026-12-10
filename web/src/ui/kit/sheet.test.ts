@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { HATCH } from './HatchDefs';
-import { PhonePage } from './Page';
 import { mayGo, MotionHold, Sheet, WIDE_QUERY } from './Sheet';
 
 
@@ -79,10 +78,5 @@ describe('sheet', () => {
     expect(WIDE_QUERY).toBe('(min-width: 960px), (orientation: landscape) and (max-height: 540px)');
     const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
     if (css.includes('.frame.sheet')) expect(css).toContain('@media (min-width: 960px), (orientation: landscape) and (max-height: 540px)');
-  });
-
-  it('the old pages are untouched', () => {
-    const markup = render(h(PhonePage, { header: h('header', null, 'x'), children: p('b') }));
-    expect(markup).toContain('<div class="phone">');
   });
 });

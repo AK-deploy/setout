@@ -61,7 +61,6 @@ export const WORDS = {
   noModelRest: { en: 'Nothing looked at this picture.', hi: 'इस तस्वीर को किसी ने नहीं देखा।' },
   offline: { en: 'No connection.', hi: 'कनेक्शन नहीं है।' }, // new
   planAria: { en: 'Key plan: {grid}', hi: 'की-प्लान: {grid}' },
-  stripAria: { en: 'The ones that need a person, worst first', hi: 'जिन्हें इंसान देखे, सबसे गंभीर पहले' }, // new
   chainShort: { en: '{n} short', hi: '{n} कम' }, // new
   chainOver: { en: '{n} over', hi: '{n} ज़्यादा' }, // new
   chainAria: { en: 'Dimension chain: {bays}', hi: 'नाप की कड़ी: {bays}' }, // new

@@ -1,3 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as kit from './index';
 
@@ -18,11 +21,34 @@ describe('kit index', () => {
     expect(kit.MotionHold).toBeDefined();
   });
 
-  it('does not export the language block, and still exports the old kit', () => {
+  it('does not export the language block', () => {
     expect('LanguageBlock' in kit).toBe(false);
-    expect(typeof kit.PhonePage).toBe('function');
-    expect(typeof kit.FootBand).toBe('function');
-    expect(typeof kit.Button).toBe('function');
-    expect(typeof kit.Switch).toBe('function');
+  });
+
+  it('the old kit is gone', () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url));
+    const files = ['Header', 'LangSwitch', 'QuietLine', 'CaptionBand', 'More', 'FootBand', 'Switch', 'List', 'Button', 'Answer', 'Said', 'Strip', 'Field'];
+    for (const f of files) expect(existsSync(join(dir, `${f}.tsx`)), f).toBe(false);
+    const names = [
+      'PhonePage', 'WidePage', 'useFrame', 'Header', 'HeaderRow', 'LangSwitch', 'FootBand', 'Button', 'TextButton', 'TextControl',
+      'Answer', 'CaptionBand', 'QuietLine', 'QuietRow', 'ListHead', 'ListRow', 'Strip', 'Switch', 'Said', 'SaidByModel',
+      'SaidByTable', 'Field', 'More',
+    ];
+    for (const name of names) expect(name in kit, name).toBe(false);
+
+    const src = join(dir, '..', '..');
+    const sources = (d: string): string[] =>
+      readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+        const p = join(d, e.name);
+        if (e.isDirectory()) return sources(p);
+        return /\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+      });
+    const paths = ['Header', 'LangSwitch', 'FootBand', 'Button', 'Answer', 'CaptionBand', 'QuietLine', 'List', 'Strip', 'Switch', 'Said', 'Field', 'More'].map((f) => `/${f}'`);
+    const classes = ['phone', 'wide', 'hdr', 'foot', 'btn', 'btn2', 'capband', 'lang'].map((c) => `className="${c}"`);
+    for (const file of sources(src)) {
+      const text = readFileSync(file, 'utf8');
+      for (const p of paths) expect(text.includes(`from '`) && new RegExp(`from '[^']*${p}`).test(text), `${file} imports ${p}`).toBe(false);
+      if (file.endsWith('.tsx')) for (const c of classes) expect(text.includes(c), `${file} has ${c}`).toBe(false);
+    }
   });
 });

@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { Cells } from './Cells';
-import { ListRow } from './List';
 import { Pictogram } from './Pictogram';
 import { FoldRow, Row, Rows } from './Rows';
 
@@ -91,12 +90,5 @@ describe('cells', () => {
     const div = render(h(Cells, { label: 'Places', children: links }));
     expect(div).toContain('<div class="cells">');
     expect(div).not.toContain('aria-label');
-  });
-});
-
-describe('the old list', () => {
-  it('is untouched', () => {
-    const markup = render(h(ListRow, { onClick: () => undefined, plate: 'CH-01', what: 'Column', outcome: 'ok' }));
-    expect(markup).toContain('class="row"');
   });
 });

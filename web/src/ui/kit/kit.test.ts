@@ -7,7 +7,7 @@ import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import {
-  Answer, BOARD, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, HeaderRow, INK, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, QuietRow, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, TextControl, WidePage, cx, pageTitle, rupees, seconds, whatsappLink,
+  BOARD, ErrorBoundary, FailureState, INK, LoadingState, MAGENTA, Message, NotFoundState, Notice, OfflineState, PAPER, PEN, ServerState, StatePage, cx, pageTitle, rupees, seconds, whatsappLink,
 } from './index';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
@@ -30,130 +30,6 @@ describe('cx', () => {
   });
 });
 
-describe('phone page', () => {
-  it('holds header, main and foot in order', () => {
-    const markup = render(h(PhonePage, { header: h(Header, {}), foot: h(FootBand, { main: 'Go' }), children: body('Body') }));
-    expect(markup.startsWith('<div class="phone"><header class="hdr">')).toBe(true);
-    const header = markup.indexOf('<header class="hdr">');
-    const main = markup.indexOf('<main id="main" tabindex="-1">');
-    const foot = markup.indexOf('<footer class="foot">');
-    expect(header).toBeGreaterThan(-1);
-    expect(main).toBeGreaterThan(header);
-    expect(foot).toBeGreaterThan(main);
-    expect(markup.endsWith('</footer></div>')).toBe(true);
-  });
-});
-
-describe('wide page', () => {
-  it('has the picture, the side main and the act last in the side', () => {
-    const markup = render(h(WidePage, { pic: 'Picture', act: h('span', null, 'Act'), children: body('List') }));
-    expect(markup.startsWith('<div class="wide"><div class="wide-pic">Picture</div><main id="main" tabindex="-1" class="wide-side">')).toBe(true);
-    expect(markup.endsWith('<div class="wide-act"><span>Act</span></div></main></div>')).toBe(true);
-    expect(markup.indexOf('List')).toBeLessThan(markup.indexOf('wide-act'));
-  });
-
-  it('has no act block without act', () => {
-    expect(render(h(WidePage, { pic: 'P', children: body('L') }))).not.toContain('wide-act');
-  });
-
-  it('puts the main landmark in the left pane with mainIn pic', () => {
-    const markup = render(h(WidePage, { pic: 'Table', mainIn: 'pic', children: 'Side' }));
-    expect(markup).toBe('<div class="wide"><div class="wide-pic"><main id="main" tabindex="-1">Table</main></div><div class="wide-side">Side</div></div>');
-  });
-});
-
-describe('header', () => {
-  it('shows the project without a middle dot, linked to the start, and the place', () => {
-    const markup = render(h(Header, { project: 'Shanti Residency · Block A', place: 'P1 front, left corner' }));
-    expect(markup).toContain('<p class="hdr-proj"><a href="/">Shanti Residency Block A</a></p>');
-    expect(markup).toContain('<p class="hdr-place">P1 front, left corner</p>');
-    expect(markup).not.toContain('·');
-  });
-
-  it('with neither, the name stands first and the place line is empty', () => {
-    const markup = render(h(Header, {}));
-    expect(markup).toContain(`<p class="hdr-proj"><a href="/">${BRAND.name}</a></p>`);
-    expect(markup).toContain('<p class="hdr-place"></p>');
-  });
-});
-
-describe('language switch', () => {
-  it('marks the current language in English', () => {
-    const markup = render(h(LangSwitch, {}));
-    expect(tagWith(markup, 'lang="en"')).toContain('aria-current="true"');
-    expect(tagWith(markup, 'lang="hi"')).not.toContain('aria-current');
-    expect(markup).toContain('>English</a>');
-    expect(markup).toContain('>हिन्दी</a>');
-    expect(markup).toContain('aria-label="Language"');
-  });
-
-  it('marks the current language in Hindi', () => {
-    const markup = render(h(LangSwitch, {}), 'hi');
-    expect(tagWith(markup, 'lang="hi"')).toContain('aria-current="true"');
-    expect(tagWith(markup, 'lang="en"')).not.toContain('aria-current');
-    expect(markup).toContain('>English</a>');
-    expect(markup).toContain('>हिन्दी</a>');
-    expect(markup).toContain('aria-label="भाषा"');
-  });
-
-  it('links plainly to ?lang=en and ?lang=hi', () => {
-    const markup = render(h(LangSwitch, {}));
-    expect(markup).toContain('href="?lang=en"');
-    expect(markup).toContain('href="?lang=hi"');
-  });
-});
-
-describe('foot band order', () => {
-  it('puts the other button before the main one in the side layout', () => {
-    const markup = render(h(FootBand, { ask: 'Sure?', main: h('b', null, 'Confirm'), other: h('i', null, 'False alarm'), after: 'Later' }));
-    expect(markup).toContain('<div class="foot-two"><i>False alarm</i><b>Confirm</b></div>');
-    expect(markup.indexOf('foot-ask')).toBeLessThan(markup.indexOf('foot-two'));
-    expect(markup.indexOf('Later')).toBeGreaterThan(markup.indexOf('Confirm'));
-    expect(markup).toContain('<p class="foot-after">Later</p>');
-  });
-
-  it('puts the main button first in the stack layout', () => {
-    const markup = render(h(FootBand, { layout: 'stack', main: h('b', null, 'Main'), other: h('i', null, 'Other') }));
-    expect(markup).toContain('<div class="foot-stack"><b>Main</b><i>Other</i></div>');
-  });
-
-  it('has no wrapper with one button, and the screen lines come before the buttons', () => {
-    const markup = render(h(FootBand, { main: h('b', null, 'Only'), children: h('p', null, 'Line') }));
-    expect(markup).not.toContain('foot-two');
-    expect(markup).not.toContain('foot-stack');
-    expect(markup.indexOf('Line')).toBeLessThan(markup.indexOf('Only'));
-  });
-});
-
-describe('buttons', () => {
-  it('maps the kind to a class', () => {
-    expect(render(h(Button, { children: 'x' }))).toContain('class="btn"');
-    expect(render(h(Button, { kind: 'alt', children: 'x' }))).toContain('class="btn btn--alt"');
-    expect(render(h(Button, { kind: 'paper', children: 'x' }))).toContain('class="btn2"');
-  });
-
-  it('renders sub as small, a link for `to`, and a blocked button without href', () => {
-    expect(render(h(Button, { sub: 'off the day report', children: 'x' }))).toContain('<small>off the day report</small>');
-    const link = render(h(Button, { to: '/checks', children: 'x' }));
-    expect(link).toContain('<a ');
-    expect(link).toContain('href="/checks"');
-    const blocked = render(h(Button, { to: '/checks', blocked: true, sub: 'Lock first', children: 'x' }));
-    expect(blocked).toContain('aria-disabled="true"');
-    expect(blocked).not.toContain('href');
-    expect(blocked).toContain('<button');
-    expect(blocked).not.toContain(' disabled');
-    expect(blocked).toContain('<small>Lock first</small>');
-  });
-
-  it('an external link keeps its onClick and gets rel with a new tab', () => {
-    const f = () => undefined;
-    const markup = render(h(Button, { href: 'https://wa.me/?text=x', target: '_blank', onClick: f, children: 'x' }));
-    expect(markup).toContain('<a ');
-    expect(markup).toContain('href="https://wa.me/?text=x"');
-    expect(markup).toContain('rel="noopener"');
-  });
-});
-
 describe('kit colours are the five', () => {
   it('equal the hex values of tokens.css', () => {
     const css = readFileSync(new URL('../../styles/tokens.css', import.meta.url), 'utf8');
@@ -163,28 +39,6 @@ describe('kit colours are the five', () => {
     expect(value('board')).toBe(BOARD);
     expect(value('pen')).toBe(PEN);
     expect(value('magenta')).toBe(MAGENTA);
-  });
-});
-
-describe('language switch keeps the address', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('keeps every other query parameter and changes only lang', () => {
-    vi.stubGlobal('location', { pathname: '/a/shanti-a/P1', search: '?photo=1', hash: '' });
-    const hi = render(h(LangSwitch, {}));
-    const hindi = tagWith(hi, 'lang="hi"');
-    const english = tagWith(hi, 'lang="en"');
-    expect(hindi).toContain('photo=1');
-    expect(hindi).toContain('lang=hi');
-    expect(english).toContain('photo=1');
-    expect(english).toContain('lang=en');
-  });
-
-  it('replaces a lang already in the address instead of adding a second', () => {
-    vi.stubGlobal('location', { pathname: '/', search: '?lang=hi&n=19', hash: '' });
-    const markup = render(h(LangSwitch, {}));
-    expect(markup).toContain('href="?lang=en&amp;n=19"');
-    expect(markup).toContain('href="?lang=hi&amp;n=19"');
   });
 });
 
@@ -306,67 +160,6 @@ describe('error boundary', () => {
   });
 });
 
-describe('answer', () => {
-  it('has the h1 and the rest in one span per sentence', () => {
-    const markup = render(h(Answer, { rest: '70 show no difference. That is not a sign\u2011off.', children: '5 of 75 need a person' }));
-    expect(markup).toContain('<h1 class="answer">5 of 75 need a person</h1>');
-    expect(markup).toContain('<p class="rest"><span>70 show no difference.</span> <span>That is not a sign\u2011off.</span></p>');
-    expect(markup.match(/<span>/g)).toHaveLength(2);
-  });
-
-  it('has no rest line without rest', () => {
-    expect(render(h(Answer, { children: 'x' }))).not.toContain('class="rest"');
-  });
-});
-
-describe('plate', () => {
-  it('is the red plate, with cannot and plain as classes', () => {
-    expect(render(h(Plate, { n: 51 }))).toBe('<span class="plate">51</span>');
-    expect(render(h(Plate, { n: 51, cannot: true }))).toBe('<span class="plate plate--cannot">51</span>');
-    expect(render(h(Plate, { n: 7, plain: true }))).toBe('<span class="plate plate--plain">7</span>');
-  });
-});
-
-describe('caption band', () => {
-  it('leaves out an empty line, and draws no band when none is left', () => {
-    const markup = render(h(CaptionBand, { lines: ['Outline of the drawing.', '', 'Not to scale.'] }));
-    expect(markup).toBe('<ul class="capband"><li>Outline of the drawing.</li><li>Not to scale.</li></ul>');
-    expect(render(h(CaptionBand, { lines: [null, '', false] }))).toBe('');
-    expect(render(h(CaptionBand, { lines: [] }))).toBe('');
-  });
-});
-
-describe('quiet line', () => {
-  it('has one span per item and no middle dot', () => {
-    const markup = render(h(QuietLine, { items: ['gemini-3.5-flash', '96 s', '\u20b93.97'] }));
-    expect(markup).toBe('<p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span><span>\u20b93.97</span></p>');
-    expect(markup).not.toContain('\u00b7');
-  });
-});
-
-describe('quiet row, text control, header row', () => {
-  it('QuietRow is div.quiet-line with p.quiet, one span per item, then the control', () => {
-    const control = h(TextControl, { pressed: false, children: 'Show the drawing' });
-    const markup = render(h(QuietRow, { items: ['gemini-3.5-flash', '96 s'], control }));
-    expect(markup).toBe('<div class="quiet-line"><p class="quiet"><span>gemini-3.5-flash</span><span>96 s</span></p><button type="button" class="ctl" aria-pressed="false">Show the drawing</button></div>');
-    expect(render(h(QuietRow, { items: ['a'], className: 'x' }))).toBe('<div class="quiet-line x"><p class="quiet"><span>a</span></p></div>');
-  });
-
-  it('TextControl is a button, or a link with `to`; aria-pressed only when given', () => {
-    expect(render(h(TextControl, { pressed: true, children: 'x' }))).toBe('<button type="button" class="ctl" aria-pressed="true">x</button>');
-    expect(render(h(TextControl, { children: 'x' }))).toBe('<button type="button" class="ctl">x</button>');
-    expect(render(h(TextControl, { to: '/new', children: 'Check again' }))).toBe('<a href="/new" class="ctl">Check again</a>');
-  });
-
-  it('HeaderRow is the sheet and the language, no project', () => {
-    const markup = render(h(HeaderRow, { place: 'P1 front' }));
-    expect(markup.startsWith('<header class="hdr-row"><p class="hdr-place">P1 front</p>')).toBe(true);
-    expect(markup).toContain('class="lang');
-    expect(markup).not.toContain('hdr-proj');
-    expect(render(h(HeaderRow, {}))).toContain('<p class="hdr-place"></p>');
-  });
-});
-
 describe('page title', () => {
   it('drops one closing full stop before the name', () => {
     expect(pageTitle('Same sealed cases, three builds.', 'Setout: x')).toBe('Same sealed cases, three builds, Setout: x');
@@ -376,113 +169,10 @@ describe('page title', () => {
   });
 });
 
-describe('list row', () => {
-  const parts = { plate: h(Plate, { n: 51 }), what: 'Column B3', where: 'second floor', outcome: 'Missing', conf: 'sure', plan: h('i', null, 'plan') };
-
-  it('has the plate, what, where, outcome, confidence and plan in order', () => {
-    const markup = render(h(ListRow, { to: '/a/p/51', ...parts }));
-    const order = ['class="plate"', 'row-what', 'row-where', 'row-out"><b>Missing</b>', 'row-conf', 'row-plan'].map((n) => markup.indexOf(n));
-    expect(order.every((i) => i > -1)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(markup.startsWith('<li><a href="/a/p/51" class="row">')).toBe(true);
-    expect(markup).not.toContain('aria-current');
-  });
-
-  it('writes data-n on the link and on the button', () => {
-    expect(render(h(ListRow, { to: '/a/p/51', dataN: 51, ...parts }))).toContain('<a href="/a/p/51" class="row" data-n="51">');
-    expect(render(h(ListRow, { onClick: () => undefined, dataN: 51, ...parts }))).toContain('<button type="button" class="row" data-n="51">');
-    expect(render(h(ListRow, { to: '/x', ...parts }))).not.toContain('data-n');
-  });
-
-  it('marks the current row, and is a button with only onClick', () => {
-    expect(render(h(ListRow, { to: '/x', current: true, ...parts }))).toContain('aria-current="true"');
-    const button = render(h(ListRow, { onClick: () => undefined, ...parts }));
-    expect(button.startsWith('<li><button type="button" class="row">')).toBe(true);
-  });
-
-  it('has no confidence span without conf, and the head has two spans', () => {
-    expect(render(h(ListRow, { to: '/x', plate: 'p', what: 'w', outcome: 'o' }))).not.toContain('row-conf');
-    expect(render(h(ListHead, { left: 'Findings', right: '75' }))).toBe('<div class="list-head"><span>Findings</span><span>75</span></div>');
-  });
-});
-
-describe('strip', () => {
-  const items = [{ n: 51 }, { n: 2, cannot: true }, { n: 56 }];
-
-  it('is three links, the current one marked, a cannot one flagged', () => {
-    const markup = render(h(Strip, { items, current: 2, to: (n: number) => `#f${n}` }));
-    expect(markup.match(/<a /g)).toHaveLength(3);
-    expect(tagWith(markup, 'href="#f2"')).toContain('aria-current="true"');
-    expect(tagWith(markup, 'href="#f2"')).toContain('data-cannot=""');
-    expect(tagWith(markup, 'href="#f51"')).not.toContain('aria-current');
-    expect(tagWith(markup, 'href="#f51"')).not.toContain('data-cannot');
-    expect(markup).toContain('<span>51</span>');
-  });
-
-  it('is labelled in both languages and links to # without `to`', () => {
-    expect(render(h(Strip, { items }))).toContain(`aria-label="${WORDS.stripAria.en}"`);
-    expect(render(h(Strip, { items }), 'hi')).toContain(`aria-label="${WORDS.stripAria.hi}"`);
-    expect(render(h(Strip, { items, onPick: () => undefined }))).toContain('href="#"');
-    expect(render(h(Strip, { items, label: 'Own' }))).toContain('aria-label="Own"');
-  });
-});
-
-describe('switch', () => {
-  it('has two buttons and the chosen one is pressed', () => {
-    const markup = render(h(Switch<'site' | 'drawing'>, { label: 'View', value: 'site', onChange: () => undefined, options: [{ value: 'site', label: 'Site' }, { value: 'drawing', label: 'Drawing' }] }));
-    expect(markup.startsWith('<div class="switch" role="group" aria-label="View">')).toBe(true);
-    expect(markup.match(/<button /g)).toHaveLength(2);
-    expect(markup).toContain('aria-pressed="true">Site</button>');
-    expect(markup).toContain('aria-pressed="false">Drawing</button>');
-  });
-});
-
-describe('the model is quoted and named', () => {
-  it('names the model before its words and puts the words inside <q>', () => {
-    const en = render(h(SaidByModel, { model: 'gemini-3.5-flash', children: 'A column stands here.' }));
-    expect(en).toContain('<span class="said-who">gemini-3.5-flash saw:</span>');
-    expect(en).toContain('<q>A column stands here.</q>');
-    const hi = render(h(SaidByModel, { model: 'gemini-3.5-flash', lang: 'hi', children: 'x' }), 'hi');
-    expect(hi).toContain('<span class="said-who">gemini-3.5-flash \u0928\u0947 \u0926\u0947\u0916\u093e:</span>');
-    expect(hi).toContain('<q lang="hi">x</q>');
-  });
-
-  it('does not render the model\'s words as HTML', () => {
-    expect(render(h(SaidByModel, { model: 'm', children: '<b>x</b>' }))).toContain('&lt;b&gt;x&lt;/b&gt;');
-  });
-
-  it('puts severity, reason and standard after the table\'s name', () => {
-    const markup = render(h(SaidByTable, { severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
-    expect(markup).toContain('From the rule table:</span><span><b>High severity.</b> Load path. IS 456</span>');
-    expect(render(h(SaidByTable, { severity: 'x' }), 'hi')).toContain(WORDS.saidTable.hi);
-  });
-
-  it('tight: the table\'s name shares the line with the severity, why and standard in their own spans', () => {
-    const markup = render(h(SaidByTable, { tight: true, severity: 'High severity.', why: 'Load path.', standard: 'IS 456' }));
-    expect(markup).toBe('<p class="said said--tight"><span class="said-who said-inline">From the rule table:</span> <b>High severity.</b><span class="said-why">Load path.</span><span class="said-std">IS 456</span></p>');
-    expect(render(h(SaidByTable, { tight: true, severity: 'x' }))).not.toContain('said-why');
-    expect(render(h(SaidByModel, { model: 'm', tight: true, children: 'x' }))).toContain('<p class="said said--tight">');
-  });
-
-  it('Said without quote is a plain span', () => {
-    expect(render(h(Said, { who: 'Who:', children: 'Words' }))).toBe('<p class="said"><span class="said-who">Who:</span><span>Words</span></p>');
-  });
-});
-
-describe('notice, field, details, message', () => {
+describe('notice and message', () => {
   it('a notice is a paragraph, an alert only when asked', () => {
     expect(render(h(Notice, { children: 'No model.' }))).toBe('<p class="notice">No model.</p>');
     expect(render(h(Notice, { alert: true, children: 'x' }))).toBe('<p class="notice" role="alert">x</p>');
-  });
-
-  it('a field is a label over the screen\'s own control', () => {
-    expect(render(h(Field, { label: 'Name', children: h('input', { name: 'n' }) }))).toBe('<label class="field"><span>Name</span><input name="n"/></label>');
-  });
-
-  it('details are closed unless open, with dt and dd for each row', () => {
-    const markup = render(h(More, { summary: 'The record', rows: [['Model', 'm'], ['Time', '96 s']] }));
-    expect(markup).toBe('<details class="more"><summary>The record</summary><dl><dt>Model</dt><dd>m</dd><dt>Time</dt><dd>96 s</dd></dl></details>');
-    expect(render(h(More, { summary: 's', open: true }))).toContain('<details class="more" open="">');
   });
 
   it('a message read has no frame, an edited one has the field edge', () => {

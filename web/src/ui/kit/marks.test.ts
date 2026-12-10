@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -10,9 +10,6 @@ import { Tag } from './Tag';
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
 }
-
-const styles = (name: string): string => new URL(`../../styles/${name}`, import.meta.url).pathname;
-const legacyExists = existsSync(styles('legacy.css'));
 
 describe('a plate of the new language names its kind', () => {
   it('draws the three kinds, the size and the extra class', () => {
@@ -35,29 +32,12 @@ describe('a plate that stands alone is a named image', () => {
   });
 });
 
-describe('a plate written the old way is unchanged', () => {
-  it('keeps its old markup and never carries a new kind', () => {
-    const plain = render(h(Plate, { n: 51 }));
-    const cannot = render(h(Plate, { n: 51, cannot: true }));
-    const flat = render(h(Plate, { n: 51, plain: true }));
-    expect(plain).toBe('<span class="plate">51</span>');
-    expect(cannot).toContain('class="plate plate--cannot"');
-    expect(flat).toContain('class="plate plate--plain"');
-    for (const markup of [plain, cannot, flat]) {
-      expect(markup).not.toContain('plate--nb');
-      expect(markup).not.toContain('plate--cj');
-      expect(markup).not.toContain('plate--ok');
-    }
-  });
-});
-
-describe('the two languages do not meet in the sheets', () => {
-  it.skipIf(!legacyExists)('narrows the old plate rule and draws the kinds in system.css', () => {
-    const legacy = readFileSync(styles('legacy.css'), 'utf8');
-    const system = readFileSync(styles('system.css'), 'utf8');
-    expect(legacy).toContain('.plate:not(.plate--nb, .plate--cj, .plate--ok)');
-    expect(system).toContain('.plate--nb { background: var(--pen)');
-    expect(system).toContain('.plate--cj { color: var(--pen); border: var(--w2) dashed var(--pen); }');
+describe('a plate always names its kind', () => {
+  it('has no old flags and draws the kind', () => {
+    const source = readFileSync(new URL('./Plate.tsx', import.meta.url), 'utf8');
+    expect(source).not.toContain('cannot');
+    expect(source).not.toContain('plain');
+    expect(render(h(Plate, { n: 18, kind: 'ok' }))).toContain('class="plate plate--ok"');
   });
 });
 

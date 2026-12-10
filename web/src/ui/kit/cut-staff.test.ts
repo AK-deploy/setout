@@ -6,7 +6,6 @@ import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { Cut } from './Cut';
 import { radioKeys, radioStep } from './radio';
 import { Staff } from './Staff';
-import { Switch } from './Switch';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
   return renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: node }));
@@ -137,14 +136,6 @@ describe('staff', () => {
     expect(markup).not.toContain('aria-checked="true"');
     expect(tagWith(markup, 'data-v="2"')).toContain('tabindex="0"');
     expect(tagWith(markup, 'data-v="all"')).toContain('tabindex="-1"');
-  });
-});
-
-describe('the old switch', () => {
-  it('is untouched', () => {
-    const markup = render(h(Switch<string>, { label: 'Picture', value: 'a', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], onChange: () => {} }));
-    expect(markup).toContain('class="switch"');
-    expect(markup).toContain('aria-pressed');
   });
 });
 
