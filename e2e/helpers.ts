@@ -42,7 +42,8 @@ export async function useSession(page: Page, id: string = newSession()): Promise
 
 /**
  * Chooses the interface language the way the product remembers it: under `setout.lang`, as JSON, only when nothing is stored yet,
- * so a later switch made in the page is kept across reloads.
+ * so a later choice made in Settings is kept across reloads. With a stored language the first-landing block (S0) does not show:
+ * a test of S0 itself must NOT call this.
  */
 export async function chooseLang(page: Page, lang: Lang): Promise<void> {
   await page.addInitScript(
@@ -65,9 +66,10 @@ export function shownName(name: string): string {
   return name.replace(/\s*·\s*/g, ' ');
 }
 
-/** Switches the language with the two links of the header, and waits for the page to follow. */
-export async function switchLang(page: Page, to: Lang): Promise<void> {
-  await page.locator(to === 'hi' ? SEL.langHi : SEL.langEn).first().click();
+/** Changes the language where the product keeps its one place for it: the language row of Settings. Waits for the page to follow. */
+export async function setLanguageInSettings(page: Page, to: Lang): Promise<void> {
+  await page.goto('/privacy');
+  await page.getByRole('radio', { name: to === 'hi' ? 'हिन्दी' : 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', to);
 }
 
@@ -80,38 +82,36 @@ export function act(scope: Page | Locator, pin: Pin, lang: Lang, vars?: Record<s
   return scope.getByRole('link', { name, exact: true }).or(scope.getByRole('button', { name, exact: true }));
 }
 
-/** The ink band at the foot of a phone screen. */
-export function foot(page: Page): Locator {
-  return page.locator(SEL.foot);
+/** The title block at the foot of the sheet, where a person acts. */
+export function titleBlock(page: Page): Locator {
+  return page.locator(SEL.titleBlock);
 }
 
 /**
- * What every screen has: the language on `html`, one main landmark, the header, the labelled language switch with the current
- * language marked, the frame, the title that ends with the name and its line, and none of what the design removed.
- * A wide page may carry the header in its side with a class of its own, and a finding's header is the one-row `hdr-row`, so the
- * header is required on a phone page only, in either form.
+ * What every screen has: the language on `html`, one main landmark, one sheet page, one title block (or, on a page that holds only
+ * a state, one state page), no language switch and no first-landing block (a language is stored), the title that ends with the
+ * name and its line, and none of what the design removed. One markup serves the phone and the laptop, so there is no frame.
  */
-export async function expectShell(page: Page, lang: Lang, frame: 'phone' | 'wide'): Promise<void> {
+export async function expectShell(page: Page, lang: Lang): Promise<void> {
   const other: Lang = lang === 'en' ? 'hi' : 'en';
   await expect(page.locator('html'), 'html carries the language').toHaveAttribute('lang', lang);
 
   await expect(page.locator(SEL.main), 'exactly one main landmark').toHaveCount(1);
   await expect(page.locator(SEL.main)).toBeVisible();
+  await expect(page.locator(SEL.page), 'exactly one sheet page').toHaveCount(1);
 
-  if (frame === 'phone') {
-    await expect(page.locator(SEL.header).or(page.locator(SEL.headerRow)), 'one header on a phone page').toHaveCount(1);
-    await expect(page.locator(SEL.header).or(page.locator(SEL.headerRow))).toBeVisible();
+  if ((await page.locator(SEL.titleBlock).count()) === 0) {
+    await expect(page.locator(SEL.statePage), 'a page with no title block holds only a state').toHaveCount(1);
+  } else {
+    await expect(page.locator(SEL.titleBlock), 'exactly one title block').toHaveCount(1);
   }
 
-  const nav = page.locator(SEL.lang);
-  await expect(nav, 'one language switch').toHaveCount(1);
-  await expect(nav).toHaveAccessibleName(said(W.language, lang));
-  await expect(page.locator(SEL.lang + ` a[lang="${lang}"]`), 'the current language is marked').toHaveAttribute('aria-current', 'true');
-  await expect(page.locator(SEL.lang + ` a[lang="${other}"]`), 'the other language is not marked').not.toHaveAttribute('aria-current', /.*/);
+  // The language is chosen once; there is no switch on a screen.
+  await expect(page.getByRole('navigation', { name: said(W.language, lang) }), 'no language switch').toHaveCount(0);
+  await expect(page.getByRole('link', { name: other === 'hi' ? 'हिन्दी' : 'English', exact: true }), 'no link to the other language').toHaveCount(0);
+  await expect(page.locator(SEL.langBlock), 'no first-landing block: a language is stored').toHaveCount(0);
 
-  await expect(page.locator(frame === 'phone' ? SEL.phone : SEL.wide), `the page is in the ${frame} frame`).toHaveCount(1);
-  await expect(page.locator(frame === 'phone' ? SEL.wide : SEL.phone), `the page is not in the ${frame === 'phone' ? 'wide' : 'phone'} frame`).toHaveCount(0);
-
+  // The title is the page's own words, then the name and its line (`pageTitle` of web/src/ui/kit/Page.tsx).
   await expect(page, 'the title ends with the name and its line').toHaveTitle(new RegExp(`${escapeRe(`${said(W.name, lang)}: ${said(W.line, lang)}`)}$`));
 
   // The Sun switch is gone: no control, and no contrast attribute on the page.
@@ -130,20 +130,15 @@ function escapeRe(text: string): string {
 }
 
 /**
- * The two buttons of the foot band in the order of the settled point 4: the outlined one first and on the left, the main one
- * second and on the right, where the thumb is.
+ * The keys of the title block's action area: when there are two, the main one is inked and last, on the right where the thumb is,
+ * and the first is not inked (SPEC section 2). With one key nothing is asserted about ink.
  */
-export async function expectFootOrder(page: Page): Promise<void> {
-  const two = page.locator(SEL.footTwo);
-  const controls = two.getByRole('link').or(two.getByRole('button'));
-  await expect(controls, 'two controls in the foot band').toHaveCount(2);
-  await expect(controls.nth(0), 'the first control is the outlined one').toHaveClass(/(^|\s)btn--alt(\s|$)/);
-  await expect(controls.nth(1), 'the second control is the main one').not.toHaveClass(/(^|\s)btn--alt(\s|$)/);
-  const first = await controls.nth(0).boundingBox();
-  const second = await controls.nth(1).boundingBox();
-  expect(first, 'the first control has a box').not.toBeNull();
-  expect(second, 'the second control has a box').not.toBeNull();
-  expect(second!.x, 'the main control is to the right of the outlined one').toBeGreaterThan(first!.x);
+export async function expectKeyOrder(page: Page): Promise<void> {
+  const keys = page.locator(SEL.tbAct).first().locator(SEL.key);
+  const n = await keys.count();
+  if (n !== 2) return;
+  await expect(keys.nth(0), 'the first key is not inked').not.toHaveClass(/(^|\s)key--ink(\s|$)/);
+  await expect(keys.nth(1), 'the last key is the inked, main one').toHaveClass(/(^|\s)key--ink(\s|$)/);
 }
 
 /** The text is on the screen: rendered, with a box, inside the width, and not removed from view by a hidden or faded ancestor or a closed `<details>`. */
@@ -185,8 +180,8 @@ export async function inFlow(loc: Locator, what: string): Promise<void> {
 }
 
 /**
- * Makes one check on the virtual site in the language given, and returns the id of the stored check. With no model connected the
- * check is stored with no findings; the page ends on its result.
+ * Makes one check on the virtual site in the language given, and returns the id of the stored check. The wait may show first (the
+ * sheet changes when the string closes); the page ends on its result.
  */
 export async function runSiteCheck(page: Page, lang: Lang): Promise<string> {
   await page.goto('/site');
@@ -201,4 +196,22 @@ export async function runSiteCheck(page: Page, lang: Lang): Promise<string> {
 export async function openCheck(page: Page, id: string, query = ''): Promise<void> {
   await page.goto(`/checks/${id}${query}`);
   await expect(page.locator(SEL.main)).toBeVisible();
+}
+
+/**
+ * Stores the camera's measure before the page loads, as the product keeps it (`remember('focal', f0 / long)` in
+ * web/src/ui/capture/session.ts: the focal length as a fraction of the long side, as JSON under `setout.focal`), so that a camera
+ * test starts measured. The measuring step needs the code seen from both stations, which a still camera never gives.
+ */
+export async function storeFocal(page: Page, value: number): Promise<void> {
+  await page.addInitScript(
+    ([key, v]) => {
+      try {
+        localStorage.setItem(key as string, JSON.stringify(v));
+      } catch {
+        /* private mode */
+      }
+    },
+    [STORAGE.focal, value],
+  );
 }
