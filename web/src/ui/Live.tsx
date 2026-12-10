@@ -1,24 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SCOPES, type Scope } from '../../../shared/check/marks';
 import { CameraRefused, type CameraRefusal, type CheckProblem, cameraRefusal, problemOf } from '../check/problem';
 import { sendCheck } from '../check/run';
 import { useT } from '../lib/i18n';
-import { useProject } from '../lib/project';
+import { rememberJob, useProject } from '../lib/project';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
-import { forget, recall, remember } from '../lib/session';
+import { recall } from '../lib/session';
 import { anchorLink } from '../../../shared/qr/link';
 import { WORDS } from '../../../shared/words';
-import { Button, FootBand, Header, LoadingState, PhonePage, StatePage, StateMessage, useFrame } from './kit';
-import { LiveBand, type Lock } from './capture/LiveBand';
-import { LiveStart } from './capture/LiveStart';
+import { Key, LoadingState, Notice, Sheet, StatePage, StateMessage, TitleBlock, useWide } from './kit';
+import { CamView, CheckKey, useKeyReady } from './capture/CamView';
+import { type CodeTicksHandle } from './capture/CodeTicks';
+import { codeBoxInView, codeCornersInModel } from './capture/codeBox';
 import { PhotoCheck } from './capture/PhotoCheck';
 import { ScopeFields } from './capture/Scope';
-import { type LiveSession, type LockDetail, startLiveSession } from './capture/session';
+import { StartField, StartHead, StartPanel } from './capture/SheetStart';
+import { type Lock, type LiveSession, type LockDetail, startLiveSession } from './capture/session';
+import { centreOf } from './capture/ticks';
 import { ProblemBody, ProblemFoot } from './capture/ProblemBody';
 import { WaitBand, waitWhat } from './capture/WaitBand';
 import { useCheckTimes, useNoModel } from './capture/hooks';
-import { CAP, scopeLine, sheetLine, tell } from './capture/words';
+import { CAP, sheetLine, tell } from './capture/words';
 import { rememberJustMade } from './result';
+import { jobName, useLanguageSettled } from './unit/arrival';
+import './capture/cam.css';
 
 interface DeviceOrientationWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -31,20 +36,25 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   const { t, w, lang } = useT();
   const query = useQuery();
   const loaded = useProject(projectId);
-  const frame = useFrame();
+  const wide = useWide();
+  const settled = useLanguageSettled();
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const session = useRef<LiveSession>(undefined);
   const stopper = useRef<AbortController>(undefined);
   const alive = useRef(true);
+  const ticks = useRef<CodeTicksHandle>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const dotAt = useRef(0);
   const [phase, setPhase] = useState<Phase>({ at: 'before' });
   const [refusal, setRefusal] = useState<CameraRefusal>();
-  const [options, setOptions] = useState(false);
   const [starting, setStarting] = useState(false);
   const [lock, setLock] = useState<Lock>('searching');
   const [detail, setDetail] = useState<LockDetail>({});
   const [calibrated, setCalibrated] = useState(() => recall<number>('focal') !== undefined);
   const [wrongCode, setWrongCode] = useState(false);
+  const [seen, setSeen] = useState<[boolean, boolean]>([false, false]);
+  const [dot, setDot] = useState<[number, number]>();
   const [scope, setScope] = useState<Scope>(SCOPES[0] as Scope);
   const [storey, setStorey] = useState<number | 'all'>('all');
   const times = useCheckTimes();
@@ -52,6 +62,13 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
 
   const project = loaded.state === 'ready' ? loaded.project : undefined;
   const anchor = project?.anchors.find((a) => a.id === anchorId);
+  const corners = useMemo(() => (project && anchor ? codeCornersInModel(anchor, project) : undefined), [project, anchor]);
+  const keyReady = useKeyReady(lock, calibrated);
+
+  // A page a scan lands on counts as the job being opened on this phone.
+  useEffect(() => {
+    if (project !== undefined) rememberJob({ id: project.id, name: project.name });
+  }, [project?.id, project?.name]);
 
   useEffect(() => {
     alive.current = true;
@@ -69,7 +86,7 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     session.current?.stop();
     session.current = undefined;
     setLock('searching');
-    setOptions(false);
+    if (recall('focal') === undefined) setSeen([false, false]);
     // A wait or a problem page stays when the phone sleeps.
     setPhase((p) => (p.at === 'camera' ? { at: 'before' } : p));
   }, []);
@@ -105,6 +122,18 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
           setDetail(d);
         },
         onCalibrated: setCalibrated,
+        onStations: setSeen,
+        onRender: (camera, now) => {
+          const width = video.current?.videoWidth ?? 0;
+          const height = video.current?.videoHeight ?? 0;
+          const view = { width: stage.current?.clientWidth ?? 0, height: stage.current?.clientHeight ?? 0 };
+          const box = (now === 'locked' || now === 'held') && width > 0 && corners ? codeBoxInView(camera, corners, { width, height }, view) : undefined;
+          ticks.current?.place(box, view);
+          if (performance.now() - dotAt.current > 250) {
+            dotAt.current = performance.now();
+            setDot(box ? centreOf(box) : undefined);
+          }
+        },
         onWrongCode: () => setWrongCode(true),
       });
       setPhase({ at: 'camera' });
@@ -147,14 +176,14 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   if (loaded.state === 'error' || !project) {
     return (
       <StatePage>
-        <StateMessage alert lang="en" what={loaded.state === 'error' ? loaded.message : ''} action={<Button kind="paper" to={paths.home}>{w(WORDS.goToStart)}</Button>} />
+        <StateMessage alert lang="en" what={loaded.state === 'error' ? loaded.message : ''} action={<Key to={paths.home}>{w(WORDS.goToStart)}</Key>} />
       </StatePage>
     );
   }
   if (!anchor) {
     return (
       <StatePage project={project.name}>
-        <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Button kind="paper" to={paths.sheets(project.id)}>{tell(t, CAP.seeSheets)}</Button>} />
+        <StateMessage what={tell(t, CAP.noSheet, { id: anchorId })} action={<Key to={paths.sheets(project.id)}>{tell(t, CAP.seeSheets)}</Key>} />
       </StatePage>
     );
   }
@@ -170,7 +199,6 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   if (query.get('photo') === '1') return <PhotoCheck project={project} />;
 
   const live = phase.at === 'camera' || phase.at === 'waiting';
-  const ready = lock === 'locked' || lock === 'held';
   const view = sheetLine(anchor, lang);
   const link = anchorLink(location.origin, project.id, anchor.id);
 
@@ -179,27 +207,18 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
   let foot;
   if (phase.at === 'before') {
     foot = (
-      <FootBand
-        layout="stack"
-        main={<Button onClick={start} blocked={starting} sub={starting ? tell(t, CAP.starting) : undefined}>{refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}</Button>}
-        other={<Button kind="alt" to={withQuery(paths.live(project.id, anchor.id), { photo: 1 })}>{tell(t, CAP.photoInstead)}</Button>}
-      />
+      <TitleBlock back={paths.home} title={jobName(project.name, lang)}>
+        <Key to={withQuery(paths.live(project.id, anchor.id), { photo: 1 })}>{tell(t, CAP.uploadHead)}</Key>
+        <Key kind={wide ? 'paper' : 'ink'} onClick={start} disabled={starting}>
+          {refusal ? w(WORDS.tryAgain) : tell(t, CAP.start)}
+        </Key>
+      </TitleBlock>
     );
   } else if (phase.at === 'camera') {
     foot = (
-      <LiveBand
-        lock={lock}
-        {...(lock === 'locked' && detail.distance !== undefined ? { distanceM: detail.distance } : {})}
-        {...(detail.holdLeft !== undefined ? { holdLeftS: detail.holdLeft } : {})}
-        wrongCode={wrongCode}
-        sheetId={anchor.id}
-        scopeText={scopeLine(scope, storey, lang, t)}
-        options={options}
-        onOptions={setOptions}
-        pickers={<ScopeFields project={project} scope={scope} storey={storey} onScope={setScope} onStorey={setStorey} />}
-        onCheck={check}
-        onStop={stop}
-      />
+      <TitleBlock back={stop} title={view} sub={jobName(project.name, lang)} mark={anchor.id} markName={t(`Sheet ${anchor.id}`, `शीट ${anchor.id}`)}>
+        <CheckKey ready={keyReady} onCheck={check} />
+      </TitleBlock>
     );
   } else if (phase.at === 'waiting') {
     foot = <WaitBand what={waitWhat(phase.marks, t)} startedAt={phase.startedAt} {...(times ? { times } : {})} onStop={() => stopper.current?.abort()} />;
@@ -207,29 +226,59 @@ export function Live({ projectId, anchorId }: { projectId: string; anchorId: str
     foot = <ProblemFoot problem={phase.problem} at="live" onMain={() => setPhase(session.current ? { at: 'camera' } : { at: 'before' })} />;
   }
 
-  return (
-    <PhonePage title={title} className={live ? 'cap' : undefined} mainClassName={live ? 'cap-main' : undefined} header={<Header project={project.name} place={view} />} foot={foot}>
-      <div className="cap-stage" hidden={!live}>
-        <video ref={video} playsInline muted aria-label={tell(t, ready ? CAP.cameraAltDesign : CAP.cameraAlt, { view })} />
-        <canvas ref={canvas} aria-hidden="true" />
-        {phase.at === 'waiting' ? <img className="cap-still" src={phase.still} alt={tell(t, CAP.cameraAltDesign, { view })} /> : null}
-      </div>
+  const field = (
+    <>
+      <CamView
+        video={video}
+        canvas={canvas}
+        stage={stage}
+        ticks={ticks}
+        on={live}
+        lock={lock}
+        calibrated={calibrated}
+        seen={seen}
+        {...(dot ? { dot } : {})}
+        waiting={phase.at === 'waiting'}
+        {...(phase.at === 'waiting' ? { still: phase.still } : {})}
+      >
+        {phase.at === 'camera' ? (
+          <div className="cam-scope">
+            <ScopeFields project={project} scope={scope} storey={storey} onScope={setScope} onStorey={setStorey} />
+          </div>
+        ) : null}
+        {wrongCode && (lock === 'searching' || lock === 'lost') ? (
+          <Notice className="cam-note" alert>
+            {tell(t, CAP.wrongCode, { id: anchor.id })}
+          </Notice>
+        ) : null}
+      </CamView>
       {phase.at === 'before' ? (
-        <LiveStart
+        <StartField
           project={project}
           anchor={anchor}
+          link={link}
+          calibrated={calibrated}
+          wide={wide}
+          print={false}
           {...(refusal ? { refusal } : {})}
           noModel={noModel}
-          calibrated={calibrated}
-          onMeasureAgain={() => {
-            forget('focal');
-            setCalibrated(false);
-          }}
-          wide={frame === 'wide'}
-          link={link}
+          onStation={(id) => navigate(paths.live(project.id, id))}
         />
       ) : null}
       {phase.at === 'problem' ? <ProblemBody problem={phase.problem} at="live" /> : null}
-    </PhonePage>
+    </>
+  );
+
+  return (
+    <Sheet
+      title={title}
+      {...(live ? { h1: t(`Camera, sheet ${anchor.id}`, `कैमरा, शीट ${anchor.id}`) } : {})}
+      className={live ? 's6c' : 's6'}
+      ready={settled}
+      {...(phase.at === 'before' ? { head: <StartHead anchor={anchor} /> } : {})}
+      field={field}
+      {...(phase.at === 'before' ? { panel: <StartPanel link={link} /> } : {})}
+      foot={foot}
+    />
   );
 }
