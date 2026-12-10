@@ -196,8 +196,8 @@ describe('states', () => {
     expect(en).toContain('<section class="state" role="status">');
     expect(en).toContain('<h2 class="state-what">Page not found</h2>');
     expect(en).toContain('<p>The link may be old.</p>');
-    expect(en).toMatch(/<a [^>]*class="btn2"[^>]*>Go to the start<\/a>/);
-    expect(tagWith(en, 'class="btn2"')).toContain('href="/"');
+    expect(en).toMatch(/<a [^>]*class="key"[^>]*><span>Go to the start<\/span><\/a>/);
+    expect(tagWith(en, 'class="key"')).toContain('href="/"');
     const hi = render(h(NotFoundState, {}), 'hi');
     expect(hi).toContain('पेज नहीं मिला');
     expect(hi).toContain('लिंक पुराना हो सकता है।');
@@ -218,12 +218,12 @@ describe('states', () => {
     expect(offline).toContain('role="alert"');
     expect(offline).toContain('No connection. Nothing was sent.');
     expect(offline).toContain('Move to where there is signal.');
-    expect(offline).toContain('<button type="button" class="btn2">Try again</button>');
+    expect(offline).toContain('<button type="button" class="key"><span>Try again</span></button>');
     const server = render(h(ServerState, { onRetry: retry }), 'hi');
     expect(server).toContain('role="alert"');
     expect(server).toContain('सर्वर तक पहुँच नहीं हो रही');
     expect(server).toContain('एक मिनट रुकें। कुछ नहीं भेजा गया।');
-    expect(server).toContain('<button type="button" class="btn2">फिर कोशिश करें</button>');
+    expect(server).toContain('<button type="button" class="key"><span>फिर कोशिश करें</span></button>');
   });
 
   it('a failure is shown as what it is', () => {
@@ -244,7 +244,7 @@ describe('states', () => {
     const markup = render(h(FailureState, { failure: new ApiFailure(sentence, 503, 'budget_reached'), onRetry: retry }));
     expect(markup).toContain(`<h2 class="state-what" lang="en">${sentence}</h2>`);
     expect(markup).not.toContain(WORDS.serverWhat.en);
-    expect(markup).toContain('>Try again</button>');
+    expect(markup).toContain('<span>Try again</span></button>');
   });
 
   it('a 404 never offers Try again, and a given action still shows', () => {
@@ -259,10 +259,19 @@ describe('states', () => {
     expect(markup).not.toContain('Try again');
   });
 
-  it('state page: header and main.state-page inside div.phone', () => {
+  it('state page: a sheet with the message in its field and a title block', () => {
     const markup = render(h(StatePage, { children: h(NotFoundState, {}) }));
-    expect(markup.startsWith('<div class="phone"><header class="hdr">')).toBe(true);
-    expect(markup).toContain('<main id="main" tabindex="-1" class="state-page"><section class="state"');
+    expect(markup.startsWith('<div class="page state-sheet"><div class="frame sheet">')).toBe(true);
+    expect(markup).toContain('<main class="field" id="main" tabindex="-1"><div class="state-page"><section class="state"');
+    expect(markup).toContain('<footer class="tb">');
+    expect(tagWith(markup, 'class="tb-back"')).toContain('href="/"');
+    expect(markup).toContain('<p class="t1">Setout</p>');
+    expect(markup).not.toContain('class="phone"');
+    expect(markup).not.toContain('class="hdr"');
+    expect(markup).not.toContain('class="lang');
+    expect(markup).not.toContain('class="btn2"');
+    const named = render(h(StatePage, { project: 'Shanti Residency \u00b7 Block A', place: 'View P1', children: h(NotFoundState, {}) }));
+    expect(named).toContain('<p class="t1">Shanti Residency Block A</p><p class="t2">View P1</p>');
   });
 
   it('a state that is the whole page is its one h1; a state inside a page stays an h2', () => {

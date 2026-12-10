@@ -1,10 +1,11 @@
 import { type ReactNode, createContext, useContext } from 'react';
-import { WORDS } from '../../../../shared/words';
+import { BRAND } from '../../../../shared/brand';
+import { plain, WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { useT } from '../../lib/i18n';
-import { Button } from './Button';
-import { Header } from './Header';
-import { PhonePage } from './Page';
+import { Key } from './Key';
+import { Sheet } from './Sheet';
+import { TitleBlock } from './TitleBlock';
 
 /** True inside a `StatePage`: the message is then the only thing on the page, and its sentence is the page's one heading. */
 const WholePage = createContext(false);
@@ -29,13 +30,23 @@ export function StateMessage(props: { what: ReactNode; todo?: ReactNode; action?
   );
 }
 
-/** A whole page that holds only a state: the header and the one message. */
+/**
+ * A whole page that holds only a state: the sheet, the one message in its field (the page's one h1), and the title
+ * block at the foot with the way back to the start, the project or the product's name, and the place.
+ */
 export function StatePage(props: { project?: string; place?: string; title?: string; children: ReactNode }) {
   const { project, place, title, children } = props;
   return (
-    <PhonePage title={title} header={<Header project={project} place={place} />} mainClassName="state-page">
-      <WholePage.Provider value={true}>{children}</WholePage.Provider>
-    </PhonePage>
+    <Sheet
+      title={title}
+      className="state-sheet"
+      field={
+        <div className="state-page">
+          <WholePage.Provider value={true}>{children}</WholePage.Provider>
+        </div>
+      }
+      foot={<TitleBlock back="/" title={project ? plain(project) : BRAND.name} sub={place ? plain(place) : undefined} />}
+    />
   );
 }
 
@@ -52,9 +63,7 @@ export function NotFoundState() {
       what={w(WORDS.notFound)}
       todo={w(WORDS.notFoundDo)}
       action={
-        <Button kind="paper" to="/">
-          {w(WORDS.goToStart)}
-        </Button>
+        <Key to="/">{w(WORDS.goToStart)}</Key>
       }
     />
   );
@@ -62,11 +71,7 @@ export function NotFoundState() {
 
 function TryAgain(props: { onRetry: () => void }) {
   const { w } = useT();
-  return (
-    <Button kind="paper" onClick={props.onRetry}>
-      {w(WORDS.tryAgain)}
-    </Button>
-  );
+  return <Key onClick={props.onRetry}>{w(WORDS.tryAgain)}</Key>;
 }
 
 function Offline(props: { onRetry?: () => void }) {
