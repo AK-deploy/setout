@@ -4,11 +4,11 @@ import { clippedText, overlappingText, sidewaysOverflow, TEXT_SPACING_CSS } from
 import { SCREENS } from './screens';
 
 /**
- * K41, docs/DESIGN.md section 6 rules 4 and 6. At 320 px (a 200% zoom of a phone) and 360 px the page reflows without
+ * K41, docs/DESIGN.md section 6 rules 4 and 6. At 320 px (a 200% zoom of a phone) and 360 px the sheet reflows without
  * sideways scroll or lost content, and with the WCAG 1.4.12 text-spacing override on (line 1.5, paragraphs 2x, letters
- * 0.12em, words 0.16em) no text is clipped or drawn over other text. English and Hindi, over every phone entry of
- * `e2e/screens.ts` that needs no camera. The wide-only screens are not walked at these widths: the design does not say what
- * they do there. Written by reading the finished code and not run.
+ * 0.12em, words 0.16em) no text is clipped or drawn over other text. English and Hindi, over every entry of `e2e/screens.ts`
+ * that needs no camera: one markup serves every width, so there is one list. The strip of plates (`nav.strip`) scrolls sideways
+ * by design and the probes let it. Written by reading the finished code and not run.
  *
  * Each entry is opened in a context of its own at each width, because an entry may hold a route, a held request or a session
  * that must not reach the next one; every entry seeds the stored data it needs when it is opened.
@@ -17,22 +17,40 @@ import { SCREENS } from './screens';
 const WIDTHS = [320, 360] as const;
 const HEIGHT = 800;
 
-const PLACES = SCREENS.filter((s) => s.frame === 'phone' && s.needs === undefined);
+const PLACES = SCREENS.filter((s) => s.needs === undefined);
 
 const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
 
 /**
- * The words in #main, with what changes from load to load taken out: how long the check took ("12 s") and a clock time
- * ("3:42 pm"), so that a decided line does not differ between two loads.
+ * The words in #main, one line to a block, with what changes from load to load taken out: how long the check took ("12 s")
+ * and a clock time ("3:42 pm"), so that a decided line does not differ between two loads. Empty lines are dropped, so the
+ * lines of two widths can be put side by side.
  */
 const mainText = (page: Page) =>
   page.evaluate(() =>
     (document.querySelector('#main') as HTMLElement).innerText
-      .replace(/\s+/g, ' ')
-      .replace(/\d+(\.\d+)? s\b/g, 'N s')
-      .replace(/\b\d{1,2}:\d{2} ?[ap]m\b/gi, 'T')
-      .trim(),
+      .split('\n')
+      .map((line) =>
+        line
+          .replace(/\s+/g, ' ')
+          .replace(/\d+(\.\d+)? s\b/g, 'N s')
+          .replace(/\b\d{1,2}:\d{2} ?[ap]m\b/gi, 'T')
+          .trim(),
+      )
+      .filter((line) => line !== '')
+      .join('\n'),
   );
+
+/** The first line that differs between the two widths, so that the next run names the cause (the issue page differed once and the cause is not known). */
+function firstDifference(a: string, b: string): string {
+  const x = a.split('\n');
+  const y = b.split('\n');
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) {
+    if (x[i] !== y[i]) return `line ${i + 1} of ${x.length} at ${WIDTHS[0]} px is ${JSON.stringify(x[i] ?? '(no line)')} and line ${i + 1} of ${y.length} at ${WIDTHS[1]} px is ${JSON.stringify(y[i] ?? '(no line)')}`;
+  }
+  return 'the lines are the same';
+}
 
 async function inFreshPage<T>(browser: Browser, baseURL: string | undefined, width: number, run: (page: Page) => Promise<T>): Promise<T> {
   const context = await browser.newContext({ ...(baseURL ? { baseURL } : {}), viewport: { width, height: HEIGHT }, isMobile: true, hasTouch: true });
@@ -69,8 +87,8 @@ for (const lang of ['en', 'hi'] as const satisfies readonly Lang[]) {
           problems.push(`${at}: could not be opened and measured: ${firstLine(e)}`);
         }
       }
-      // Nothing was dropped to make 320 fit: the words on the page are the words at 360.
-      if (texts.length === WIDTHS.length && texts[0] !== texts[1]) problems.push(`${place.name} (${lang}): the text at 320 px differs from the text at 360 px`);
+      // Nothing was dropped to make 320 fit: the words on the page are the words at 360. The first line that differs is named.
+      if (texts.length === WIDTHS.length && texts[0] !== texts[1]) problems.push(`${place.name} (${lang}): the text at 320 px differs from the text at 360 px: ${firstDifference(texts[0]!, texts[1]!)}`);
     }
     expect([...new Set(problems)]).toEqual([]);
   });
