@@ -3,7 +3,7 @@ import type { CheckRun, Mark, RunView } from '../../../../shared/api';
 import { demoProject } from '../../../../shared/demo';
 import type { Finding } from '../../../../shared/findings';
 import type { Project } from '../../../../shared/types';
-import { hasDepth, outlineMarks, planGrid, planMarkOf, ringItems, scaleOfRun, viewpointOfRun } from './run';
+import { hasDepth, outlineMarks, planGrid, planMarkOf, ringItems, scaleOfRun, storeyGroups, viewpointOfRun } from './run';
 
 const hull: Mark['hull'] = [
   [0.1, 0.1],
@@ -57,6 +57,16 @@ describe('ringItems', () => {
 
   it('leaves out a number with no mark', () => {
     expect(ringItems(run(), [9, 1], () => 'x').map((i) => i.n)).toEqual([1]);
+  });
+});
+
+describe('ring item of a pass', () => {
+  it('an as_designed finding is ok, a missing finding carries no ok', () => {
+    const r = run({ findings: [finding(1, 'column', 'as_designed'), finding(2, 'column', 'missing'), finding(3, 'wall', 'shifted')] });
+    const items = ringItems(r, [1, 2, 3], () => 'x');
+    expect(items[0]!.ok).toBe(true);
+    expect('ok' in items[1]!).toBe(false);
+    expect('ok' in items[2]!).toBe(false);
   });
 });
 
@@ -134,5 +144,53 @@ describe('planGrid and planMarkOf', () => {
     expect(m.z).toBeCloseTo(3.775, 3);
     expect(m.w).toBeCloseTo(0.23, 3);
     expect(m.d).toBeCloseTo(0.45, 3);
+  });
+});
+
+describe('storeyGroups', () => {
+  const project = demoProject();
+  const marksOf = (): Mark[] => project.elements.map((el, i) => ({ n: i + 1, elementId: el.id, box: [0.1, 0.1, 0.3, 0.3], hull, area: 0.04 }));
+  const numberOf = (id: string): number => project.elements.findIndex((e) => e.id === id) + 1;
+  const front: RunView = { focalPx: 1248, atM: 19, eye: [-4.5, 21.5], towards: [0.503, -0.864] };
+  const groups = (v: RunView | undefined, need: readonly number[] = [], p: Pick<Project, 'elements'> | null = project) =>
+    storeyGroups({ marks: marksOf(), ...(v ? { view: v } : {}) } as unknown as Pick<CheckRun, 'marks' | 'view'>, p ?? undefined, need);
+
+  it('gives the frame on line C and line 1 for each storey, the lowest first', () => {
+    const g = groups(front);
+    expect(g.ok).toBe(true);
+    if (g.ok) expect(g.storeys.map((l) => l.length)).toEqual([16, 11, 6]);
+  });
+
+  it('adds a ringed frame member that stands off the faces', () => {
+    const g = groups(front, [numberOf('COL-S2-B3')]);
+    expect(g.ok && g.storeys[2]!.length).toBe(7);
+    if (g.ok) expect(g.storeys[2]).toContain(numberOf('COL-S2-B3'));
+  });
+
+  it('takes the faces toward the eye: line C and line 4 from the right', () => {
+    const g = groups({ ...front, eye: [17.6, 14.2] });
+    expect(g.ok).toBe(true);
+    if (!g.ok) return;
+    const x = (n: number) => project.elements[n - 1]!.center;
+    for (const n of g.storeys.flat()) {
+      const [cx, , cz] = x(n);
+      expect(Math.abs(cx - 11.4) <= 0.05 || Math.abs(cz - 8.5) <= 0.05).toBe(true);
+    }
+    const left = groups(front);
+    expect(g.ok && left.ok && g.storeys.flat().join()).not.toBe(left.ok ? left.storeys.flat().join() : '');
+  });
+
+  it('never lists a slab or a guardrail, ringed or not', () => {
+    const slab = project.elements.find((e) => e.kind === 'slab')!;
+    const rail = project.elements.find((e) => e.kind === 'guardrail')!;
+    const g = groups(front, [numberOf(slab.id), numberOf(rail.id)]);
+    expect(g.ok && g.storeys.flat().includes(numberOf(slab.id))).toBe(false);
+    expect(g.ok && g.storeys.flat().includes(numberOf(rail.id))).toBe(false);
+  });
+
+  it('says why it cannot: no project, no view, no column', () => {
+    expect(groups(front, [], null)).toEqual({ ok: false, reason: 'no_project' });
+    expect(groups(undefined)).toEqual({ ok: false, reason: 'no_view' });
+    expect(groups(front, [], { elements: project.elements.filter((e) => e.kind !== 'column') })).toEqual({ ok: false, reason: 'no_frame' });
   });
 });

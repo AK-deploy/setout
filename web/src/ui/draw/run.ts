@@ -20,7 +20,7 @@ export function ringItems(run: CheckRun, need: readonly number[], labelFor: (f: 
     const finding = run.findings.find((f) => f.n === n);
     const mark = run.marks.find((m) => m.n === n);
     if (!finding || !mark) continue;
-    items.push({ n, hull: mark.hull, box: mark.box, cannot: finding.status === 'cannot_judge', label: labelFor(finding) });
+    items.push({ n, hull: mark.hull, box: mark.box, cannot: finding.status === 'cannot_judge', ...(finding.status === 'as_designed' ? { ok: true } : {}), label: labelFor(finding) });
   }
   return items;
 }
@@ -74,4 +74,43 @@ export function planGrid(project: Project): { gridX: GridLine[]; gridZ: GridLine
 /** The footprint of an element on plan, metres. */
 export function planMarkOf(el: Pick<BuildingElement, 'center' | 'size'>): PlanMark {
   return { x: el.center[0] - el.size[0] / 2, z: el.center[2] - el.size[2] / 2, w: el.size[0], d: el.size[2] };
+}
+
+export type StoreyGroups =
+  | {
+      ok: true;
+      /** one list of mark numbers a storey, the lowest storey first */
+      storeys: number[][];
+    }
+  | { ok: false; reason: 'no_project' | 'no_view' | 'no_frame' };
+
+const FACE_TOLERANCE_M = 0.05;
+const FRAME_KINDS: readonly string[] = ['column', 'beam', 'plinth_beam'];
+
+/**
+ * Which marks make the merged outline of each storey: the frame members (columns, beams, plinth beams) that stand on the two faces of the building toward the eye,
+ * and every frame member that is ringed. The faces come from the column lines of the project against the check's `view.eye`.
+ */
+export function storeyGroups(run: Pick<CheckRun, 'marks' | 'view'>, project: Pick<Project, 'elements'> | undefined, need: readonly number[]): StoreyGroups {
+  if (!project) return { ok: false, reason: 'no_project' };
+  if (!run.view) return { ok: false, reason: 'no_view' };
+  const columns = project.elements.filter((e) => e.kind === 'column');
+  if (columns.length === 0) return { ok: false, reason: 'no_frame' };
+  const xs = columns.map((e) => e.center[0]);
+  const zs = columns.map((e) => e.center[2]);
+  const [xMin, xMax, zMin, zMax] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const faceX = run.view.eye[0] < (xMin + xMax) / 2 ? xMin : xMax;
+  const faceZ = run.view.eye[1] < (zMin + zMax) / 2 ? zMin : zMax;
+  const byStorey = new Map<number, number[]>();
+  for (const m of run.marks) {
+    const el = project.elements.find((e) => e.id === m.elementId);
+    if (!el || !FRAME_KINDS.includes(el.kind)) continue;
+    const onFace = Math.abs(el.center[0] - faceX) <= FACE_TOLERANCE_M || Math.abs(el.center[2] - faceZ) <= FACE_TOLERANCE_M;
+    if (!onFace && !need.includes(m.n)) continue;
+    const list = byStorey.get(el.storey) ?? [];
+    list.push(m.n);
+    byStorey.set(el.storey, list);
+  }
+  if (byStorey.size === 0) return { ok: false, reason: 'no_frame' };
+  return { ok: true, storeys: [...byStorey.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list) };
 }

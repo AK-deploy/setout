@@ -10,9 +10,21 @@
 .pu-f-pen { fill: var(--pen); }
 .pu-hit { fill: transparent; }
 
-/* the design as visible edges: a magenta core in an ink casing */
-.pu-casing { stroke: var(--ink); stroke-width: 3px; }
-.pu-core { stroke: var(--magenta); stroke-width: 1.25px; }
+/* the design as visible edges: a magenta core in an ink casing, mitred joins, butt ends */
+.pu-casing { stroke: var(--ink); stroke-width: 5px; stroke-linejoin: miter; stroke-miterlimit: 3; stroke-linecap: butt; }
+.pu-core { stroke: var(--magenta); stroke-width: 2.5px; stroke-linejoin: miter; stroke-miterlimit: 3; stroke-linecap: butt; }
+
+/* the merged outline of a storey: each member's outline at twice the width, the inner half masked away */
+.pu-merge-case { fill: none; stroke: var(--ink); stroke-width: 10px; stroke-linejoin: miter; stroke-miterlimit: 3; }
+.pu-merge-core { fill: none; stroke: var(--magenta); stroke-width: 7.5px; stroke-linejoin: miter; stroke-miterlimit: 3; }
+
+/* the photograph printed grey under the drawing */
+.pu-grey { filter: grayscale(1) contrast(1.06) brightness(1.04); }
+
+/* a picture in a window: the image and the drawing are placed by left and top */
+.pic.draw-frame { position: relative; overflow: hidden; }
+.pic.draw-frame > img { position: absolute; max-width: none; object-fit: fill; }
+.pic.draw-frame > svg { position: absolute; left: 0; top: 0; }
 
 /* the key plan: grid in ink, one element in red pen on a paper edge, the viewpoint arrow in ink */
 .kp-grid { stroke: var(--ink); stroke-width: 1.5px; }

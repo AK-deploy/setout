@@ -20,6 +20,8 @@ export interface PictureFrameProps {
   /** The sentence of a failed load, in the page's language. The frame then shows it and no picture. */
   failed?: string;
   className?: string;
+  /** Print the photograph grey: the drawing lies over it. */
+  grey?: boolean;
   /** Page parts laid over the picture, as HTML. */
   over?: ReactNode;
   /** SVG drawn over the picture in the picture's own pixels, with the boxes of the parts marked data-avoid. */
@@ -29,13 +31,13 @@ export interface PictureFrameProps {
 const sameBoxes = (a: Box4[], b: Box4[]): boolean => a.length === b.length && a.every((x, i) => x.every((v, j) => v === b[i]![j]));
 
 /** A stored picture in a window, with an SVG over it in the picture's coordinates. No object-fit: every pixel's place is known. */
-export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, minH, width, failed, className, over, children }: PictureFrameProps) {
+export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, minH, width, failed, className, grey, over, children }: PictureFrameProps) {
   const host = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<number>();
   const [cssH, setCssH] = useState<number>();
   const [avoid, setAvoid] = useState<Box4[]>([]);
   const frameW = width ?? measured;
-  const cls = ['pic', failed !== undefined ? 'pic--failed' : '', className ?? ''].filter(Boolean).join(' ');
+  const cls = ['pic', 'draw-frame', failed !== undefined ? 'pic--failed' : '', className ?? ''].filter(Boolean).join(' ');
 
   useLayoutEffect(() => {
     const el = host.current;
@@ -76,7 +78,7 @@ export function PictureFrame({ src, picture, alt, focus, maxH, minWidthShare, mi
   return (
     <div ref={host} className={`${cls} pic--sized`} style={{ height: win.height }} {...(src === undefined ? { 'aria-busy': true } : {})}>
       {src !== undefined && (
-        <img src={src} alt={alt} width={win.imgW} height={win.imgH} style={{ width: win.imgW, height: win.imgH, left: -win.left, top: -win.top }} />
+        <img src={src} alt={alt} {...(grey ? { className: 'is-grey pu-grey' } : {})} width={win.imgW} height={win.imgH} style={{ width: win.imgW, height: win.imgH, left: -win.left, top: -win.top }} />
       )}
       {src !== undefined && (
         <svg viewBox={`${win.left} ${win.top} ${win.w} ${win.height}`} width={win.w} height={win.height}>

@@ -350,7 +350,7 @@ describe('the figure of a check', () => {
 
   it('the phone picture is tall, at least 250, and the caption is marked as the end of a result with no rows', () => {
     const markup = figure(figureRun(), { phone: true, tall: true, end: true });
-    expect(markup).toContain('class="pic pic--tall"');
+    expect(markup).toContain('class="pic draw-frame pic--tall"');
     expect(asked[0]?.className).toBe('pic--tall');
     expect(asked[0]?.minH).toBe(250);
     expect(asked[0]?.maxH).toBe(250);

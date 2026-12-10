@@ -135,7 +135,7 @@ describe('measured', () => {
   });
 
   it('draws the picture tall, with a row for each finding that carries its number', () => {
-    expect(markup).toContain('class="pic pic--tall"');
+    expect(markup).toContain('class="pic draw-frame pic--tall"');
     expect(markup).not.toContain('class="scalebar');
     expect(count(markup, 'data-n="')).toBe(5);
   });
