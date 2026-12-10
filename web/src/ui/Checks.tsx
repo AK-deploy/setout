@@ -4,9 +4,10 @@ import { WORDS } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { paths, useQuery } from '../lib/router';
-import { Button, FailureState, LoadingState, StateMessage, StatePage, useFrame } from './kit';
+import { FailureState, Key, LoadingState, StateMessage, StatePage } from './kit';
 import { ReportPage, reportAsked } from './sending';
-import { CheckResult, ChecksPhone, ChecksWide, justMade, onlyThisBrowser } from './result';
+import { CheckResult, justMade, onlyThisBrowser } from './result';
+import { ChecksSheet } from './start/RevisionTable';
 
 /** The project's name from the list of checks, once the list is loaded; nothing before. */
 function nameOf(runs: readonly CheckRun[] | undefined, projectId: string): { projectName?: string } {
@@ -16,8 +17,6 @@ function nameOf(runs: readonly CheckRun[] | undefined, projectId: string): { pro
 
 /** The checks made in this browser: the list, or the kit's state for none, loading and failure. */
 export function Checks() {
-  const { w } = useT();
-  const frame = useFrame();
   const q = useQuery();
   const [runs, setRuns] = useState<CheckRun[]>();
   const [failure, setFailure] = useState<unknown>();
@@ -55,22 +54,7 @@ export function Checks() {
       </StatePage>
     );
   }
-  if (runs.length === 0) {
-    return (
-      <StatePage>
-        <StateMessage
-          what={w(WORDS.noChecks)}
-          todo={w(WORDS.noChecksDo)}
-          action={
-            <Button kind="paper" to={paths.site}>
-              {w(WORDS.tryVirtualSite)}
-            </Button>
-          }
-        />
-      </StatePage>
-    );
-  }
-  return frame === 'wide' ? <ChecksWide runs={runs} reportReady /> : <ChecksPhone runs={runs} reportReady />;
+  return <ChecksSheet runs={runs} />;
 }
 
 /**
@@ -102,11 +86,7 @@ export function CheckPage({ id }: { id: string }) {
           <StateMessage
             what={w(WORDS.notFound)}
             todo={onlyThisBrowser(t)}
-            action={
-              <Button kind="paper" to={paths.home}>
-                {w(WORDS.goToStart)}
-              </Button>
-            }
+            action={<Key to={paths.home}>{w(WORDS.goToStart)}</Key>}
           />
         </StatePage>
       );
