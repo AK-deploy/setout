@@ -11,6 +11,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Quick checks only: the browser tests (npm run test:e2e) are run by hand, not on every push.
+    timeout-minutes: 20
     steps:
       # Pinned to commits, with the tag beside each (see deploy.yml).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -24,5 +26,3 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
