@@ -1,0 +1,10 @@
+/* S2, the virtual site: the scene with the floor staff at its edge, the turn mark, the plan of stations, the wait. */
+.turn { position: absolute; left: 50%; bottom: 10px; width: 132px; height: 70px; transform: translateX(-50%); }
+.turn svg { width: 132px; height: 70px; overflow: visible; }
+.turn .tc { fill: var(--ink); stroke: var(--ink); stroke-width: 6.5px; stroke-linejoin: round; }
+.turn path.tc { fill: none; }
+.turn polygon.tc { stroke-width: 5px; }
+.turn .tl { fill: none; stroke: var(--paper); stroke-width: 2.5px; }
+.turn polygon.tl { fill: var(--paper); stroke: none; }
+.turn-k { position: absolute; width: 48px; height: 48px; transform: translate(-50%, -50%); }
+.turn-k:focus-visible { outline-offset: -2px; }
