@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '../../shared/brand';
-import { TOKENS_CSS, contrast, readDesign, readTokens } from './design-md';
+import { TOKENS_CSS, contrast, readDesign, readTokens, rootTokens } from './design-md';
 
 /**
  * docs/DESIGN.md holds the design in its YAML front matter. This test keeps that document and web/src/styles/tokens.css from
@@ -16,11 +16,25 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const TOKEN_OF: Record<string, string> = {
   paper: 'paper',
   ink: 'ink',
-  'second-ink': 'ink2',
   'red-pen': 'pen',
   'drawing-magenta': 'magenta',
+  board: 'board',
 };
 const FIVE = Object.keys(TOKEN_OF);
+const OLD_NAMES_AT = '---------- old names';
+
+/** tokens.css without its comments, split at the line that starts the old names. */
+function tokensSplit(): [string, string] {
+  const text = readFileSync(TOKENS_CSS, 'utf8');
+  const at = text.indexOf(OLD_NAMES_AT);
+  if (at < 0) throw new Error('no old-names line in tokens.css');
+  const lineEnd = text.indexOf('\n', at);
+  return [text.slice(0, text.lastIndexOf('\n', at)), text.slice(lineEnd)];
+}
+/** The declarations of the first `:root` block, above the old names. */
+const newNames = (): Record<string, string> => rootTokens(tokensSplit()[0]);
+/** The declarations of the second `:root` block, the aliases. */
+const oldNames = (): Record<string, string> => rootTokens(tokensSplit()[1]);
 
 /** The declarations of the first block whose selector is exactly `selector`, comments removed, by name without the dashes. */
 function block(selector: string): Record<string, string> {
@@ -38,10 +52,6 @@ function block(selector: string): Record<string, string> {
   }
   return out;
 }
-
-const hindi = block(':lang(hi):not(.wide *)');
-const wide = block('.wide, .wide:lang(hi)');
-const size = (role: string) => design.typography[role]?.fontSize;
 
 describe('the document', () => {
   it('names the product by its constant', () => {
@@ -81,38 +91,104 @@ describe('tokens.css', () => {
     }
     const others = Object.entries(root).filter(([token, value]) => HEX.test(value) && !Object.values(TOKEN_OF).includes(token));
     expect(others, 'a hex colour that the document does not name').toEqual([]);
+    expect(root.ink2, '--ink2 is an alias of ink, not a sixth colour').toBe('var(--ink)');
   });
 
-  it('has the type sizes of the document', () => {
-    const phone: Record<string, string> = { 'fs-answer': 'answer', 'fs-name': 'name', 'fs-body': 'body', 'fs-q': 'qualifier', 'fs-btn': 'button' };
-    for (const [token, role] of Object.entries(phone)) expect(root[token], `--${token}`).toBe(size(role));
-    const hi: Record<string, string> = { 'fs-answer': 'answer-hi', 'fs-body': 'body-hi', 'fs-q': 'qualifier-hi' };
-    for (const [token, role] of Object.entries(hi)) expect(hindi[token], `--${token} in :lang(hi)`).toBe(size(role));
-    const wideSizes: Record<string, string> = {
-      'fs-answer': 'answer-wide',
-      'fs-name': 'name-wide',
-      'fs-body': 'body-wide',
-      'fs-q': 'qualifier-wide',
-      'fs-btn': 'button-wide',
-    };
-    for (const [token, role] of Object.entries(wideSizes)) expect(wide[token], `--${token} in .wide`).toBe(size(role));
+  it('has three line weights', () => {
+    const n = newNames();
+    expect(n.w1).toBe('1.5px');
+    expect(n.w2).toBe('2.5px');
+    expect(n.w3).toBe('4px');
+    expect(n.w1).toBe(design.lines.thin);
+    expect(n.w2).toBe(design.lines.medium);
+    expect(n.w3).toBe(design.lines.heavy);
+    expect(Object.keys(n).filter((k) => /^w\d+$/.test(k)).sort()).toEqual(['w1', 'w2', 'w3']);
   });
 
-  it('has the spacing and the radius of the document', () => {
-    const phone: Record<string, string> = {
-      side: 'side',
-      s1: 's1',
-      s2: 's2',
-      s3: 's3',
-      s4: 's4',
-      s5: 's5',
-      touch: 'touch',
-      'btn-h': 'button',
+  it('has one module', () => {
+    const n = newNames();
+    const sp = design.spacing;
+    const want: Record<string, [string, string]> = {
+      u: ['4px', 'module'],
+      gut: ['16px', 'gutter'],
+      tap: ['48px', 'tap'],
+      row: ['56px', 'row'],
+      key: ['64px', 'key'],
+      strip: ['420px', 'strip'],
     };
-    for (const [token, name] of Object.entries(phone)) expect(root[token], `--${token}`).toBe(design.spacing[name]);
-    expect(root.radius).toBe(design.rounded.control);
-    expect(wide.side, '--side in .wide').toBe(design.spacing['side-wide']);
-    expect(wide['btn-h'], '--btn-h in .wide').toBe(design.spacing['button-wide']);
+    for (const [token, [value, name]] of Object.entries(want)) {
+      expect(n[token], `--${token}`).toBe(value);
+      expect(sp[name], `spacing.${name}`).toBe(value);
+    }
+  });
+
+  it('has the size scale, in rem', () => {
+    const n = newNames();
+    const names = Object.keys(n).filter((k) => k.startsWith('s-')).sort();
+    expect(names).toEqual(['s-answer', 's-fig', 's-label', 's-mark', 's-min', 's-sub', 's-title']);
+    const values: Record<string, string> = {
+      's-min': '1rem',
+      's-label': '1.0625rem',
+      's-title': '1.375rem',
+      's-answer': '2.375rem',
+      's-sub': '1.75rem',
+      's-mark': '112px',
+      's-fig': '1.0625rem',
+    };
+    for (const [token, value] of Object.entries(values)) expect(n[token], `--${token}`).toBe(value);
+    const px = (v: string) => (v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v));
+    const role: Record<string, string> = { 's-min': 'min', 's-label': 'label', 's-title': 'title', 's-answer': 'answer', 's-sub': 'sub', 's-mark': 'mark', 's-fig': 'figure' };
+    const want: Record<string, number> = { 's-min': 16, 's-label': 17, 's-title': 22, 's-answer': 38, 's-sub': 28, 's-mark': 112, 's-fig': 17 };
+    for (const [token, r] of Object.entries(role)) {
+      expect(px(n[token]!), `--${token} in px`).toBe(want[token]);
+      expect(design.typography[r]?.fontSize, `typography.${r}`).toBe(`${want[token]}px`);
+    }
+    for (const token of names.filter((k) => k !== 's-mark')) expect(n[token], `--${token} is written in rem`).toMatch(/rem$/);
+  });
+
+  it('has three voices', () => {
+    const n = newNames();
+    expect(n['f-head']).toMatch(/^'Khand'/);
+    expect(n['f-text']).toMatch(/^'Hind'/);
+    expect(n['f-letter']).toMatch(/^'National Park', 'Hind'/);
+    const family = (role: string) => design.typography[role]?.fontFamily;
+    expect(family('answer')).toBe('Khand');
+    expect(family('title')).toBe('Khand');
+    expect(family('label')).toBe('Hind');
+    expect(family('min')).toBe('Hind');
+    for (const role of ['figure', 'plate', 'mark']) expect(family(role), role).toBe('National Park');
+  });
+
+  it('has the line heights, and the Hindi ones', () => {
+    const n = newNames();
+    expect(n['lh-text']).toBe('1.38');
+    expect(n['lh-head']).toBe('1.04');
+    const hi = block("html[lang='hi']");
+    expect(hi['lh-text']).toBe('1.56');
+    expect(hi['lh-head']).toBe('1.26');
+    expect(design.typography['label-hi']?.lineHeight).toBe(1.56);
+    expect(design.typography['answer-hi']?.lineHeight).toBe(1.26);
+  });
+
+  it('has the motion times', () => {
+    const n = newNames();
+    expect(n['t-press']).toBe('120ms');
+    expect(n['t-mark']).toBe('240ms');
+    expect(n['t-ui']).toBe('320ms');
+    for (const token of ['t-press', 't-mark', 't-ui']) expect(parseFloat(n[token]!), `--${token}`).toBeLessThanOrEqual(400);
+  });
+
+  // Deleted again by the task that removes the old token names (F-26).
+  it('keeps the old names as aliases until the screens have moved', () => {
+    const o = oldNames();
+    expect(o.ink2).toBe('var(--ink)');
+    expect(o.face).toBe('var(--f-text)');
+    expect(o.radius).toBe('0px');
+    for (const name of ['fs-answer', 'fs-name', 'fs-body', 'fs-q', 'fs-btn', 'lh-head-old', 'lh-label', 'lh-run', 'side', 's1', 's2', 's3', 's4', 's5', 'touch', 'btn-h', 'radius', 'pic-h']) {
+      expect(o[name], `--${name} is missing from the old names`).toBeDefined();
+    }
+    for (const [name, value] of Object.entries(o)) expect(HEX.test(value), `--${name}`).toBe(false);
+    expect(o['lh-head']).toBeUndefined();
   });
 });
 
@@ -121,10 +197,12 @@ describe('contrast', () => {
   /** Every pair that carries text or a line, with what it is for. */
   const pairs = [
     { fg: 'ink', bg: 'paper', min: 15, why: 'text and drawing lines on paper' },
-    { fg: 'second-ink', bg: 'paper', min: 7, why: 'qualifying words on paper' },
-    { fg: 'paper', bg: 'ink', min: 15, why: 'text on the foot band and the caption band' },
+    { fg: 'paper', bg: 'ink', min: 15, why: 'text on a filled key' },
     { fg: 'paper', bg: 'red-pen', min: 7, why: 'the number on a plate' },
     { fg: 'red-pen', bg: 'paper', min: 7, why: 'the gap in a chain, a dropped character' },
+    { fg: 'red-pen', bg: 'board', min: 6, why: 'a stamp on the board' },
+    { fg: 'ink', bg: 'board', min: 14, why: 'text on the board' },
+    { fg: 'drawing-magenta', bg: 'paper', min: 4.5, why: 'a line on paper, never text' },
     { fg: 'drawing-magenta', bg: 'ink', min: 3, why: 'a line inside its casing, never text' },
   ];
 

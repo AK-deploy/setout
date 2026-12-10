@@ -1,5 +1,5 @@
 export { cx } from './cx';
-export { PAPER, INK, INK2, PEN, MAGENTA } from './colours';
+export { PAPER, INK, PEN, MAGENTA, BOARD } from './colours';
 export { PhonePage, WidePage, useFrame, usePageTitle, pageTitle, type Frame } from './Page';
 export { Header, HeaderRow } from './Header';
 export { LangSwitch } from './LangSwitch';

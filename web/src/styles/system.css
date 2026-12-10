@@ -36,10 +36,10 @@ main[tabindex="-1"]:focus { outline: none; }                                    
 .lang a[aria-current] { text-decoration: none; font-weight: 600; }
 
 /* the answer and what the rest mean */
-.answer { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); text-wrap: balance; }
+.answer { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); text-wrap: balance; }
 .rest { line-height: 1.4; text-wrap: balance; }
 .rest span, .foot-after span, .foot-ask span { display: inline-block; }       /* a break falls between two sentences, never inside the second */
-.outcome { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); }   /* outcome line */
+.outcome { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); }   /* outcome line */
 .conf { font-size: var(--fs-body); line-height: var(--lh-label); }                           /* confidence line */
 .name { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; }                    /* element name */
 .quiet { color: var(--ink2); font-size: var(--fs-q); line-height: 1.4; display: flex; flex-wrap: wrap; column-gap: 18px; }

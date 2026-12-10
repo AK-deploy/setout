@@ -13,7 +13,7 @@
 .cap-band > .btn { margin-top: auto; flex: none; }
 .cap-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cap-word { font-size: var(--fs-name); font-weight: 600; line-height: 1.25; padding-top: 4px; }
-.cap-word--big { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); padding-top: 0; }
+.cap-word--big { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); padding-top: 0; }
 .cap-sub { font-size: var(--fs-body); line-height: var(--lh-label); min-height: calc(var(--fs-body) * var(--lh-label)); }
 .cap-link { justify-content: flex-end; margin: -6px 0; font-size: var(--fs-q); white-space: nowrap; }
 .cap-scope { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-q); line-height: 1.3; min-height: var(--touch); }
@@ -24,7 +24,7 @@
 /* wait: the number first, then what is being done; the way out is the link at the top right, as on the live screens */
 .cap-wait { font-size: var(--fs-body); line-height: var(--lh-run); }
 .cap-time { display: flex; align-items: baseline; gap: 14px; margin-top: 6px; }
-.cap-time b { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); white-space: nowrap; }
+.cap-time b { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); white-space: nowrap; }
 .cap-time span { font-size: var(--fs-q); line-height: 1.3; }
 .cap-prog { height: 8px; margin: 8px 0; border: 2px solid currentColor; overflow: hidden; }
 .cap-prog i { display: block; width: 34%; height: 100%; background: currentColor; animation: cap-run 1.6s linear infinite; }

@@ -41,7 +41,7 @@
 .un-live .pic .un-fail { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); }
 .un-band { position: static; flex: none; display: block; padding: 8px var(--side) calc(16px + env(safe-area-inset-bottom, 0px)); }
 .un-band .cap-top { align-items: flex-start; }
-.un-word { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); margin: 10px 0 2px; }
+.un-word { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); margin: 10px 0 2px; }
 .un-sub { font-size: var(--fs-body); line-height: var(--lh-label); min-height: calc(var(--fs-body) * var(--lh-label)); }
 .un-band .btn { margin-top: 12px; }
 

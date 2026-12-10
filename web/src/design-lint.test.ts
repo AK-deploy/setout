@@ -297,7 +297,8 @@ function families(ds: Decl[]): string[] {
   return ds
     .filter((d) => !d.inFontFace)
     .filter((d) => {
-      if (d.prop === 'font-family' && !/^(var\(--face\)|inherit)$/.test(noImportant(d.value))) return true;
+      if (d.file === TOKENS_FILE && d.inRoot && /^--f-(head|text|letter)$/.test(d.prop)) return false;
+      if (d.prop === 'font-family' && !/^(var\(--(face|f-head|f-text|f-letter)\)|inherit)$/.test(noImportant(d.value))) return true;
       const value = bare(d.value);
       return /monospace|(^|[^\w-])mono(?![\w-])|(^|[^\w-])serif(?![\w-])/i.test(value);
     })
@@ -384,7 +385,7 @@ describe('the new sheets', () => {
   it('writes a colour only in tokens.css, and only the five', () => {
     expect(colourOutsideTokens(decls)).toEqual([]);
     const hexes = decls.filter((d) => d.file === TOKENS_FILE && d.inRoot).flatMap((d) => [...bare(d.value).matchAll(/#[0-9a-f]{3,8}(?![\w-])/gi)].map((m) => m[0].toLowerCase()));
-    expect([...new Set(hexes)].sort()).toEqual(['#111111', '#3a3a3a', '#a50e1a', '#e6007e', '#ffffff']);
+    expect([...new Set(hexes)].sort()).toEqual(['#111111', '#a50e1a', '#e6007e', '#e8e4da', '#ffffff']);
   });
 
   it('names no colour by word', () => {

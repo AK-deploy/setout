@@ -1,6 +1,6 @@
 /* The start part of the shell sheet: the start page, phone and wide. */
 .sh-main { padding: 12px var(--side) 20px; }
-.sh-job { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head); text-wrap: balance; }
+.sh-job { font-size: var(--fs-answer); font-weight: 700; line-height: var(--lh-head-old); text-wrap: balance; }
 .sh-how { margin-top: 12px; line-height: var(--lh-run); text-wrap: pretty; }
 .sh-more { padding: 0 0 12px 19px; line-height: var(--lh-run); }
 .sh-mode { margin-top: 24px; }

@@ -152,13 +152,14 @@ export interface DesignTypeRole {
   fontSize: string;
   fontWeight: number;
   lineHeight: number;
-  fontFeature: string;
+  fontFeature?: string;
 }
 
 export interface DesignFrontMatter {
   name: string;
   colors: Record<string, string>;
   typography: Record<string, DesignTypeRole>;
+  lines: Record<string, string>;
   rounded: Record<string, string>;
   spacing: Record<string, string>;
   components: Record<string, Record<string, string>>;
@@ -168,13 +169,13 @@ export function readDesign(): DesignFrontMatter {
   return parseFrontMatter(readFileSync(DESIGN_MD, 'utf8')) as unknown as DesignFrontMatter;
 }
 
-/** The declarations of the first `:root { ... }` block, comments removed. Values keep their text. */
+/** The declarations of every `:root { ... }` block, later ones winning, comments removed. Values keep their text. */
 export function rootTokens(css: string): Record<string, string> {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const match = /:root\s*\{([^}]*)\}/.exec(clean);
-  if (!match || match[1] === undefined) throw new Error(':root block not found');
+  const blocks = [...clean.matchAll(/:root\s*\{([^}]*)\}/g)].map((m) => m[1] ?? '');
+  if (blocks.length === 0) throw new Error(':root block not found');
   const out: Record<string, string> = {};
-  for (const decl of match[1].split(';')) {
+  for (const decl of blocks.join(';').split(';')) {
     const at = decl.indexOf(':');
     if (at < 0) continue;
     const name = decl.slice(0, at).trim();
@@ -183,7 +184,7 @@ export function rootTokens(css: string): Record<string, string> {
   return out;
 }
 
-/** The value of every custom property in the `:root` block of web/src/styles/tokens.css, by name without the dashes. */
+/** The value of every custom property in every `:root` block of web/src/styles/tokens.css, by name without the dashes. */
 export function readTokens(): Record<string, string> {
   return rootTokens(readFileSync(TOKENS_CSS, 'utf8'));
 }

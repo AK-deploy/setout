@@ -7,7 +7,7 @@ import { WORDS } from '../../../../shared/words';
 import { ApiFailure } from '../../lib/api';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import {
-  Answer, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, HeaderRow, INK, INK2, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, QuietRow, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, TextControl, WidePage, cx, pageTitle, rupees, seconds, whatsappLink,
+  Answer, BOARD, Button, CaptionBand, ErrorBoundary, FailureState, Field, FootBand, Header, HeaderRow, INK, LangSwitch, ListHead, ListRow, LoadingState, MAGENTA, Message, More, NotFoundState, Notice, OfflineState, PAPER, PEN, PhonePage, Plate, QuietLine, QuietRow, Said, SaidByModel, SaidByTable, ServerState, StatePage, Strip, Switch, TextControl, WidePage, cx, pageTitle, rupees, seconds, whatsappLink,
 } from './index';
 
 function render(node: ReactElement, lang: UiLanguage = 'en'): string {
@@ -160,7 +160,7 @@ describe('kit colours are the five', () => {
     const value = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css)?.[1];
     expect(value('paper')).toBe(PAPER);
     expect(value('ink')).toBe(INK);
-    expect(value('ink2')).toBe(INK2);
+    expect(value('board')).toBe(BOARD);
     expect(value('pen')).toBe(PEN);
     expect(value('magenta')).toBe(MAGENTA);
   });

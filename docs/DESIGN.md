@@ -1,76 +1,58 @@
 ---
 version: alpha
 name: Setout
-description: Interface for a site check that draws the design over a picture and says which elements need a person. Built for a 360 px phone in daylight and a 1280 x 720 recording.
+description: Interface for a site check that draws the design over a picture and says which elements need a person. Every screen is a sheet of one drawing set, from a 360 px phone in daylight to a laptop.
 colors:
-  paper: "#ffffff"
-  ink: "#111111"
-  second-ink: "#3a3a3a"       # 11.4:1 on paper
-  red-pen: "#a50e1a"          # white on it is 7.8:1. On: a number plate, the gap in a chain, a dropped character, the element on a key plan
-  drawing-magenta: "#e6007e"
+  paper: "#ffffff"            # the sheet
+  ink: "#111111"              # every line, every word, a filled key. 18.9:1 on paper
+  red-pen: "#a50e1a"          # what a person must look at; the instrument (its sight line, the reticle on the model, the reading line). 7.8:1 on paper, 6.2:1 on the board
+  drawing-magenta: "#e6007e"  # the drawing laid over the building. Lines only, never text; on a picture always inside an ink casing
+  board: "#e8e4da"            # what is not the sheet: the table a floor sheet lies on, the desk round a laptop sheet
   primary: "{colors.ink}"     # ink again, under the name that tools read as the key colour. Not a sixth colour.
 typography:
-  answer:         { fontFamily: Anek Latin,      fontSize: 30px, fontWeight: 700, lineHeight: 1.2,  fontFeature: '"tnum"' }
-  answer-hi:      { fontFamily: Anek Devanagari, fontSize: 32px, fontWeight: 700, lineHeight: 1.4,  fontFeature: '"tnum"' }
-  answer-wide:    { fontFamily: Anek Latin,      fontSize: 28px, fontWeight: 700, lineHeight: 1.2,  fontFeature: '"tnum"' }
-  name:           { fontFamily: Anek Latin,      fontSize: 22px, fontWeight: 600, lineHeight: 1.25, fontFeature: '"tnum"' }
-  name-hi:        { fontFamily: Anek Devanagari, fontSize: 22px, fontWeight: 600, lineHeight: 1.3,  fontFeature: '"tnum"' }
-  name-wide:      { fontFamily: Anek Latin,      fontSize: 20px, fontWeight: 600, lineHeight: 1.25, fontFeature: '"tnum"' }
-  body:           { fontFamily: Anek Latin,      fontSize: 19px, fontWeight: 400, lineHeight: 1.5,  fontFeature: '"tnum"' }
-  body-hi:        { fontFamily: Anek Devanagari, fontSize: 20px, fontWeight: 400, lineHeight: 1.6,  fontFeature: '"tnum"' }
-  body-wide:      { fontFamily: Anek Latin,      fontSize: 17px, fontWeight: 400, lineHeight: 1.5,  fontFeature: '"tnum"' }
-  qualifier:      { fontFamily: Anek Latin,      fontSize: 17px, fontWeight: 400, lineHeight: 1.4,  fontFeature: '"tnum"' }
-  qualifier-hi:   { fontFamily: Anek Devanagari, fontSize: 18px, fontWeight: 400, lineHeight: 1.4,  fontFeature: '"tnum"' }
-  qualifier-wide: { fontFamily: Anek Latin,      fontSize: 16px, fontWeight: 400, lineHeight: 1.4,  fontFeature: '"tnum"' }
-  button:         { fontFamily: Anek Latin,      fontSize: 21px, fontWeight: 600, lineHeight: 1.25, fontFeature: '"tnum"' }
-  button-hi:      { fontFamily: Anek Devanagari, fontSize: 21px, fontWeight: 600, lineHeight: 1.4,  fontFeature: '"tnum"' }
-  button-wide:    { fontFamily: Anek Latin,      fontSize: 17px, fontWeight: 600, lineHeight: 1.25, fontFeature: '"tnum"' }
-  control:        { fontFamily: Anek Latin,      fontSize: 19px, fontWeight: 600, lineHeight: 1.3,  fontFeature: '"tnum"' }
-  control-hi:     { fontFamily: Anek Devanagari, fontSize: 20px, fontWeight: 600, lineHeight: 1.3,  fontFeature: '"tnum"' }
-  control-wide:   { fontFamily: Anek Latin,      fontSize: 17px, fontWeight: 600, lineHeight: 1.3,  fontFeature: '"tnum"' }
-  plate:          { fontFamily: Anek Latin,      fontSize: 19px, fontWeight: 700, lineHeight: 1,    fontFeature: '"tnum"' }
+  answer:    { fontFamily: Khand,         fontSize: 38px,  fontWeight: 700, lineHeight: 1.04 }
+  answer-hi: { fontFamily: Khand,         fontSize: 38px,  fontWeight: 700, lineHeight: 1.26 }
+  sub:       { fontFamily: Khand,         fontSize: 28px,  fontWeight: 600, lineHeight: 1.1 }
+  title:     { fontFamily: Khand,         fontSize: 22px,  fontWeight: 600, lineHeight: 1.14 }
+  title-hi:  { fontFamily: Khand,         fontSize: 22px,  fontWeight: 600, lineHeight: 1.3 }
+  label:     { fontFamily: Hind,          fontSize: 17px,  fontWeight: 500, lineHeight: 1.38 }
+  label-hi:  { fontFamily: Hind,          fontSize: 17px,  fontWeight: 500, lineHeight: 1.56 }
+  min:       { fontFamily: Hind,          fontSize: 16px,  fontWeight: 500, lineHeight: 1.3 }
+  figure:    { fontFamily: National Park, fontSize: 17px,  fontWeight: 600, lineHeight: 1 }
+  plate:     { fontFamily: National Park, fontSize: 22px,  fontWeight: 700, lineHeight: 1 }
+  mark:      { fontFamily: National Park, fontSize: 112px, fontWeight: 700, lineHeight: 0.8 }
+lines:
+  thin: 1.5px                 # chain lines, hatch, dimension lines, rules between rows
+  medium: 2.5px               # the outline of an object, the edge of a key, cell rules of the title block
+  heavy: 4px                  # the sheet's border, the title block's top rule, the thing pointed at
 rounded:
-  none: 0px
-  plate: 4px
-  control: 8px
+  none: 0px                   # no radius except true rounds: a grid bubble, a ring, the vial, the reticle
 spacing:
-  s1: 4px
-  s2: 8px
-  s3: 12px
-  s4: 16px
-  s5: 24px
-  side: 16px            # phone side margin
-  side-wide: 24px
-  touch: 48px           # smallest target
-  touch-mark: 44px      # a number plate on a picture
-  button: 64px          # a decision in the foot band
-  button-paper: 56px    # a secondary button on paper
-  button-wide: 48px
-  header-max: 96px
-  foot-band: 96px
-  row-min: 64px
-  picture-min: 250px    # phone result: the picture is at least this tall
-  wide-picture: 760px
-  wide-side: 520px
+  module: 4px
+  gutter: 16px                # side margin of a phone sheet
+  tap: 48px                   # smallest target
+  row: 56px                   # the title row and a ruled row
+  key: 64px                   # the action row of the title block
+  strip: 420px                # the right-hand strip of a laptop sheet
 components:
-  page:                 { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.body}" }
-  qualifier-line:       { backgroundColor: "{colors.paper}",           textColor: "{colors.second-ink}", typography: "{typography.qualifier}" }
-  answer-line:          { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.answer}" }
-  caption-band:         { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",      typography: "{typography.qualifier}", rounded: "{rounded.none}" }
-  foot-band:            { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",      typography: "{typography.body}",      rounded: "{rounded.none}", padding: 16px }
-  button-main:          { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.button}",    rounded: "{rounded.control}", height: 64px }
-  button-second:        { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",      typography: "{typography.button}",    rounded: "{rounded.control}", height: 64px }
-  button-paper:         { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.control}",   rounded: "{rounded.control}", height: 56px }
-  number-plate:         { backgroundColor: "{colors.red-pen}",         textColor: "{colors.paper}",      typography: "{typography.plate}",     rounded: "{rounded.plate}", height: 30px }
-  number-plate-cannot:  { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.plate}",     rounded: "{rounded.plate}", height: 30px }
-  strip-number:         { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.plate}",     rounded: "{rounded.plate}", width: 40px, height: 34px }
-  strip-number-current: { backgroundColor: "{colors.red-pen}",         textColor: "{colors.paper}",      typography: "{typography.plate}",     rounded: "{rounded.plate}", width: 40px, height: 34px }
-  switch-off:           { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.control}",   height: 48px }
-  switch-on:            { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",      typography: "{typography.control}",   height: 48px }
-  row:                  { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.name}",      height: 64px }
-  row-pressed:          { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",      typography: "{typography.name}",      height: 64px }
-  field:                { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",        typography: "{typography.control}",   rounded: "{rounded.control}", height: 52px }
-  legend-swatch:        { backgroundColor: "{colors.drawing-magenta}", width: 28px, height: 2px }
+  sheet:              { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.label}", rounded: "{rounded.none}" }
+  board:              { backgroundColor: "{colors.board}",           textColor: "{colors.ink}",     typography: "{typography.label}" }
+  title-block:        { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.title}", rounded: "{rounded.none}", height: 56px }
+  key:                { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.title}", rounded: "{rounded.none}", height: 56px }
+  key-ink:            { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",   typography: "{typography.title}", rounded: "{rounded.none}", height: 56px }
+  key-action:         { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",   typography: "{typography.title}", rounded: "{rounded.none}", height: 64px }
+  cut-cell:           { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.title}", height: 48px }
+  cut-cell-chosen:    { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",   typography: "{typography.title}", height: 48px }
+  staff-cell:         { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.plate}", height: 48px }
+  staff-cell-chosen:  { backgroundColor: "{colors.ink}",             textColor: "{colors.paper}",   typography: "{typography.plate}", height: 48px }
+  field:              { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.title}", rounded: "{rounded.none}", height: 48px }
+  figure-field:       { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.figure}", height: 48px }
+  plate-not-built:    { backgroundColor: "{colors.red-pen}",         textColor: "{colors.paper}",   typography: "{typography.plate}", rounded: "{rounded.none}", height: 38px }
+  plate-cannot-judge: { backgroundColor: "{colors.paper}",           textColor: "{colors.red-pen}", typography: "{typography.plate}", rounded: "{rounded.none}", height: 38px }
+  plate-seen-built:   { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.plate}", rounded: "{rounded.none}", height: 38px }
+  tag:                { backgroundColor: "{colors.paper}",           textColor: "{colors.ink}",     typography: "{typography.figure}", height: 30px }
+  stamp:              { backgroundColor: "{colors.paper}",           textColor: "{colors.red-pen}", typography: "{typography.title}" }
+  design-line:        { backgroundColor: "{colors.drawing-magenta}" }
 ---
 
 # Setout
