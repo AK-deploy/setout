@@ -2,11 +2,8 @@ import type { CheckRun } from '../../../../shared/api';
 import { type Finding, reviewOrder, STATUS_LABEL } from '../../../../shared/findings';
 import type { BuildingElement } from '../../../../shared/types';
 import { elementName, splitLabel, whereText, WORDS } from '../../../../shared/words';
-import { secondLookWords, STATUS_HI } from '../status-words';
+import { STATUS_HI } from '../status-words';
 import type { Two } from './two';
-
-/** The four schedule values the model viewer shows first; the rest are behind a details line. */
-export const FIRST_PROPS = ['Size', 'Main bars', 'Concrete', 'Steel'] as const;
 
 /** The label of each schedule key the product's data uses. A key that is not here is shown as the data has it. */
 export const PROP_WORDS: Record<string, Two> = {
@@ -50,19 +47,6 @@ const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(PROP_
 /** The label of a schedule key in the chosen language; a key with no words is shown as the data has it. */
 export function propLabel(key: string, lang: 'en' | 'hi'): string {
   return has(key) ? PROP_WORDS[key]![lang === 'hi' ? 1 : 0] : key;
-}
-
-/** The rows of the element's panel: the four first values that are present, and the rest behind them. Rows with no value are left out. */
-export function panelRows(element: BuildingElement): { first: [string, string][]; rest: [string, string][] } {
-  const rows: [string, string][] = [...Object.entries(element.props).map(([k, v]): [string, string] => [k, String(v)]), ['Grid', element.grid]];
-  const present = rows.filter(([, v]) => v.trim() !== '');
-  const first: [string, string][] = [];
-  for (const key of FIRST_PROPS) {
-    const row = present.find(([k]) => k === key);
-    if (row) first.push(row);
-  }
-  if (first.length === 0) return { first: present, rest: [] };
-  return { first, rest: present.filter(([k]) => !first.some(([f]) => f === k)) };
 }
 
 /** What the entry draws or letters elsewhere, so no row repeats it: the size and thickness are the section, the grades are the two symbol rows, the level is in the tag and on the staff. */
@@ -136,25 +120,6 @@ export function lastCheckOf(run: CheckRun | undefined, failure: unknown, element
   const own = run.findings.filter((f) => f.elementId === elementId);
   const worst = reviewOrder(own)[0];
   return worst ? { kind: 'finding', finding: worst } : { kind: 'notIn' };
-}
-
-const NO_CHECK: Two = ['No check has been run on this model from this browser.', 'इस ब्राउज़र से इस मॉडल की कोई जाँच नहीं हुई है।'];
-const NO_MODEL: Two = ['No AI model is connected. Nothing looked at this picture.', 'कोई AI मॉडल नहीं जुड़ा है। इस तस्वीर को किसी ने नहीं देखा।'];
-const NOT_IN: Two = ['Not in the last check.', 'पिछली जाँच में नहीं था।'];
-
-/** The sentence under "Last check". A failed check has none here: the screen shows the failure itself. */
-export function lastCheckWords(last: LastCheck): Two | undefined {
-  if (last.kind === 'failed') return undefined;
-  if (last.kind === 'none') return NO_CHECK;
-  if (last.kind === 'noModel') return NO_MODEL;
-  if (last.kind === 'notIn') return NOT_IN;
-  const f = last.finding;
-  if (f.status === 'as_designed') return [WORDS.passSeen.en, WORDS.passSeen.hi];
-  const out: Two = [STATUS_LABEL[f.status], STATUS_HI[f.status]];
-  const looks = secondLookWords(f);
-  if (!looks) return [`${out[0]}.`, `${out[1]}।`];
-  const bare = (text: string): string => text.replace(/[.।]$/, '');
-  return [`${out[0]}. ${bare(looks[0])}.`, `${out[1]}। ${bare(looks[1])}।`];
 }
 
 export interface LastMark {

@@ -1,17 +1,21 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Answer, CheckRun, Health } from '../../../shared/api';
 import type { BuildingElement } from '../../../shared/types';
-import { WORDS, elementName, splitLabel, whereText } from '../../../shared/words';
+import { WORDS, elementName, plain, splitLabel, whereText } from '../../../shared/words';
 import { ApiFailure, api } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useProject } from '../lib/project';
 import { navigate, paths, useQuery, withQuery } from '../lib/router';
 import { recall } from '../lib/session';
-import { Button, Field, FailureState, FootBand, Header, LoadingState, More, NotFoundState, Notice, PhonePage, Said, StatePage, TextButton, WidePage, useFrame } from './kit';
-import { ModelView } from './ModelView';
-import { FloorControl } from './setup/FloorControl';
-import { floorsOf, lastCheckOf, lastCheckWords, onFloor, panelRows, propLabel } from './setup/element';
-import './setup/shell.css';
+import { FailureState, LoadingState, Message, NotFoundState, Notice, Plate, Sheet, StatePage, TitleBlock, cx } from './kit';
+import { ModelView, type ModelViewHandle } from './ModelView';
+import { AskRow } from './setup/AskRow';
+import { floorsOf, lastCheckOf, lastMark, onFloor, partName } from './setup/element';
+import { FloorStaff } from './setup/FloorStaff';
+import { PartsList, ViewRail } from './setup/ModelTools';
+import { ScheduleEntry } from './setup/ScheduleEntry';
+import { firstElement, markPressed, sightOf, stepElement } from './setup/sighting';
+import './model.css';
 
 /** The element the address names (`?el=`), or none: an id that is not in the project picks nothing. */
 export function pickedFromAddress(elements: readonly BuildingElement[], el: string | null | undefined): BuildingElement | undefined {
@@ -20,12 +24,10 @@ export function pickedFromAddress(elements: readonly BuildingElement[], el: stri
 }
 
 type Last = { run?: CheckRun; failure?: unknown };
-type Answered = Answer & { model: string };
 
-/** The design model drawn plain: turn it, tap an element for its data and what the last check said, ask a question. */
+/** The model page, one sheet: a part is always picked, its tag and leader name it, the title block carries its name, its plate and the question. */
 export function Viewer({ projectId }: { projectId: string }) {
   const { t, w, lang } = useT();
-  const frame = useFrame();
   const loaded = useProject(projectId);
   const query = useQuery();
   const [floor, setFloor] = useState<number | 'all'>('all');
@@ -34,7 +36,7 @@ export function Viewer({ projectId }: { projectId: string }) {
   const [healthFailure, setHealthFailure] = useState<unknown>();
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
-  const [answer, setAnswer] = useState<Answered>();
+  const [answer, setAnswer] = useState<Answer>();
   const [askFailure, setAskFailure] = useState<unknown>();
   // A failure that is not the server's answer is thrown again, from render, so the error boundary shows it.
   const [crash, setCrash] = useState<unknown>();
@@ -45,8 +47,21 @@ export function Viewer({ projectId }: { projectId: string }) {
     else setCrash(e);
   }, []);
 
+  const [stored] = useState(() => {
+    try {
+      return recall<{ id: string; projectId: string }>('lastRun');
+    } catch {
+      return undefined;
+    }
+  });
+  const wanted = stored !== undefined && stored.projectId === projectId;
+  const settled = !wanted || last.run !== undefined || last.failure !== undefined;
+  const side = useRef<HTMLDivElement>(null);
+  const view = useRef<ModelViewHandle>(null);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const frame = useMemo(() => ({ current: (host?.closest('.frame') ?? null) as HTMLElement | null }), [host]);
+
   useEffect(() => {
-    const stored = recall<{ id: string; projectId: string }>('lastRun');
     setLast({});
     if (!stored || stored.projectId !== projectId) return;
     let alive = true;
@@ -57,7 +72,7 @@ export function Viewer({ projectId }: { projectId: string }) {
     return () => {
       alive = false;
     };
-  }, [projectId, keepFailure]);
+  }, [projectId, stored, keepFailure]);
 
   useEffect(() => {
     let alive = true;
@@ -71,7 +86,9 @@ export function Viewer({ projectId }: { projectId: string }) {
   }, [keepFailure]);
 
   const project = loaded.state === 'ready' ? loaded.project : undefined;
-  const selected = project ? pickedFromAddress(project.elements, query.get('el')) : undefined;
+  const fromAddress = project ? pickedFromAddress(project.elements, query.get('el')) : undefined;
+  const first = useMemo(() => (project && settled ? firstElement(project.elements, last.run) : undefined), [project, settled, last.run]);
+  const selected = fromAddress ?? first;
   const selectedId = selected?.id;
 
   // The question and its answer belong to the element they were asked about.
@@ -82,6 +99,10 @@ export function Viewer({ projectId }: { projectId: string }) {
   }, [selectedId]);
 
   const shown = useMemo(() => onFloor(floor), [floor]);
+  const parts = useMemo(
+    () => (project ? project.elements.map((e) => ({ id: e.id, name: partName(e, lang, lastMark(lastCheckOf(last.run, undefined, e.id))) })) : []),
+    [project, last.run, lang],
+  );
 
   if (loaded.state === 'loading')
     return (
@@ -98,10 +119,14 @@ export function Viewer({ projectId }: { projectId: string }) {
   const shownProject = loaded.project;
 
   const live = health?.mode === 'live';
-  const canAsk = Boolean(selected) && live;
   const tooShort = question.trim().length < 2;
 
-  const pick = (element: BuildingElement | undefined) => navigate(withQuery(paths.model(shownProject.id), { el: element?.id }), true, true);
+  const pick = (element: BuildingElement | undefined) => {
+    if (!element) return;
+    markPressed();
+    navigate(withQuery(paths.model(shownProject.id), { el: element.id }), true, true);
+  };
+  const step = (dir: 1 | -1) => pick(stepElement(shownProject.elements, shown, selected?.id, dir));
 
   const ask = () => {
     if (!selected || asking || tooShort) return;
@@ -129,117 +154,73 @@ export function Viewer({ projectId }: { projectId: string }) {
     );
   };
 
-  const drawing = (
+  const name = plain(shownProject.name);
+  const floors = floorsOf(shownProject.elements);
+  const lastCheck = selected ? lastCheckOf(last.run, last.failure, selected.id) : undefined;
+  const mark = lastCheck ? lastMark(lastCheck) : undefined;
+
+  const head = (
+    <p className="pj">
+      <span className="t-title">{name}</span>
+      {shownProject.place ? <span className="t-min">{shownProject.place}</span> : null}
+    </p>
+  );
+
+  const field = (
+    <div className={cx('m5', floors.length < 2 && 'm5--one')} ref={setHost}>
+      <FloorStaff floors={floors} levels={shownProject.levels} value={floor} onChange={setFloor} />
+      <ViewRail onTurn={(d) => view.current?.turn(d)} onZoom={(d) => view.current?.zoom(d)} />
+      {settled ? (
+        <ModelView
+          ref={view}
+          project={shownProject}
+          shown={shown}
+          selected={selected?.id}
+          onPick={pick}
+          onStep={step}
+          {...(selected ? { sight: sightOf(selected, shownProject.levels) } : {})}
+          leaderTo={side}
+          leaderHost={frame}
+          unsupported={t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D ग्राफ़िक्स नहीं दिखा सकता।')}
+          label={t('Design model. Arrow keys step through the parts.', 'डिज़ाइन मॉडल। तीर के बटन से हिस्से बदलें।')}
+        />
+      ) : null}
+      <PartsList parts={parts} onPick={(id) => pick(shownProject.elements.find((e) => e.id === id))} />
+    </div>
+  );
+
+  const panel = (
     <>
-      {last.run?.mode === 'standin' ? <Notice className="sh-nomodel">{`${w(WORDS.noModelHead)} ${w(WORDS.noModelRest)}`}</Notice> : null}
-      <figure className="sh-fig">
-        <div className="sh-canvas">
-          <ModelView
-            project={shownProject}
-            shown={shown}
-            selected={selected?.id}
-            onPick={pick}
-            unsupported={t('This browser cannot show 3D graphics.', 'यह ब्राउज़र 3D ग्राफ़िक्स नहीं दिखा सकता।')}
-            label={t('3D design model. Drag to turn, scroll to zoom, tap an element.', '3D डिज़ाइन मॉडल। घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल करें, किसी हिस्से पर टैप करें।')}
-          />
-        </div>
-      </figure>
-      <FloorControl floors={floorsOf(shownProject.elements)} value={floor} onChange={setFloor} />
+      <div className="ent-box" aria-live="polite">
+        {selected && lastCheck ? (
+          <ScheduleEntry element={selected} last={lastCheck} anchor={side} {...(lastCheck.kind === 'finding' && last.run ? { checkPath: paths.check(last.run.id) } : {})} />
+        ) : null}
+      </div>
+      <div className="s5-ans" aria-live="polite">
+        {lastCheck?.kind === 'failed' ? failureNotice(lastCheck.failure) : null}
+        {healthFailure !== undefined ? failureNotice(healthFailure) : null}
+        {askFailure !== undefined ? failureNotice(askFailure) : null}
+        {answer ? (
+          <>
+            {answer.unknown ? <Notice>{t('The data does not hold that.', 'डेटा में यह नहीं है।')}</Notice> : null}
+            <Message lang={lang}>{answer.answer}</Message>
+          </>
+        ) : null}
+      </div>
     </>
   );
 
-  const title = t('Model', 'मॉडल');
-  let panel: ReactNode;
-  if (!selected) {
-    // Until an element is picked the page has no name to show, and the design draws none: its one heading is the page's own
-    // name, kept for a screen reader only (`.sh-title`). A picked element's name is the heading after that.
-    panel = (
-      <>
-        <h1 className="sh-title">{title}</h1>
-        <p className="q sh-el-head">{t('Tap an element on the model to see its schedule data.', 'किसी हिस्से का शेड्यूल देखने के लिए मॉडल पर उस पर टैप करें।')}</p>
-      </>
-    );
-  } else {
-    const { what, where } = splitLabel(selected.label);
-    const rows = panelRows(selected);
-    const label = (key: string) => propLabel(key, lang);
-    const lastCheck = lastCheckOf(last.run, last.failure, selected.id);
-    const words = lastCheckWords(lastCheck);
-    const fields = answer ? answer.cited.map(label).join(', ') : '';
-    let question$: ReactNode = null;
-    if (healthFailure !== undefined) question$ = failureNotice(healthFailure);
-    else if (health && !live) question$ = <Notice>{w(WORDS.noModelHead)}</Notice>;
-    else if (live)
-      question$ = (
-        <Field className="sh-ask" label={t('Ask about this element', 'इस एलिमेंट के बारे में पूछें')}>
-          <input
-            type="text"
-            value={question}
-            maxLength={300}
-            enterKeyHint="send"
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                ask();
-              }
-            }}
-          />
-        </Field>
-      );
-    panel = (
-      <>
-        <div className="sh-el-head">
-          <h1 className="name">{elementName(selected.kind, what, lang)}</h1>
-          <p className="q">{whereText(where, lang)}</p>
-        </div>
-        <dl className="sh-dl">
-          {rows.first.map(([key, value]) => (
-            <Fragment key={key}>
-              <dt>{label(key)}</dt>
-              <dd>{value}</dd>
-            </Fragment>
-          ))}
-        </dl>
-        {rows.rest.length > 0 ? <More summary={t('More schedule data', 'शेड्यूल का बाक़ी डेटा')} rows={rows.rest.map(([key, value]) => [label(key), value] as const)} /> : null}
-        <p className="q">{t('Last check', 'पिछली जाँच')}</p>
-        {lastCheck.kind === 'failed' ? failureNotice(lastCheck.failure) : words ? <p className="sh-last">{words[lang === 'hi' ? 1 : 0]}</p> : null}
-        {lastCheck.kind === 'finding' && last.run ? <TextButton to={paths.check(last.run.id)}>{t('Open the check', 'जाँच खोलें')}</TextButton> : null}
-        {question$}
-        <div className="sh-ans" aria-live="polite">
-          {askFailure !== undefined ? failureNotice(askFailure) : null}
-          {answer ? (
-            <>
-              {answer.unknown ? <p>{t('The data does not hold that.', 'डेटा में यह नहीं है।')}</p> : null}
-              <Said who={`${answer.model}:`} quote lang={lang}>
-                {answer.answer}
-              </Said>
-              {answer.cited.length > 0 ? <span className="q">{t(`Used: ${fields}`, `इस्तेमाल हुआ: ${fields}`)}</span> : null}
-            </>
-          ) : null}
-        </div>
-      </>
-    );
-  }
-
-  const askButton = (
-    <Button onClick={ask} blocked={asking || tooShort} sub={asking ? t('Asking…', 'पूछ रहे हैं…') : undefined}>
-      {t('Ask', 'पूछें')}
-    </Button>
+  const split = selected ? splitLabel(selected.label) : undefined;
+  const foot = (
+    <TitleBlock
+      back={paths.home}
+      title={selected && split ? elementName(selected.kind, split.what, lang) : t('3D model', '3D मॉडल')}
+      sub={selected && split ? whereText(split.where, lang) : name}
+      mark={mark ? <Plate n={mark.n} kind={mark.kind} /> : <span className="tt-none" />}
+    >
+      {live ? <AskRow value={question} onChange={setQuestion} onAsk={ask} busy={asking} /> : null}
+    </TitleBlock>
   );
-  const header = <Header project={shownProject.name} place={shownProject.place} />;
 
-  if (frame === 'wide')
-    return (
-      <WidePage title={title} className="sh-model" pic={drawing} act={canAsk ? askButton : undefined}>
-        {header}
-        <div className="gut sh-panel">{panel}</div>
-      </WidePage>
-    );
-  return (
-    <PhonePage title={title} header={header} foot={canAsk ? <FootBand main={askButton} /> : undefined}>
-      {drawing}
-      <div className="gut sh-panel">{panel}</div>
-    </PhonePage>
-  );
+  return <Sheet title={t('3D model', '3D मॉडल')} h1={t(`3D model, ${name}`, `3D मॉडल, ${name}`)} className="s5" head={head} field={field} panel={panel} foot={foot} />;
 }

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { demoProject } from '../../../../shared/demo';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
 import { Viewer, pickedFromAddress } from '../Viewer';
+import { partName } from './element';
 
 vi.mock('../../lib/project', async (original) => {
   const real = await original<typeof import('../../lib/project')>();
@@ -40,36 +41,52 @@ describe('the model is drawn with the kit’s tokens and nothing else', () => {
     const text = source('../Viewer.tsx');
     const imports = text.split('\n').filter((line) => line.startsWith('import '));
     for (const old of ['ConfidenceMeter', 'Provenance', 'Status', 'bits']) expect(imports.filter((line) => line.includes(old))).toEqual([]);
+    const names = imports.flatMap((line) => [...(line.match(/\{([^}]*)\}/)?.[1] ?? '').split(',')].map((n) => n.trim().replace(/^type /, '')).filter(Boolean));
+    for (const old of ['PhonePage', 'WidePage', 'useFrame', 'Header', 'FootBand', 'Button', 'TextButton', 'Field', 'More', 'Said', 'FloorControl']) expect(names).not.toContain(old);
+    expect(imports.filter((line) => line.includes('FloorControl') || line.includes('shell.css'))).toEqual([]);
     for (const banned of ['KIND_COLOUR', 'STATUS_SCENE', 'Layers']) expect(text).not.toContain(banned);
   });
 });
 
-describe('before a tap', () => {
-  it('draws no band under the model, the floors and the line to tap, and asks nothing', () => {
+describe('a part is picked from the start', () => {
+  const parts = demoProject().elements;
+
+  it('is one sheet with its head, staff, rail, model, parts and the entry of the first ground-floor column', () => {
     const markup = render();
-    expect(markup).not.toContain('capband');
-    expect(markup).not.toMatch(/not a photo|Not to scale/);
-    const floors = markup.slice(markup.indexOf('class="sh-seg"'));
-    const names = [...floors.slice(0, floors.indexOf('</div>')).matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
-    expect(names).toEqual(['All', 'G', '1', '2']);
-    expect(markup).toContain('Tap an element on the model to see its schedule data.');
-    expect(markup).not.toContain('<footer');
-    expect(markup).not.toContain('<input');
-    expect(markup).not.toContain('No AI model is connected.');
+    expect(markup.startsWith('<div class="page s5">')).toBe(true);
+    for (const gone of ['Tap an element', 'to see its', 'Drag to turn', 'scroll to zoom', 'class="sh-', 'class="phone"', 'class="hdr"']) expect(markup).not.toContain(gone);
+    expect(markup).toContain('<span class="t-title">Shanti Residency Block A</span>');
+    expect(markup).toContain('Baner, Pune');
+    for (const name of ['Second floor, level +6.450', 'First floor, level +3.450', 'Ground floor, level +0.450', 'All floors']) expect(markup).toContain(`aria-label="${name}"`);
+    for (const key of ['Turn left', 'Turn right', 'Zoom in', 'Zoom out']) expect(markup).toContain(`aria-label="${key}"`);
+    expect(markup).toContain('role="application" aria-label="Design model. Arrow keys step through the parts."');
+    const list = markup.slice(markup.indexOf('class="plist"'));
+    const buttons = [...list.slice(0, list.indexOf('</div>')).matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+    expect(buttons).toHaveLength(parts.length);
+    expect(buttons[0]).toBe(partName(parts[0]!, 'en'));
+    expect(markup).toContain('<p class="t1">Column A1</p><p class="t2">ground floor</p>');
+    for (const row of ['Main bars', 'Ties', 'Clear cover', 'M25', 'Fe 500D']) expect(markup).toContain(row);
   });
 
   it('says it in Hindi', () => {
     const markup = render('hi');
-    expect(markup).not.toContain('capband');
-    expect(markup).not.toMatch(/फ़ोटो नहीं|स्केल पर नहीं/);
-    expect(markup).toContain('सभी');
+    for (const word of ['कॉलम A1', 'भूतल', 'मुख्य सरिया', 'सभी मंज़िलें', 'डिज़ाइन मॉडल। तीर के बटन से हिस्से बदलें।']) expect(markup).toContain(word);
   });
 
-  it('has one h1 all the same: the page\'s name, for a screen reader', () => {
+  it('has one h1, for a screen reader, that names the sheet', () => {
     const en = render();
     expect(en.match(/<h1/g)).toHaveLength(1);
-    expect(en).toContain('<h1 class="sh-title">Model</h1>');
-    expect(render('hi')).toContain('<h1 class="sh-title">मॉडल</h1>');
+    expect(en).toContain('<h1 class="sr">3D model, Shanti Residency Block A</h1>');
+    expect(render('hi')).toContain('<h1 class="sr">3D मॉडल, Shanti Residency Block A</h1>');
+  });
+
+  it('asks no question where no model is connected, and says nothing about the inside', () => {
+    const markup = render();
+    expect(markup).not.toContain('class="ask');
+    expect(markup).not.toContain('<input');
+    for (const gone of ['No AI model is connected', 'Used:', 'saw:']) expect(markup).not.toContain(gone);
+    const seen = markup.replace(/<[^>]*class="sr"[^>]*>[^<]*<\/[^>]+>/g, '');
+    expect(seen).not.toContain('Last check');
   });
 });
 
