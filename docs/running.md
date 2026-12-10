@@ -45,7 +45,7 @@ npm test             # unit tests: shared code, server, MCP tools, pose and chec
 npm run build && npm run test:e2e   # browser tests on the built app
 ```
 
-- Unit tests (2067: 2066 pass and 1 is skipped, in a fresh `npx vitest run`) cover:
+- Unit tests (3400: 3399 pass and 1 is skipped, in a fresh `npx vitest run`) cover:
   - the frame generator, the answer repair and the two-look rules
   - the drawing reader's parsing and arithmetic
   - the pose solver against synthetic views with corner noise, the pattern refinement and the sensor fusion

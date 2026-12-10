@@ -109,7 +109,7 @@ export const GONE = [
   '.hero-model',
   'data-contrast',
   'pramaan.',
-  // the old screens, each gone from web/src (the old kit's own classes join when the kit is deleted)
+  // the old screens, each gone from web/src
   '.rg-page',
   '.wx-result',
   '.cl-row',
@@ -119,4 +119,18 @@ export const GONE = [
   '.un-page',
   '.cap-wait',
   '.cap-word',
+  // the old kit's own classes, gone with the kit
+  '.hdr',
+  '.hdr-row',
+  '.capband',
+  '.btn2',
+  '.btn-text',
+  '.foot-ask',
+  '.foot-two',
+  '.list-head',
+  '.row-conf',
+  '.said-who',
+  '.quiet',
+  '.wide-pic',
+  '.wide-side',
 ] as const;

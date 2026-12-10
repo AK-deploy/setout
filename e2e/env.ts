@@ -16,5 +16,3 @@ export const OLD_STORAGE = { lang: 'pramaan.lang', session: 'pramaan.session' } 
 export const DEMO = { project: 'shanti-a', sheets: ['P1', 'P2', 'P3', 'P4', 'D1'] } as const;
 export const PLANT = { project: 'plant-sample', sheet: 'F3' } as const;
 export const FIXTURE_MODEL = 'e2e-fixture';
-/** The name of the picture saved from the virtual site (BRAND.slug, project id, spot). */
-export const SAVED_VIEW = 'setout-shanti-a-P1.jpg';
