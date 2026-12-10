@@ -1,0 +1,18 @@
+/* The strip of plates and the severity mark of a finding (S4). */
+.strip { display: flex; align-items: center; gap: 0; overflow: visible; padding: 2px 0 2px var(--gut); border-bottom: var(--w2) solid var(--ink); }
+.strip ol { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 8px; margin-left: -8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 8px; scrollbar-width: none; }
+.strip ol::-webkit-scrollbar { display: none; }
+.strip li { flex: none; scroll-snap-align: start; }
+.strip li a { min-width: 48px; width: auto; height: 48px; }
+.strip li a.is-cur { min-width: 56px; height: 56px; outline: var(--w2) solid var(--ink); outline-offset: 2px; }
+.strip li a.is-cur:focus-visible { outline: var(--w3) solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); }
+.strip .gap { width: 6px; height: 40px; border-left: var(--w1) solid var(--ink); margin: 0 2px; }
+.strip .brk { flex: none; width: 16px; height: 56px; margin: 0 10px 0 4px; fill: none; stroke: var(--ink); stroke-width: 1.5px; }
+.strip.is-end .brk { visibility: hidden; }
+
+.sev { position: relative; display: inline-grid; place-items: center; padding: 8px 14px 6px; color: var(--pen); }
+.sev--high { margin: 5px 0 5px 5px; }
+.sev .cl { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--pen); stroke-width: 2.5px; stroke-linejoin: round; overflow: visible; }
+.sev--med { padding: 0 2px 3px; border-bottom: var(--w2) solid var(--pen); }
+.sev--med .t-title { padding-bottom: 2px; border-bottom: var(--w2) solid var(--pen); }
+.sev--low { padding: 0 2px 5px; border-bottom: var(--w2) solid var(--pen); }
