@@ -31,7 +31,7 @@ export function evidenceWindow(picture: PictureSize, box: readonly [number, numb
 /**
  * The window of one finding's pair of pictures (the site and the drawing side by side), cellW x h each: the hull's box, the placement
  * error either side of it and the ring's own reach fit the cell with a margin kept clear, never drawn larger than 1.3 and never smaller
- * than the cell fills. The ring keeps clear of the ink tab on the lower left corner by the shorter move. `errorPx` is the placement
+ * than the cell fills. The ring keeps clear of the paper tab on the upper left corner by the shorter move (right, or down). `errorPx` is the placement
  * error in picture pixels (0 for a virtual check). The same inputs give the same window, so the two pictures register.
  */
 export function pairWindow(
@@ -64,11 +64,11 @@ export function pairWindow(
   const R = bx1 * s + E + reach - x0;
   const T = by0 * s - E - reach - y0;
   const B = by1 * s + E + reach - y0;
-  if (L < tab.w + 4 && B > h - tab.h - 4) {
+  if (L < tab.w + 4 && T < tab.h + 4) {
     const dx = tab.w + 4 - L;
-    const dy = B - (h - tab.h - 4);
+    const dy = tab.h + 4 - T;
     if (dx <= dy && R + dx <= cellW - 4) x0 -= dx;
-    else if (T - dy >= 4) y0 += dy;
+    else if (B + dy <= h - 4) y0 -= dy;
     else x0 -= dx;
   }
   return { imgW, imgH, left: Math.round(clamp(x0, 0, imgW - cellW)), top: Math.round(clamp(y0, 0, imgH - h)), w: cellW, height: h };

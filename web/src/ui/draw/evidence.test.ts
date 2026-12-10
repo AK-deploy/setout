@@ -1,10 +1,18 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import type { CheckRun, Mark } from '../../../../shared/api';
+import { demoProject } from '../../../../shared/demo';
+import type { BuildingElement } from '../../../../shared/types';
 import { LanguageProvider } from '../../lib/i18n';
+import { type ViewCamera, cameraAt, projectPoint } from './camera';
 import { EVIDENCE_REACH, evidenceWindow, pairWindow } from './evidence';
+import { EvidenceDrawing } from './EvidenceDrawing';
 import { EvidencePair } from './EvidencePair';
+import { EvidenceRing } from './EvidenceRing';
+import type { PicWindow } from './picture';
+import { shotPage } from './testing/shot';
 
 vi.mock('./useRunImage', () => ({ useRunImage: (path: string | undefined) => ({ state: 'ready', url: `blob:${path}` }) }));
 
@@ -94,30 +102,31 @@ describe('pairWindow', () => {
     expect(pairWindow(picture, hull, 178, 150, 4, tab)).toEqual(pairWindow(picture, hull, 178, 150, 4, tab));
   });
 
-  it('a box in the lower left corner is moved clear of the tab', () => {
-    const corner: [number, number][] = [[0.0, 0.8], [0.03, 0.8], [0.03, 0.86], [0.0, 0.86]];
-    const near: [number, number][] = [[0.5, 0.5], [0.53, 0.5], [0.53, 0.58], [0.5, 0.58]];
-    // a box that sits at the lower left of the window: centred it would lie on the tab's corner; the window moves
-    const win = pairWindow(picture, near, 178, 150, 0, { w: 60, h: 22 });
+  it('a box in the upper left corner of the picture is moved clear of the tab', () => {
+    // a box near the upper left corner: centred it would lie on the tab, so the ring is moved right or down
+    const near: [number, number][] = [[0.1, 0.1], [0.13, 0.1], [0.13, 0.16], [0.1, 0.16]];
+    const win = pairWindow(picture, near, 178, 150, 0, tab);
     const s = win.imgW / picture.width;
-    const left = 0.5 * picture.width * s - 2 - 7 - win.left;
-    const bottom = 0.58 * picture.height * s + 2 + 7 - win.top;
-    expect(left < 64 && bottom > 150 - 22 - 4).toBe(false);
-    // a box in the picture's own lower left corner: the window stays inside the picture and the ring clears the tab
-    const c = pairWindow(picture, corner, 178, 150, 0, tab);
-    const sc = c.imgW / picture.width;
-    expect(c.left).toBe(0);
-    expect(c.top).toBeLessThanOrEqual(Math.round(c.imgH - 150));
-    expect(0.86 * picture.height * sc + 2 + 7 - c.top).toBeLessThanOrEqual(150 - 22 - 4 + 1);
+    const L = 0.1 * picture.width * s - 2 - 7 - win.left;
+    const T = 0.1 * picture.height * s - 2 - 7 - win.top;
+    expect(L >= tab.w + 4 - 1 || T >= tab.h + 4 - 1).toBe(true);
+  });
+
+  it('a box in the middle is not moved by the tab', () => {
+    const middle: [number, number][] = [[0.5, 0.5], [0.505, 0.5], [0.505, 0.51], [0.5, 0.51]];
+    const withTab = pairWindow(picture, middle, 178, 150, 0, tab);
+    const none = pairWindow(picture, middle, 178, 150, 0, { w: 0, h: 0 });
+    expect(withTab).toEqual(none);
   });
 
   it('a tab moves the window only when the ring would lie on it', () => {
-    const moved = pairWindow(picture, [[0.2, 0.7], [0.23, 0.7], [0.23, 0.76], [0.2, 0.76]], 178, 150, 0, { w: 60, h: 22 });
-    const free = pairWindow(picture, [[0.2, 0.7], [0.23, 0.7], [0.23, 0.76], [0.2, 0.76]], 178, 150, 0, { w: 0, h: 0 });
+    const box: [number, number][] = [[0.2, 0.2], [0.23, 0.2], [0.23, 0.26], [0.2, 0.26]];
+    const moved = pairWindow(picture, box, 178, 150, 0, tab);
+    const free = pairWindow(picture, box, 178, 150, 0, { w: 0, h: 0 });
     const s = moved.imgW / picture.width;
     const L = 0.2 * picture.width * s - 2 - 7 - moved.left;
-    const B = 0.76 * picture.height * s + 2 + 7 - moved.top;
-    expect(L < 64 && B > 150 - 22 - 4).toBe(false);
+    const T = 0.2 * picture.height * s - 2 - 7 - moved.top;
+    expect(L < tab.w + 4 - 1 && T < tab.h + 4 - 1).toBe(false);
     expect(free.left === moved.left && free.top === moved.top).toBe(false);
   });
 
@@ -146,8 +155,17 @@ describe('EvidencePair', () => {
     expect(markup).toContain('alt="The drawing from the same spot, Column B3 ringed."');
     expect(markup).not.toContain('switch');
     expect(markup).not.toContain('<button');
-    expect(markup).toContain('class="pair"');
+    expect(markup).toContain('class="pair evs"');
     expect(markup.split('class="ev"').length - 1).toBe(2);
+    expect(markup.split('<img').length - 1).toBe(2);
+  });
+
+  it('with a project the drawing half holds no stored picture: one image, the photograph', () => {
+    const markup = page(h(EvidencePair, { run: make('virtual'), n: 19, what: 'Column B3', project: demoProject() }));
+    expect(markup.split('<img').length - 1).toBe(1);
+    expect(markup).toContain('blob:/p');
+    expect(markup).not.toContain('/d"');
+    expect(markup).toContain('<span class="ev-tab">Drawing</span>');
   });
 
   it('an upload: the first tab reads Site', () => {
@@ -164,5 +182,156 @@ describe('EvidencePair', () => {
 
   it('a finding with no mark renders nothing', () => {
     expect(page(h(EvidencePair, { run: make('upload'), n: 7, what: 'x' }))).toBe('');
+  });
+});
+
+type V3 = [number, number, number];
+const W = 1600;
+const H = 1200;
+const FOC = 1248;
+const project = demoProject();
+const frame = project.elements.filter((e) => e.kind === 'column' || e.kind === 'beam');
+const r = (v: number, d: number): number => Math.round(v * 10 ** d) / 10 ** d;
+
+function corners(e: Pick<BuildingElement, 'center' | 'size'>): V3[] {
+  const out: V3[] = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) out.push([e.center[0] + (a * e.size[0]) / 2, e.center[1] + (b * e.size[1]) / 2, e.center[2] + (c * e.size[2]) / 2]);
+  return out;
+}
+
+function markOf(camera: ViewCamera, element: BuildingElement, n: number): Mark {
+  const ps = corners(element).map((p) => projectPoint(camera, p));
+  const xs = ps.map((p) => p[0] / W);
+  const ys = ps.map((p) => p[1] / H);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const hold = (v: number): number => Math.min(1, Math.max(0, v));
+  return {
+    n,
+    elementId: element.id,
+    hull: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+    box: [hold(x0), hold(y0), hold(x1), hold(y1)],
+    area: 0.01,
+    depth: r(Math.hypot(...element.center.map((v, i) => v - camera.eye[i]!)), 3),
+  };
+}
+
+const eye: V3 = [-4.5, 1.6, 21.5];
+const target: V3 = [5.4, 5.0, 4.5];
+const plan = Math.hypot(target[0] - eye[0], target[2] - eye[2]);
+const towards: [number, number] = [(target[0] - eye[0]) / plan, (target[2] - eye[2]) / plan];
+const P1: ViewCamera = cameraAt(eye, towards, Math.atan2(target[1] - eye[1], plan), 0, FOC, W, H);
+const inFront = (e: BuildingElement): boolean => corners(e).every((p) => projectPoint(P1, p)[2] > 0.05);
+const byId = (id: string): BuildingElement => project.elements.find((e) => e.id === id)!;
+
+const frameMarks = frame.filter(inFront).map((e, i) => markOf(P1, e, i + 1));
+const b3 = frameMarks.find((m) => m.elementId === 'COL-S2-B3')!;
+const rail = markOf(P1, byId('GRD-S1-A1-A2'), 900);
+const view = { focalPx: FOC, atM: 19, eye: [r(eye[0], 3), r(eye[2], 3)] as [number, number], towards: [r(towards[0], 4), r(towards[1], 4)] as [number, number] };
+const drawRun = (marks: Mark[], findings: { n: number; status: string }[] = [], withView = true): CheckRun =>
+  ({ id: 'rd', anchorId: 'P1', source: 'virtual', width: W, height: H, images: { photo: '/p', design: '/d' }, marks, findings, ...(withView ? { view } : {}) }) as unknown as CheckRun;
+const win: PicWindow = { imgW: 1600, imgH: 1200, left: 700, top: 250, w: 164, height: 164 };
+const group = (markup: string): string => markup.slice(markup.indexOf('<g class="pd"'), markup.indexOf('<g class="ring'));
+
+describe('EvidenceDrawing', () => {
+  const run = drawRun(frameMarks, [{ n: b3.n, status: 'not_built' }]);
+  const draw = (r: CheckRun, n: number, animate = false): string =>
+    renderToStaticMarkup(h(EvidenceDrawing, { run: r, n, project, win, alt: 'The drawing', ...(animate ? { animate } : {}) }));
+
+  it('a member: the ground, the paper drawing without the member, the magenta outline and the ring, in that order', () => {
+    const m = draw(run, b3.n);
+    expect(m).toContain('role="img"');
+    expect(m).toContain('aria-label="The drawing"');
+    expect(m.split('class="pd-ground"').length - 1).toBe(1);
+    expect(m.split('<g class="pd"').length - 1).toBe(1);
+    expect(m.split('class="pd-m"').length - 1).toBe(1);
+    expect(m.split('class="pu-ring').length - 1).toBe(3);
+    expect(m.indexOf('pd-ground')).toBeLessThan(m.indexOf('<g class="pd"'));
+    expect(m.indexOf('<g class="pd"')).toBeLessThan(m.indexOf('pd-m'));
+    expect(m.indexOf('pd-m')).toBeLessThan(m.indexOf('pu-ring'));
+    expect(group(m)).not.toContain('data-id="COL-S2-B3"');
+    const pts = /class="pd-m" points="([^"]+)"/.exec(m)![1]!;
+    expect(pts).toBe(
+      b3.hull.map((p) => `${Math.round(p[0] * win.imgW * 10) / 10},${Math.round(p[1] * win.imgH * 10) / 10}`).join(' '),
+    );
+  });
+
+  it('a guardrail is drawn as its own lines in magenta, no outline polygon; with no view the polygon is drawn', () => {
+    const grd = drawRun([...frameMarks, rail], [{ n: rail.n, status: 'missing' }]);
+    const m = draw(grd, rail.n);
+    expect(group(m)).toContain('class="pl thin is-m" data-id="GRD-S1-A1-A2"');
+    expect(m).not.toContain('class="pd-m"');
+    const none = draw(drawRun([...frameMarks, rail], [{ n: rail.n, status: 'missing' }], false), rail.n);
+    expect(none).toContain('class="pd-m"');
+    expect(none).not.toContain('class="pd"');
+  });
+
+  it('with animate the ring closes: its polygons carry a-draw and a delay of 200 ms', () => {
+    const m = draw(run, b3.n, true);
+    expect(m.split('a-draw').length - 1).toBe(3);
+    expect(m).toContain('--d:200ms');
+    expect(m).toContain('--t:380ms');
+    expect(draw(run, b3.n)).not.toContain('a-draw');
+  });
+
+  it('a check with no view: the ground, the magenta outline and the ring, and no line of the drawing', () => {
+    const m = draw(drawRun([...frameMarks], [{ n: b3.n, status: 'not_built' }], false), b3.n);
+    expect(m).toContain('class="pd-ground"');
+    expect(m).toContain('class="pd-m"');
+    expect(m.split('class="pu-ring').length - 1).toBe(3);
+    expect(m).not.toContain('class="pd"');
+  });
+
+  it('a number with no mark renders nothing', () => {
+    expect(draw(run, 4242)).toBe('');
+  });
+
+  it('writes the still page of the pair', () => {
+    const cell = (inner: ReturnType<typeof h> | null, style: string) => h('div', { className: 'ev', style: { height: 164, ...(style ? { background: 'var(--board)' } : {}) } }, inner, h('span', { className: 'ev-tab' }, style || 'Drawing'));
+    const pair = h('div', { className: 'pair evs' }, cell(null, 'Virtual site'), cell(h(EvidenceDrawing, { run, n: b3.n, project, win: pairWindow(picture, b3.hull, 164, 164, 0, { w: 60, h: 22 }), alt: 'The drawing' }), ''));
+    shotPage('evidence', renderToStaticMarkup(pair), [
+      'web/src/styles/system.css',
+      'web/src/ui/draw/draw.css',
+      'web/src/ui/draw/hatch.css',
+      'web/src/ui/draw/paper.css',
+      'web/src/ui/draw/evidence.css',
+    ], { width: 340 });
+  });
+});
+
+describe('EvidenceRing', () => {
+  const ring = (status: string, animate = false): string =>
+    renderToStaticMarkup(
+      h('svg', null, h(EvidenceRing, { run: drawRun(frameMarks, [{ n: b3.n, status }]), n: b3.n, win, ...(animate ? { animate } : {}) })),
+    );
+
+  it('a finding that cannot be judged has a broken ring: dashes 16 10, 12 14, 16 10; with animate it is wiped, with no pathLength', () => {
+    const m = ring('cannot_judge');
+    expect(m).toContain('class="ring cj"');
+    expect([...m.matchAll(/stroke-dasharray="([^"]+)"/g)].map((x) => x[1])).toEqual(['16 10', '12 14', '16 10']);
+    expect(m).toContain('stroke-dashoffset="-2"');
+    const a = ring('cannot_judge', true);
+    expect(a.split('a-wipe-r').length - 1).toBe(3);
+    expect(a).not.toContain('pathLength');
+    expect(a).toContain('--d:200ms');
+  });
+
+  it('any other status: a solid ring; with animate it is drawn along its path', () => {
+    const m = ring('not_built');
+    expect(m).toContain('class="ring"');
+    expect(m).not.toContain('stroke-dasharray');
+    const a = ring('not_built', true);
+    expect(a.split('a-draw').length - 1).toBe(3);
+    expect(a.split('pathLength="1"').length - 1).toBe(3);
+  });
+});
+
+describe('evidence.css', () => {
+  const css = readFileSync(new URL('./evidence.css', import.meta.url), 'utf8');
+  it('holds no colour but the tokens', () => {
+    expect(css).not.toContain('#');
+  });
+  it('places an image by left and top, in two columns', () => {
+    expect(css).toMatch(/\.evs \.ev > img \{[^}]*position: absolute/);
+    expect(css).toMatch(/\.evs \{[^}]*grid-template-columns: 1fr 1fr/);
   });
 });

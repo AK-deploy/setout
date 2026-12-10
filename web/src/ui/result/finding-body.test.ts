@@ -132,7 +132,7 @@ describe('flagged', () => {
     expect(markup).not.toContain('class="switch');
     expect(markup).not.toContain('aria-pressed');
     expect(markup).not.toContain('f-switch');
-    const pair = markup.slice(markup.indexOf('<div class="pair"'), markup.indexOf('</figure>'));
+    const pair = markup.slice(markup.indexOf('<div class="pair evs"'), markup.indexOf('</figure>'));
     expect(count(pair, 'class="ev"')).toBe(2);
     const tabs = [...pair.matchAll(/class="ev-tab"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(tabs).toEqual(['Site', 'Drawing']);

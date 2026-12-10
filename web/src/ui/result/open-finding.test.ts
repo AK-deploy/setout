@@ -93,7 +93,7 @@ describe('the evidence', () => {
 
   it('draws the site and the drawing side by side, with a caption that starts with the plate', () => {
     const markup = evidence(run([f]));
-    expect(markup).toContain('class="pair"');
+    expect(markup).toContain('class="pair evs"');
     expect(count(markup, 'class="ev"')).toBe(2);
     expect(markup).toContain('<span class="ev-tab">Site</span>');
     expect(markup).toMatch(/<p class="ev-cap gut"><span class="plate">19<\/span> <span>Ring: where the drawing puts it, within about 17 cm\.<\/span><\/p>/);
@@ -126,7 +126,7 @@ describe('the laptop frame', () => {
     const f = finding(19, 'missing');
     const markup = wide(run([f]), f);
     expect(markup).toContain('<section class="wx-evid">');
-    expect(block(markup, 'class="wx-evid"')).toContain('class="pair"');
+    expect(block(markup, 'class="wx-evid"')).toContain('class="pair evs"');
   });
 
   it('holds none with no open finding, or when the open finding has no mark', () => {
