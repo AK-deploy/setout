@@ -1,0 +1,46 @@
+/* the camera view: marks over the camera picture, every paper mark on an ink casing drawn first */
+.find .fc { fill: none; stroke: var(--ink); stroke-width: 8px; }
+.find .fl { fill: none; stroke: var(--paper); stroke-width: 3.5px; }
+/* the red dot on the code: the phone has it */
+.cam-dot .rd-case { fill: var(--ink); }
+.cam-dot .rd-paper { fill: var(--paper); }
+.cam-dot .rd-red { fill: var(--pen); }
+/* held by the sensors: the dot is an open ring */
+.cam-dot .rd-o { fill: none; }
+.cam-dot .rd-case.rd-o { stroke: var(--ink); stroke-width: 8px; }
+.cam-dot .rd-paper.rd-o { stroke: var(--paper); stroke-width: 3.5px; }
+/* found: each corner tick moves from the open square at the centre to the code (a translate, so the line weight holds) */
+@keyframes cm-close { from { transform: translate(var(--fx), var(--fy)); } to { transform: none; } }
+.go .find .tkc { animation: cm-close 320ms var(--ease) both; }
+
+.cam-sight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cam-sight .sl-case { fill: none; stroke: var(--ink); stroke-width: 8px; }
+.cam-sight .sl { fill: none; stroke: var(--pen); stroke-width: 3px; }
+
+.cam-st { position: absolute; left: var(--gut); right: var(--gut); bottom: 20px; }
+.cam-st svg { width: 100%; height: auto; overflow: visible; }
+/* every paper mark has an ink casing under it, the ring's construction */
+.cam-st .cs { fill: none; stroke: var(--ink); stroke-width: 8px; stroke-linejoin: miter; }
+.cam-st .cs-arw { fill: var(--ink); stroke-width: 6px; stroke-linejoin: miter; }
+.cam-st .cs-arc { stroke-width: 7.5px; }
+.cam-st .cs-d { fill: var(--ink); }
+.cam-st .c-arc { fill: none; stroke: var(--paper); stroke-width: 3px; }
+.cam-st .c-arw { fill: var(--paper); }
+.cam-st .c-st { fill: none; stroke: var(--paper); stroke-width: 3.5px; stroke-linejoin: miter; }
+.cam-st .c-st.is-done { fill: var(--paper); }
+.cam-st .c-tick { fill: none; stroke: var(--ink); stroke-width: 3.5px; }
+.cam-st .c-sd { fill: var(--paper); }
+/* a station's numeral is lettered in a tag: a 26 px paper square with a 2.5 px ink edge (the plate's construction), 6 px from its triangle */
+.cam-st .c-tag rect { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); }
+.cam-st .c-tag text { font: 700 1.0625rem/1 var(--f-letter); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+/* a press on the open station answers with the instruction: the arc and its arrowhead are drawn once more */
+.cam-go { position: absolute; left: 80.5%; top: 41.7%; width: 56px; height: 56px; transform: translate(-50%, -50%); }
+.cam-go.is-left { left: 19.5%; }
+/* both stations seen: they stand 600 ms, then leave in one step */
+@keyframes cm-leave { from { visibility: visible; } to { visibility: hidden; } }
+.go .cam-st.is-leaving { animation: cm-leave 1ms steps(1, start) 840ms both; }
+.go .cam-st.is-leaving .c-tick.a-land { animation: land 240ms var(--ease) both, cm-leave 1ms steps(1, start) 840ms both; }
+
+/* the drawing over the view arrives from the left when the code is found */
+@keyframes cm-lay { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.go .cam-laid { animation: cm-lay 480ms linear var(--d, 560ms) both; }
