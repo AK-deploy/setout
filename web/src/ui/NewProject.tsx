@@ -69,20 +69,35 @@ export function NewProject() {
       </div>
       {step === 'values' ? <ReadKeys noModel={p.noModel} busy={p.busy} failure={p.failure} onFile={p.onFile} onSample={p.onSample} sampleFailed={p.sampleFailed} /> : null}
       <StepsString current={step === 'values' ? 1 : 2} />
-      {step === 'values'
-        ? (p.read?.reading.notes ?? []).map((note, i) => (
-            <Notice key={i}>
-              <span lang="en">{note}</span>
-            </Notice>
-          ))
-        : null}
       <span className="sr" id="np-gap">
         {step === 'values' ? drawingWords : saveGap.words}
       </span>
     </div>
   );
 
-  const field = step === 'values' ? <DrawingField p={p} /> : <SheetsField p={p} />;
+  // What the reader said of the sheet as a whole stands at the foot of the drawing's field, so the head and the plan do not move when a reading lands.
+  const units = p.read?.reading.units;
+  const fixedNote = /^(The drawing is in feet and inches|The drawing does not say what|No units on the sheet)/;
+  const notes = (p.read?.reading.notes ?? []).map((note) => {
+    if (fixedNote.test(note) && units === 'ft-in') return { text: t('The drawing is in feet and inches. Every length was converted to millimetres.', 'ड्रॉइंग फ़ुट और इंच में है। हर नाप मिलीमीटर में बदली गई।'), en: false };
+    if (fixedNote.test(note) && units === 'unknown') return { text: t('No units on the sheet. Read as millimetres.', 'शीट पर इकाई नहीं लिखी। मिलीमीटर मानकर पढ़ा।'), en: false };
+    return { text: note, en: true };
+  });
+  const field =
+    step === 'values' ? (
+      <>
+        <DrawingField p={p} />
+        {notes.length > 0 ? (
+          <div className="np-notes" style={{ gridColumn: '1 / -1', margin: '0 var(--gut) 12px' }}>
+            {notes.map((note, i) => (
+              <Notice key={i}>{note.en ? <span lang="en">{note.text}</span> : note.text}</Notice>
+            ))}
+          </div>
+        ) : null}
+      </>
+    ) : (
+      <SheetsField p={p} />
+    );
   const panel = step === 'values' ? <DrawingPanel p={p} /> : <SheetsPanel p={p} />;
 
   const foot = (

@@ -45,7 +45,7 @@ const mixed: DrawingReading = {
     f('columnBars', '4 nos. 16 mm + 4 nos. 12 mm', '4 nos. 16 mm + 4 nos. 12 mm', 'read'),
   ],
   missing: ['slab'],
-  notes: ['The drawing does not say what its units are. Lengths were read as millimetres unless written otherwise.', 'The model could not read: slab thickness is smudged'],
+  notes: ['No units on the sheet. Read as millimetres.', 'Not read: slab thickness is smudged'],
   needsReview: true,
 };
 

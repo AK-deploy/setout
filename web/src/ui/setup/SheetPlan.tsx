@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { AnchorPlacement } from '../../../../shared/api';
 import { useT } from '../../lib/i18n';
 import { PlanDrawing } from '../draw/PlanDrawing';
@@ -23,7 +24,7 @@ export function SheetPlan({ baysX, baysZ, anchors, onToggle }: SheetPlanProps) {
   const figures = planFigures(baysX, baysZ, { step2: true, flags });
   return (
     <section className="view v-plan">
-      <div className="dw dw-plan" style={{ aspectRatio: `${figures.width} / ${figures.height}` }}>
+      <div className="dw dw-plan" style={{ aspectRatio: `${figures.width} / ${figures.height}`, minWidth: figures.width, '--nw': `${figures.width}px` } as CSSProperties}>
         <PlanDrawing figures={figures} />
         {figures.fields.map((slot) => (
           <FigureField

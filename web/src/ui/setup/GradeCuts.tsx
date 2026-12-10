@@ -38,7 +38,7 @@ export function GradeCuts({ concrete, steel, boxed, onChange, onTouch }: GradeCu
     const cells = gradeCells(list, text);
     const touched = (_e: SyntheticEvent) => onTouch(id);
     return (
-      <div className="gr" id={id} onFocus={touched} onPointerDown={touched}>
+      <div className={boxed.has(id) ? "gr is-unsure" : "gr"} id={id} onFocus={touched} onPointerDown={touched}>
         {swatch}
         <Cut fig label={name} options={cells.map((c) => ({ value: c, label: c }))} value={gradeOf(cells, text) ?? ''} onChange={(v) => onChange(key, v)} />
         {boxed.has(id) ? (

@@ -11,6 +11,9 @@
 .np-name .fld:focus-visible { outline-offset: -4px; }
 .np-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; }
 .np-keys .key { padding: 0 12px; gap: 8px; }
+.np-keys .key .kw { gap: 8px; padding: 2px 3px; white-space: nowrap; }
+.s8 .v-plan { overflow-x: auto; }
+.s8 .v-plan .vt, .s8 .v-plan .np-chains { position: sticky; left: 0; }
 .np-keys .key:only-of-type { grid-column: 1 / -1; }
 .np-top .notice { margin-top: 12px; }
 
@@ -48,6 +51,10 @@
 .uq.uq--key { width: var(--tap); height: var(--tap); display: grid; place-items: center; pointer-events: auto; transform: translate(calc(-50% + 52px), -50%); }
 .uq.uq--key:focus-visible { outline-offset: -8px; box-shadow: none; }
 .bars .uq, .gr .uq { top: -14px; right: -6px; transform: none; }
+.gr .uq { top: -17px; right: -9px; }
+.bars .uq { top: -14px; right: -10px; }
+.gr.is-unsure .cut { outline: var(--w3) dashed var(--pen); outline-offset: 3px; }
+.s8 .panel .bars { width: fit-content; }
 
 /* the open chain of a string that does not add up to the printed overall figure: under the plan's drawing, above its title */
 .np-chains { display: grid; gap: 8px; padding: 12px 0 0; }
@@ -91,7 +98,8 @@
 /* step two: the plan alone, its figures lettered; the sheets chosen as a ruled schedule; what stands today */
 .s8.is-step2 .figf { pointer-events: none; }
 .s8.is-step2 .dw-plan { max-width: 480px; }
-.s8 .sched { margin: 0 var(--gut) 16px; border-top: var(--w2) solid var(--ink); }
+.s8 .sched { margin: 0 var(--gut); border-top: var(--w2) solid var(--ink); }
+.s8 .sched + .today > :first-child { border-top: 0; }
 .sched .fold-head { min-height: var(--row); }
 .sched .tag { height: 38px; }
 .sched .fig { margin-left: auto; font-size: var(--s-title); }
@@ -101,7 +109,7 @@
 .today .lab { flex: 1; }
 .today .fldl { flex: 1; }
 .today .figf { flex: none; }
-.today .fld { min-height: var(--tap); }
+.today .fld { min-height: var(--tap); border-bottom: 0; }
 .today .cut { flex: none; }
 .np-tick { display: flex; align-items: center; gap: 12px; min-height: var(--tap); flex: 1; }
 .np-box { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: var(--w1) solid var(--ink); }
@@ -131,9 +139,10 @@
   .s8 .panel .view { padding: 16px 24px 12px; }
   .s8.is-step2 .frame > .field { display: grid; align-content: center; }
   .s8.is-step2 .v-plan { padding: 32px; border: 0; display: grid; justify-items: center; }
-  .s8.is-step2 .dw-plan { width: min(calc(100vw - 560px), calc((100vh - 176px) * 328 / 394)); max-width: none; }
+  .s8.is-step2 .dw-plan { width: max(var(--nw, 0px), min(calc(100vw - 560px), calc((100vh - 176px) * 328 / 394))); max-width: none; }
   .s8.is-step2 .panel .sched, .s8.is-step2 .panel .today { margin: 16px 24px; }
   .s8 .panel .notice { margin: 0 24px 12px; }
+  .s8 .np-notes { margin: 0 24px 12px !important; }
 }
 
 /* the pane, from 1200: plan and section side by side, the two grades under them */

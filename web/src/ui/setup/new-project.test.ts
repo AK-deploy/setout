@@ -52,7 +52,7 @@ const complete: SpecForm = {
 
 const fieldOf = (key: FieldKey, trust: Trust, extra: Partial<ReadField> = {}): ReadField => ({ key, label: FIELD_LABEL[key], value: SAMPLE_VALUES[key], readAs: SAMPLE_VALUES[key], trust, ...extra });
 
-const NOTE = 'The drawing does not say what its units are. Lengths were read as millimetres unless written otherwise.';
+const NOTE = 'No units on the sheet. Read as millimetres.';
 
 /** Every value read, the second string of bays in doubt: its figures add up to 8500, the sheet prints 9000. */
 const doubtful: DrawingReading = {

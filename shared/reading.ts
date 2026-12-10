@@ -212,7 +212,7 @@ export function readDrawing(raw: unknown): DrawingReading {
     });
 
   if (units === 'ft-in') notes.push('The drawing is in feet and inches. Every length was converted to millimetres.');
-  if (units === 'unknown') notes.push('The drawing does not say what its units are. Lengths were read as millimetres unless written otherwise.');
+  if (units === 'unknown') notes.push('No units on the sheet. Read as millimetres.');
 
   // The grid: each chain of bays is checked against the overall dimension printed beside it.
   const chains: [FieldKey, unknown, RawValue | null | undefined, string][] = [
@@ -291,7 +291,7 @@ export function readDrawing(raw: unknown): DrawingReading {
   if (Array.isArray(r.could_not_read)) {
     for (const item of r.could_not_read.slice(0, 6)) {
       const s = text(item, 160);
-      if (s) notes.push(`The model could not read: ${s}`);
+      if (s) notes.push(`Not read: ${s}`);
     }
   }
 

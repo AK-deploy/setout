@@ -57,7 +57,7 @@ export function FiguredPlan(props: FiguredPlanProps) {
 
   return (
     <section className="view v-plan">
-      <div className="dw dw-plan" style={{ aspectRatio: `${figures.width} / ${figures.height}` }} onFocus={touched} onPointerDown={touched}>
+      <div className="dw dw-plan" style={{ aspectRatio: `${figures.width} / ${figures.height}`, minWidth: figures.width, '--nw': `${figures.width}px` } as CSSProperties} onFocus={touched} onPointerDown={touched}>
         <PlanDrawing figures={figures} />
         {figures.fields.map((slot) => {
           const key = slot.key as BayKey;
