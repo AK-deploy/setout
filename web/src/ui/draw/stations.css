@@ -1,0 +1,21 @@
+.stp { position: relative; width: 100%; max-width: 520px; }
+.stp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stp .blk { stroke: var(--ink); stroke-width: var(--w2); }
+.stp .ringl { fill: none; stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 2 5; }
+.stp .chain { stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 8 3 2 3; fill: none; }
+.stp .kc { fill: var(--ink); }
+.stp .bub2 { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); }
+.stp .bubt2 { font: 600 1rem/1 var(--f-letter); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.stp .stn { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w2); }
+.stp .stn.is-on { fill: var(--ink); }
+.stp .std { fill: var(--ink); } .stp .std.is-on { fill: var(--paper); }
+.stp .stt { font: 700 1.0625rem/1 var(--f-letter); fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
+/* narrow sheets scale the drawing below 1:1: its lettering is drawn larger so that it still renders at 16 px */
+@media (max-width: 359px) { .stp svg .stt { font-size: 1.25rem; } .stp svg .bubt2, .stp svg .sbar text { font-size: 1.2rem; } }
+.stp .sight { stroke: var(--ink); stroke-width: var(--w1); stroke-dasharray: 5 4; fill: none; }
+.stp .aim-l { stroke: var(--pen); stroke-width: var(--w2); fill: none; }
+.stp .aim-c { fill: var(--paper); } .stp .aim-d { fill: var(--pen); }
+.stp .sbar rect { fill: var(--paper); stroke: var(--ink); stroke-width: var(--w1); }
+.stp .sbar path { fill: var(--ink); }
+.stp .sbar text { font: 600 1rem/1 var(--f-letter); fill: var(--ink); dominant-baseline: central; }
+.stb { position: absolute; width: 52px; height: 52px; transform: translate(-50%, -50%); }

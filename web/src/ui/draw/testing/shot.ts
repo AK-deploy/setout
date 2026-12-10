@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const TOKENS = 'file:///Users/akashkumar/pramaan-best-design/final/redesign/final/tokens.css';
+const TOKENS = () => `file://${resolve(process.cwd(), 'web/src/styles/tokens.css')}`;
 
 /** When DRAW_SHOT_DIR is set, writes `<name>.html`: the markup in a page of the given width, with the tokens and the given styles, to be looked at. */
 export function shotPage(
@@ -18,7 +18,7 @@ export function shotPage(
   const html =
     `<!doctype html><html lang="${opt.lang ?? 'en'}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<link rel="stylesheet" href="${TOKENS}"><style>${style}</style></head>` +
+    `<link rel="stylesheet" href="${TOKENS()}"><style>${style}</style></head>` +
     `<body><div style="width:${opt.width ?? 360}px">${markup}</div></body></html>`;
   writeFileSync(join(dir, `${name}.html`), html);
 }
