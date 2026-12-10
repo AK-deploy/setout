@@ -13,8 +13,8 @@ import { CANNOT_READ_REASONS, NOT_ASSESSED_REASONS, PLATE_STATUSES, type PlatePa
 import { CANNOT_READ } from '../../../../shared/unit/words';
 import { UNIT_ANSWER } from '../../../../shared/words';
 import { LanguageProvider, type UiLanguage } from '../../lib/i18n';
-import { Reading, UnitScreen } from './UnitCheck';
-import { UnitRoom } from './UnitRoom';
+import { PLANT, SAMPLE } from './testing/checks';
+import { UnitScreen } from './UnitCheck';
 import { screenOf, showsPlate } from './state';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
@@ -110,9 +110,8 @@ function checkOf(plate: PlatePart, at: (typeof PLACES)[number]): UnitCheck {
   };
 }
 
-const phone = (check: UnitCheck, lang: UiLanguage): string => renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(UnitScreen, { check, onChange: () => undefined }) }));
-const wide = (check: UnitCheck, lang: UiLanguage): string =>
-  renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: screenOf(check) === 'reading' ? h(Reading, { check, frame: 'wide' }) : h(UnitRoom, { check }) }));
+const draw = (check: UnitCheck, lang: UiLanguage): string =>
+  renderToStaticMarkup(h(LanguageProvider, { initial: lang, children: h(UnitScreen, { check, project: PLANT, onChange: () => undefined }) }));
 
 describe('every plate part the server writes has a screen', () => {
   it('the lists of this test are the server’s own', () => {
@@ -125,7 +124,7 @@ describe('every plate part the server writes has a screen', () => {
   });
 
   for (const status of PLATE_STATUSES) {
-    it(`'${status}': each part draws on the phone and in the room view, in English and in Hindi, at every kind of place`, () => {
+    it(`'${status}': each part draws once, in English and in Hindi, at every kind of place`, () => {
       const parts = WRITTEN[status]();
       for (const part of parts) {
         expect(part.status, JSON.stringify(part)).toBe(status);
@@ -133,10 +132,9 @@ describe('every plate part the server writes has a screen', () => {
           const check = checkOf(structuredClone(part), at);
           const label = `${JSON.stringify(check.plate)} ${at.name}`;
           for (const lang of ['en', 'hi'] as const) {
-            expect(() => phone(check, lang), `phone ${lang}: ${label}`).not.toThrow();
-            expect(() => wide(check, lang), `room ${lang}: ${label}`).not.toThrow();
-            expect(phone(check, lang), `phone ${lang}: ${label}`).toContain('<h1');
-            expect(wide(check, lang), `room ${lang}: ${label}`).toContain('<h1');
+            expect(() => draw(check, lang), `${lang}: ${label}`).not.toThrow();
+            expect(draw(check, lang), `${lang}: ${label}`).toContain('<h1');
+            expect((draw(check, lang).match(/<h1/g) ?? []).length, `${lang}: ${label}`).toBe(1);
           }
         }
       }
@@ -166,58 +164,61 @@ describe('no plate was found', () => {
     expect(showsPlate(check)).toBe(false);
   });
 
-  it('on the phone: the outcome, the reason, that nothing was matched, the next step, Retake, the place; no table and no picture named "Plate"', () => {
-    const en = phone(check, 'en');
+  it('the outcome, the reason and the next step, Retake, the place; no cells and no picture named "Plate"', () => {
+    const en = draw(check, 'en');
     expect(en).toContain(UNIT_ANSWER.cannotRead.en);
     expect(en).toContain('No plate was found in the photo.');
-    expect(en).toContain('Nothing was matched.');
     expect(en).toContain('Aim the centre mark at the plate. Take the photo again.');
     expect(en).toContain('Retake');
     expect(en).toContain('href="/units/plant-sample/F3"');
-    expect(en).toContain('Planned here');
-    expect(en).not.toContain('data-status="cannot_read"');
+    expect(en).toContain('CH-01');
+    expect(en).not.toContain('Nothing was matched.');
+    expect(en).not.toContain('Planned here');
     expect(en).not.toContain('Model read');
     expect(en).not.toContain('Serial read');
-    expect(en).not.toContain('un-chars');
+    expect(en).not.toContain('class="chars"');
     expect(en).not.toMatch(/aria-label="Plate"|alt="Plate"/);
-    const hi = phone(check, 'hi');
+    const hi = draw(check, 'hi');
     expect(hi).toContain(UNIT_ANSWER.cannotRead.hi);
     expect(hi).toContain('फ़ोटो में कोई प्लेट नहीं मिली।');
-    expect(hi).toContain('कुछ भी मिलाया नहीं गया।');
     expect(hi).toContain('बीच का निशान प्लेट पर रखें। फ़ोटो फिर से लें।');
   });
 
-  it('in the room view: the same words, no rows', () => {
-    const en = wide(check, 'en');
-    expect(en).toContain(UNIT_ANSWER.cannotRead.en);
-    expect(en).toContain('No plate was found in the photo. Nothing was matched.');
-    expect(en).toContain('Aim the centre mark at the plate. Take the photo again.');
-    expect(en).not.toContain('class="un-rows"');
-    expect(en).not.toContain('un-chars');
-    expect(wide(check, 'hi')).toContain('फ़ोटो में कोई प्लेट नहीं मिली।');
-  });
-
-  it('a plate that was found and partly read keeps its table and its crop', () => {
+  it('a plate that was found and partly read keeps its cells', () => {
     const hidden = checkOf(read(REPLY_HIDDEN), at);
     expect(showsPlate(hidden)).toBe(true);
-    const en = phone(hidden, 'en');
-    expect(en).toContain('data-status="cannot_read"');
-    expect(en).toContain('Serial read');
-    expect(en).toContain('Last characters hidden.');
-    expect(wide(hidden, 'en')).toContain('class="un-rows"');
+    const en = draw(hidden, 'en');
+    expect(en).toContain('class="chars"');
+    const cells = (en.match(/<span class="chars[^"]*"[\s\S]*?<\/span>/g) ?? []).join('');
+    expect((cells.match(/is-hid/g) ?? []).length).toBe(1);
+    expect(en).toMatch(/class="sr"[^>]*>[^<]*Last characters hidden\./);
+    expect(en.replace(/<p class="sr">[^<]*<\/p>/g, '')).not.toContain('Last characters hidden.');
   });
 
   it('the check stored on 9 Dec 2026, when a real model found no plate, draws', () => {
     const stored = JSON.parse(readFileSync(new URL('./no-plate-found.fixture.json', import.meta.url), 'utf8')) as UnitCheck;
     expect(stored.plate).toEqual({ status: 'cannot_read', reason: 'no_plate_found' });
-    for (const lang of ['en', 'hi'] as const) {
-      expect(() => phone(stored, lang)).not.toThrow();
-      expect(() => wide(stored, lang)).not.toThrow();
-    }
-    const en = phone(stored, 'en');
+    for (const lang of ['en', 'hi'] as const) expect(() => draw(stored, lang)).not.toThrow();
+    const en = draw(stored, 'en');
     expect(en).toContain('Cannot read the plate');
     expect(en).toContain('No plate was found in the photo.');
     expect(en).toContain('href="/units/plant-sample/F3"');
     expect(en).toContain('CH-01');
+  });
+});
+
+describe('one markup for phone and laptop, nothing about the inside', () => {
+  it('the source names no frame, no room view and no wide page', () => {
+    const source = readFileSync(new URL('./UnitCheck.tsx', import.meta.url), 'utf8');
+    for (const word of ['useFrame', 'UnitRoom', 'WidePage']) expect(source, word).not.toContain(word);
+  });
+
+  it('the markup of a right check shows no model name, no seconds and no rupees', () => {
+    for (const lang of ['en', 'hi'] as const) {
+      const m = draw(SAMPLE.right, lang);
+      expect(m).not.toContain('claude');
+      expect(m).not.toMatch(/ s<|\d s\b/);
+      expect(m).not.toContain('\u20B9');
+    }
   });
 });
