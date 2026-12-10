@@ -64,7 +64,9 @@ export type FormGap = FieldKey | 'name' | 'castStoreys' | 'brickworkStoreys' | '
 export function gapsOf(form: SpecForm): FormGap[] {
   const gaps: FormGap[] = [];
   if (form.name.trim().length < 2) gaps.push('name');
-  for (const key of ROW_ORDER) if (form[key].trim() === '') gaps.push(key);
+  for (const key of ROW_ORDER) {
+    if (form[key].trim() === '' || ((key === 'baysX' || key === 'baysZ') && bayFigures(form[key]).includes(''))) gaps.push(key);
+  }
   if (form.castStoreys.trim() === '') gaps.push('castStoreys');
   if (form.brickworkStoreys.trim() === '') gaps.push('brickworkStoreys');
   if (form.edgeProtection === '') gaps.push('edgeProtection');
@@ -225,4 +227,82 @@ export function gradeOf(cells: readonly string[], text: string): string | undefi
 export function gradeCells(list: readonly string[], text: string): string[] {
   const own = text.trim();
   return own === '' || gradeOf(list, own) !== undefined ? [...list] : [...list, own];
+}
+
+/** How a bay with no figure yet is written in the form's text. parseBays refuses it, so a plan with an unwritten bay is never built. */
+export const UNWRITTEN = '-';
+
+/** The most bays a string holds (validateSpec, shared/frame.ts). */
+export const MAX_BAYS = 12;
+
+/** The most storeys (validateSpec). */
+export const MAX_STOREYS = 8;
+
+/** The bays of a string as the figures on it, one a bay: '3600, 4200' is ['3600', '4200']; an unwritten bay is ''; no text is one unwritten bay, because a string has at least one. */
+export function bayFigures(text: string): string[] {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  return parts.length === 0 ? [''] : parts.map((p) => (p === UNWRITTEN ? '' : p));
+}
+
+/** The figures of a string as the form keeps them: joined by ', ', an empty figure as UNWRITTEN; '' when the string is one unwritten bay, so a blank form stays blank. Spaces, commas and semicolons inside a figure are dropped: they would split it in two. */
+export function baysText(figures: readonly string[]): string {
+  const f = figures.map((x) => x.replace(/[\s,;]+/g, ''));
+  if (f.length <= 1 && (f[0] ?? '') === '') return '';
+  return f.map((x) => (x === '' ? UNWRITTEN : x)).join(', ');
+}
+
+/** One more bay at the end of a string, its figure not written; the same text when the string has MAX_BAYS. */
+export function addBay(text: string): string {
+  const f = bayFigures(text);
+  return f.length >= MAX_BAYS ? text : baysText([...f, '']);
+}
+
+/** The last bay taken off; the same text when the string has one bay. */
+export function removeBay(text: string): string {
+  const f = bayFigures(text);
+  return f.length <= 1 ? text : baysText(f.slice(0, -1));
+}
+
+/** The storeys the section draws: the form's count when it is a whole number from 1 to MAX_STOREYS, else 1, the least a section can show. */
+export function storeysDrawn(form: Pick<SpecForm, 'storeys'>): number {
+  const n = Number(form.storeys);
+  return form.storeys.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_STOREYS ? n : 1;
+}
+
+/** The form as the drawing states it: the storey count is the one the section draws. Every other value is the form's own. What the drawing shows is what is saved. */
+export function asDrawn(form: SpecForm): SpecForm {
+  return { ...form, storeys: String(storeysDrawn(form)) };
+}
+
+export type FigureKind = 'bay' | 'storeyHeight' | 'plinth' | 'columnX' | 'columnZ' | 'beamWidth' | 'beamDepth' | 'slab';
+
+/** The least and the most a figure may be, in millimetres: the limits validateSpec holds (shared/frame.ts). A test holds the two together. */
+export const FIGURE_RANGE: Readonly<Record<FigureKind, readonly [number, number]>> = {
+  bay: [1500, 12000],
+  storeyHeight: [2400, 6000],
+  plinth: [0, 2000],
+  columnX: [200, 1200],
+  columnZ: [200, 1200],
+  beamWidth: [150, 800],
+  beamDepth: [230, 1200],
+  slab: [100, 300],
+};
+
+/** True when a figure is written and cannot be right: not a whole number, or outside its range. An empty figure is not wrong: it is not written yet. */
+export function figureWrong(kind: FigureKind, text: string): boolean {
+  const s = text.trim();
+  if (s === '') return false;
+  if (!/^\d+$/.test(s)) return true;
+  const [least, most] = FIGURE_RANGE[kind];
+  const v = Number(s);
+  return v < least || v > most;
+}
+
+/** True when a count is written and cannot be right: not a whole number from least to most. */
+export function countWrong(text: string, least: number, most: number): boolean {
+  const s = text.trim();
+  if (s === '') return false;
+  if (!/^\d+$/.test(s)) return true;
+  const v = Number(s);
+  return v < least || v > most;
 }

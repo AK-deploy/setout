@@ -1,22 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { type DrawingReading, FIELD_KEYS, FIELD_LABEL, type FieldKey, type ReadField } from '../../../shared/reading';
+import { validateSpec } from '../../../shared/frame';
 import { ROW_ORDER } from '../ui/setup/reader';
 import {
   BLANK_FORM,
   CONCRETE_GRADES,
   DRAFT_KEY,
+  FIGURE_RANGE,
+  MAX_BAYS,
   NO_BARS,
   STEEL_GRADES,
   type SpecForm,
+  UNWRITTEN,
+  addBay,
+  asDrawn,
   barsFigures,
   barsGap,
   barsText,
   barsTotal,
+  bayFigures,
+  baysText,
+  countWrong,
+  figureWrong,
   formOfReading,
   gapsOf,
   gradeCells,
   gradeOf,
+  parseBays,
+  removeBay,
   saveBlock,
+  storeysDrawn,
   toSpec,
 } from './specForm';
 
@@ -229,5 +242,97 @@ describe('a grade is one of the cells, or what the drawing says', () => {
     expect(gradeCells(CONCRETE_GRADES, 'M25')).toEqual([...CONCRETE_GRADES]);
     expect(gradeCells(CONCRETE_GRADES, '  ')).toEqual([...CONCRETE_GRADES]);
     expect(gradeCells(STEEL_GRADES, 'Fe 550').at(-1)).toBe('Fe 550');
+  });
+});
+
+describe('a bay string as figures', () => {
+  it('reads a string as one figure a bay', () => {
+    expect(bayFigures('3600, 4200, 3600')).toEqual(['3600', '4200', '3600']);
+    expect(bayFigures('3600 4200;3600')).toEqual(['3600', '4200', '3600']);
+    expect(bayFigures('')).toEqual(['']);
+    expect(bayFigures('3600, -, 3600')).toEqual(['3600', '', '3600']);
+  });
+
+  it('writes the figures back as the form keeps them', () => {
+    expect(baysText(['3600', '4200'])).toBe('3600, 4200');
+    expect(baysText([''])).toBe('');
+    expect(baysText(['', ''])).toBe('-, -');
+    expect(baysText(['36 00', ''])).toBe('3600, -');
+  });
+
+  it('adds a bay with no figure and takes the last one off', () => {
+    expect(addBay('3600')).toBe('3600, -');
+    expect(addBay('')).toBe('-, -');
+    const twelve = Array.from({ length: MAX_BAYS }, () => '3600').join(', ');
+    expect(MAX_BAYS).toBe(12);
+    expect(addBay(twelve)).toBe(twelve);
+    expect(removeBay('3600, 4200')).toBe('3600');
+    expect(removeBay('3600')).toBe('3600');
+    expect(removeBay('-, -')).toBe('');
+  });
+
+  it('never builds a plan with an unwritten bay', () => {
+    expect(UNWRITTEN).toBe('-');
+    expect(() => parseBays('3600, -', 'x')).toThrow();
+    expect(gapsOf({ ...complete, baysX: '3600, -' })).toEqual(['baysX']);
+    expect(gapsOf(complete)).toEqual([]);
+  });
+});
+
+describe('the storey count is the one the section draws', () => {
+  it('draws one storey when the count is not a whole number from 1 to 8', () => {
+    expect(storeysDrawn(BLANK_FORM)).toBe(1);
+    expect(storeysDrawn({ storeys: '4' })).toBe(4);
+    for (const bad of ['0', '9', '2.5', 'x']) expect(storeysDrawn({ storeys: bad })).toBe(1);
+  });
+
+  it('saves what the drawing shows and nothing else', () => {
+    const drawn = asDrawn(BLANK_FORM);
+    expect(drawn.storeys).toBe('1');
+    expect({ ...drawn, storeys: BLANK_FORM.storeys }).toEqual(BLANK_FORM);
+    expect(asDrawn(complete)).toEqual(complete);
+    expect(BLANK_FORM.storeys).toBe('');
+  });
+});
+
+describe('a figure that cannot be right', () => {
+  it('knows a written figure that cannot be right, and leaves an empty one alone', () => {
+    expect(figureWrong('bay', '')).toBe(false);
+    expect(figureWrong('bay', '3600')).toBe(false);
+    expect(figureWrong('bay', '900')).toBe(true);
+    expect(figureWrong('bay', '36x')).toBe(true);
+    expect(figureWrong('bay', '3600.5')).toBe(true);
+    expect(figureWrong('plinth', '0')).toBe(false);
+    expect(figureWrong('slab', '99')).toBe(true);
+  });
+
+  it('knows a count that cannot be right', () => {
+    expect(countWrong('', 0, 4)).toBe(false);
+    expect(countWrong('4', 0, 4)).toBe(false);
+    expect(countWrong('5', 0, 4)).toBe(true);
+    expect(countWrong('x', 0, 4)).toBe(true);
+  });
+
+  it('the limits are those of validateSpec', () => {
+    const base = toSpec(complete);
+    const withValue = (kind: keyof typeof FIGURE_RANGE, metres: number) => {
+      const s = structuredClone(base);
+      if (kind === 'bay') s.baysX[0] = metres;
+      else if (kind === 'storeyHeight') s.storeyHeights = s.storeyHeights.map(() => metres);
+      else if (kind === 'plinth') s.plinth = metres;
+      else if (kind === 'columnX') s.column.x = metres;
+      else if (kind === 'columnZ') s.column.z = metres;
+      else if (kind === 'beamWidth') s.beam.width = metres;
+      else if (kind === 'beamDepth') s.beam.depth = metres;
+      else s.slabThickness = metres;
+      return s;
+    };
+    for (const kind of Object.keys(FIGURE_RANGE) as (keyof typeof FIGURE_RANGE)[]) {
+      const [least, most] = FIGURE_RANGE[kind];
+      expect(() => validateSpec(withValue(kind, least / 1000)), `${kind} least`).not.toThrow();
+      expect(() => validateSpec(withValue(kind, most / 1000)), `${kind} most`).not.toThrow();
+      expect(() => validateSpec(withValue(kind, (least - 1) / 1000)), `${kind} below`).toThrow();
+      expect(() => validateSpec(withValue(kind, (most + 1) / 1000)), `${kind} above`).toThrow();
+    }
   });
 });
