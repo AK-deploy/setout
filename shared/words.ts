@@ -36,20 +36,17 @@ export const WORDS = {
   decidedBy: { en: 'Decided by:', hi: 'तय करने का आधार:' },
   confirm: { en: 'Confirm', hi: 'पुष्टि करें' },
   falseAlarm: { en: 'False alarm', hi: 'ग़लत चेतावनी' },
-  nothingSent: { en: 'Nothing is sent until you send it.', hi: 'आपके भेजने तक कुछ नहीं जाता।' },
   undo: { en: 'Undo', hi: 'वापस लें' },
   saidModel: { en: '{model} saw:', hi: '{model} ने देखा:' },
   saidTable: { en: 'From the rule table:', hi: 'नियम तालिका से:' }, // new
   site: { en: 'Site', hi: 'साइट' },
   drawing: { en: 'Drawing', hi: 'ड्रॉइंग' },
-  ringCaption: { en: 'Ring: where the drawing puts it, within about {cm} cm.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है, लगभग {cm} cm के अंदर।' }, // new
   check: { en: 'Check as-built', hi: 'निर्माण की जाँच करें' },
   checkAgain: { en: 'Check again', hi: 'फिर से जाँचें' },
   sendWhatsApp: { en: 'Send on WhatsApp', hi: 'WhatsApp पर भेजें' },
   copy: { en: 'Copy', hi: 'कॉपी करें' },
   back: { en: 'Back', hi: 'वापस' },
   limitOutline: { en: 'Outlines within about {cm} cm at {m} m.', hi: '{m} m पर आउटलाइन लगभग {cm} cm के अंदर।' }, // new
-  ringCaptionSim: { en: 'Ring: where the drawing puts it.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है।' },
   simSite: { en: 'Virtual site', hi: 'वर्चुअल साइट' },
   evGroup: { en: 'Evidence: the site and the drawing, side by side', hi: 'सबूत: साइट और ड्रॉइंग, साथ-साथ' },
   evAltSite: { en: 'The site around {what}, ringed where the drawing puts it.', hi: '{what} के आसपास की साइट, घेरा वहाँ जहाँ ड्रॉइंग इसे रखती है।' },
@@ -65,7 +62,6 @@ export const WORDS = {
   chainOver: { en: '{n} over', hi: '{n} ज़्यादा' }, // new
   chainAria: { en: 'Dimension chain: {bays}', hi: 'नाप की कड़ी: {bays}' }, // new
   chainOverall: { en: 'overall {n}', hi: 'कुल {n}' }, // new
-  tryVirtualSite: { en: 'Try the virtual site', hi: 'वर्चुअल साइट आज़माएँ' },
   offlineWhat: { en: 'No connection. Nothing was sent.', hi: 'कनेक्शन नहीं है। कुछ नहीं भेजा गया।' },
   offlineDo: { en: 'Move to where there is signal.', hi: 'जहाँ सिग्नल हो वहाँ जाएँ।' },
   tryAgain: { en: 'Try again', hi: 'फिर कोशिश करें' },

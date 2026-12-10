@@ -321,7 +321,7 @@ describe('no model is named, no sentence stands round the message', () => {
     for (const lang of ['en', 'hi'] as const) {
       const markup = issue(REPLY, lang);
       expect(markup).not.toContain('Nothing is sent until you send it.');
-      expect(markup).not.toContain(WORDS.nothingSent.hi);
+      expect(markup).not.toContain('आपके भेजने तक कुछ नहीं जाता।');
       expect(markup).not.toContain('Send on WhatsApp');
     }
   });
@@ -526,7 +526,7 @@ describe('no model is named and no sentence stands round the message', () => {
       expect(markup).not.toContain('gemini-3.5-flash');
       expect(markup).not.toContain('Fixed template');
       expect(markup).not.toContain('Nothing is sent until you send it.');
-      expect(markup).not.toContain(WORDS.nothingSent.hi);
+      expect(markup).not.toContain('आपके भेजने तक कुछ नहीं जाता।');
       expect(markup).not.toContain('Send on WhatsApp');
     }
   });

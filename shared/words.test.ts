@@ -40,8 +40,8 @@ describe('the fixed vocabulary', () => {
     }
   });
 
-  it('has the 58 words and the four unit answers', () => {
-    expect(Object.keys(WORDS)).toHaveLength(58);
+  it('has the 54 words and the four unit answers', () => {
+    expect(Object.keys(WORDS)).toHaveLength(54);
     expect(Object.keys(UNIT_ANSWER)).toHaveLength(4);
   });
 
@@ -49,7 +49,6 @@ describe('the fixed vocabulary', () => {
     expect(say(WORDS.saidTable, 'en')).toBe('From the rule table:');
     expect(say(WORDS.saidTable, 'hi')).toBe('नियम तालिका से:');
     expect(WORDS.simSite).toEqual({ en: 'Virtual site', hi: 'वर्चुअल साइट' });
-    expect(WORDS.ringCaptionSim).toEqual({ en: 'Ring: where the drawing puts it.', hi: 'घेरा: ड्रॉइंग इसे यहाँ रखती है।' });
     expect(WORDS.restRepaired).toEqual({ en: '{n} seen built. Position and size not checked.', hi: '{n} बने दिखे। जगह और साइज़ नहीं जाँचे गए।' });
     expect(LIMITS.outline(17, 19)[1]).toBe('19 m पर आउटलाइन लगभग 17 cm के अंदर।');
     expect(whereText('Level 3 plant room', 'hi')).toBe('लेवल 3 प्लांट रूम');
@@ -75,7 +74,6 @@ describe('the fixed vocabulary', () => {
       'Seen built. Position and size not checked from this photo.',
       'Confirm',
       'False alarm',
-      'Nothing is sent until you send it.',
       'No AI model is connected.',
       'Nothing looked at this picture.',
     ];
@@ -166,8 +164,12 @@ describe('the fixed vocabulary', () => {
     const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
     // A word chosen by a key held in data (WORDS[plan.ask]) is named by its key as a quoted literal; a limit is said through LIMITS.
     const LIMIT_KEY: Record<string, string> = { limitOutline: 'outline', limitCode: 'code' };
+    // 'needOne' is said by needLine, which is in words.ts, so a screen that calls needLine says it.
+    const SAID_BY: Record<string, string> = { needOne: 'needLine' };
     const unsaid = Object.keys(WORDS).filter((key) => {
       if (new RegExp(`WORDS\\.${key}\\b`).test(text) || text.includes(`'${key}'`)) return false;
+      const by = SAID_BY[key];
+      if (by && new RegExp(`\\b${by}\\b`).test(text)) return false;
       const limit = LIMIT_KEY[key];
       return !(limit && new RegExp(`LIMITS\\.${limit}\\b`).test(text));
     });

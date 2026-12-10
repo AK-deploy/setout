@@ -8,7 +8,7 @@ import { type PlateReply, REPLY_CH01, REPLY_CH02, REPLY_DEVICE, REPLY_G01, REPLY
 import type { PlatePart, Proposal, UnitCheck } from '../../../../shared/unit/types';
 import { UNIT_WORDS, unitSentences } from '../../../../shared/unit/words';
 import { WORDS } from '../../../../shared/words';
-import { answerProposal, canSend, decidedWord, dropOff, dropOffView, isOpen, nearestRows, plateHalf, quietItems, retakePath, screenOf } from './state';
+import { answerProposal, canSend, dropOff, dropOffView, isOpen, plateHalf, quietItems, retakePath, screenOf } from './state';
 
 vi.mock('../draw/useRunImage', () => ({ useRunImage: () => ({ state: 'ready', url: 'blob:picture' }) }));
 
@@ -123,20 +123,6 @@ describe('which proposal a button decides', () => {
   });
 });
 
-describe('the decided word is the pressed one', () => {
-  const words = { main: WORDS.confirm, other: UNIT_WORDS.notRight };
-  const at = AT;
-
-  it('confirmed gives the main word, dismissed the other', () => {
-    expect(decidedWord({ decision: { verdict: 'confirmed', at } }, words)).toBe(WORDS.confirm);
-    expect(decidedWord({ decision: { verdict: 'dismissed', at } }, words)).toBe(UNIT_WORDS.notRight);
-  });
-
-  it('an undecided proposal has no word', () => {
-    expect(decidedWord({}, words)).toBeUndefined();
-  });
-});
-
 /** The records with the serial of one unit's order line changed, or removed. */
 const withSerial = (rec: typeof records, tag: string, serial: string): typeof records => ({
   ...rec,
@@ -150,21 +136,6 @@ function oneCharacter(over: Partial<UnitCheck> = {}): UnitCheck {
   const d = decideUnit({ place, plate, planned: undefined, records: withSerial(records, 'CH-02', 'K24-O7731'), equipment, spec });
   return checkOf(plate, place, undefined, { outcome: d.outcome, nearest: d.nearest, compared: d.compared, candidates: d.candidates, ...over });
 }
-
-describe('rows of the nearest lines', () => {
-  it('the one-character case: the line, its text, where it differs, and the sentence under the row', () => {
-    const c = oneCharacter();
-    expect(c.outcome).toBe('on_no_order');
-    const rows = nearestRows(c);
-    expect(rows[0]).toMatchObject({ id: 'PO 1045 line 3', field: 'serial', text: 'K24-O7731', diffAt: 5 });
-    expect(rows[0]?.why.en).toBe('Serial differs at the 5th character');
-    expect(rows[0]?.why.hi).not.toBe(rows[0]?.why.en);
-  });
-
-  it('a check with no nearest line has no rows', () => {
-    expect(nearestRows(oneCharacter({ nearest: [] }))).toEqual([]);
-  });
-});
 
 describe('the retake link', () => {
   it('names the sheet the place names', () => {

@@ -69,18 +69,6 @@ export function dropOff(check: Pick<UnitCheck, 'proposals'>): Proposal | undefin
   return check.proposals.find((p) => p.kind === 'drop_off_not_free');
 }
 
-/** The word of the button that was pressed: the main one for 'confirmed', the other for 'dismissed'. Nothing for an undecided proposal. */
-export function decidedWord(proposal: Pick<Proposal, 'decision'>, words: { main: Pair; other: Pair }): Pair | undefined {
-  switch (proposal.decision?.verdict) {
-    case 'confirmed':
-      return words.main;
-    case 'dismissed':
-      return words.other;
-    case undefined:
-      return undefined;
-  }
-}
-
 /**
  * Whether the page may offer the text of the check to send. `about` 'check' is the text of the check itself: offered
  * for the answer on no order, and for a unit that was named (right unit right place, right model planned elsewhere)
@@ -107,25 +95,6 @@ export function canSend(check: UnitCheck, about: 'check' | 'proposal'): boolean 
     case null:
       return false;
   }
-}
-
-/** One nearest order line as the table shows it: the line's id, its text in the field that differs, the 1-based character where it differs, and the sentence under the row. */
-export interface NearestRow {
-  id: string;
-  field: 'model' | 'serial';
-  text: string;
-  diffAt: number;
-  why: Pair;
-}
-
-/** The rows of the nearest lines, in the order the check holds them, each with the sentence `unitSentences` writes for it. */
-export function nearestRows(check: UnitCheck): NearestRow[] {
-  const said = unitSentences(check).nearest;
-  return check.nearest.map((near, i) => {
-    const sentence = said[i];
-    if (sentence === undefined || sentence.id !== near.id) throw new Error(`The unit check holds no sentence for its nearest line ${near.id}, so its row cannot be drawn.`);
-    return { id: near.id, field: near.field, text: near.recordText, diffAt: near.differsAt, why: sentence.row };
-  });
 }
 
 /** Where Retake goes: the units page of the sheet the caller named, else of the sheet the place names; undefined when neither is known. */
